@@ -52,7 +52,7 @@ export const initialState = (): TownState => ({
   homes: {},
   provider: 'mock',
   selected: null,
-  panel: null,
+  panel: typeof window !== 'undefined' && window.innerWidth >= 900 ? 'feed' : null,
   map: null,
   muted: true,
 });

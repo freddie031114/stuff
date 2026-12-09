@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 7 done → Stage 8 (UI panels) next
+**Current stage:** 8 done → Stage 9 (visitor interaction) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -15,8 +15,12 @@
   server-reported route, day/night cycle with lit windows + lamps + fireflies, weather (rain, fog, storm lightning),
   orbit/pan/zoom, click-to-follow, double-click to release, cut-away interiors, chimney smoke, birds, leaves.
 
+- Stage 8: Preact UI — live feed (colour-coded, filter by character/place/kind, click to jump camera), character panel
+  (portrait, mood, needs, plan, goals, bonds with affinity bars, memories/reflections/gossip, diary), force-directed
+  relationship graph, clock/weather/visitor HUD, villager roster, responsive layout with bottom sheets on phones.
+
 ## Next
-- Stage 8: UI panels (feed, character panel, relationship graph, HUD, mobile sheets).
+- Stage 9: visitor interaction (whisper, offerings, votes) + safety tests.
 
 ## Known bugs / debt
 - ~1600 draw calls (buildings built from many small meshes) → merge static geometry in the Stage 12 perf pass.

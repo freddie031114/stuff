@@ -258,8 +258,20 @@ export class TownScene {
     this.camera.aspect = w / h;
     // keep the town in view on tall (phone) screens
     this.camera.fov = w / h < 0.8 ? 58 : 42;
-    this.camera.updateProjectionMatrix();
+    this.applyInset(w, h);
   };
+
+  private inset = 0;
+  setBottomInset(px: number) {
+    this.inset = px;
+    const host = this.renderer.domElement.parentElement!;
+    this.applyInset(host.clientWidth, host.clientHeight);
+  }
+  private applyInset(w: number, h: number) {
+    if (this.inset > 0) this.camera.setViewOffset(w, h, 0, this.inset / 2, w, h);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
 
   gameHour(): number {
     const elapsed = this.paused ? 0 : (this.time - this.tickWall) / this.tickSeconds;

@@ -1,9 +1,10 @@
 import { render } from 'preact';
 import './style.css';
-import { connect, loadStatic, onHello, onTick } from './net/connection';
+import { api, connect, loadStatic, onHello, onTick } from './net/connection';
 import { store } from './net/store';
 import { TownScene } from './world/scene';
-import { Hud, Loading } from './ui/App';
+import { Overlay } from './ui/App';
+import { bus } from './ui/bus';
 
 async function boot() {
   const app = document.getElementById('app')!;
@@ -12,16 +13,12 @@ async function boot() {
   const ui = document.createElement('div');
   ui.id = 'ui';
   app.append(world, ui);
-  render(
-    <>
-      <Hud />
-      <Loading />
-    </>,
-    ui,
-  );
+  render(<Overlay />, ui);
   const { map, infos } = await loadStatic();
   const scene = new TownScene(world, map, infos, { onSelect: (id) => store.set({ selected: id }) });
   (window as any).__town = scene;
+  bus.scene = scene;
+  api<any[]>('/api/events?limit=200').then((r) => store.set({ events: r.length ? r : store.state.events })).catch(() => {});
   onHello(() => {
     const s = store.state;
     scene.nameHouses(infos, s.homes);
