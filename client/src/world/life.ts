@@ -163,7 +163,7 @@ export function buildLife(map: MapData, water: { cx: number; cz: number; hw: num
         f.b.rotation.z = -flap;
       }
       // lanterns
-      lanternOn += ((input.events.has('festival') ? 1 : 0) - lanternOn) * Math.min(1, dt * 0.8);
+      lanternOn += (((input.events.has('festival') || input.events.has('lantern_night')) ? 1 : 0) - lanternOn) * Math.min(1, dt * 0.8);
       if (sq) {
         const cx = sq.bounds.x + sq.bounds.w / 2;
         const cz = sq.bounds.y + sq.bounds.h / 2;

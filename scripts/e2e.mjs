@@ -88,7 +88,7 @@ try {
   }
   await page.click('.nav-btn:has-text("Town")');
   await page.waitForSelector('.town .cal li');
-  ok((await page.locator('.town .cal li').count()) === 3, 'Town panel lists the weekly calendar');
+  ok((await page.locator('.town .cal li').count()) >= 3, 'Town panel lists the weekly calendar');
   await page.screenshot({ path: path.join(SHOTS, 'e2e-desktop-town.png') });
 
   await page.click('.rchip >> nth=0');

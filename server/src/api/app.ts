@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import type { ClientMessage, Newspaper } from '@town/shared';
 import { ROOT } from '../config.js';
 import type { SimRuntime } from '../sim/runtime.js';
+import { calendarEntries } from '../sim/calendar.js';
 import { characterDetail, graphView, snapshot, stats, timelineViews } from './views.js';
 import { traceFact, whoKnowsWhat } from '../agent/gossip.js';
 import { WORLD_EVENTS, triggerWorldEvent } from '../world/worldEvents.js';
@@ -61,6 +62,7 @@ export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
     if (!paper) return reply.code(404).send({ error: 'no newspaper for that date yet' });
     return paper;
   });
+  app.get('/api/calendar', async () => calendarEntries(w()));
   app.get('/api/replay', async () => rt.replay());
   app.get('/api/stats', async () => stats(rt));
   app.get('/api/economy', async () => economyView(w()));

@@ -134,6 +134,8 @@ describe('admin', () => {
     const page = await fetch(base + '/admin');
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('Tiny Town · admin');
+    const cal = await j('/api/calendar');
+    expect(cal.slice(0, 3).map((e: any) => e.id)).toEqual(['open_mic', 'market_day', 'festival']);
     const rp = await j('/api/replay');
     expect(rp.minutesPerTick).toBe(5);
     expect(rp.frames.length).toBeGreaterThan(0);

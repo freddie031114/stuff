@@ -46,7 +46,13 @@ async function boot() {
     const t = s.time!;
     scene.applyTick({ tick: s.tick, time: t, weather: s.weather, tickMs: s.tickMs, paused: s.paused, speed: s.speed, chars: s.chars, items: s.items });
   });
+  let calDay = -1;
   onTick((m) => {
+    // the calendar changes as the week (and the season) moves on: refresh it once per game day
+    if (m.time.day !== calDay) {
+      calDay = m.time.day;
+      api<any[]>('/api/calendar').then((c) => { store.set({ calendar: c }); scene.setCalendar(c); }).catch(() => {});
+    }
     ensureChars(m.chars.map((c) => c.id));
     if (store.state.replay) return; // a time-lapse owns the scene until it ends
     scene.applyTick(m);
