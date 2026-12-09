@@ -175,7 +175,8 @@ export function mockNewspaper(d: DayDigest, rng: Rng): NewspaperOut {
 
   // --- milestones
   const kindTitle: Record<string, string[]> = {
-    relationship: ['Friendship Blooms in Tiny Town', 'Tensions Simmer Between Neighbours'],
+    relationship: ['Friendship Blooms in Tiny Town', 'Bonds Deepen Around Town', 'Old Friends, New Chapters'],
+    'relationship-': ['Tensions Simmer Between Neighbours', 'Trust Frays Between Neighbours', 'A Cold Wind Between Neighbours'],
     secret: ['A Secret Slips Out', 'Hush-Hush: Confidences Shared'],
     gossip: ['Rumour Mill Turns Faster Than Ever', 'Whispers Spread Across Town'],
     craft: ['Something New Takes Shape', 'Local Hands Make Something Wonderful'],
@@ -195,8 +196,9 @@ export function mockNewspaper(d: DayDigest, rng: Rng): NewspaperOut {
       score: 2.8,
     });
   for (const m of d.milestones.filter((x) => x.kind !== 'story' && x.kind !== 'economy').sort((a, b) => b.importance - a.importance).slice(0, 4)) {
-    const titles = kindTitle[m.kind] ?? ['Town Talk'];
-    const t = m.kind === 'relationship' && /rival|bitter|argu|feud|cold|dislike/i.test(m.text) ? titles[1] : titles[0];
+    const sour = m.kind === 'relationship' && /fallen out|rival|bitter|argu|feud|cold|dislike|spreading|betray|heard that/i.test(m.text);
+    const titles = kindTitle[sour ? 'relationship-' : m.kind] ?? ['Town Talk'];
+    const t = titles.find((x) => !stories.some((st) => st.title === x)) ?? titles[0];
     stories.push({ title: t, body: `${ensurePeriod(m.text.replace(/^Something is in the air: /, ''))} ${rng.pick(['More as it develops.', 'Neighbours are watching closely.', 'The Crier will keep an ear to the ground.'])}`, tag: m.kind, score: 3 + m.importance * 0.6 });
   }
 
