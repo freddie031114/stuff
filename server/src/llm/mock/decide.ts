@@ -183,8 +183,11 @@ export function mockDecide(ctx: DecisionContext, rng: Rng): ActionOut {
                 : /(wish|well)/.test(a)
                   ? ['well']
                   : [];
-      const o = objs.find((x) => want.includes(x.kind));
-      if (o && rng.chance(0.7)) return { action: 'use_object', target: o.id, reason: step.activity };
+      // prefer something not used a moment ago, so nobody sits on the same bench five times running
+      const cands = objs.filter((x) => want.includes(x.kind));
+      const fresh = cands.filter((x) => !ctx.recentTargets.includes(x.id));
+      const o = fresh.length ? rng.pick(fresh) : cands[0];
+      if (o && rng.chance(fresh.length ? 0.7 : 0.2)) return { action: 'use_object', target: o.id, reason: step.activity };
       if (/(chat|social|visit|talk|gossip|meet)/.test(a)) {
         const avail = ctx.nearby.filter((n) => !n.talking && n.status !== 'sleeping');
         if (avail.length) return { action: 'start_conversation', target: rng.pick(avail).id, reason: step.activity };

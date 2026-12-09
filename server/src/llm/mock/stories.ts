@@ -30,10 +30,27 @@ export function mockReflect(c: ReflectContext, rng: Rng): ReflectionOut {
     const aff = rel?.affinity ?? 0;
     const text =
       aff >= 30
-        ? rng.pick([`${name} has become a real friend. I should make more time for ${name}.`, `I'm happiest when ${name} is around. I should say so.`])
+        ? rng.pick([
+            `${name} has become a real friend. I should make more time for ${name}.`,
+            `I'm happiest when ${name} is around. I should say so.`,
+            `Spending time with ${name} makes the days feel lighter.`,
+            `I'd trust ${name} with almost anything by now.`,
+            `Whatever else changes in this town, I hope ${name} stays.`,
+          ])
         : aff <= -15
-          ? rng.pick([`I'm finding ${name} harder and harder to be around.`, `${name} keeps rubbing me up the wrong way. I should keep my distance.`])
-          : rng.pick([`I keep running into ${name}. I'm still working out what to make of them.`, `${name} is more interesting than I first thought.`]);
+          ? rng.pick([
+              `I'm finding ${name} harder and harder to be around.`,
+              `${name} keeps rubbing me up the wrong way. I should keep my distance.`,
+              `I bristle whenever ${name} walks in. I'd like to know why.`,
+              `${name} and I want different things from this town.`,
+            ])
+          : rng.pick([
+              `I keep running into ${name}. I'm still working out what to make of them.`,
+              `${name} is more interesting than I first thought.`,
+              `I should get to know ${name} properly, not just in passing.`,
+              `${name} is hard to read. I like that, mostly.`,
+              `Something about ${name} keeps coming back to me.`,
+            ]);
     insights.push({ text, importance: aff >= 30 || aff <= -15 ? 7 : 5.5, sources: src });
   }
   // 2. something about goals / feelings
@@ -43,6 +60,9 @@ export function mockReflect(c: ReflectContext, rng: Rng): ReflectionOut {
     const text = rng.pick([
       `I keep saying I'll "${g.toLowerCase()}", but I haven't made real progress. Today might be the day.`,
       `Everything I do comes back to this: ${g.toLowerCase()}. It matters more than I let on.`,
+      `If I'm honest, wanting to ${g.toLowerCase()} is what gets me out of bed.`,
+      `I should stop talking about it and just ${g.toLowerCase()}.`,
+      `Small steps count. Today I'll take one towards this: ${g.toLowerCase()}.`,
       lowNeed && lowNeed[1] < 40 ? `My ${lowNeed[0]} has been running low and it's affecting everything. I need to look after myself.` : `I feel steady lately. That's worth protecting.`,
     ]);
     insights.push({ text, importance: 6, sources: c.memories.slice(0, 3).map((m) => m.id) });
@@ -55,6 +75,9 @@ export function mockReflect(c: ReflectContext, rng: Rng): ReflectionOut {
       `If what I heard about ${about} is true, I should be careful around ${about}.`,
       `People in this town talk too much. What I heard about ${about} will not stay a secret for long.`,
       `I'm not sure I believe what they say about ${about}, but I can't stop thinking about it.`,
+      `Maybe I should ask ${about} directly instead of wondering.`,
+      `I wonder who told whom about ${about} first.`,
+      `It isn't my business what ${about} gets up to. Still.`,
     ]);
     insights.push({ text, importance: 7, sources: [] });
   }
