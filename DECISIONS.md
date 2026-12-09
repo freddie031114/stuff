@@ -35,3 +35,6 @@ One line each: decision, why.
 - **Static geometry is merged at build time into one vertex-coloured toon mesh per group** (client/src/world/merge.ts) → ~1850 → ~550 draw calls with identical look; materials that animate (windows, lamp bulbs, fading roofs) stay shared so they keep working; roofs/front walls stay a separate fade group per building.
 - **Audio is synthesised with WebAudio (no asset files), muted by default** and only starts after a user gesture; ambience layers follow daylight/weather, so there is no licensing or bandwidth cost.
 - **Accessibility**: feed announcements go through one aria-live region (only important events); keyboard pan/zoom on the canvas; e2e test is a plain Node/Playwright script (`scripts/e2e.mjs`) rather than a second test runner.
+- **Admin page is a single static HTML string served at /admin** (token typed in the browser, data endpoints protected) → no client build coupling, works even if the 3D client is broken.
+- **llm_calls table records real calls only**: mock calls are counted in memory, so the table (and DB growth) stays empty in the free default mode.
+- **Docker image runs the server via tsx** (moved to server dependencies) instead of a separate compile step: one less build path to keep in sync, negligible runtime cost.

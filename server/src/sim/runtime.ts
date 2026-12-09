@@ -31,6 +31,12 @@ export class SimRuntime {
     public llm: LLMService,
   ) {
     this.world = World.create(cfg, db, llm);
+    if (db) {
+      const ins = db.db.prepare('INSERT INTO llm_calls (tick, kind, model, tokens_in, tokens_out, ms, ok, mocked) VALUES (?,?,?,?,?,?,?,0)');
+      llm.recorder = (r) => {
+        ins.run(this.world.state.tick, r.kind, r.model, r.tokensIn, r.tokensOut, r.ms, r.ok ? 1 : 0);
+      };
+    }
   }
 
   // ---- visitors ----------------------------------------------------------

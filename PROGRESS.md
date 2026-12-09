@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 12 done → Stage 13 (ops: Docker, deploy docs, admin page, cost controls) next
+**Current stage:** 13 done → Stage 14 (hardening: soak, repeated-line test, test gaps, final screenshots) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -28,8 +28,10 @@
 
 - Stage 12: WebAudio ambience (muted by default; wind/rain/crickets/birds/thunder/chimes), ambient life (pond ripples, ducks, butterflies, lanterns at festivals), draw-call merge, accessibility pass (aria-live feed announcements, keyboard pan/zoom, skip link, focus rings), Playwright e2e (`npm run test:e2e`).
 
+- Stage 13: Dockerfile + compose + systemd unit + Caddyfile (`deploy/`), DEPLOY.md (VPS/RPi, cost controls), `/admin` page + `/api/admin/health`, llm_calls audit table for real calls, LLMService safety-net tests (back-off, cap, repair, fallback). Docker daemon isn't available in the build sandbox: the image steps (npm ci, build, prune --omit=dev, start) were replayed by hand and the server serves the client from a pruned install.
+
 ## Next
-- Stage 13: Dockerfile, compose, systemd, DEPLOY.md, /admin stats, cost-control docs, API back-off.
+- Stage 14: soak 5000 ticks, repeated-line test, test gaps, final screenshots of every view.
 
 ## Known bugs / debt
 - Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).

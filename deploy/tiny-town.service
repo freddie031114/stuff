@@ -1,0 +1,32 @@
+# Example systemd unit (VPS or Raspberry Pi).
+#   sudo useradd --system --create-home --home-dir /opt/tiny-town tinytown
+#   sudo -u tinytown git clone <repo> /opt/tiny-town/app && cd /opt/tiny-town/app && npm ci && npm run build
+#   sudo cp deploy/tiny-town.service /etc/systemd/system/ && sudo systemctl enable --now tiny-town
+[Unit]
+Description=Tiny Town (living AI village)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tinytown
+WorkingDirectory=/opt/tiny-town/app
+# Put secrets (ANTHROPIC_API_KEY, ADMIN_TOKEN) in this file, chmod 600; see .env.example
+EnvironmentFile=-/opt/tiny-town/town.env
+Environment=NODE_ENV=production
+Environment=DB_PATH=/opt/tiny-town/data/town.db
+ExecStart=/usr/bin/npm run start -w server
+Restart=always
+RestartSec=5
+# The sim saves every tick and on SIGTERM; give it a moment to flush
+TimeoutStopSec=20
+# Light hardening
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/tiny-town
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

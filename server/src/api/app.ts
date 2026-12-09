@@ -14,6 +14,7 @@ import { registerVisitorRoutes } from './visitors.js';
 import { newspaperFor, newspaperList } from '../sim/newspaper.js';
 import { economyView } from '../sim/economy.js';
 import { projectViews } from '../sim/projects.js';
+import { ADMIN_HTML, adminView } from './admin.js';
 
 export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, trustProxy: process.env.TRUST_PROXY === '1' });
@@ -103,6 +104,9 @@ export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
     return { ok: true };
   });
   app.get('/api/admin/stats', { preHandler: requireAdmin }, async () => stats(rt));
+  app.get('/api/admin/health', { preHandler: requireAdmin }, async () => adminView(rt));
+  // the page itself is static (the token is asked for in the browser); the data endpoints above are what is protected
+  app.get('/admin', async (_req, reply) => reply.header('cache-control', 'no-store').type('text/html').send(ADMIN_HTML));
 
   // ---------------------------------------------------------------- websocket
   app.get('/ws', { websocket: true }, (socket) => {

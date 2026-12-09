@@ -1,0 +1,23 @@
+# docker compose up -d --build        (then open http://localhost:8787)
+# Everything is optional: with no .env the town runs in free mock mode.
+services:
+  town:
+    build: .
+    image: tiny-town:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8787}:8787"
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TOWN_MODEL: ${TOWN_MODEL:-claude-haiku-5-5}
+      TOWN_MODEL_SMART: ${TOWN_MODEL_SMART:-claude-sonnet-5-5}
+      DAILY_CALL_CAP: ${DAILY_CALL_CAP:-2000}
+      TICK_MS: ${TICK_MS:-10000}
+      IDLE_SLOWDOWN: ${IDLE_SLOWDOWN:-6}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    volumes:
+      - town-data:/data
+volumes:
+  town-data:

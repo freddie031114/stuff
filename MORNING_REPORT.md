@@ -1,6 +1,6 @@
 # Tiny Town: morning report
 
-_Updated at every commit. Currently: **Stage 12 complete** (atmosphere, audio, ambient life, accessibility, e2e); Stage 13 (ops/admin) next._
+_Updated at every commit. Currently: **Stage 13 complete** (Docker, deploy docs, /admin, cost controls); Stage 14 (hardening) next._
 
 ## (a) What the town can do now
 - Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea) live on a simulated clock (5 game minutes per tick) with needs, moods,
@@ -15,6 +15,8 @@ npm install
 npm run dev                 # server :8787 + client http://localhost:5173
 npm run sim -- --ticks 500 --fast   # headless simulation summary
 npm test
+docker compose up -d --build        # or see DEPLOY.md (systemd / Raspberry Pi)
+# admin page: ADMIN_TOKEN=xyz npm run dev, then http://localhost:8787/admin
 # live Claude (optional): LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... npm run dev   (see .env.example)
 ```
 
@@ -47,10 +49,14 @@ Atmosphere: an optional WebAudio soundscape (muted by default, toggle in the HUD
 ![desktop](docs/screenshots/e2e-desktop-town.png)
 <img src="docs/screenshots/e2e-mobile-town.png" width="260">
 
+Ops: `DEPLOY.md` covers Docker, systemd, Raspberry Pi, HTTPS and cost control (daily call cap, cheap/smart model split, slow ticks, sleep when nobody watches, automatic mock fallback on API errors). The `/admin` page shows health and cost and has pause/speed/event/reset controls.
+
+![admin](docs/screenshots/stage-13-admin.png)
+
 Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
-- Still to come: ops/admin (13), hardening (14).
+- Still to come: hardening (14). The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
 - Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
 
 ## (e) Notable decisions

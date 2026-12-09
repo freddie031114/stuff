@@ -1,0 +1,5 @@
+# HTTPS reverse proxy in front of Tiny Town (WebSocket upgrades just work). Set TRUST_PROXY=1 for the app.
+town.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8787
+}

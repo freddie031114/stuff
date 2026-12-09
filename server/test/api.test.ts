@@ -130,6 +130,19 @@ describe('admin', () => {
     expect((await post('/api/admin/pause', {}, 'wrong')).status).toBe(401);
     expect((await fetch(base + '/api/admin/stats')).status).toBe(401);
   });
+  it('serves the admin page and a protected health view with no secrets in it', async () => {
+    const page = await fetch(base + '/admin');
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Tiny Town · admin');
+    expect((await fetch(base + '/api/admin/health')).status).toBe(401);
+    const res = await fetch(base + '/api/admin/health', { headers: { authorization: `Bearer ${TOKEN}` } });
+    expect(res.status).toBe(200);
+    const h = await res.json();
+    expect(h.process.rssMb).toBeGreaterThan(0);
+    expect(h.db.rows.memories).toBeGreaterThanOrEqual(0);
+    expect(h.config.provider).toBe('mock');
+    expect(JSON.stringify(h)).not.toContain(TOKEN);
+  });
   it('pauses, resumes and changes speed', async () => {
     expect((await post('/api/admin/pause')).status).toBe(200);
     await new Promise((r) => setTimeout(r, 120));

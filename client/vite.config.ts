@@ -8,6 +8,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': target,
+      '/admin': target,
       '/ws': { target: target.replace('http', 'ws'), ws: true },
     },
   },

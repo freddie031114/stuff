@@ -21,7 +21,7 @@ Tests:
 
 ```bash
 npm test             # vitest
-npm run test:e2e     # playwright smoke test + screenshots (needs `npm run dev` not running)
+npm run test:e2e     # builds the client, starts a throwaway server on a random port, drives the UI with Playwright
 ```
 
 ## Live Claude mode
@@ -35,4 +35,9 @@ npm run dev
 Defaults: `TOWN_MODEL=claude-haiku-5-5` for everyday decisions, `TOWN_MODEL_SMART` for reflections and
 the newspaper, and a hard `DAILY_CALL_CAP`.
 
-See `ARCHITECTURE.md` for the design and `DEPLOY.md` for running it 24/7.
+## Running it 24/7
+
+`docker compose up -d --build`, or the systemd unit in `deploy/`; see `DEPLOY.md` (VPS and Raspberry Pi, HTTPS,
+cost controls, the `/admin` page). Set `ADMIN_TOKEN` and open `/admin` for stats and controls.
+
+See `ARCHITECTURE.md` for the design.

@@ -74,6 +74,8 @@ export class LLMService {
   private waiters: Array<() => void> = [];
   private now: () => number;
   private maxConcurrent: number;
+  /** optional audit trail for REAL calls only (the world wires this to the llm_calls table) */
+  recorder: ((row: { kind: string; model: string; tokensIn: number; tokensOut: number; ms: number; ok: boolean }) => void) | null = null;
 
   constructor(private opts: LLMServiceOptions) {
     this.now = opts.now ?? Date.now;
@@ -144,8 +146,9 @@ export class LLMService {
       try {
         await this.acquire();
         try {
+          let t0 = this.now();
           const first = await this.opts.primary.complete(req, rng);
-          this.account(first, req.kind);
+          this.account(first, req.kind, this.now() - t0);
           const parsed = req.schema.safeParse(first.value);
           if (parsed.success) return parsed.data;
           this.stats.validationErrors++;
@@ -157,8 +160,9 @@ export class LLMService {
               .map((i) => `${i.path.join('.')}: ${i.message}`)
               .join('; ')}). Reply again with ONLY a corrected JSON object.`,
           };
+          t0 = this.now();
           const second = await this.opts.primary.complete(repair, rng);
-          this.account(second, req.kind);
+          this.account(second, req.kind, this.now() - t0);
           const parsed2 = req.schema.safeParse(second.value);
           if (parsed2.success) return parsed2.data;
           this.stats.validationErrors++;
@@ -190,8 +194,13 @@ export class LLMService {
     return parsed.data;
   }
 
-  private account(r: { usage?: { tokensIn: number; tokensOut: number } }, kind: string) {
+  private account(r: { usage?: { tokensIn: number; tokensOut: number; model?: string } }, kind: string, ms = 0) {
     this.count(kind, false);
+    try {
+      this.recorder?.({ kind, model: r.usage?.model ?? '', tokensIn: r.usage?.tokensIn ?? 0, tokensOut: r.usage?.tokensOut ?? 0, ms, ok: true });
+    } catch {
+      /* auditing must never break a call */
+    }
     if (r.usage) {
       this.stats.tokensIn += r.usage.tokensIn;
       this.stats.tokensOut += r.usage.tokensOut;
