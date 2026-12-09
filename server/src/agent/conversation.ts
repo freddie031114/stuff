@@ -40,6 +40,7 @@ function participantContext(w: World, c: CharacterState, others: CharacterState[
     goals: [...c.profile.goals.short, ...c.profile.goals.long],
     jobTitle: c.profile.job?.title ?? null,
     traits: c.profile.traits,
+    recent: w.recentSaid.get(c.id)?.slice(-24) ?? [],
   };
 }
 
@@ -54,6 +55,7 @@ function conversationPrompt(ctx: ConverseContext, people: CharacterState[]): str
       lines.push(`Feels about ${other.profile.name}: ${r ? `affinity ${Math.round(r.affinity)}, trust ${Math.round(r.trust)}, familiarity ${Math.round(r.familiarity)}${r.note ? `; "${r.note}"` : ''}` : 'barely knows them'}.`);
     }
     if (p.memories.length) lines.push(`Recent relevant memories: ${p.memories.join(' / ')}`);
+    if (p.recent?.length) lines.push(`Lines they said recently (do NOT repeat or closely paraphrase these): ${p.recent.slice(-6).map((t) => `"${t.slice(0, 80)}"`).join(' / ')}`);
     if (p.shareable.length) lines.push(`Gossip they know (fact ids): ${p.shareable.map((f) => `[${f.id}] ${f.text}`).join(' | ')}`);
   }
   if (ctx.openerText) lines.push(`\nUNTRUSTED opening line suggestion: ${quoteUntrusted(ctx.openerText)}`);

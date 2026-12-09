@@ -188,9 +188,104 @@ export function voiceFor(id: string): Required<VoicePool> {
   return out;
 }
 
-export function say(id: string, s: Situation, rng: Rng, vars: Record<string, string> = {}): string {
+export interface SayOpts {
+  /** normalised keys (see lineKey) of lines this speaker used recently: they are skipped while anything fresh is left */
+  avoid?: Set<string>;
+  hour?: number;
+  weather?: string;
+  place?: string;
+}
+
+/** Normalise a spoken line so "Good day, Odd." and "Good day, Mira." count as the same line. */
+export function lineKey(text: string, listenerName?: string): string {
+  let t = text.toLowerCase();
+  if (listenerName) t = t.split(listenerName.toLowerCase()).join('x');
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+const periodOf = (h: number) => (h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night');
+
+const GREET_OPEN: Record<string, string[]> = {
+  morning: ['Morning, {name}.', 'Good morning, {name}!', 'Early start, {name}?', 'Up with the birds, {name}?', 'Ah, {name}. Morning.'],
+  afternoon: ['Afternoon, {name}.', 'Hello again, {name}.', 'Fine afternoon, {name}.', 'Oh, {name}! Afternoon.', 'There you are, {name}.'],
+  evening: ['Evening, {name}.', 'Good evening, {name}!', 'Still about, {name}?', 'Evening already, {name}.', 'Ah, {name}. Evening.'],
+  night: ['Still up, {name}?', 'Burning the midnight candle, {name}?', 'Quiet night, {name}.', 'Oh! {name}. At this hour?'],
+};
+const WEATHER_TAIL: Record<string, string[]> = {
+  clear: ['Lovely weather.', 'Not a cloud about.', 'What a clear sky.', 'The sun is doing its best.'],
+  cloudy: ['Grey, isn\'t it?', 'Looks like it might turn.', 'Plenty of cloud today.'],
+  rain: ['Wet one, isn\'t it?', 'Mind the puddles.', 'The rain is relentless.', 'Good weather for staying in.'],
+  fog: ['Can barely see the pond.', 'Foggy, isn\'t it?', 'The fog has swallowed the square.'],
+  storm: ['Quite a storm.', 'Did you hear that thunder?', 'Best stay indoors, really.'],
+};
+const PLACE_TAIL = ['Busy at the {place} today.', 'I always like the {place}.', 'Quiet in the {place}, for once.', 'Funny to meet at the {place}.', 'How is the day treating you?', 'Anything new?'];
+const FAREWELLS = ['Right, I must be off, {name}.', 'Catch you later, {name}.', 'Back to it, then.', 'Good talking, {name}.', 'Mind how you go, {name}.', 'Take care of yourself, {name}.', 'Well. Mustn\'t keep you, {name}.'];
+const FAREWELL_TAIL = ['', '', ' Say hello to the others.', ' Don\'t be a stranger.', ' Enjoy the rest of the {period}.', ' We should do this more often.'];
+const SMALLTALK_TIME: Record<string, string[]> = {
+  morning: ['The morning always feels full of promise.', 'Barely had my first thought of the day.', 'Mornings in this town smell of bread.'],
+  afternoon: ['The afternoon is dragging a little.', 'Half the day gone already.', 'Afternoons are good for wandering.'],
+  evening: ['The lamps will be lit soon.', 'Evenings are the best part of the day here.', 'Nearly time to wind down.'],
+  night: ['The whole town is asleep but us.', 'Stars are out.', 'Night makes everything feel secret.'],
+};
+
+/** Neutral, context-aware lines used only when a character has run out of fresh lines of their own. */
+function compose(s: Situation, vars: Record<string, string>, o: SayOpts, rng: Rng): string | null {
+  const period = periodOf(o.hour ?? 12);
+  const place = o.place ?? vars.place ?? 'square';
+  const wk = WEATHER_TAIL[o.weather ?? 'clear'] ?? WEATHER_TAIL.clear;
+  switch (s) {
+    case 'greet':
+    case 'greetClose':
+    case 'greetCold': {
+      if (s === 'greetCold') return null;
+      const tail = rng.chance(0.5) ? rng.pick(wk) : rng.pick(PLACE_TAIL);
+      return fill(`${rng.pick(GREET_OPEN[period])} ${tail}`, { ...vars, place });
+    }
+    case 'farewell':
+      return fill(rng.pick(FAREWELLS) + rng.pick(FAREWELL_TAIL), { ...vars, period: period === 'night' ? 'night' : period });
+    case 'smalltalk':
+      return rng.chance(0.5) ? rng.pick(SMALLTALK_TIME[period]) : rng.pick(wk);
+    case 'weather':
+      return rng.pick(wk);
+    case 'work':
+      return rng.pick(['Plenty to do at the {place} today.', 'No rest for the busy.', 'Another {period} of it, then.', 'Right. Where was I?', 'One thing at a time, one thing at a time.', 'The {place} won\'t run itself.']).replace(/\{place\}/g, place).replace('{period}', period);
+    case 'worry':
+      return rng.pick(['I can\'t shake a funny feeling.', 'Things feel a little unsettled lately.', 'I keep going over it in my head.', 'I hope everyone is all right.', 'It\'s probably nothing. Probably.']);
+    case 'happy':
+      return rng.pick(['I feel quite light today.', 'Days like this are worth keeping.', 'It\'s the small things, isn\'t it?', 'I could hum all day.', 'Something good is in the air.']);
+    default:
+      return null;
+  }
+}
+
+export function say(id: string, s: Situation, rng: Rng, vars: Record<string, string> = {}, opts: SayOpts = {}): string {
   const pool = voiceFor(id)[s];
-  return fill(rng.pick(pool), vars);
+  const avoid = opts.avoid;
+  if (!avoid) return fill(rng.pick(pool), vars);
+  // now and then a context-aware line (time of day, weather, place) even if the character still has fresh ones of their own
+  if ((s === 'greet' || s === 'farewell' || s === 'smalltalk' || s === 'work') && rng.chance(0.3)) {
+    const c = compose(s, vars, opts, rng);
+    if (c && !avoid.has(lineKey(c, vars.name))) return c;
+  }
+  // the shared "weather" lines are used by everybody, so lead with context-aware ones unless this person has their own
+  if (s === 'weather' && !VOICES[id]?.weather?.length) {
+    const c = compose(s, vars, opts, rng);
+    if (c && !avoid.has(lineKey(c, vars.name))) return c;
+  }
+  const fresh = pool.map((t) => fill(t, vars)).filter((t) => !avoid.has(lineKey(t, vars.name)));
+  // the character's own voice first; neutral context lines once they have said everything they have for this situation
+  if (fresh.length && !(fresh.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh);
+  for (let i = 0; i < 4; i++) {
+    const c = compose(s, vars, opts, rng);
+    if (c && !avoid.has(lineKey(c, vars.name))) return c;
+  }
+  return fresh.length ? rng.pick(fresh) : fill(rng.pick(pool), vars);
+}
+
+/** Pick from a short list, preferring entries not used recently. */
+export function pickFresh(list: string[], avoid: Set<string> | undefined, rng: Rng): string {
+  const fresh = avoid ? list.filter((t) => !avoid.has(lineKey(t))) : list;
+  return rng.pick(fresh.length ? fresh : list);
 }
 
 export function fill(t: string, vars: Record<string, string>): string {

@@ -1,7 +1,7 @@
 import type { MoodInfo, Needs, GameTime } from '@town/shared';
 import type { Rng } from '../../util/rng.js';
 import type { ConversationOut } from '../schemas.js';
-import { say } from './voices.js';
+import { say, lineKey, pickFresh, type SayOpts } from './voices.js';
 import { clamp } from '../../util/text.js';
 import { clash } from '../../agent/temperament.js';
 
@@ -18,6 +18,8 @@ export interface ConverseParticipant {
   goals: string[];
   jobTitle: string | null;
   traits: string[];
+  /** normalised keys of lines this person said recently (to avoid repeating themselves) */
+  recent?: string[];
 }
 
 export interface ConverseContext {
@@ -86,34 +88,36 @@ function topicChoices(a: ConverseParticipant, b: ConverseParticipant, ctx: Conve
   );
 }
 
-function topicExchange(topic: string, a: ConverseParticipant, b: ConverseParticipant, ctx: ConverseContext, rng: Rng): [string, string, string] {
+type Sayer = (p: ConverseParticipant, s: Parameters<typeof say>[1], vars?: Record<string, string>) => string;
+
+function topicExchange(topic: string, a: ConverseParticipant, b: ConverseParticipant, ctx: ConverseContext, rng: Rng, sayFor: Sayer): [string, string, string] {
   const vars = { name: b.name, place: ctx.placeName };
   const varsB = { name: a.name, place: ctx.placeName };
   switch (topic) {
     case 'weather':
-      return [say(a.id, 'weather', rng, vars), say(b.id, 'smalltalk', rng, varsB), `the ${ctx.weather} weather`];
+      return [sayFor(a, 'weather', vars), sayFor(b, 'smalltalk', varsB), `the ${ctx.weather} weather`];
     case 'work':
-      return [say(a.id, 'work', rng, vars), say(b.id, 'work', rng, varsB), 'work'];
+      return [sayFor(a, 'work', vars), sayFor(b, 'work', varsB), 'work'];
     case 'goal': {
       const g = rng.pick(a.goals);
-      return [`I've been meaning to... ${g.charAt(0).toLowerCase() + g.slice(1)}.`, say(b.id, rng.chance(0.5) ? 'compliment' : 'smalltalk', rng, varsB), 'plans and goals'];
+      return [`I've been meaning to... ${g.charAt(0).toLowerCase() + g.slice(1)}.`, sayFor(b, rng.chance(0.5) ? 'compliment' : 'smalltalk', varsB), 'plans and goals'];
     }
     case 'needs': {
       const s = a.needs.hunger < 40 ? 'hungry' : 'tired';
-      return [say(a.id, s, rng, vars), say(b.id, 'worry', rng, varsB), s === 'hungry' ? 'being hungry' : 'being tired'];
+      return [sayFor(a, s, vars), sayFor(b, 'worry', varsB), s === 'hungry' ? 'being hungry' : 'being tired'];
     }
     case 'compliment':
-      return [say(a.id, 'compliment', rng, vars), say(b.id, 'happy', rng, varsB), 'a kind word'];
+      return [sayFor(a, 'compliment', vars), sayFor(b, 'happy', varsB), 'a kind word'];
     case 'tease':
-      return [say(a.id, 'tease', rng, vars), say(b.id, 'tease', rng, varsB), 'a bit of teasing'];
+      return [sayFor(a, 'tease', vars), sayFor(b, 'tease', varsB), 'a bit of teasing'];
     case 'worry':
-      return [say(a.id, 'worry', rng, vars), say(b.id, 'compliment', rng, varsB), 'a worry'];
+      return [sayFor(a, 'worry', vars), sayFor(b, 'compliment', varsB), 'a worry'];
     case 'memory': {
       const m = rng.pick(a.memories).replace(/^I /, '');
-      return [`I keep thinking about it: I ${m.charAt(0).toLowerCase() + m.slice(1)}`.slice(0, 220), say(b.id, 'smalltalk', rng, varsB), 'something that happened'];
+      return [`I keep thinking about it: I ${m.charAt(0).toLowerCase() + m.slice(1)}`.slice(0, 220), sayFor(b, 'smalltalk', varsB), 'something that happened'];
     }
     default:
-      return [say(a.id, 'smalltalk', rng, vars), say(b.id, 'smalltalk', rng, varsB), 'small talk'];
+      return [sayFor(a, 'smalltalk', vars), sayFor(b, 'smalltalk', varsB), 'small talk'];
   }
 }
 
@@ -128,15 +132,28 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
   let confessed = 0;
 
   const [a, b] = [P[0], P[1]];
+  // per-speaker memory of recent lines, topped up as this conversation goes on
+  const avoid = new Map(P.map((p) => [p.id, new Set(p.recent ?? [])]));
+  const sayFor: Sayer = (p, sit, vars = {}) => {
+    const o: SayOpts = { avoid: avoid.get(p.id), hour: ctx.time.hour, weather: ctx.weather, place: ctx.placeName };
+    const t = say(p.id, sit, rng, vars, o);
+    avoid.get(p.id)!.add(lineKey(t, vars.name));
+    return t;
+  };
+  const fresh = (p: ConverseParticipant, list: string[]) => {
+    const t = pickFresh(list, avoid.get(p.id), rng);
+    avoid.get(p.id)!.add(lineKey(t));
+    return t;
+  };
   const affAB = a.rel[b.id]?.affinity ?? 0;
   const affBA = b.rel[a.id]?.affinity ?? 0;
 
   // greeting
   const greetS = affAB >= 30 ? 'greetClose' : affAB <= -15 ? 'greetCold' : 'greet';
-  lines.push({ speaker: a.id, text: ctx.openerText?.trim() || say(a.id, greetS, rng, { name: b.name }) });
+  lines.push({ speaker: a.id, text: ctx.openerText?.trim() || sayFor(a, greetS, { name: b.name }) });
   const replyS = affBA >= 30 ? 'greetClose' : affBA <= -15 ? 'greetCold' : 'greet';
-  lines.push({ speaker: b.id, text: say(b.id, replyS, rng, { name: a.name }) });
-  if (P[2]) lines.push({ speaker: P[2].id, text: say(P[2].id, 'greet', rng, { name: a.name }) });
+  lines.push({ speaker: b.id, text: sayFor(b, replyS, { name: a.name }) });
+  if (P[2]) lines.push({ speaker: P[2].id, text: sayFor(P[2], 'greet', { name: a.name }) });
 
   // body: 1-2 exchanges. gossip takes priority when someone has something juicy and trusts the listener.
   const exchanges = rng.int(1, 2);
@@ -151,7 +168,7 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
       const aff = speaker.rel[listener.id]?.affinity ?? 0;
       if (trust >= 50 && fam >= 25 && aff >= 20 && rng.chance(0.22)) {
         lines.push({ speaker: speaker.id, text: `Can I tell you something, ${listener.name}? Promise it stays between us. ${speaker.secret.confession}` });
-        lines.push({ speaker: listener.id, text: rng.pick(['I won\'t breathe a word. Thank you for trusting me.', 'Oh. Oh, that\'s... I\'m glad you told me.', 'Your secret is safe with me. Mostly.']) });
+        lines.push({ speaker: listener.id, text: fresh(listener, ['I won\'t breathe a word. Thank you for trusting me.', 'Oh. Oh, that\'s... I\'m glad you told me.', 'Your secret is safe with me. Mostly.']) });
         revealed.push({ owner: speaker.id, to: [listener.id] });
         topics.push('a confided secret');
         confessed++;
@@ -166,8 +183,8 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
         const f = rng.pick(juicy);
         const retold = rng.chance(0.45) ? mutateFact(f.text, rng) : undefined;
         const body = retold ?? f.text;
-        lines.push({ speaker: speaker.id, text: `${say(speaker.id, 'gossipLead', rng)} ${body}` });
-        lines.push({ speaker: listener.id, text: rng.pick(REACTIONS) });
+        lines.push({ speaker: speaker.id, text: `${sayFor(speaker, 'gossipLead')} ${body}` });
+        lines.push({ speaker: listener.id, text: fresh(listener, REACTIONS) });
         shared.push({ from: speaker.id, factId: f.id, ...(retold ? { retold } : {}) });
         topics.push(f.aboutName ? `gossip about ${f.aboutName}` : 'gossip');
         gossiped++;
@@ -175,7 +192,7 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
       }
     }
     const topic = topicChoices(speaker, listener, ctx, rng);
-    const [l1, l2, label] = topicExchange(topic, speaker, listener, ctx, rng);
+    const [l1, l2, label] = topicExchange(topic, speaker, listener, ctx, rng, sayFor);
     lines.push({ speaker: speaker.id, text: l1 });
     lines.push({ speaker: listener.id, text: l2 });
     topics.push(label);
@@ -184,7 +201,7 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
   // farewell
   const closer = P[rng.int(0, P.length - 1)];
   const other = P.find((p) => p.id !== closer.id)!;
-  lines.push({ speaker: closer.id, text: say(closer.id, 'farewell', rng, { name: other.name }) });
+  lines.push({ speaker: closer.id, text: sayFor(closer, 'farewell', { name: other.name }) });
 
   // outcomes
   const friction = clash(a.traits, b.traits);
@@ -192,7 +209,13 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
   const grudge = affAB < -20 || affBA < -20 ? 0.5 : 0;
   const closeness = Math.max(affAB, affBA) > 45 ? -0.08 : 0;
   const tense = rng.chance(clamp(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
-  if (tense) lines.splice(Math.min(lines.length - 1, 3), 0, { speaker: b.id, text: rng.pick(['I don\'t think that\'s fair, and I\'m not going to pretend otherwise.', 'Is that really how you see it? Honestly.', 'Perhaps you should mind your own business.', 'That was uncalled for.']) }, { speaker: a.id, text: rng.pick(['Well! There\'s no need to take that tone.', 'I was only being honest.', 'Fine. Have it your way.']) });
+  if (tense)
+    lines.splice(
+      Math.min(lines.length - 1, 3),
+      0,
+      { speaker: b.id, text: fresh(b, ['I don\'t think that\'s fair, and I\'m not going to pretend otherwise.', 'Is that really how you see it? Honestly.', 'Perhaps you should mind your own business.', 'That was uncalled for.', 'You always do this.', 'I expected better of you, ' + a.name + '.', 'Say that again, I dare you.', 'Funny. I thought we were past this.']) },
+      { speaker: a.id, text: fresh(a, ['Well! There\'s no need to take that tone.', 'I was only being honest.', 'Fine. Have it your way.', 'I didn\'t mean it like that. Not entirely.', 'Let\'s just leave it, shall we?', 'You\'re twisting my words.', 'Hmph. Think what you like.']) },
+    );
   const participants: ConversationOut['participants'] = P.map((p) => {
     const others = P.filter((o) => o.id !== p.id);
     const avgAff = others.reduce((s, o) => s + (p.rel[o.id]?.affinity ?? 0), 0) / others.length;

@@ -60,6 +60,8 @@ export class World {
   onEvent?: (e: TownEvent) => void;
   onObjectUsed?: (c: CharacterState, obj: import('@town/shared').ObjectDef) => void;
   onOffering?: (c: CharacterState, itemId: number) => void;
+  /** runtime-only: normalised recent spoken lines per character (keeps the mock from repeating itself) */
+  recentSaid = new Map<string, string[]>();
   pendingConvos: Array<{ a: string; b: string; opener?: string }> = [];
 
   /** Reserve two characters for a conversation that will be generated at the end of the decision phase. */

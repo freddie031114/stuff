@@ -117,3 +117,19 @@ describe('memory, reflection and planning over a 1000-tick mock sim', () => {
     expect(atPlace / tracked).toBeGreaterThan(0.55);
   });
 });
+
+describe('database housekeeping', () => {
+  it('prunes old ordinary events but keeps important ones and recent ones', async () => {
+    const { TownDb } = await import('../src/db/db.js');
+    const db = new TownDb(':memory:');
+    const ins = db.db.prepare('INSERT INTO events (tick, day, time, kind, actors, text, importance) VALUES (?,?,?,?,?,?,?)');
+    ins.run(10, 0, 'Mon 08:00', 'talk', '[]', 'old chatter', 3);
+    ins.run(11, 0, 'Mon 08:05', 'story', '[]', 'old big news', 8);
+    ins.run(9000, 31, 'Tue', 'talk', '[]', 'fresh chatter', 3);
+    const r = db.prune(9000, 288 * 14);
+    expect(r.events).toBe(1);
+    const left = (db.db.prepare('SELECT text FROM events ORDER BY tick').all() as { text: string }[]).map((x) => x.text);
+    expect(left).toEqual(['old big news', 'fresh chatter']);
+    db.close();
+  });
+});

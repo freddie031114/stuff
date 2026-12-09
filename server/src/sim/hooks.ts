@@ -26,6 +26,7 @@ async function onNewDay(w: World, finishedDay: number) {
   await dailyGoals(w);
   await maybeArrive(w, finishedDay);
   maybeStartProject(w);
+  w.db?.prune(w.state.tick);
   await Promise.all(w.chars.map((c) => compressMemories(w, c)));
   for (const c of w.chars) {
     if (!c.profile.job) earn(w, c, 14, 'pension'); // retirement pension

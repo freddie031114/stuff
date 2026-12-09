@@ -69,6 +69,16 @@ export class TownDb {
     })();
   }
 
+  /**
+   * Keep the database from growing forever: ordinary events older than `keepTicks` are dropped
+   * (important ones, importance >= 6, stay), and the audit table is trimmed to its newest rows.
+   */
+  prune(nowTick: number, keepTicks = 288 * 14): { events: number; calls: number } {
+    const events = this.db.prepare('DELETE FROM events WHERE tick < ? AND importance < 6').run(nowTick - keepTicks).changes;
+    const calls = this.db.prepare('DELETE FROM llm_calls WHERE id <= (SELECT COALESCE(MAX(id), 0) - 20000 FROM llm_calls)').run().changes;
+    return { events, calls };
+  }
+
   transaction<T>(fn: () => T): T {
     return this.db.transaction(fn)();
   }

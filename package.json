@@ -4,8 +4,14 @@
   "version": "0.1.0",
   "description": "Tiny Town: a living AI world with a 3D client",
   "type": "module",
-  "workspaces": ["shared", "server", "client"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "concurrently -n server,client -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
@@ -15,7 +21,8 @@
     "test:e2e": "node scripts/e2e.mjs",
     "typecheck": "tsc -b shared server client --noEmit false || true",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "soak": "npm run soak -w server --"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

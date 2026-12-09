@@ -11,6 +11,7 @@ import { sell } from '../sim/economy.js';
 import { recordGoalEvent } from '../sim/goals.js';
 import { onCraftEvent } from '../sim/crafting.js';
 import { capitalise, truncate } from '../util/text.js';
+import { lineKey } from '../llm/mock/voices.js';
 
 export const TALK_RANGE = 3.2;
 
@@ -256,6 +257,10 @@ export function speak(w: World, c: CharacterState, text: string, to?: string, th
     w.remember(c.id, `I thought: "${clean}"`, { type: 'thought', importance: 2.2, place: c.locationId ?? undefined });
     return;
   }
+  const said = w.recentSaid.get(c.id) ?? [];
+  said.push(lineKey(clean, to ? w.name(to) : undefined));
+  if (said.length > 40) said.shift();
+  w.recentSaid.set(c.id, said);
   w.log('say', `${c.profile.name}${to ? ` (to ${w.name(to)})` : ''}: "${clean}"`, { actors: to ? [c.id, to] : [c.id], place: c.locationId ?? undefined, importance: 2 });
   for (const o of w.nearbyChars(c, 6)) {
     if (o.status === 'sleeping' || exclude.includes(o.id)) continue;
