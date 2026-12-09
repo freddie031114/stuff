@@ -10,6 +10,7 @@ import { Timeline } from './Timeline';
 import { TownPanel } from './Town';
 import { bus } from './bus';
 import { TourCaption, TourDirector } from './Tour';
+import { ReplayBar, startReplay, stopReplay } from './Replay';
 
 const SEASON_ICON: Record<string, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };
 const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '⛅', rain: '🌧️', fog: '🌫️', storm: '⛈️' };
@@ -109,6 +110,7 @@ export function Nav() {
   const panel = useStore((s) => s.panel);
   const muted = useStore((s) => s.muted);
   const tour = useStore((s) => s.tour);
+  const replay = useStore((s) => s.replay);
   const btn = (id: string, label: string, icon: string) => (
     <button class={`nav-btn ${panel === id ? 'on' : ''}`} onClick={() => store.set({ panel: panel === id ? null : id, ...(id ? { selected: null } : {}) })} aria-pressed={panel === id}>
       <span aria-hidden="true">{icon}</span><span class="lbl">{label}</span>
@@ -125,6 +127,9 @@ export function Nav() {
       {btn('about', 'About', 'ℹ️')}
       <button class="nav-btn" onClick={() => store.set({ tour: !tour })} aria-pressed={tour} title="Let the camera tour the town for you">
         <span aria-hidden="true">🎬</span><span class="lbl">Tour</span>
+      </button>
+      <button class="nav-btn" onClick={() => (replay ? stopReplay() : void startReplay())} aria-pressed={!!replay} title="Watch a time-lapse of the last day">
+        <span aria-hidden="true">⏪</span><span class="lbl">Replay</span>
       </button>
       <button class="nav-btn" onClick={() => store.set({ muted: !muted })} aria-pressed={!muted} title="Toggle sound">
         <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span><span class="lbl">Sound</span>
@@ -211,6 +216,7 @@ export function Overlay() {
       <Keyboard />
       <TourDirector />
       <TourCaption />
+      <ReplayBar />
       <Loading />
     </>
   );

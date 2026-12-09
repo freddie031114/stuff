@@ -134,6 +134,12 @@ describe('admin', () => {
     const page = await fetch(base + '/admin');
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('Tiny Town · admin');
+    const rp = await j('/api/replay');
+    expect(rp.minutesPerTick).toBe(5);
+    expect(rp.frames.length).toBeGreaterThan(0);
+    expect(rp.frames.length).toBeLessThanOrEqual(300);
+    expect(rp.frames[0]).toMatchObject({ tick: expect.any(Number), time: expect.any(Object) });
+    expect(rp.frames[0].chars.length).toBeGreaterThan(0);
     expect((await fetch(base + '/api/admin/health')).status).toBe(401);
     const res = await fetch(base + '/api/admin/health', { headers: { authorization: `Bearer ${TOKEN}` } });
     expect(res.status).toBe(200);

@@ -35,6 +35,8 @@ export interface TownState {
   /** auto-director (camera tour) on/off and its current caption */
   tour: boolean;
   tourCaption: string;
+  /** time-lapse replay of the last day (null = live) */
+  replay: { active: boolean; progress: number; label: string } | null;
 }
 
 export const initialState = (): TownState => ({
@@ -62,6 +64,7 @@ export const initialState = (): TownState => ({
   whisperTo: null,
   tour: false,
   tourCaption: '',
+  replay: null,
 });
 
 type Listener = () => void;

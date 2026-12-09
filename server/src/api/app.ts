@@ -61,6 +61,7 @@ export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
     if (!paper) return reply.code(404).send({ error: 'no newspaper for that date yet' });
     return paper;
   });
+  app.get('/api/replay', async () => rt.replay());
   app.get('/api/stats', async () => stats(rt));
   app.get('/api/economy', async () => economyView(w()));
   app.get('/api/projects', async () => projectViews(w()));

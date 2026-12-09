@@ -127,9 +127,18 @@ export class SimRuntime {
     };
   }
 
+  /** The last day or so of per-tick positions, so visitors can watch a time-lapse of what they missed. */
+  readonly frames: Array<Pick<TickMessage, 'tick' | 'time' | 'weather' | 'chars'>> = [];
+  static readonly MAX_FRAMES = 300;
+  replay() {
+    return { minutesPerTick: this.cfg.tickGameMinutes, frames: this.frames };
+  }
+
   /** Run one tick now and broadcast it (also used by tests and the admin "step" endpoint). */
   async step(): Promise<TickResult> {
     const r = await runTick(this.world);
+    this.frames.push({ tick: r.tick, time: r.time, weather: r.weather, chars: r.chars });
+    if (this.frames.length > SimRuntime.MAX_FRAMES) this.frames.splice(0, this.frames.length - SimRuntime.MAX_FRAMES);
     this.broadcast(this.tickMessage(r));
     return r;
   }
@@ -173,6 +182,7 @@ export class SimRuntime {
     if (this.timer) clearTimeout(this.timer);
     this.db?.reset();
     this.world = World.create({ ...this.cfg }, this.db, this.llm);
+    this.frames.length = 0;
     this.broadcast({ type: 'reset' });
     this.running = wasRunning;
     if (wasRunning) this.schedule(this.effectiveTickMs());

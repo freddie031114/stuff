@@ -110,6 +110,18 @@ try {
   await page.click('.nav-btn:has-text("Tour")');
   ok((await page.locator('.tour-caption').count()) === 0, 'tour switches off');
 
+  // time-lapse replay of the last day
+  await page.click('.nav-btn:has-text("Replay")');
+  await page.waitForSelector('.replay-bar', { timeout: 8000 });
+  await page.waitForFunction(() => /Time-lapse/.test(document.querySelector('.replay-bar')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+  const replayLabel = (await page.textContent('.replay-bar'))?.trim() ?? '';
+  ok(/Time-lapse|Not enough history/.test(replayLabel), `replay bar shows: "${replayLabel.slice(0, 50)}"`);
+  if (/Time-lapse/.test(replayLabel)) {
+    await page.click('.replay-bar button');
+    await page.waitForTimeout(400);
+    ok((await page.locator('.replay-bar').count()) === 0, 'replay ends with Back to live');
+  } else await page.waitForTimeout(4000);
+
   // sound toggle (muted by default)
   const pressed0 = await page.getAttribute('.nav-btn:has-text("Sound")', 'aria-pressed');
   await page.click('.nav-btn:has-text("Sound")');

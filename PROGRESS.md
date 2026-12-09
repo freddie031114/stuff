@@ -32,10 +32,10 @@
 
 - Stage 14: `npm run soak -- --ticks 10000` (no tick errors, heap +6 MB over 9000 ticks, DB plateaus ~6 MB after pruning), mock dialogue variety test, determinism/restart/self-healing tests, relationship + wealth long-run balance fixes, conversation deadlock fix, final gallery (`node scripts/gallery.mjs`, docs/screenshots/stage-14-*.png).
 
-- Backlog done so far: mock chat gossips about town news; moods calibrated; seasons (28-day year: blossom, summer green, autumn leaves, snow on trees/roofs + frozen pond; seasonal weather and chatter); Tour mode (auto-director camera with captions); new Orchard location (apple trees, seasonal chatter); weather now flips rain↔snow at a season boundary; optional RSS headlines (`RSS_URL`, sanitised hearsay); visitor notice board (pin notes; villagers walk over and read them; expire after 3 days); stacked speech bubbles; real Anthropic provider code tested against a fake local API.
+- Backlog done so far: mock chat gossips about town news; moods calibrated; seasons (28-day year: blossom, summer green, autumn leaves, snow on trees/roofs + frozen pond; seasonal weather and chatter); time-lapse Replay of the last ~day (`/api/replay` ring buffer of 300 ticks; client folds 3 ticks per step); Tour mode (auto-director camera with captions); new Orchard location (apple trees, seasonal chatter); weather now flips rain↔snow at a season boundary; optional RSS headlines (`RSS_URL`, sanitised hearsay); visitor notice board (pin notes; villagers walk over and read them; expire after 3 days); stacked speech bubbles; real Anthropic provider code tested against a fake local API.
 
 ## Next (backlog)
-- Time-lapse replay, villager facial expressions/animation polish, more locations (orchard added; more to come).
+- Villager animation polish, more locations (orchard added; more to come), hourly/ambient sound design, richer newcomers.
 
 ## Known bugs / debt
 - Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).

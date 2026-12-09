@@ -48,6 +48,7 @@ async function boot() {
   });
   onTick((m) => {
     ensureChars(m.chars.map((c) => c.id));
+    if (store.state.replay) return; // a time-lapse owns the scene until it ends
     scene.applyTick(m);
   });
   // ---- sound (muted until the visitor asks for it)
