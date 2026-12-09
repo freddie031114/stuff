@@ -67,6 +67,14 @@ A tour of every view (from `node scripts/gallery.mjs`):
 ![character](docs/screenshots/stage-14-character.png)
 <img src="docs/screenshots/stage-14-mobile-town.png" width="260"> <img src="docs/screenshots/stage-14-mobile-character.png" width="260">
 
+**Replay:** press ⏪ *Replay* for a time-lapse of the last ~day (the server keeps the last 300 ticks of positions; it starts empty after a restart).
+
+![Replay](docs/screenshots/stage-15-replay.png)
+
+**New place:** the Orchard (apple trees south of the square); villagers wander over for an apple when hungry or bored.
+
+![Orchard](docs/screenshots/stage-15-orchard.png)
+
 **Tour:** press 🎬 *Tour* and the camera directs itself: it cuts every ~12 s to the most interesting thing happening (big events, chats, newcomers), with a caption, and steps aside when you touch the camera.
 
 ![Tour](docs/screenshots/stage-15-tour.png)
@@ -79,7 +87,7 @@ A tour of every view (from `node scripts/gallery.mjs`):
 Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, pin short notes on the town noticeboard (villagers wander over to read them; ![notice board](docs/screenshots/stage-15-noticeboard.png)), vote for small events, and (optionally, `RSS_URL=`) hear real headlines as gossip; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
-- Backlog ideas: time-lapse replay, visitor notice board, more places, RSS headlines. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
+- Backlog ideas: more places (a lookout hill, a bakery with its own queue), richer character animation, per-season festivals, smarter mock gossip. Time-lapse history is in memory only (lost on restart); e2e can flake when run while CPU is busy. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
 - Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
 
 ## (e) Notable decisions
