@@ -132,10 +132,20 @@ export function mockDecide(ctx: DecisionContext, rng: Rng): ActionOut {
   }
 
   // 3. calendar events everyone plans around
-  if (ctx.calendar.length && rng.chance(0.55)) {
+  if (ctx.calendar.length) {
     const ev = ctx.calendar[0];
     const m = /@(\w+)/.exec(ev);
-    if (m && m[1] !== self.locationId && placeOpen(m[1])) return { action: 'move_to', target: m[1], reason: ev.replace(/@\w+/, '').trim() };
+    const place = m?.[1];
+    const eventName = ev.replace(/\(now on\)|@\w+/g, '').trim();
+    if (place === 'market' && /now on/.test(ev) && place === self.locationId && needs.hunger < 70 && self.coins >= 3 && rng.chance(0.45)) return { action: 'eat', target: 'market', reason: 'shopping on market day' };
+    if (place && place !== self.locationId && placeOpen(place) && rng.chance(0.65)) return { action: 'move_to', target: place, reason: eventName };
+    if (place && place === self.locationId && /now on/.test(ev) && rng.chance(0.8)) {
+      // already there: mingle rather than wander off
+      const avail = ctx.nearby.filter((n) => !n.talking && n.status !== 'sleeping');
+      if (avail.length && rng.chance(0.5)) return { action: 'start_conversation', target: rng.pick(avail).id, reason: eventName };
+      if (rng.chance(0.5)) return { action: 'think', text: say(self.id, 'happy', rng), reason: `enjoying the ${eventName}` };
+      return { action: 'wander', reason: eventName };
+    }
   }
 
   // 3b. commute: head to work a little before the shift starts

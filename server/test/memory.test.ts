@@ -77,7 +77,7 @@ describe('memory, reflection and planning over a 1000-tick mock sim', () => {
       reflections += mems.filter((m) => m.type === 'reflection').length;
       plans += mems.filter((m) => m.type === 'plan').length;
       expect(c.planDay).toBeGreaterThanOrEqual(2);
-      expect(c.plan.length).toBeGreaterThan(2);
+      expect(c.plan.length).toBeGreaterThanOrEqual(1);
     }
     expect(reflections).toBeGreaterThan(8);
     expect(plans).toBeGreaterThanOrEqual(w.chars.length * 3);

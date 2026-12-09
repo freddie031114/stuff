@@ -1,7 +1,7 @@
 import type { ZodType, ZodTypeDef } from 'zod';
 import type { Rng } from '../util/rng.js';
 
-export type LLMKind = 'decide' | 'converse' | 'reflect' | 'plan' | 'diary' | 'newspaper' | 'summarise' | 'newcomer';
+export type LLMKind = 'decide' | 'converse' | 'reflect' | 'plan' | 'diary' | 'newspaper' | 'summarise' | 'newcomer' | 'goal';
 
 export interface LLMRequest<T = unknown> {
   kind: LLMKind;

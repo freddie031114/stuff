@@ -7,7 +7,9 @@ import { findPath } from '../world/pathfinding.js';
 import { OBJECT_EFFECTS, applyDelta } from './needs.js';
 import { reward } from './preferences.js';
 import { adjustRel } from './relationships.js';
-import { CAFE_MENU, MARKET_MENU, type MenuItem } from '../sim/economy.js';
+import { sell } from '../sim/economy.js';
+import { recordGoalEvent } from '../sim/goals.js';
+import { onCraftEvent } from '../sim/crafting.js';
 import { capitalise, truncate } from '../util/text.js';
 
 export const TALK_RANGE = 3.2;
@@ -177,35 +179,14 @@ export function beginSleep(w: World, c: CharacterState) {
   w.log('action', `${c.profile.name} goes to sleep.`, { actors: [c.id], place: c.locationId ?? undefined, importance: 1 });
 }
 
-function buy(w: World, c: CharacterState, menu: MenuItem[], shop: 'cafe' | 'market'): MenuItem | null {
-  const affordable = menu.filter((m) => m.price <= c.coins);
-  if (!affordable.length) return null;
-  const hungry = c.needs.hunger < 55;
-  // pick the biggest meal we can afford when hungry, else a cheap treat
-  const item = hungry
-    ? [...affordable].sort((a, b) => b.hunger - a.hunger)[0]
-    : [...affordable].sort((a, b) => a.price - b.price)[0];
-  const seller = w.chars.find((o) => o.profile.job?.location === shop);
-  let price = item.price;
-  if (seller && seller.id === c.id) price = 0;
-  else if (seller) {
-    const mult = (w.state.prices as Record<string, number>)[`${shop}:mult`] ?? 1;
-    price = Math.max(1, Math.round(price * mult));
-    if (price > c.coins) price = c.coins;
-    seller.coins += price;
-  }
-  c.coins -= price;
-  return { ...item, price };
-}
-
 export function eatHere(w: World, c: CharacterState) {
   const loc = c.locationId;
   let text = '';
   let delta: Parameters<typeof applyDelta>[1] = {};
   if (loc === 'cafe' || loc === 'market') {
-    const item = buy(w, c, loc === 'cafe' ? CAFE_MENU : MARKET_MENU, loc);
+    const item = sell(w, c, loc);
     if (item) {
-      text = `${loc === 'cafe' ? 'orders' : 'buys'} ${item.name}${item.price ? ` (${item.price} coins)` : ''}`;
+      text = `${loc === 'cafe' ? 'orders' : 'buys'} ${item.name}${item.paid ? ` (${item.paid} coins)` : ''}`;
       delta = { hunger: item.hunger, energy: item.energy ?? 0, fun: item.fun ?? 0, social: loc === 'cafe' ? 4 : 1 };
       w.log('economy', `${c.profile.name} ${text} ${w.at(loc)}.`, { actors: [c.id], place: loc, importance: 2 });
     }
@@ -222,6 +203,7 @@ export function eatHere(w: World, c: CharacterState) {
     }
   }
   const before = c.needs.hunger;
+  recordGoalEvent(w, 'ate', { who: c.id, place: c.locationId });
   c.needs = applyDelta(c.needs, delta);
   c.status = 'eating';
   c.busyUntil = w.state.tick + 2;
@@ -251,6 +233,8 @@ export function useObjectNow(w: World, c: CharacterState, obj: ObjectDef) {
   reward(c.prefs, 'places', obj.locationId, Math.min(0.4, gain * 0.6));
   w.log('action', `${c.profile.name} ${eff.verb}.`, { actors: [c.id], place: obj.locationId, importance: 1.5 });
   // crafting hooks live in the stories/emergent system
+  recordGoalEvent(w, 'used', { who: c.id, place: obj.locationId, kind: obj.kind, obj: obj.id });
+  onCraftEvent(w, c, 'used', obj.locationId, obj.kind);
   w.onObjectUsed?.(c, obj);
 }
 

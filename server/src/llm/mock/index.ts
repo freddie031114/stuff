@@ -3,6 +3,7 @@ import type { Rng } from '../../util/rng.js';
 import { mockDecide } from './decide.js';
 import { mockConverse } from './converse.js';
 import { mockReflect, mockPlan, mockSummary, mockNewcomer } from './stories.js';
+import { mockGoal } from './goals.js';
 import { mockDiary, mockNewspaper } from './chronicle.js';
 
 /** Free, offline provider. Reads the structured `context`, never the prompt text. */
@@ -27,6 +28,8 @@ export class MockLLM implements LLMProvider {
         return { value: mockSummary(c, rng) };
       case 'newcomer':
         return { value: mockNewcomer(c, rng) };
+      case 'goal':
+        return { value: mockGoal(c, rng) };
       default:
         throw new Error(`mock: unsupported kind ${(req as any).kind}`);
     }

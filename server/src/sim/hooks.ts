@@ -2,6 +2,8 @@ import type { World } from './world.js';
 import { compressMemories } from '../agent/brain.js';
 import { decayPrefs } from '../agent/preferences.js';
 import { writeChronicle } from './chronicle.js';
+import { dailyEconomy, earn } from './economy.js';
+import { dailyGoals } from './goals.js';
 
 /** Hooks that run at specific times of day (midnight rollover etc.). */
 export async function runWorldHooks(w: World): Promise<void> {
@@ -18,9 +20,11 @@ export async function runWorldHooks(w: World): Promise<void> {
 
 async function onNewDay(w: World, finishedDay: number) {
   await writeChronicle(w, finishedDay);
+  dailyEconomy(w, finishedDay);
+  await dailyGoals(w);
   await Promise.all(w.chars.map((c) => compressMemories(w, c)));
   for (const c of w.chars) {
-    if (!c.profile.job) c.coins += 14; // retirement pension
+    if (!c.profile.job) earn(w, c, 14, 'pension'); // retirement pension
     c.workTicksToday = 0;
     decayPrefs(c.prefs);
   }

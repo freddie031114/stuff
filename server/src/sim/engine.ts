@@ -16,6 +16,10 @@ import { decayPrefs, reward } from '../agent/preferences.js';
 import { runBrainHooks } from '../agent/brain.js';
 import { runWorldHooks } from './hooks.js';
 import { sociability } from '../agent/temperament.js';
+import { earn } from './economy.js';
+import { processGoalQueue, recordGoalEvent } from './goals.js';
+import { tickCalendar } from './calendar.js';
+import { onCraftEvent, perceiveCreations } from './crafting.js';
 
 export interface TickResult {
   tick: number;
@@ -96,9 +100,13 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
       c.wageAcc += wage / (60 / mpt);
       if (c.wageAcc >= 1) {
         const pay = Math.floor(c.wageAcc);
-        c.coins += pay;
+        earn(w, c, pay, 'wages');
         c.wageAcc -= pay;
       }
+    }
+    if (c.status === 'working') {
+      recordGoalEvent(w, 'worked', { who: c.id, place: c.locationId });
+      onCraftEvent(w, c, 'worked', c.locationId);
     }
     if (BUSY_STATUSES.has(c.status) && c.busyUntil <= st.tick) c.status = 'idle';
     if (c.status === 'sleeping') {
@@ -110,6 +118,7 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
 
   // ---- brain/world hooks that run before decisions (planning, midnight etc.) --------
   await runWorldHooks(w);
+  tickCalendar(w);
   await runBrainHooks(w);
 
   // ---- decisions --------------------------------------------------------
@@ -171,8 +180,10 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
     }
   }
   secretDiscovery(w);
+  perceiveCreations(w);
   if (st.tick % 48 === 0) for (const c of w.chars) decayPrefs(c.prefs);
 
+  await processGoalQueue(w);
   await runBrainHooks(w, 'post');
   st.stats.ticksRun++;
 
