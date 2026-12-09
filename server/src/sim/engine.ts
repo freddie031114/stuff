@@ -9,7 +9,7 @@ import { mockDecide } from '../llm/mock/decide.js';
 import { decayNeeds } from '../agent/needs.js';
 import { decayResidue, deriveMood } from '../agent/mood.js';
 import { executeAction, onArrive } from '../agent/actions.js';
-import { advanceConversations, startQueuedConversations } from '../agent/conversation.js';
+import { advanceConversations, releaseStuckConversations, startQueuedConversations } from '../agent/conversation.js';
 import { secretDiscovery, initSecrets } from '../agent/gossip.js';
 import { updateWeather } from '../world/weather.js';
 import { decayPrefs, reward } from '../agent/preferences.js';
@@ -88,6 +88,7 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
   const route = new Map<string, Vec2[]>();
   const mpt = w.cfg.tickGameMinutes;
 
+  releaseStuckConversations(w);
   if (st.tick === 1) initSecrets(w);
   updateWeather(w);
 

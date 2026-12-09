@@ -89,6 +89,28 @@ function normalise(w: World, out: ConversationOut, ids: string[]): ConversationO
   };
 }
 
+/**
+ * Safety net: a villager can never be left "in a conversation" that does not exist.
+ * (convoId -1 is only a placeholder between queueing and starting a chat, within one tick.)
+ * Anything else dangling, from a crash mid-tick, a hot restart or a bug, is released here.
+ */
+export function releaseStuckConversations(w: World): number {
+  let released = 0;
+  const queued = new Set(w.pendingConvos.flatMap((q) => [q.a, q.b]));
+  for (const c of w.chars) {
+    const dangling = c.convoId !== null && !queued.has(c.id) && !w.state.convos[c.convoId];
+    const frozen = c.status === 'talking' && c.convoId === null && c.busyUntil > w.state.tick + 500;
+    if (!dangling && !frozen) continue;
+    c.convoId = null;
+    if (c.status === 'talking') c.status = 'idle';
+    c.busyUntil = w.state.tick;
+    c.speech = null;
+    released++;
+  }
+  if (released) w.state.stats.fallbacks++;
+  return released;
+}
+
 /** Generate the queued conversations (in parallel) and start playing them out. */
 export async function startQueuedConversations(w: World) {
   const queued = w.pendingConvos.splice(0);
@@ -96,66 +118,83 @@ export async function startQueuedConversations(w: World) {
     queued.map(async (q) => {
       const a = w.char(q.a)!;
       const b = w.char(q.b)!;
-      // sometimes a third person joins
-      let third: CharacterState | null = null;
-      if (w.rng.chance(0.2)) {
-        third =
-          w.chars.find((o) => o.id !== a.id && o.id !== b.id && o.convoId === null && o.status !== 'sleeping' && o.status !== 'walking' && dist(o, a) <= 3.5 && o.needs.social < 70) ?? null;
-        if (third) {
-          third.convoId = -1;
-          third.status = 'talking';
-          third.busyUntil = Number.MAX_SAFE_INTEGER;
-          third.path = [];
+      try {
+        await startOne(w, q, a, b);
+      } catch (e) {
+        // never leave anyone stuck in a chat that failed to start
+        console.error('[conversation] failed to start:', e);
+        for (const c of w.chars) {
+          if ((c.id === a.id || c.id === b.id || c.convoId === -1) && !w.state.convos[c.convoId ?? -2]) {
+            c.convoId = null;
+            if (c.status === 'talking') c.status = 'idle';
+            c.busyUntil = w.state.tick + 1;
+          }
         }
       }
-      const people = third ? [a, b, third] : [a, b];
-      const ids = people.map((p) => p.id);
-      const ctx: ConverseContext = {
-        placeId: a.locationId ?? '',
-        placeName: w.locName(a.locationId),
-        placePhrase: w.at(a.locationId),
-        time: w.time,
-        weather: w.state.weather.kind,
-        openerText: q.opener,
-        participants: people.map((p) => participantContext(w, p, people.filter((o) => o.id !== p.id))),
-      };
-      let out: ConversationOut;
-      try {
-        const raw = await w.llm.call(
-          { kind: 'converse', system: conversationSystem(), prompt: conversationPrompt(ctx, people), context: ctx, schema: ConversationSchema, maxTokens: 900 },
-          w.rng,
-        );
-        const n = normalise(w, raw, ids);
-        if (!n) throw new Error('conversation had no valid speakers');
-        out = n;
-      } catch (e) {
-        w.state.stats.fallbacks++;
-        out = mockConverse(ctx, w.rng);
-      }
-      const convo: Conversation = {
-        id: w.state.nextConvoId++,
-        participants: ids,
-        lines: out.lines,
-        cursor: 0,
-        startedTick: w.state.tick,
-        place: a.locationId,
-        topic: out.topic,
-        summary: out.summary,
-        outcome: out.participants,
-        shared: out.shared,
-        revealed: out.revealed,
-      };
-      w.state.convos[convo.id] = convo;
-      for (const p of people) {
-        p.convoId = convo.id;
-        p.status = 'talking';
-        p.busyUntil = Number.MAX_SAFE_INTEGER;
-        p.action = `talking with ${people.filter((o) => o.id !== p.id).map((o) => o.profile.name).join(' and ')}`;
-        p.recentActions.push(p.action);
-      }
-      w.log('conversation', `${people.map((p) => p.profile.name).join(' and ')} start talking ${w.at(a.locationId)}.`, { actors: ids, place: a.locationId ?? undefined, importance: 3 });
     }),
   );
+}
+
+async function startOne(w: World, q: { a: string; b: string; opener?: string }, a: CharacterState, b: CharacterState) {
+  // sometimes a third person joins
+  let third: CharacterState | null = null;
+  if (w.rng.chance(0.2)) {
+    third =
+      w.chars.find((o) => o.id !== a.id && o.id !== b.id && o.convoId === null && o.status !== 'sleeping' && o.status !== 'walking' && dist(o, a) <= 3.5 && o.needs.social < 70) ?? null;
+    if (third) {
+      third.convoId = -1;
+      third.status = 'talking';
+      third.busyUntil = Number.MAX_SAFE_INTEGER;
+      third.path = [];
+    }
+  }
+  const people = third ? [a, b, third] : [a, b];
+  const ids = people.map((p) => p.id);
+  const ctx: ConverseContext = {
+    placeId: a.locationId ?? '',
+    placeName: w.locName(a.locationId),
+    placePhrase: w.at(a.locationId),
+    time: w.time,
+    weather: w.state.weather.kind,
+    openerText: q.opener,
+    participants: people.map((p) => participantContext(w, p, people.filter((o) => o.id !== p.id))),
+  };
+  let out: ConversationOut;
+  try {
+    const raw = await w.llm.call(
+      { kind: 'converse', system: conversationSystem(), prompt: conversationPrompt(ctx, people), context: ctx, schema: ConversationSchema, maxTokens: 900 },
+      w.rng,
+    );
+    const n = normalise(w, raw, ids);
+    if (!n) throw new Error('conversation had no valid speakers');
+    out = n;
+  } catch (e) {
+    w.state.stats.fallbacks++;
+    out = mockConverse(ctx, w.rng);
+  }
+  const convo: Conversation = {
+    id: w.state.nextConvoId++,
+    participants: ids,
+    lines: out.lines,
+    cursor: 0,
+    startedTick: w.state.tick,
+    place: a.locationId,
+    topic: out.topic,
+    summary: out.summary,
+    outcome: out.participants,
+    shared: out.shared,
+    revealed: out.revealed,
+  };
+  w.state.convos[convo.id] = convo;
+  for (const p of people) {
+    p.convoId = convo.id;
+    p.status = 'talking';
+    p.busyUntil = Number.MAX_SAFE_INTEGER;
+    p.action = `talking with ${people.filter((o) => o.id !== p.id).map((o) => o.profile.name).join(' and ')}`;
+    p.recentActions.push(p.action);
+  }
+  w.log('conversation', `${people.map((p) => p.profile.name).join(' and ')} start talking ${w.at(a.locationId)}.`, { actors: ids, place: a.locationId ?? undefined, importance: 3 });
+
 }
 
 /** One line per tick; finish when all lines are spoken. */
