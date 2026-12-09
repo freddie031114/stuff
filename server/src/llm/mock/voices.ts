@@ -272,8 +272,19 @@ function compose(s: Situation, vars: Record<string, string>, o: SayOpts, rng: Rn
   }
 }
 
+/** Does a canned line mention a time of day that clashes with the actual hour? ("Morning, sweet pea!" at 17:50) */
+export function timeClash(line: string, hour: number): boolean {
+  if (/\bmorning\b/i.test(line) && (hour >= 12 || hour < 4)) return true;
+  if (/\b(evening|tonight|lamps)\b/i.test(line) && hour < 15) return true;
+  if (/\bafternoon\b/i.test(line) && (hour < 12 || hour >= 19)) return true;
+  if (/\bgood night\b|\bmidnight\b|\bat this hour\b/i.test(line) && hour >= 7 && hour < 21) return true;
+  return false;
+}
+
 export function say(id: string, s: Situation, rng: Rng, vars: Record<string, string> = {}, opts: SayOpts = {}): string {
-  const pool = voiceFor(id)[s];
+  const all = voiceFor(id)[s];
+  const ok = opts.hour == null ? all : all.filter((t) => !timeClash(t, opts.hour!));
+  const pool = ok.length ? ok : all;
   const avoid = opts.avoid;
   if (!avoid) return fill(rng.pick(pool), vars);
   // now and then a context-aware line (time of day, weather, place) even if the character still has fresh ones of their own

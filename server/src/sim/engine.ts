@@ -69,7 +69,9 @@ function perceive(w: World, c: CharacterState) {
     const last = c.seen[o.id] ?? -999;
     if (w.state.tick - last > 14) {
       const where = w.locName(c.locationId);
-      w.remember(c.id, `I saw ${o.profile.name} at the ${where}, ${o.action}.`, { importance: 1.5, people: [o.id], place: c.locationId ?? undefined });
+      const place = where === 'outside' || !c.locationId ? 'out and about' : `at the ${where}`;
+      const doing = /^(at|in) /.test(o.action) ? '' : `, ${o.action}`;
+      w.remember(c.id, `I saw ${o.profile.name} ${place}${doing}.`, { importance: 1.5, people: [o.id], place: c.locationId ?? undefined });
       c.seen[o.id] = w.state.tick;
       // familiarity grows by simple exposure
       const r = (w.state.rels[`${c.id}>${o.id}`] ??= { affinity: 0, trust: 20, familiarity: 0, note: '', interactions: 0, lastTick: 0 });

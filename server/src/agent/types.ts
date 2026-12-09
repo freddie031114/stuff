@@ -40,6 +40,8 @@ export interface NearbyPerson {
   trust: number | null;
   familiarity: number | null;
   note: string | null;
+  /** ticks since we last had a meaningful exchange (null = never) */
+  sinceTalk?: number | null;
 }
 
 export interface PlaceInfo {

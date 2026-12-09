@@ -68,6 +68,8 @@ export class World {
   queueConversation(aId: string, bId: string, opener?: string) {
     const a = this.state.chars[aId];
     const b = this.state.chars[bId];
+    const rel = this.state.rels[`${aId}>${bId}`];
+    if (rel && rel.lastTick > 0 && this.state.tick - rel.lastTick < 6) return; // they only just finished talking
     if (!a || !b || a.convoId !== null || b.convoId !== null || b.status === 'sleeping' || a.status === 'sleeping') return;
     a.convoId = -1;
     b.convoId = -1;

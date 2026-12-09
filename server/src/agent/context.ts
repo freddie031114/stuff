@@ -36,6 +36,7 @@ export function nearbyPeople(w: World, c: CharacterState, radius = 7): NearbyPer
       trust: r?.trust ?? null,
       familiarity: r?.familiarity ?? null,
       note: r?.note || null,
+      sinceTalk: r && r.lastTick > 0 ? w.state.tick - r.lastTick : null,
     };
   });
 }

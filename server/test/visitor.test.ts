@@ -122,9 +122,9 @@ describe('visitor API', () => {
     expect((await post('/api/notice', { text: 'third' })).statusCode).toBe(429);
     // villagers wander over and read it during the day
     w.state.tick = 100;
-    await run(w, 300);
+    await run(w, 288);
     const read = new Set(notices(w).flatMap((n) => n.readBy));
-    expect(read.size).toBeGreaterThan(0);
+    expect(read.size).toBeGreaterThanOrEqual(2);
     const reader = w.chars.find((c) => read.has(c.id))!;
     expect(w.memories.all(reader.id).some((m) => /noticeboard.*just words/.test(m.text))).toBe(true);
     // days later, the notes have fallen off

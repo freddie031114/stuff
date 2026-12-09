@@ -60,7 +60,7 @@ function otherChoices(ctx: DecisionContext, rng: Rng): ActionOut {
   if (avail.length && rng.chance(0.25 + socialUrge * 0.5)) {
     const target = rng.weighted(
       avail,
-      avail.map((a) => 1 + Math.max(0, (a.affinity ?? 0) / 40) + (a.familiarity === null || a.familiarity < 10 ? 0.6 : 0) - Math.max(0, -(a.affinity ?? 0)) / 80),
+      avail.map((a) => (a.sinceTalk != null && a.sinceTalk < 18 ? 0.12 : 1) * Math.max(0.05, 1 + Math.max(0, (a.affinity ?? 0) / 40) + (a.familiarity === null || a.familiarity < 10 ? 0.6 : 0) - Math.max(0, -(a.affinity ?? 0)) / 80)),
     );
     return { action: 'start_conversation', target: target.id, text: say(ctx.self.id, 'greet', rng, { name: target.name }) };
   }

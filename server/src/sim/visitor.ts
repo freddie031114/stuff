@@ -145,14 +145,17 @@ export function readNotice(w: World, c: CharacterState) {
 export function drawToNoticeboard(w: World) {
   const list = notices(w);
   if (!list.length) return;
-  const obj = w.map.objById.get('noticeboard');
+  const obj = w.map.objById.get('square.noticeboard');
   if (!obj) return;
   const h = w.time.hour;
   if (h < 8 || h >= 21) return;
   for (const c of w.chars) {
     if (c.status !== 'idle' || c.busyUntil > w.state.tick || c.convoId != null) continue;
-    if (!list.some((n) => !n.readBy.includes(c.id))) continue;
-    if (dist(c, obj) > 16 || w.rng.next() > 0.06) continue;
+    const fresh = list.filter((n) => !n.readBy.includes(c.id));
+    if (!fresh.length) continue;
+    // a brand-new note is exciting: curious villagers drop by sooner
+    const young = fresh.some((n) => w.state.tick - n.tick < 288);
+    if (dist(c, obj) > 16 || w.rng.next() > (young ? 0.3 : 0.1)) continue;
     const spot = objectUseSpot(w.map, obj, c);
     if (!spot) continue;
     startMove(w, c, { x: spot.x, y: spot.y, locId: obj.locationId, objId: obj.id, then: 'use', label: 'going to read the noticeboard' });
