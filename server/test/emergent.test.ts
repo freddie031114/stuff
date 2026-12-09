@@ -39,7 +39,7 @@ describe('Stage 11: money, calendar, goals, creations (6-day mock sim)', () => {
     expect(cal.some((t) => /Sunday festival has begun/.test(t))).toBe(true);
     expect(cal.some((t) => /won the .+ and \d+ coins/.test(t))).toBe(true);
     expect(cal.some((t) => /villagers? came/.test(t))).toBe(true);
-    expect(calendarEntries(w)).toHaveLength(3);
+    expect(calendarEntries(w).slice(0, 3).map((e) => e.id)).toEqual(['open_mic', 'market_day', 'festival']);
 
     // --- goals achieved and replaced
     const achieved = ev.filter((x) => x.kind === 'goal' && /achieved a goal/.test(x.text));
