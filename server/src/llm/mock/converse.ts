@@ -60,7 +60,9 @@ export function mutateFact(text: string, rng: Rng): string {
     }
   }
   if (rng.chance(0.4)) t += ' ...and that\'s just what I heard.';
-  return prefix + t.charAt(0).toLowerCase() + t.slice(1);
+  const first = t.split(' ')[0];
+  const lowerable = /^(the|a|an|some|someone|every|everyone|it|there|his|her|their|this|that|he|she|they|no|nobody)$/i.test(first);
+  return prefix + (lowerable ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 }
 
 const TOPIC_LINES: Record<string, (rng: Rng, a: ConverseParticipant, b: ConverseParticipant, ctx: ConverseContext) => [string, string]> = {};

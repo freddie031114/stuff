@@ -26,12 +26,14 @@ const w = World.create(cfg, db, llm);
 const startTick = w.state.tick;
 const persistEvery = fast ? 50 : 1;
 const t0 = Date.now();
+const needSum: Record<string, Record<string, number>> = {};
 const kinds = new Set((arg('kinds') ?? '').split(',').filter(Boolean));
 
 console.log(`Tiny Town headless sim: ${ticks} ticks from tick ${startTick} (${w.time.label})${db ? ` db=${cfg.dbPath}` : ' (in-memory)'}`);
 
 for (let i = 0; i < ticks; i++) {
   const r = await runTick(w, { persist: (w.state.tick + 1) % persistEvery === 0 });
+  for (const c of w.chars) { const n = (needSum[c.id] ??= { energy: 0, hunger: 0, social: 0, fun: 0, purpose: 0 }); for (const k of Object.keys(n)) n[k] += (c.needs as any)[k]; }
   if (verbose) for (const e of r.events) if (!kinds.size || kinds.has(e.kind)) console.log(`[${e.time}] ${e.kind.padEnd(12)} ${e.text}`);
   if (!fast && !verbose && w.state.tick % 48 === 0) console.log(`tick ${w.state.tick} ${w.time.label}: ${w.chars.map((c) => `${c.id}@${c.locationId ?? '·'}`).join(' ')}`);
 }
@@ -45,4 +47,6 @@ console.log(`decisions: ${s.decisions}, LLM-call rate: ${(s.llmDecisionCalls / M
 console.log(`validation errors: ${s.validationErrors}, fallbacks: ${s.fallbacks}, memories: ${w.memories.count()}`);
 console.log('llm calls by kind:', JSON.stringify(llm.stats.byKind));
 for (const c of w.chars) console.log(`${c.profile.name.padEnd(8)} ${c.mood.emoji} ${c.mood.word.padEnd(10)} coins ${String(c.coins).padStart(3)} @ ${w.locName(c.locationId).padEnd(14)} ${c.action}`);
+console.log('avg needs (energy/hunger/social/fun/purpose):');
+for (const c of w.chars) { const n = needSum[c.id]; const t = Math.max(1, s.ticksRun); console.log(`  ${c.profile.name.padEnd(8)} ${Object.keys(n).map((k) => (n[k] / t).toFixed(0).padStart(3)).join(' ')}`); }
 db?.close();

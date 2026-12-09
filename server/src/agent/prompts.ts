@@ -67,3 +67,47 @@ export function decisionPrompt(ctx: DecisionContext): string {
 export function conversationSystem(): string {
   return `You write short, vivid, in-character dialogue for a cosy small-town simulation, as a single JSON object.\n\n${SAFETY_RULES}`;
 }
+
+// ---------------------------------------------------------------------------- reflection / planning / summaries
+
+export function reflectionPrompt(ctx: {
+  name: string;
+  memories: Array<{ id: number; text: string; importance: number }>;
+  goals: string[];
+}): string {
+  return (
+    `Here are ${ctx.name}'s most recent memories (id, importance):\n` +
+    ctx.memories.map((m) => `[${m.id}] (${m.importance}) ${m.text}`).join('\n') +
+    `\n\nWhat 1-3 high-level insights could ${ctx.name} draw from these? Be specific (name people, note patterns, feelings, suspicions). ` +
+    `Return JSON: {"insights":[{"text":"first-person insight","importance":1-10,"sources":[memory ids]}]}`
+  );
+}
+
+export function planPrompt(ctx: {
+  name: string;
+  hour: number;
+  weekday: number;
+  goals: string[];
+  reflections: string[];
+  job: { place: string; start: number; end: number; title: string } | null;
+  homeId: string;
+  places: Array<{ id: string; name: string; open: number | null; close: number | null }>;
+  calendar: Array<{ hour: number; text: string; place: string }>;
+  weather: string;
+  recentBig: string | null;
+}): string {
+  return (
+    `Plan the rest of ${ctx.name}'s day (it is ${ctx.hour}:00, weekday ${ctx.weekday}, weather ${ctx.weather}).\n` +
+    `Goals: ${ctx.goals.join('; ')}\n` +
+    (ctx.reflections.length ? `Recent insights: ${ctx.reflections.join(' | ')}\n` : '') +
+    (ctx.job ? `Job: ${ctx.job.title} at ${ctx.job.place}, ${ctx.job.start}:00-${ctx.job.end}:00.\n` : '') +
+    (ctx.calendar.length ? `Town calendar today: ${ctx.calendar.map((e) => `${e.hour}:00 ${e.text} @${e.place}`).join('; ')}\n` : '') +
+    (ctx.recentBig ? `Something important just happened: ${ctx.recentBig}\n` : '') +
+    `Valid place ids: ${ctx.places.map((p) => `${p.id}${p.open !== null ? ` (${p.open}-${p.close})` : ''}`).join(', ')}, or ${ctx.homeId} for home.\n` +
+    `Return JSON: {"intention":"one line","steps":[{"hour":0-23,"activity":"short phrase","place":"<place id>"}]} with 4-10 steps in time order.`
+  );
+}
+
+export function summaryPrompt(ctx: { name: string; weekLabel: string; lines: string[] }): string {
+  return `Summarise these older memories of ${ctx.name} (${ctx.weekLabel}) into 2-3 first-person sentences, keeping the people and the most important facts:\n${ctx.lines.slice(0, 40).map((l) => `- ${l}`).join('\n')}\nReturn JSON: {"summary":"..."}`;
+}

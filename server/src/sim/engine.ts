@@ -53,7 +53,6 @@ function wakeUp(w: World, c: CharacterState) {
   c.status = 'idle';
   c.busyUntil = w.state.tick;
   c.action = 'waking up';
-  c.planDirty = true;
   w.log('action', `${c.profile.name} wakes up.`, { actors: [c.id], place: c.locationId ?? undefined, importance: 1.5 });
 }
 
@@ -101,7 +100,7 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
     if (BUSY_STATUSES.has(c.status) && c.busyUntil <= st.tick) c.status = 'idle';
     if (c.status === 'sleeping') {
       const h = w.time.hour + w.time.minute / 60;
-      if ((h >= 6 && c.needs.energy >= 70) || (h >= 4.5 && c.needs.energy >= 100) || (h >= 9 && c.needs.energy >= 40)) wakeUp(w, c);
+      if ((h >= 6 && c.needs.energy >= 70) || (h >= 5.5 && c.needs.energy >= 100) || (h >= 9 && c.needs.energy >= 40)) wakeUp(w, c);
     }
     if (c.speech && st.tick - c.speech.tick > 1) c.speech = null;
   }

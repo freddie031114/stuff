@@ -4,3 +4,7 @@ import type { World } from './world.js';
 export function calendarNow(_w: World): string[] {
   return [];
 }
+
+export function calendarForDay(_w: World): Array<{ hour: number; text: string; place: string }> {
+  return [];
+}

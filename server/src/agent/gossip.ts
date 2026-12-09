@@ -44,7 +44,7 @@ export function initSecrets(w: World) {
   for (const c of w.chars) {
     const flags = w.state.flags.secretFacts as Record<string, number>;
     if (flags[c.id]) continue;
-    const f = createFact(w, 'secret', `${c.profile.name}'s secret: ${c.profile.secret.text}`, c.id, c.id);
+    const f = createFact(w, 'secret', c.profile.secret.text, c.id, c.id);
     flags[c.id] = f.id;
     learn(w, c.id, f, null, { silent: true });
   }
@@ -141,7 +141,7 @@ export function secretDiscovery(w: World) {
       if (w.state.knowledge[o.id]?.[fact.id]) continue;
       // careless owners (low trust in everyone nearby) slip more rarely; observant folk notice more
       const observant = o.profile.traits.some((t) => /observant|curious|sharp|nosy/.test(t)) ? 2.2 : 1;
-      if (w.rng.chance(0.0012 * observant * (owner.profile.secret.shame >= 8 ? 0.7 : 1))) {
+      if (w.rng.chance(0.0003 * observant * (owner.profile.secret.shame >= 8 ? 0.7 : 1))) {
         if (learn(w, o.id, fact, null)) {
           w.log('secret', `${o.profile.name} stumbled on a clue about ${owner.profile.name}'s secret.`, { actors: [o.id, owner.id], place: o.locationId ?? undefined, importance: 8 });
           w.addTimeline('secret', 'A secret is discovered', `${o.profile.name} worked out something ${owner.profile.name} hoped to keep hidden.`, [o.id, owner.id]);
