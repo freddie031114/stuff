@@ -195,6 +195,38 @@ export class TownScene {
       }
     }
   }
+  /** Stack speech bubbles of nearby talkers upwards so they never sit on top of each other. */
+  private layoutBubbles() {
+    const el = this.renderer.domElement;
+    const H = el.clientHeight || 1;
+    const W = el.clientWidth || 1;
+    const talkers = [...this.chars.values()].filter((c) => c.root.visible && c.getBubble());
+    for (const c of this.chars.values()) if (!c.getBubble()) c.bubbleLift = 0;
+    if (!talkers.length) return;
+    const fov = THREE.MathUtils.degToRad((this.camera as THREE.PerspectiveCamera).fov);
+    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const v = new THREE.Vector3();
+    talkers.sort((a, b) => b.speechTimer - a.speechTimer); // older bubbles keep their place, newer ones move up
+    for (const c of talkers) {
+      const b = c.getBubble()!;
+      const dist = Math.max(1, this.camera.position.distanceTo(c.root.position));
+      const wpp = (2 * dist * Math.tan(fov / 2)) / H; // world units per screen pixel at that distance
+      const bw = (b.scale.x * 1.3) / wpp;
+      const bh = (b.scale.y * 1.3) / wpp;
+      v.copy(c.root.position).setY(c.root.position.y + 2.4).project(this.camera);
+      const sx = (v.x * 0.5 + 0.5) * W;
+      const sy = (-v.y * 0.5 + 0.5) * H;
+      let lift = 0;
+      for (let guard = 0; guard < 6; guard++) {
+        const hit = placed.some((p) => Math.abs(p.x - sx) < (p.w + bw) / 2 && Math.abs(p.y - (sy - lift)) < (p.h + bh) / 2);
+        if (!hit) break;
+        lift += bh * 0.95;
+      }
+      placed.push({ x: sx, y: sy - lift, w: bw, h: bh });
+      const target = (lift * wpp) / 1.3;
+      c.bubbleLift += (target - c.bubbleLift) * 0.2;
+    }
+  }
   /** performance.now() of the last time a person touched the camera (the tour director steps aside then) */
   lastUserInputAt = -1e9;
   /** Camera follows someone without opening their panel (used by the tour). */
@@ -397,6 +429,7 @@ export class TownScene {
         }
       }
     }
+    this.layoutBubbles();
     for (const b of this.buildings) updateBuildingFade(b, ((occ.get(b.id) ?? 0) > 0 && this.focusInside(b)) || this.lookingInto(b), dt);
 
     // selection ring

@@ -185,6 +185,10 @@ export interface CharacterView {
   setHidden(h: boolean): void;
   setNameTagVisible(v: boolean): void;
   speechTimer: number;
+  /** world-space height added to the speech bubble so neighbouring bubbles don't overlap (set by the scene) */
+  bubbleLift: number;
+  /** the live speech bubble sprite, if any */
+  getBubble(): THREE.Sprite | null;
   inside: boolean;
   dispose(): void;
 }
@@ -508,6 +512,8 @@ export function buildCharacter(id: string, name: string, ap: Appearance, accent:
     pos: root.position,
     status: 'idle',
     speechTimer: 0,
+    bubbleLift: 0,
+    getBubble: () => bubble,
     inside: false,
     update() {},
     setLive() {},
@@ -747,7 +753,7 @@ export function buildCharacter(id: string, name: string, ap: Appearance, accent:
       bubbleFade = fadeIn * fadeOut;
       (bubble.material as THREE.SpriteMaterial).opacity = bubbleFade;
       bubble.scale.y = bubble.scale.y; // size fixed
-      bubble.position.y = 1.62 * s + 0.2 + (1 - fadeIn) * -0.08;
+      bubble.position.y = 1.62 * s + 0.2 + (1 - fadeIn) * -0.08 + view.bubbleLift;
       if (bubbleFade <= 0 && bubbleAge > bubbleLife) {
         root.remove(bubble);
         (bubble.material as THREE.SpriteMaterial).map?.dispose();
