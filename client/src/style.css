@@ -135,8 +135,10 @@ select { background: #322a45; color: var(--ink); border: 1px solid var(--line); 
 
 /* ---------------------------------------------------------------- Mobile */
 @media (max-width: 760px) {
-  .hud-nav { top: auto; right: 0; left: 0; bottom: calc(66px + env(safe-area-inset-bottom)); justify-content: center; padding: 0 6px; }
-  .nav-btn .lbl { display: none; } .nav-btn { padding: 8px 12px; font-size: 16px; }
+  .hud-nav { top: auto; right: 0; left: 0; bottom: calc(66px + env(safe-area-inset-bottom)); justify-content: safe center; padding: 0 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .hud-nav::-webkit-scrollbar { display: none; }
+  .nav-btn { flex: none; }
+  .nav-btn .lbl { display: none; } .nav-btn { padding: 8px 10px; font-size: 16px; }
   .roster { bottom: calc(8px + env(safe-area-inset-bottom)); }
   .rname { display: none; } .rchip { padding: 4px 8px 4px 4px; }
   .dock, .dock-right, .dock-left, .dock-center {
