@@ -1,4 +1,5 @@
 import { expireNotices } from './visitor.js';
+import { announceBirthdays } from './birthdays.js';
 import { seasonOfDay, type Season } from '@town/shared';
 import type { World } from './world.js';
 import { compressMemories } from '../agent/brain.js';
@@ -43,6 +44,7 @@ async function onNewDay(w: World, finishedDay: number) {
   dailyEconomy(w, finishedDay);
   await dailyGoals(w);
   await maybeArrive(w, finishedDay);
+  announceBirthdays(w);
   maybeStartProject(w);
   driftRelationships(w);
   expireNotices(w);

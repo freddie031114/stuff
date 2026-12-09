@@ -14,6 +14,7 @@ import { speak } from './actions.js';
 import { retrieve } from './retrieval.js';
 import { dist } from '../world/map.js';
 import { currentHeadlines } from '../sim/rss.js';
+import { isBirthdayToday } from '../sim/birthdays.js';
 import { sociability } from './temperament.js';
 
 const NEWS_KINDS = new Set(['economy', 'craft', 'calendar', 'arrival', 'story', 'goal', 'world']);
@@ -58,6 +59,7 @@ function participantContext(w: World, c: CharacterState, others: CharacterState[
     traits: c.profile.traits,
     recent: w.recentSaid.get(c.id)?.slice(-24) ?? [],
     news: townNews(w),
+    birthdayToday: isBirthdayToday(w, c),
   };
 }
 
@@ -73,6 +75,7 @@ function conversationPrompt(ctx: ConverseContext, people: CharacterState[]): str
     }
     if (p.memories.length) lines.push(`Recent relevant memories: ${p.memories.join(' / ')}`);
     if (p.recent?.length) lines.push(`Lines they said recently (do NOT repeat or closely paraphrase these): ${p.recent.slice(-6).map((t) => `"${t.slice(0, 80)}"`).join(' / ')}`);
+    if (p.birthdayToday) lines.push(`It is ${p.name}'s birthday today. Others may wish them well.`);
     if (p.news?.length) lines.push(`Town news anyone could mention: ${p.news.slice(0, 4).map((n) => n.text).join(' | ')}`);
     if (p.shareable.length) lines.push(`Gossip they know (fact ids): ${p.shareable.map((f) => `[${f.id}] ${f.text}`).join(' | ')}`);
   }

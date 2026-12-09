@@ -67,6 +67,8 @@ A tour of every view (from `node scripts/gallery.mjs`):
 ![character](docs/screenshots/stage-14-character.png)
 <img src="docs/screenshots/stage-14-mobile-town.png" width="260"> <img src="docs/screenshots/stage-14-mobile-character.png" width="260">
 
+**Birthdays and festivals:** every villager has a birthday (announced in the feed and timeline, friends chip in a present, people wish them well in chat), and each season has its own festival (Blossom picnic, Midsummer pond party, Apple Day, Midwinter lantern night).
+
 **Weather life:** in rain or snow villagers caught outdoors pop open a little umbrella (colour matches their outfit).
 
 ![Umbrellas](docs/screenshots/stage-15-umbrella.png)

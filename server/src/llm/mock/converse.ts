@@ -22,6 +22,8 @@ export interface ConverseParticipant {
   recent?: string[];
   /** town happenings from the last couple of days this person could have heard about, as short plain sentences */
   news?: Array<{ text: string; about: string[] }>;
+  /** is it this person's birthday today? */
+  birthdayToday?: boolean;
 }
 
 export interface ConverseContext {
@@ -34,6 +36,9 @@ export interface ConverseContext {
   topicHint?: string;
   participants: ConverseParticipant[];
 }
+
+const BIRTHDAY_WISHES = ['Happy birthday, {name}!', 'Many happy returns, {name}!', '{name}! Happy birthday! Did anyone bake you something?', 'Is it true it is your birthday, {name}? Happy birthday!', 'Happy birthday, {name}. Another year, and still here with us.'];
+const BIRTHDAY_THANKS = ['Oh, you remembered! Thank you, {name}.', 'Thank you, {name}. That means more than you know.', 'Ha, news travels fast. Thanks, {name}!', 'You are kind, {name}. Quite the day so far.'];
 
 const REACTIONS = [
   'No! Really?',
@@ -165,9 +170,10 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
 
   // greeting
   const greetS = affAB >= 30 ? 'greetClose' : affAB <= -15 ? 'greetCold' : 'greet';
-  lines.push({ speaker: a.id, text: ctx.openerText?.trim() || sayFor(a, greetS, { name: b.name }) });
+  const wish = !!b.birthdayToday && affAB > -15 && !ctx.openerText && rng.chance(0.9);
+  lines.push({ speaker: a.id, text: wish ? fresh(a, BIRTHDAY_WISHES).split('{name}').join(b.name) : ctx.openerText?.trim() || sayFor(a, greetS, { name: b.name }) });
   const replyS = affBA >= 30 ? 'greetClose' : affBA <= -15 ? 'greetCold' : 'greet';
-  lines.push({ speaker: b.id, text: sayFor(b, replyS, { name: a.name }) });
+  lines.push({ speaker: b.id, text: wish ? fresh(b, BIRTHDAY_THANKS).split('{name}').join(a.name) : sayFor(b, replyS, { name: a.name }) });
   if (P[2]) lines.push({ speaker: P[2].id, text: sayFor(P[2], 'greet', { name: a.name }) });
 
   // body: 1-2 exchanges. gossip takes priority when someone has something juicy and trusts the listener.
