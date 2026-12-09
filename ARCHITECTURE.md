@@ -61,14 +61,41 @@ where most of the cost saving comes from (the LLM-call rate is tracked per tick 
 | `agent/actions.ts` | action executors |
 | `agent/conversation.ts` | multi-turn conversations, summaries |
 | `agent/gossip.ts` | facts, who-knows-what, mutation, secrets |
-| `sim/economy.ts` | coins, wages, shop prices, cheating |
+| `sim/economy.ts` | coins, wages, shop prices, cheating, daily upkeep on large purses |
+| `sim/calendar.ts` / `projects.ts` | recurring events and multi-day community projects |
+| `sim/goals.ts` / `crafting.ts` | long-term goals, creations (paintings, songs, dishes) |
+| `sim/newcomer.ts` | occasional new arrivals who settle in |
+| `sim/hooks.ts` | midnight/morning world hooks: season announcements, relationship drift, DB pruning |
+| `sim/chronicle.ts` / `newspaper.ts` / `digest.ts` | newspaper, relationship stories, daily digests |
+| `agent/social.ts` | `relate()` with headroom scaling, `driftRelationships()` toward each pair's natural affinity |
+| `agent/context.ts` / `brain.ts` | decision context assembly and the per-character brain loop |
 | `sim/engine.ts` | the tick loop |
 | `sim/state.ts` | serialisable world state |
 | `sim/stories.ts` | diaries, newspaper, timeline |
 | `sim/visitors.ts` | whisper/offering/vote handling and sanitising |
 | `db/db.ts` | SQLite schema and persistence |
 | `api/*` | REST, WebSocket, admin, static hosting of the built client |
+| `api/admin.ts` | token-protected `/admin` page and `/api/admin/health` (memory, DB size, back-off, redacted config) |
 | `cli/sim.ts` | headless simulation (`npm run sim -- --ticks 500 --fast`) |
+| `cli/soak.ts` | long-run soak harness (`npm run soak`): errors, heap growth, DB size |
+
+## Self-healing and long-run stability
+
+* `releaseStuckConversations` runs at the start of every tick: a villager marked `talking` whose
+  conversation no longer exists (crash, hot reload mid-tick) is released. `startQueuedConversations`
+  wraps each start in try/catch and frees participants on failure.
+* Relationships settle at a per-pair equilibrium (`naturalAffinity`); positive gains shrink near it
+  and a 4 %/day drift pulls affinity back, so nobody saturates at 100 over weeks.
+* Wealth has a 3 %/day upkeep above 250 coins; events older than 14 game days with importance < 6
+  are pruned, and `llm_calls` is capped, so the DB plateaus (~6 MB after 10 000 ticks).
+* Mock chat remembers each speaker's recent lines (`recentSaid`, runtime-only) and avoids repeating
+  them, composing time/weather/season/place-aware fallbacks.
+
+## Seasons
+
+A year is 28 game days (7 per season, day 0 = spring). `GameTime` carries `season`/`dayOfYear`;
+weather odds are seasonal and rain becomes snow in winter. The client recolours trees/ground,
+freezes the pond, caps roofs with snow and spawns petals/leaves/snow particles (`client/src/world/seasons.ts`).
 
 ## Determinism and persistence
 
@@ -106,3 +133,10 @@ wrapper (`BudgetedLLM`), which falls back to the mock when the cap is reached or
 
 `client/src/world/*` builds the procedural scene; `client/src/net/*` handles REST/WS and
 interpolation; `client/src/ui/*` are Preact panels (feed, character, graph, newspaper, admin…).
+`ui/Tour.tsx` is an auto-director: it cuts between shots with captions every ~12 s and pauses for
+25 s after any user camera input. Overlapping speech bubbles are stacked by `layoutBubbles()`.
+
+## Ops
+
+`Dockerfile` + `docker-compose.yml` (volume `/data`), `deploy/tiny-town.service`, `deploy/Caddyfile`
+and `DEPLOY.md` cover running 24/7 on a VPS or Raspberry Pi, including cost controls.
