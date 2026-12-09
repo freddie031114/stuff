@@ -4,6 +4,8 @@ import { PAL } from './palette';
 import { box, cyl, hash2, signMesh, sphere, toon } from './materials';
 import type { LightRegistry } from './buildings';
 import { mergeStatic } from './merge';
+import { foliageColor, type FoliageKind } from './seasons';
+import type { Season } from '@town/shared';
 
 export interface PropsResult {
   group: THREE.Group;
@@ -13,6 +15,8 @@ export interface PropsResult {
   sway: THREE.InstancedMesh[];
   fountainWater: THREE.Mesh | null;
   lampGlow: THREE.Sprite[];
+  /** re-colour trees, bushes and flowers for the season */
+  setSeason(season: Season): void;
 }
 
 const FLOWER_COLORS = ['#f28cb1', '#f6d365', '#ffffff', '#b794f4', '#ff9f6b', '#fd8c8c'];
@@ -32,6 +36,9 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
   const tmp = new THREE.Object3D();
   const col = new THREE.Color();
   const sway: THREE.InstancedMesh[] = [];
+  /** foliage instances that change colour with the seasons */
+  const seasonal: Array<{ mesh: THREE.InstancedMesh; kind: FoliageKind; bases: string[]; ns: number[] }> = [];
+  const seasonalHidden: THREE.Object3D[] = [];
 
   // ---- trees (trunk + two foliage blobs)
   const trees = by('tree');
@@ -60,6 +67,10 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
     });
     group.add(trunk, f1, f2);
     sway.push(f1, f2);
+    seasonal.push(
+      { mesh: f1, kind: 'tree', bases: trees.map((t) => PAL.foliage[t.variant % PAL.foliage.length]), ns: trees.map((t) => t.variant) },
+      { mesh: f2, kind: 'tree', bases: trees.map((t) => PAL.foliage[(t.variant + 1) % PAL.foliage.length]), ns: trees.map((t) => t.variant + 1) },
+    );
   }
   // ---- pines (three stacked cones)
   const pines = by('pine');
@@ -87,6 +98,7 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
       for (const m of [c1, c2, c3]) m.setColorAt(i, col.set(c));
     });
     group.add(trunk, c1, c2, c3);
+    for (const m of [c1, c2, c3]) seasonal.push({ mesh: m, kind: 'conifer', bases: pines.map((t) => PAL.pine[t.variant % PAL.pine.length]), ns: pines.map((t) => t.variant) });
   }
   // ---- bushes, rocks
   const bushes = by('bush');
@@ -102,6 +114,7 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
     });
     group.add(m);
     sway.push(m);
+    seasonal.push({ mesh: m, kind: 'bush', bases: bushes.map((b) => '#' + col.set(PAL.foliage[(b.variant + 2) % PAL.foliage.length]).offsetHSL(0, 0, -0.04).getHexString()), ns: bushes.map((b) => b.variant + 2) });
   }
   const rocks = by('rock');
   if (rocks.length) {
@@ -139,6 +152,7 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
       }
     });
     group.add(stems, heads);
+    seasonalHidden.push(stems, heads);
   }
   // ---- mushrooms
   const mush = by('mushroom');
@@ -257,6 +271,14 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
     sway,
     fountainWater: null,
     lampGlow,
+    setSeason(season) {
+      const c = new THREE.Color();
+      for (const e of seasonal) {
+        e.ns.forEach((n, i) => e.mesh.setColorAt(i, foliageColor(c, e.bases[i], e.kind, season, n + i)));
+        if (e.mesh.instanceColor) e.mesh.instanceColor.needsUpdate = true;
+      }
+      for (const o of seasonalHidden) o.visible = season !== 'winter';
+    },
     update(time, night) {
       for (const s of lampGlow) (s.material as THREE.SpriteMaterial).opacity = Math.min(1, night * 1.2) * (0.92 + Math.sin(time * 3 + s.position.x) * 0.05);
       // foliage sway: tiny rotation of the whole instanced mesh isn't possible per-instance; shimmer the group instead

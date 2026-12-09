@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { CalendarEntry, CharacterLive, ItemView, MapData, TickMessage } from '@town/shared';
+import type { CalendarEntry, CharacterLive, ItemView, MapData, Season, TickMessage } from '@town/shared';
 import { buildTerrain, type Terrain } from './terrain';
 import { buildBuildings, setWindowLight, updateBuildingFade, type BuildingView, type LightRegistry } from './buildings';
 import { buildLife, type Life } from './life';
@@ -41,6 +41,10 @@ export class TownScene {
   tickWall = 0;
   hourOverride: number | null = null;
   weatherOverride: string | null = null;
+  /** screenshots/tests: force a season regardless of the server's calendar */
+  seasonOverride: Season | null = null;
+  private serverSeason: Season = 'spring';
+  private season: Season | null = null;
   /** screenshots/tests: pretend these calendar events are on */
   eventOverride: string[] | null = null;
   private life!: Life;
@@ -221,6 +225,7 @@ export class TownScene {
     this.minutesPerTick = minutesPerTick;
     this.gameMinuteAtTick = m.time.minuteOfDay;
     this.weekday = m.time.weekday;
+    this.serverSeason = m.time.season ?? 'spring';
     this.tickWall = this.time;
     this.weatherTarget = WEATHER_LOOK[this.weatherOverride ?? m.weather] ?? WEATHER_LOOK.clear;
     const byPos = new Map<string, CharacterLive>();
@@ -340,6 +345,13 @@ export class TownScene {
   step(dt: number) {
     const hour = this.hourOverride ?? this.gameHour();
     if (this.weatherOverride) this.weatherTarget = WEATHER_LOOK[this.weatherOverride] ?? WEATHER_LOOK.clear;
+    const wantSeason = this.seasonOverride ?? this.serverSeason;
+    if (wantSeason !== this.season) {
+      this.season = wantSeason;
+      this.terrain.setSeason(wantSeason);
+      this.props.setSeason(wantSeason);
+      this.atmosphere.setSeason(wantSeason);
+    }
     // ease weather
     const k = Math.min(1, dt * 0.6);
     for (const key of Object.keys(this.weather) as Array<keyof WeatherLook>) this.weather[key] += (this.weatherTarget[key] - this.weather[key]) * k;

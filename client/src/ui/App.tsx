@@ -10,6 +10,7 @@ import { Timeline } from './Timeline';
 import { TownPanel } from './Town';
 import { bus } from './bus';
 
+const SEASON_ICON: Record<string, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };
 const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '⛅', rain: '🌧️', fog: '🌫️', storm: '⛈️' };
 
 export function Loading() {
@@ -38,7 +39,7 @@ export function Hud() {
         <b>{time?.label ?? '--:--'}</b>
         <span class="dim">Day {(time?.day ?? 0) + 1}</span>
       </span>
-      <span class="chip small dim" title="Weather">{weather}</span>
+      <span class="chip small dim" title="Season and weather">{time?.season ? `${SEASON_ICON[time.season]} ${time.season} · ` : ''}{weather}</span>
       {speed !== 1 && <span class="chip small">×{speed}</span>}
       {paused && <span class="chip small warn">paused</span>}
       <span class="chip small dim" title={connected ? 'Connected' : 'Reconnecting…'}>

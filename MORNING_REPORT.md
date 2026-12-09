@@ -67,10 +67,15 @@ A tour of every view (from `node scripts/gallery.mjs`):
 ![character](docs/screenshots/stage-14-character.png)
 <img src="docs/screenshots/stage-14-mobile-town.png" width="260"> <img src="docs/screenshots/stage-14-mobile-character.png" width="260">
 
+**Seasons:** the town lives through a 28-day year (7 days per season, about 5.6 real hours each at the default speed): blossom in spring, deep green summer, copper autumn leaves, snow and a frozen pond in winter, with seasonal weather, an announcement when a season turns and season-aware chatter.
+
+<img src="docs/screenshots/seasons-spring.png" width="48%"> <img src="docs/screenshots/seasons-autumn.png" width="48%">
+<img src="docs/screenshots/seasons-winter.png" width="48%">
+
 Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
-- Backlog ideas: smarter mock chatter that references shared memories, seasons, time-lapse replay, visitor notice board, more places, RSS headlines. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
+- Backlog ideas: snow on roofs, time-lapse replay, visitor notice board, more places, RSS headlines. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
 - Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
 
 ## (e) Notable decisions

@@ -32,8 +32,10 @@
 
 - Stage 14: `npm run soak -- --ticks 10000` (no tick errors, heap +6 MB over 9000 ticks, DB plateaus ~6 MB after pruning), mock dialogue variety test, determinism/restart/self-healing tests, relationship + wealth long-run balance fixes, conversation deadlock fix, final gallery (`node scripts/gallery.mjs`, docs/screenshots/stage-14-*.png).
 
+- Backlog done so far: mock chat gossips about town news; moods calibrated; seasons (28-day year: blossom, summer green, autumn leaves, snow + frozen pond; seasonal weather and chatter).
+
 ## Next (backlog)
-- Smarter MockLLM (reference shared memories and recent events in chat), seasons, time-lapse replay, villager facial expressions/animation polish, visitor notice board, more locations, optional RSS headlines.
+- Snow on roofs, time-lapse replay, villager facial expressions/animation polish, visitor notice board, more locations, optional RSS headlines.
 
 ## Known bugs / debt
 - Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { TILE, type MapData } from '@town/shared';
 import { PAL } from './palette';
 import { hash2, toon } from './materials';
+import { groundColor } from './seasons';
+import type { Season } from '@town/shared';
 
 export interface Terrain {
   group: THREE.Group;
   water: THREE.ShaderMaterial | null;
   waterMesh: THREE.Mesh | null;
   updateWater(time: number, light: number, tint: THREE.Color): void;
+  setSeason(season: Season): void;
 }
 
 const tileColor = (type: number, x: number, y: number): THREE.Color => {
@@ -83,17 +86,24 @@ export function buildTerrain(map: MapData): Terrain {
   const geo = new THREE.BoxGeometry(1, 0.5, 1);
   const mat = toon('#ffffff');
   const tmp = new THREE.Object3D();
+  const seasonal: Array<{ mesh: THREE.InstancedMesh; kind: 'grass' | 'path'; base: THREE.Color[] }> = [];
   for (const [cls, list] of Object.entries(groups)) {
     if (!list.length) continue;
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
+    const base: THREE.Color[] = [];
     list.forEach((t, i) => {
       tmp.position.set(t.x + 0.5, heights[cls] - 0.25, t.y + 0.5);
       tmp.updateMatrix();
       mesh.setMatrixAt(i, tmp.matrix);
-      mesh.setColorAt(i, tileColor(t.type, t.x, t.y));
+      const c = tileColor(t.type, t.x, t.y);
+      base.push(c);
+      mesh.setColorAt(i, c);
     });
+    // grass and paths change with the seasons; floors and the pond basin do not
+    if (cls === 'low') seasonal.push({ mesh, kind: 'grass', base });
+    else if (cls === 'mid') seasonal.push({ mesh, kind: 'path', base });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     group.add(mesh);
@@ -122,6 +132,7 @@ export function buildTerrain(map: MapData): Terrain {
   if (tufts.length) {
     const tg = new THREE.ConeGeometry(0.07, 0.22, 4);
     const tm = new THREE.InstancedMesh(tg, toon('#ffffff'), tufts.length * 2);
+    const tuftBase: THREE.Color[] = [];
     let k = 0;
     const col = new THREE.Color();
     for (const [x, z, r] of tufts)
@@ -133,11 +144,13 @@ export function buildTerrain(map: MapData): Terrain {
         tm.setMatrixAt(k, tmp.matrix);
         col.set(PAL.grass[(k + (r > 0.3 ? 1 : 0)) % PAL.grass.length]).offsetHSL(0, 0, 0.05);
         tm.setColorAt(k, col);
+        tuftBase.push(col.clone());
         k++;
       }
     tm.instanceMatrix.needsUpdate = true;
     tm.receiveShadow = true;
     group.add(tm);
+    seasonal.push({ mesh: tm, kind: 'grass', base: tuftBase });
   }
 
   // ---- pond water -------------------------------------------------------------------------
@@ -174,6 +187,18 @@ export function buildTerrain(map: MapData): Terrain {
     group,
     water,
     waterMesh,
+    setSeason(season) {
+      const c = new THREE.Color();
+      for (const e of seasonal) {
+        e.base.forEach((b, i) => e.mesh.setColorAt(i, groundColor(c, b, e.kind, season)));
+        if (e.mesh.instanceColor) e.mesh.instanceColor.needsUpdate = true;
+      }
+      if (water) {
+        // a frozen, paler pond in winter
+        water.uniforms.uColorA.value.set(season === 'winter' ? '#d3e8ef' : PAL.water);
+        water.uniforms.uColorB.value.set(season === 'winter' ? '#a8cbd9' : PAL.waterDeep);
+      }
+    },
     updateWater(time, light, tint) {
       if (!water) return;
       water.uniforms.uTime.value = time;

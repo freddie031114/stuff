@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Season } from '@town/shared';
+import { FALLING } from './seasons';
 
 export interface SkyState {
   /** 0 night … 1 day */
@@ -25,14 +27,16 @@ export interface WeatherLook {
   fog: number; // 0..1
   rain: number; // 0..1
   storm: number; // 0..1
+  snow: number; // 0..1
 }
 
 export const WEATHER_LOOK: Record<string, WeatherLook> = {
-  clear: { cloud: 0.15, fog: 0, rain: 0, storm: 0 },
-  cloudy: { cloud: 0.7, fog: 0.15, rain: 0, storm: 0 },
-  rain: { cloud: 0.9, fog: 0.35, rain: 1, storm: 0 },
-  fog: { cloud: 0.6, fog: 1, rain: 0, storm: 0 },
-  storm: { cloud: 1, fog: 0.5, rain: 1.5, storm: 1 },
+  clear: { cloud: 0.15, fog: 0, rain: 0, storm: 0, snow: 0 },
+  cloudy: { cloud: 0.7, fog: 0.15, rain: 0, storm: 0, snow: 0 },
+  rain: { cloud: 0.9, fog: 0.35, rain: 1, storm: 0, snow: 0 },
+  fog: { cloud: 0.6, fog: 1, rain: 0, storm: 0, snow: 0 },
+  storm: { cloud: 1, fog: 0.5, rain: 1.5, storm: 1, snow: 0 },
+  snow: { cloud: 0.8, fog: 0.4, rain: 0, storm: 0, snow: 1 },
 };
 
 const KEYS: Array<{ h: number; top: string; bottom: string; sun: string; sunI: number; hemiSky: string; hemiGround: string; hemiI: number; fog: string }> = [
@@ -345,6 +349,21 @@ function dir_ok(d: THREE.Vector3) {
 export interface Atmosphere {
   group: THREE.Group;
   update(dt: number, time: number, wx: WeatherLook, night: number, camera: THREE.Camera, target: THREE.Vector3): void;
+  setSeason(season: Season): void;
+}
+
+/** A soft round dot, used for snowflakes. */
+function dotTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
 }
 
 export function buildAtmosphere(bounds: { w: number; h: number }, smokeSources: THREE.Vector3[]): Atmosphere {
@@ -369,6 +388,21 @@ export function buildAtmosphere(bounds: { w: number; h: number }, smokeSources: 
   group.add(rain);
   const rainRange = { x: 34, z: 34, y: 20 };
 
+  // snow: soft flakes drifting down in the same box around the camera target
+  const SN = 900;
+  const snowGeo = new THREE.BufferGeometry();
+  const spos = new Float32Array(SN * 3);
+  const sseed = new Float32Array(SN * 4);
+  for (let i = 0; i < SN * 4; i++) sseed[i] = Math.random();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+  const snowMat = new THREE.PointsMaterial({ color: '#ffffff', size: 5, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, fog: true, map: dotTexture() });
+  const snowPts = new THREE.Points(snowGeo, snowMat);
+  snowPts.frustumCulled = false;
+  snowPts.renderOrder = 5;
+  snowPts.visible = false;
+  group.add(snowPts);
+  let snowOn = 0;
+
   // fireflies
   const FN = 46;
   const ffGeo = new THREE.BufferGeometry();
@@ -383,17 +417,22 @@ export function buildAtmosphere(bounds: { w: number; h: number }, smokeSources: 
   group.add(fireflies);
 
   // falling leaves
-  const LN = 36;
+  const LN = 90;
   const leafGeo = new THREE.PlaneGeometry(0.12, 0.08);
-  const leafMat = new THREE.MeshBasicMaterial({ color: '#d9a04a', side: THREE.DoubleSide, fog: true });
+  const leafMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, fog: true });
+  let falling = FALLING.spring;
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, LN);
   const leafSeed: Array<{ x: number; y: number; z: number; v: number; ph: number }> = [];
   for (let i = 0; i < LN; i++) leafSeed.push({ x: Math.random() * bounds.w, y: Math.random() * 4, z: Math.random() * bounds.h, v: 0.15 + Math.random() * 0.25, ph: Math.random() * 6 });
   leaves.frustumCulled = false;
   group.add(leaves);
   const leafCol = new THREE.Color();
-  const palette = ['#d9a04a', '#c8693a', '#9bbf5a', '#e6c35a'];
-  for (let i = 0; i < LN; i++) leaves.setColorAt(i, leafCol.set(palette[i % palette.length]));
+  const paintLeaves = () => {
+    for (let i = 0; i < LN; i++) leaves.setColorAt(i, leafCol.set(falling.colors[i % falling.colors.length]));
+    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+    leaves.count = Math.round(LN * falling.amount);
+  };
+  paintLeaves();
 
   // chimney smoke puffs (instanced spheres, recycled)
   const PN = smokeSources.length * 6;
@@ -427,6 +466,10 @@ export function buildAtmosphere(bounds: { w: number; h: number }, smokeSources: 
 
   return {
     group,
+    setSeason(season) {
+      falling = FALLING[season];
+      paintLeaves();
+    },
     update(dt, time, wx, night, camera, target) {
       // rain
       const targetRain = Math.min(1, wx.rain);
@@ -454,8 +497,27 @@ export function buildAtmosphere(bounds: { w: number; h: number }, smokeSources: 
         rainGeo.attributes.position.needsUpdate = true;
         rainMat.opacity = 0.35 + 0.2 * wx.storm;
       }
+      // snow
+      snowOn += (Math.min(1, wx.snow) - snowOn) * Math.min(1, dt * 1.2);
+      snowPts.visible = snowOn > 0.02;
+      if (snowPts.visible) {
+        const arr = snowGeo.attributes.position.array as Float32Array;
+        const n = Math.floor(SN * snowOn);
+        for (let i = 0; i < SN; i++) {
+          if (i >= n) {
+            arr[i * 3 + 1] = -50;
+            continue;
+          }
+          const a = sseed[i * 4], b = sseed[i * 4 + 1], c = sseed[i * 4 + 2], d = sseed[i * 4 + 3];
+          const y = ((((b * rainRange.y - time * (0.9 + d * 0.9)) % rainRange.y) + rainRange.y) % rainRange.y);
+          arr[i * 3] = target.x + (a - 0.5) * rainRange.x + Math.sin(time * 0.7 + d * 20) * 0.7 + (y - rainRange.y / 2) * 0.03;
+          arr[i * 3 + 1] = y;
+          arr[i * 3 + 2] = target.z + (c - 0.5) * rainRange.z + Math.cos(time * 0.5 + a * 20) * 0.6;
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+      }
       // fireflies (night, no rain)
-      const ffOp = Math.max(0, night - 0.4) * (1 - Math.min(1, wx.rain)) * 1.6;
+      const ffOp = Math.max(0, night - 0.4) * (1 - Math.min(1, wx.rain)) * (1 - 0.8 * Math.min(1, wx.snow)) * 1.6;
       ffMat.opacity = Math.min(0.95, ffOp);
       fireflies.visible = ffOp > 0.02;
       if (fireflies.visible) {
@@ -481,12 +543,12 @@ export function buildAtmosphere(bounds: { w: number; h: number }, smokeSources: 
         p.set(l.x, l.y, l.z + Math.sin(time * 0.8 + l.ph) * 0.4);
         e.set(time * 1.2 + l.ph, time + l.ph * 2, 0);
         q.setFromEuler(e);
-        sc.setScalar(1);
+        sc.setScalar(falling.size);
         m4.compose(p, q, sc);
         leaves.setMatrixAt(i, m4);
       }
       leaves.instanceMatrix.needsUpdate = true;
-      leaves.visible = wx.rain < 0.3;
+      leaves.visible = wx.rain < 0.3 && wx.snow < 0.3 && leaves.count > 0;
       // smoke
       for (let s = 0; s < smokeSources.length; s++) {
         for (let k = 0; k < 6; k++) {

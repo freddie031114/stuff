@@ -49,7 +49,7 @@ export class Ambient {
     set('wind', 0.035 + (input.weather === 'storm' ? 0.08 : input.weather === 'cloudy' || input.weather === 'fog' ? 0.02 : 0) + night * 0.012);
     set('rain', rain ? 0.05 * rain + 0.02 : 0);
     set('rainLow', rain ? 0.04 * rain : 0);
-    set('hush', input.weather === 'fog' ? 0.02 : 0);
+    set('hush', input.weather === 'fog' ? 0.02 : input.weather === 'snow' ? 0.03 : 0);
     // crickets only on warm, dry nights
     const cr = night > 0.5 && !rain ? 0.01 * Math.min(1, (night - 0.5) * 3) : 0;
     this.crickets.forEach((c) => c.am.gain.setTargetAtTime(cr, this.ctx!.currentTime, 1.5));
@@ -166,7 +166,7 @@ export class Ambient {
     this.timers.push(
       window.setTimeout(() => {
         const { daylight, weather } = this.input;
-        if (this.ctx && !this.muted && daylight > 0.35 && weather !== 'rain' && weather !== 'storm') this.chirp(daylight);
+        if (this.ctx && !this.muted && daylight > 0.35 && weather !== 'rain' && weather !== 'storm' && weather !== 'snow') this.chirp(daylight);
         this.scheduleBird();
       }, delay),
     );
