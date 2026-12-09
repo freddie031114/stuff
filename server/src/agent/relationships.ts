@@ -1,4 +1,5 @@
 import { clamp } from '../util/text.js';
+import { clash } from './temperament.js';
 
 export interface Relationship {
   affinity: number; // -100..100
@@ -52,4 +53,23 @@ export function relationshipLabel(r: Relationship | null): string {
   if (r.affinity <= -25) return 'rival';
   if (r.affinity <= -8) return 'wary of';
   return 'acquaintance';
+}
+
+const hash01 = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967295;
+};
+
+/**
+ * How well two people are naturally suited, -45..70: shared traits help, clashing ones hurt, and a stable per-pair
+ * "chemistry" term (plus a little asymmetry) makes every relationship its own thing. Affinity is pulled towards
+ * this level over time, so a long-running town keeps its friendships, rivalries and lukewarm pairs instead of
+ * everyone slowly becoming best friends.
+ */
+export function naturalAffinity(a: { id: string; traits: string[] }, b: { id: string; traits: string[] }): number {
+  const shared = a.traits.filter((t) => b.traits.includes(t)).length;
+  const chemistry = (hash01([a.id, b.id].sort().join('+')) - 0.5) * 56;
+  const lean = (hash01(`${a.id}>${b.id}`) - 0.5) * 16;
+  return clamp(8 + 12 * Math.min(2, shared) - 75 * clash(a.traits, b.traits) + chemistry + lean, -45, 70);
 }

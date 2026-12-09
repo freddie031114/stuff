@@ -177,7 +177,11 @@ function afterCheat(w: World, seller: CharacterState, buyer: CharacterState, ext
 export function dailyEconomy(w: World, finishedDay: number) {
   const f = eco(w);
   // rent, and a little for groceries, leave the economy every day
-  for (const c of w.chars) spendCoins(w, c, RENT, 'rent');
+  for (const c of w.chars) {
+    spendCoins(w, c, RENT, 'rent');
+    // upkeep, repairs and taxes grow with a fat purse, so wealth levels off instead of piling up forever
+    spendCoins(w, c, Math.floor(Math.max(0, c.coins - 250) * 0.03), 'upkeep');
+  }
   const ledger = f.history[f.history.length - 1]?.day === finishedDay ? f.history[f.history.length - 1] : f.today.day === finishedDay ? f.today : blank(finishedDay);
   for (const shop of ['cafe', 'market'] as const) {
     const key = `${shop}:mult`;

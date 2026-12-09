@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 13 done → Stage 14 (hardening: soak, repeated-line test, test gaps, final screenshots) next
+**Current stage:** 14 done → backlog (keep improving)
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -30,8 +30,10 @@
 
 - Stage 13: Dockerfile + compose + systemd unit + Caddyfile (`deploy/`), DEPLOY.md (VPS/RPi, cost controls), `/admin` page + `/api/admin/health`, llm_calls audit table for real calls, LLMService safety-net tests (back-off, cap, repair, fallback). Docker daemon isn't available in the build sandbox: the image steps (npm ci, build, prune --omit=dev, start) were replayed by hand and the server serves the client from a pruned install.
 
-## Next
-- Stage 14: soak 5000 ticks, repeated-line test, test gaps, final screenshots of every view.
+- Stage 14: `npm run soak -- --ticks 10000` (no tick errors, heap +6 MB over 9000 ticks, DB plateaus ~6 MB after pruning), mock dialogue variety test, determinism/restart/self-healing tests, relationship + wealth long-run balance fixes, conversation deadlock fix, final gallery (`node scripts/gallery.mjs`, docs/screenshots/stage-14-*.png).
+
+## Next (backlog)
+- Smarter MockLLM (reference shared memories and recent events in chat), seasons, time-lapse replay, villager facial expressions/animation polish, visitor notice board, more locations, optional RSS headlines.
 
 ## Known bugs / debt
 - Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).

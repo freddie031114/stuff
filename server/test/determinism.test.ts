@@ -91,3 +91,18 @@ describe('self-healing', () => {
     expect(w.chars.every((c) => c.convoId === null || !!w.state.convos[c.convoId])).toBe(true);
   }, 60000);
 });
+
+describe('long-run balance', () => {
+  it('after weeks of chatting the town is not one big circle of best friends, and wealth levels off', async () => {
+    const { w } = makeWorld({ seed: 21, env: { MAX_CHARACTERS: '6' } });
+    await run(w, 288 * 25);
+    const aff = Object.values(w.state.rels).map((r) => r.affinity);
+    expect(aff.length).toBeGreaterThan(20);
+    const maxed = aff.filter((a) => a >= 95).length / aff.length;
+    expect(maxed).toBeLessThan(0.1);
+    expect(Math.min(...aff)).toBeLessThan(15); // some pairs stay cool
+    expect(Math.max(...aff)).toBeGreaterThan(45); // and some become close
+    const richest = Math.max(...w.chars.map((c) => c.coins));
+    expect(richest).toBeLessThan(4000);
+  }, 120000);
+});

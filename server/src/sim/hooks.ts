@@ -1,6 +1,7 @@
 import type { World } from './world.js';
 import { compressMemories } from '../agent/brain.js';
 import { decayPrefs } from '../agent/preferences.js';
+import { driftRelationships } from '../agent/social.js';
 import { writeChronicle } from './chronicle.js';
 import { dailyEconomy, earn } from './economy.js';
 import { dailyGoals } from './goals.js';
@@ -26,6 +27,7 @@ async function onNewDay(w: World, finishedDay: number) {
   await dailyGoals(w);
   await maybeArrive(w, finishedDay);
   maybeStartProject(w);
+  driftRelationships(w);
   w.db?.prune(w.state.tick);
   await Promise.all(w.chars.map((c) => compressMemories(w, c)));
   for (const c of w.chars) {

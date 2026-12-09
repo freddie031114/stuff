@@ -1,9 +1,9 @@
 # Tiny Town: morning report
 
-_Updated at every commit. Currently: **Stage 13 complete** (Docker, deploy docs, /admin, cost controls); Stage 14 (hardening) next._
+_Updated at every commit. Currently: **Stages 0-14 complete**; now working through the improvement backlog._
 
 ## (a) What the town can do now
-- Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea) live on a simulated clock (5 game minutes per tick) with needs, moods,
+- Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea; newcomers move in over time) live on a simulated clock (5 game minutes per tick) with needs, moods,
   memories, reflections, daily plans, relationships, gossip and secrets. Fully deterministic in mock mode, persisted in SQLite.
 - Fastify REST + WebSocket API streams every tick.
 - A 3D toon-shaded diorama town renders live in the browser: characters walk along real paths, talk (bubbles), work, eat, sleep
@@ -53,10 +53,24 @@ Ops: `DEPLOY.md` covers Docker, systemd, Raspberry Pi, HTTPS and cost control (d
 
 ![admin](docs/screenshots/stage-13-admin.png)
 
+**Hardening (stage 14):** `npm run soak -- --ticks 10000` runs 35 game days with no tick errors, a flat heap and a DB that plateaus (old chatter is pruned). Long runs exposed three real problems, all fixed and covered by tests: relationships ratcheting to 100 (everyone best friends, everyone elated), wealth piling up forever, and a conversation deadlock that froze the whole town after a hot restart (now self-healing). The free mock mode also stopped repeating the same greetings (variety test). 83 tests, plus `npm run test:e2e`.
+
+A tour of every view (from `node scripts/gallery.mjs`):
+
+![noon](docs/screenshots/stage-14-town-noon.png)
+![dusk](docs/screenshots/stage-14-town-dusk.png)
+![night](docs/screenshots/stage-14-town-night.png)
+![rain](docs/screenshots/stage-14-town-rain.png)
+![bonds](docs/screenshots/stage-14-bonds.png)
+![crier](docs/screenshots/stage-14-crier.png)
+![history](docs/screenshots/stage-14-history.png)
+![character](docs/screenshots/stage-14-character.png)
+<img src="docs/screenshots/stage-14-mobile-town.png" width="260"> <img src="docs/screenshots/stage-14-mobile-character.png" width="260">
+
 Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
-- Still to come: hardening (14). The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
+- Backlog ideas: smarter mock chatter that references shared memories, seasons, time-lapse replay, visitor notice board, more places, RSS headlines. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
 - Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
 
 ## (e) Notable decisions

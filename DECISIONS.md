@@ -38,3 +38,8 @@ One line each: decision, why.
 - **Admin page is a single static HTML string served at /admin** (token typed in the browser, data endpoints protected) → no client build coupling, works even if the 3D client is broken.
 - **llm_calls table records real calls only**: mock calls are counted in memory, so the table (and DB growth) stays empty in the free default mode.
 - **Docker image runs the server via tsx** (moved to server dependencies) instead of a separate compile step: one less build path to keep in sync, negligible runtime cost.
+- **Relationships have a natural level per pair** (shared traits, trait clashes, stable "chemistry"): conversations add warmth with diminishing returns above it and affinity drifts 4%/day back towards it. Found by a 12000-tick soak where every pair ended at affinity 100 and every villager was permanently elated.
+- **Wealth upkeep**: 3% per day of coins above 250 leaves the economy (repairs, taxes), so rich villagers level off instead of piling up thousands.
+- **Conversation watchdog**: villagers can never stay in a conversation that does not exist (a hot-restart/crash left the whole dev town frozen in `convoId -1`); released at the start of every tick, and a failed chat start releases its participants.
+- **Mock dialogue avoids repeating itself**: each villager remembers their recent lines; the mock skips them, and falls back to neutral time/weather/place-aware lines when a character's own pool is used up.
+- **DB pruning**: ordinary events older than 14 game days are deleted nightly (important ones stay); audit table keeps the newest 20k rows.
