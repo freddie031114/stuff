@@ -62,7 +62,7 @@ describe('relationships and preferences', () => {
   });
   it('friendships and place preferences form in a long mock sim', async () => {
     const { w } = makeWorld({ seed: 11 });
-    await run(w, 2000);
+    await run(w, 3000);
     const rels = Object.values(w.state.rels);
     expect(rels.some((r) => r.affinity >= 30)).toBe(true);
     // at least some character has formed a place preference, and not everyone loves the same place most

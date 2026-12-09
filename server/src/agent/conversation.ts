@@ -251,7 +251,7 @@ export function finishConversation(w: World, convo: Conversation, interrupted = 
       reward(p.prefs, 'places', place ?? '', out.mood * (0.1 + 0.4 * sociability(p.profile.traits)));
       if (convo.topic) reward(p.prefs, 'topics', convo.topic.slice(0, 40).toLowerCase(), out.mood * 0.3);
     }
-    p.needs = applyDelta(p.needs, { social: interrupted ? 5 : 16, fun: 4, purpose: 3 });
+    p.needs = applyDelta(p.needs, { social: interrupted ? 5 : 12, fun: 3, purpose: 2 });
     p.convoId = null;
     p.status = 'idle';
     p.busyUntil = w.state.tick + 1;

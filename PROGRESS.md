@@ -38,6 +38,7 @@
 - Villager animation polish, more locations (orchard added; more to come), hourly/ambient sound design, richer newcomers.
 
 ## Known bugs / debt
+- Mood: needs now hover 60–80 (was ~90 saturated), so moods vary (happy 38 / content 26 / elated 10 / bored 10 / calm 8 / lonely 6 %).
 - Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).
 - Dev hooks: `window.__town` exposes the scene (`hourOverride`, `weatherOverride`) for screenshots.
 

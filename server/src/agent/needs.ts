@@ -11,9 +11,9 @@ export function decayNeeds(needs: Needs, status: Status, minutesPerTick: number,
   const n = { ...needs };
   n.energy += sleeping ? 1.3 * k : working ? -0.4 * k : status === 'walking' ? -0.4 * k : -0.3 * k;
   n.hunger += sleeping ? -0.2 * k : -0.45 * k;
-  n.social += sleeping ? 0 : talking ? 0.8 * k : -0.25 * k;
-  n.fun += sleeping ? 0 : status === 'using' ? 0 : working ? -0.12 * k : -0.2 * k;
-  n.purpose += sleeping ? 0 : working ? 0.35 * k : (hasJob ? -0.15 : -0.07) * k;
+  n.social += sleeping ? 0 : talking ? 0.8 * k : -0.32 * k;
+  n.fun += sleeping ? 0 : status === 'using' ? 0 : working ? -0.14 * k : -0.23 * k;
+  n.purpose += sleeping ? 0 : working ? 0.3 * k : (hasJob ? -0.25 : -0.1) * k;
   return clampNeeds(n);
 }
 
