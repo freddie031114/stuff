@@ -1,7 +1,16 @@
+import type { Season } from '@town/shared';
 import type { World } from '../sim/world.js';
 
-export const WEATHER_KINDS = ['clear', 'cloudy', 'rain', 'fog', 'storm'] as const;
+export const WEATHER_KINDS = ['clear', 'cloudy', 'rain', 'fog', 'storm', 'snow'] as const;
 export type WeatherKind = (typeof WEATHER_KINDS)[number];
+
+/** Season tilts the odds: summer is sunny with the odd thunderstorm, autumn wet and foggy, winter snowy. */
+const SEASON_WEIGHT: Record<Season, Partial<Record<WeatherKind, number>>> = {
+  spring: { rain: 1.3, clear: 1.1 },
+  summer: { clear: 1.6, rain: 0.6, fog: 0.4, storm: 1.5 },
+  autumn: { rain: 1.5, fog: 1.7, cloudy: 1.2, clear: 0.8 },
+  winter: { clear: 0.8, cloudy: 1.3, fog: 1.2, storm: 0.3 },
+};
 
 const NEXT: Record<string, Array<[WeatherKind, number]>> = {
   clear: [['clear', 5], ['cloudy', 3], ['fog', 0.7], ['rain', 0.7]],
@@ -9,6 +18,7 @@ const NEXT: Record<string, Array<[WeatherKind, number]>> = {
   rain: [['cloudy', 3], ['rain', 2], ['storm', 0.8], ['clear', 1]],
   fog: [['clear', 3], ['cloudy', 2]],
   storm: [['rain', 4], ['cloudy', 2]],
+  snow: [['snow', 2.5], ['cloudy', 3], ['clear', 1.5], ['fog', 0.5]],
 };
 
 const MESSAGES: Record<string, string> = {
@@ -17,6 +27,7 @@ const MESSAGES: Record<string, string> = {
   rain: 'Rain begins to patter on the rooftops.',
   fog: 'A soft fog rolls in from the pond.',
   storm: 'A storm rolls in: thunder rumbles over the hills!',
+  snow: 'Snow begins to drift down over the rooftops.',
 };
 
 export function setWeather(w: World, kind: string, durationTicks: number, announce = true) {
@@ -34,7 +45,12 @@ export function setWeather(w: World, kind: string, durationTicks: number, announ
 
 export function updateWeather(w: World) {
   if (w.state.tick < w.state.weather.until) return;
-  const options = NEXT[w.state.weather.kind] ?? NEXT.clear;
+  const season = w.time.season;
+  const tilt = SEASON_WEIGHT[season];
+  // winter turns rain into snow; the other seasons never snow
+  const options = (NEXT[w.state.weather.kind] ?? NEXT.clear)
+    .map(([k, wt]): [WeatherKind, number] => [season === 'winter' && k === 'rain' ? 'snow' : k, wt * (tilt[k] ?? 1)])
+    .filter(([k]) => season === 'winter' || k !== 'snow');
   const next = w.rng.weighted(options.map((o) => o[0]), options.map((o) => o[1]));
   setWeather(w, next, w.rng.int(25, 90));
 }

@@ -111,7 +111,7 @@ const first = (n: string) => n.split(' ')[0];
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const pluralise = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const withArticle = (dish: string) => (/^(a|an|some|the)\s/i.test(dish) ? dish : `${/^[aeiou]/i.test(dish) ? 'an' : 'a'} ${dish}`);
-const weatherWord = (t: string) => (/storm|thunder/i.test(t) ? 'storm' : /rain/i.test(t) ? 'rain' : /fog/i.test(t) ? 'fog' : /clear|sunshine/i.test(t) ? 'clear skies' : 'cloud');
+const weatherWord = (t: string) => (/storm|thunder/i.test(t) ? 'storm' : /snow/i.test(t) ? 'snow' : /rain/i.test(t) ? 'rain' : /fog/i.test(t) ? 'fog' : /clear|sunshine/i.test(t) ? 'clear skies' : 'cloud');
 const ensurePeriod = (s: string) => (/[.!?”"]$/.test(s) ? s : s + '.');
 
 export function mockNewspaper(d: DayDigest, rng: Rng): NewspaperOut {
@@ -121,9 +121,10 @@ export function mockNewspaper(d: DayDigest, rng: Rng): NewspaperOut {
   // --- weather
   if (d.weather.length) {
     const last = d.weather[d.weather.length - 1];
-    const kind = /storm|thunder/i.test(last.text) ? 'storm' : /rain/i.test(last.text) ? 'rain' : /fog/i.test(last.text) ? 'fog' : /clear|sunshine/i.test(last.text) ? 'clear' : 'cloudy';
+    const kind = /storm|thunder/i.test(last.text) ? 'storm' : /snow/i.test(last.text) ? 'snow' : /rain/i.test(last.text) ? 'rain' : /fog/i.test(last.text) ? 'fog' : /clear|sunshine/i.test(last.text) ? 'clear' : 'cloudy';
     const titles: Record<string, string[]> = {
       storm: ['Thunder Rattles Tiny Town', 'Storm Sends Villagers Scurrying Indoors'],
+      snow: ['Snow Settles on Tiny Town', 'First Flakes Fall, Villagers Delighted'],
       rain: ['Rain Drums on the Rooftops', 'Umbrellas Out as Rain Settles In'],
       fog: ['Fog Drifts In From the Pond', 'Mystery Mist Muffles the Town'],
       clear: ['Sunshine Spills Over Tiny Town', 'Skies Clear, Spirits Lift'],

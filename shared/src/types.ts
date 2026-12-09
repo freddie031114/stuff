@@ -119,6 +119,16 @@ export interface GameTime {
   minuteOfDay: number;
   label: string; // "Mon 07:30"
   daylight: number; // 0 (night) … 1 (day)
+  season: Season;
+  /** 0-based day within the 28-day year (seven days per season) */
+  dayOfYear: number;
+}
+
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+export const DAYS_PER_SEASON = 7;
+export function seasonOfDay(day: number): Season {
+  return SEASONS[Math.floor((((day % 28) + 28) % 28) / DAYS_PER_SEASON)];
 }
 
 // ---------------------------------------------------------------------------

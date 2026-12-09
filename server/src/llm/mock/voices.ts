@@ -193,6 +193,7 @@ export interface SayOpts {
   avoid?: Set<string>;
   hour?: number;
   weather?: string;
+  season?: string;
   place?: string;
 }
 
@@ -215,6 +216,7 @@ const WEATHER_TAIL: Record<string, string[]> = {
   clear: ['Lovely weather.', 'Not a cloud about.', 'What a clear sky.', 'The sun is doing its best.'],
   cloudy: ['Grey, isn\'t it?', 'Looks like it might turn.', 'Plenty of cloud today.'],
   rain: ['Wet one, isn\'t it?', 'Mind the puddles.', 'The rain is relentless.', 'Good weather for staying in.'],
+  snow: ['Snow! Proper snow.', 'Mind the ice.', 'Everything looks softer under snow.', 'My boots are never going to dry.'],
   fog: ['Can barely see the pond.', 'Foggy, isn\'t it?', 'The fog has swallowed the square.'],
   storm: ['Quite a storm.', 'Did you hear that thunder?', 'Best stay indoors, really.'],
 };
@@ -222,6 +224,12 @@ const PLACE_TAIL = ['Busy at the {place} today.', 'I always like the {place}.', 
 const GENERIC_TAIL = ['How is the day treating you?', 'Anything new?', 'Fancy meeting you out here.', 'Nice to run into you.', 'Out and about, I see.'];
 const FAREWELLS = ['Right, I must be off, {name}.', 'Catch you later, {name}.', 'Back to it, then.', 'Good talking, {name}.', 'Mind how you go, {name}.', 'Take care of yourself, {name}.', 'Well. Mustn\'t keep you, {name}.'];
 const FAREWELL_TAIL = ['', '', ' Say hello to the others.', ' Don\'t be a stranger.', ' Enjoy the rest of the {period}.', ' We should do this more often.'];
+const SMALLTALK_SEASON: Record<string, string[]> = {
+  spring: ['Blossom on the trees already.', 'Spring always makes me restless.', 'Everything is turning green again.'],
+  summer: ['These long evenings are the best part of summer.', 'Too hot to think, honestly.', 'The pond looks inviting today.'],
+  autumn: ['The leaves are turning, have you noticed?', 'Autumn smells of woodsmoke and pumpkins.', 'The days are drawing in.'],
+  winter: ['Cold enough to freeze the words in my mouth.', 'Winter makes everyone a little softer.', 'I\'d trade a coin for a hot drink right now.'],
+};
 const SMALLTALK_TIME: Record<string, string[]> = {
   morning: ['The morning always feels full of promise.', 'Barely had my first thought of the day.', 'Mornings in this town smell of bread.'],
   afternoon: ['The afternoon is dragging a little.', 'Half the day gone already.', 'Afternoons are good for wandering.'],
@@ -246,8 +254,11 @@ function compose(s: Situation, vars: Record<string, string>, o: SayOpts, rng: Rn
     }
     case 'farewell':
       return fill(rng.pick(FAREWELLS) + rng.pick(FAREWELL_TAIL), { ...vars, period: period === 'night' ? 'night' : period });
-    case 'smalltalk':
-      return rng.chance(0.5) ? rng.pick(SMALLTALK_TIME[period]) : rng.pick(wk);
+    case 'smalltalk': {
+      const r = rng.next();
+      const seasonal = SMALLTALK_SEASON[o.season ?? ''];
+      return r < 0.35 && seasonal ? rng.pick(seasonal) : r < 0.65 ? rng.pick(SMALLTALK_TIME[period]) : rng.pick(wk);
+    }
     case 'weather':
       return rng.pick(wk);
     case 'work':

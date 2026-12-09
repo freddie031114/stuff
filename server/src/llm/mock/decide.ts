@@ -32,7 +32,7 @@ function pickLeisurePlace(ctx: DecisionContext, rng: Rng): string {
     if (ctx.self.needs.social < 45 && (p.id === 'square' || p.id === 'cafe')) w *= 1.8;
     if (ctx.self.needs.fun < 40 && (p.id === 'park' || p.id === 'pond')) w *= 1.6;
     if (ctx.self.needs.purpose < 40 && (p.id === 'library' || p.id === 'workshop' || p.id === 'market')) w *= 1.3;
-    if (ctx.weather === 'rain' || ctx.weather === 'storm') {
+    if (ctx.weather === 'rain' || ctx.weather === 'storm' || ctx.weather === 'snow') {
       if (p.kind === 'cafe' || p.kind === 'library' || p.kind === 'workshop') w *= 2.2;
       else if (p.kind === 'park' || p.kind === 'pond') w *= 0.3;
     }

@@ -1,4 +1,4 @@
-import type { GameTime } from '@town/shared';
+import { seasonOfDay, type GameTime } from '@town/shared';
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -37,7 +37,7 @@ export function timeAt(tick: number, minutesPerTick: number): GameTime {
   const minute = minuteOfDay % 60;
   const weekday = day % 7;
   const label = `${WEEKDAYS[weekday]} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-  return { tick, day, weekday, weekdayName: WEEKDAY_NAMES[weekday], hour, minute, minuteOfDay, label, daylight: daylight(minuteOfDay) };
+  return { tick, day, weekday, weekdayName: WEEKDAY_NAMES[weekday], hour, minute, minuteOfDay, label, daylight: daylight(minuteOfDay), season: seasonOfDay(day), dayOfYear: day % 28 };
 }
 
 /** Is `hour` within [start, end) allowing wrap past midnight. */

@@ -36,7 +36,7 @@ export function decisionSystem(p: CharacterProfile): string {
 export function decisionPrompt(ctx: DecisionContext): string {
   const s = ctx.self;
   const lines: string[] = [];
-  lines.push(`It is ${ctx.time.label} (${ctx.time.weekdayName}), weather: ${ctx.weather}. You are at: ${s.locationName}. Status: ${s.status}.`);
+  lines.push(`It is ${ctx.time.label} (${ctx.time.weekdayName}), weather: ${ctx.weather}, season: ${ctx.time.season}. You are at: ${s.locationName}. Status: ${s.status}.`);
   lines.push(`Needs (0-100, low = urgent): energy ${Math.round(s.needs.energy)}, hunger(fullness) ${Math.round(s.needs.hunger)}, social ${Math.round(s.needs.social)}, fun ${Math.round(s.needs.fun)}, purpose ${Math.round(s.needs.purpose)}. Mood: ${s.mood.word}. Coins: ${s.coins}.`);
   if (ctx.plan) lines.push(`Your plan for this hour: ${ctx.plan.activity} at ${ctx.plan.place}.`);
   if (ctx.calendar.length) lines.push(`Town calendar: ${ctx.calendar.join('; ')}`);

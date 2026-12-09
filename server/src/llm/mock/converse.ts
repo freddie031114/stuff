@@ -150,7 +150,7 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
   // per-speaker memory of recent lines, topped up as this conversation goes on
   const avoid = new Map(P.map((p) => [p.id, new Set(p.recent ?? [])]));
   const sayFor: Sayer = (p, sit, vars = {}) => {
-    const o: SayOpts = { avoid: avoid.get(p.id), hour: ctx.time.hour, weather: ctx.weather, place: ctx.placeName };
+    const o: SayOpts = { avoid: avoid.get(p.id), hour: ctx.time.hour, weather: ctx.weather, season: ctx.time.season, place: ctx.placeName };
     const t = say(p.id, sit, rng, vars, o);
     avoid.get(p.id)!.add(lineKey(t, vars.name));
     return t;

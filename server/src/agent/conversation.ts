@@ -61,7 +61,7 @@ function participantContext(w: World, c: CharacterState, others: CharacterState[
 
 function conversationPrompt(ctx: ConverseContext, people: CharacterState[]): string {
   const lines: string[] = [];
-  lines.push(`Setting: ${ctx.placeName}, ${ctx.time.label}, weather ${ctx.weather}.`);
+  lines.push(`Setting: ${ctx.placeName}, ${ctx.time.label}, ${ctx.time.season}, weather ${ctx.weather}.`);
   for (const p of ctx.participants) {
     const c = people.find((x) => x.id === p.id)!;
     lines.push(`\n=== ${p.name} (id: ${p.id}) ===\n${personaBlock(c.profile)}\nMood: ${p.mood.word}. Needs low: ${Object.entries(p.needs).filter(([, v]) => v < 40).map(([k]) => k).join(', ') || 'none'}.`);
