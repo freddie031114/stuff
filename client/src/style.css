@@ -226,3 +226,7 @@ button.primary:disabled, .evt button:disabled { opacity: .45; cursor: default; }
 .skip:focus { top: 8px; }
 :where(button, a, [tabindex], input, select, textarea):focus-visible { outline: 2px solid var(--accent, #f2cf6e); outline-offset: 2px; }
 .cal li:focus-visible, .proj:focus-visible, .wrow:focus-visible, .made li:focus-visible { outline: 2px solid var(--accent, #f2cf6e); }
+
+.tour-caption { position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; max-width: min(560px, 90vw); padding: 8px 16px; border-radius: 999px; background: rgba(28, 24, 42, 0.78); color: #f4eedd; font-size: 14px; backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0,0,0,.25); pointer-events: none; text-align: center; animation: tour-in .5s ease; }
+@keyframes tour-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-width: 900px) { .tour-caption { bottom: calc(118px + env(safe-area-inset-bottom)); font-size: 13px; } }

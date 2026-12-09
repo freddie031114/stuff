@@ -32,6 +32,9 @@ export interface TownState {
   map: MapData | null;
   muted: boolean;
   whisperTo: string | null;
+  /** auto-director (camera tour) on/off and its current caption */
+  tour: boolean;
+  tourCaption: string;
 }
 
 export const initialState = (): TownState => ({
@@ -57,6 +60,8 @@ export const initialState = (): TownState => ({
   map: null,
   muted: true,
   whisperTo: null,
+  tour: false,
+  tourCaption: '',
 });
 
 type Listener = () => void;

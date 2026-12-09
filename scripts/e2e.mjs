@@ -103,6 +103,13 @@ try {
   const after = await page.evaluate(() => window.__town.controls.target.x);
   ok(before !== after, 'arrow keys pan the camera');
 
+  // auto-director tour
+  await page.click('.nav-btn:has-text("Tour")');
+  await page.waitForSelector('.tour-caption', { timeout: 8000 });
+  ok(true, `tour shows a caption: "${(await page.textContent('.tour-caption'))?.trim().slice(0, 60)}"`);
+  await page.click('.nav-btn:has-text("Tour")');
+  ok((await page.locator('.tour-caption').count()) === 0, 'tour switches off');
+
   // sound toggle (muted by default)
   const pressed0 = await page.getAttribute('.nav-btn:has-text("Sound")', 'aria-pressed');
   await page.click('.nav-btn:has-text("Sound")');

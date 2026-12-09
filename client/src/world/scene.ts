@@ -159,7 +159,9 @@ export class TownScene {
   private raycaster = new THREE.Raycaster();
   private bindInput() {
     const el = this.renderer.domElement;
+    el.addEventListener('wheel', () => (this.lastUserInputAt = performance.now()), { passive: true });
     el.addEventListener('pointerdown', (e) => {
+      this.lastUserInputAt = performance.now();
       this.ptr = { x: e.clientX, y: e.clientY, t: performance.now() };
       this.camGoal = null;
     });
@@ -192,6 +194,14 @@ export class TownScene {
         void dir;
       }
     }
+  }
+  /** performance.now() of the last time a person touched the camera (the tour director steps aside then) */
+  lastUserInputAt = -1e9;
+  /** Camera follows someone without opening their panel (used by the tour). */
+  tourFollow(id: string) {
+    this.follow = id;
+    this.controls.minDistance = 4;
+    this.camGoal = { target: this.controls.target.clone(), dist: 13 };
   }
   release() {
     this.follow = null;
@@ -297,6 +307,7 @@ export class TownScene {
 
   /** keyboard camera: pan along the ground (screen-relative) and zoom */
   nudge(dx: number, dz: number) {
+    this.lastUserInputAt = performance.now();
     const f = new THREE.Vector3();
     this.camera.getWorldDirection(f);
     f.y = 0;
@@ -309,6 +320,7 @@ export class TownScene {
     this.camera.position.add(move);
   }
   zoomBy(factor: number) {
+    this.lastUserInputAt = performance.now();
     const off = this.camera.position.clone().sub(this.controls.target);
     const len = Math.min(this.controls.maxDistance || 80, Math.max(this.controls.minDistance || 4, off.length() * factor));
     this.camera.position.copy(this.controls.target).add(off.setLength(len));
