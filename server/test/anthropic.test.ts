@@ -120,6 +120,6 @@ describe('Anthropic provider against a fake API', () => {
     expect(w.chars.every((c) => Number.isFinite(c.needs.energy))).toBe(true);
     // direct provider use works too
     const direct = new AnthropicLLM(cfg);
-    expect((await direct.complete(req(), new Rng(9))).usage?.tokensIn).toBe(1200);
+    expect((await direct.complete(req())).usage?.tokensIn).toBe(1200);
   }, 120000);
 });
