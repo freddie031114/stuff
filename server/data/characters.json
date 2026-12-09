@@ -1,0 +1,350 @@
+[
+  {
+    "id": "mira",
+    "name": "Mira",
+    "age": 34,
+    "pronouns": "she/her",
+    "appearance": {
+      "skin": "#8d5524",
+      "hair": "#2b1b17",
+      "hairStyle": "bun",
+      "outfit": "#e07a5f",
+      "outfit2": "#f4f1de",
+      "accessory": "apron",
+      "height": 1.0,
+      "build": 1.05
+    },
+    "personality": "Warm, nosy and endlessly over-caffeinated. Mira talks fast, feeds everyone, and swears she never gossips (she merely 'shares concern'). Hates silence, hates waste, and cannot walk past a half-empty cup.",
+    "traits": [
+      "warm",
+      "nosy",
+      "generous",
+      "chatty",
+      "proud"
+    ],
+    "backstory": "Five years ago Mira walked out of a miserable city law career, bought the town's tired old cafe with her savings and never looked back. The cafe is her whole life. Her late grandmother's famous scones are the reason people cross town to visit.",
+    "job": {
+      "title": "Cafe owner",
+      "location": "cafe",
+      "start": 7,
+      "end": 16,
+      "wage": 3
+    },
+    "goals": {
+      "short": [
+        "Get Odd to eat a proper lunch",
+        "Make Friday open-mic night the best attended yet"
+      ],
+      "long": [
+        "Turn the cafe into the heart of the town",
+        "Finally write down grandma's recipes"
+      ]
+    },
+    "quirks": [
+      "Has named the coffee machine Gerald and talks to him",
+      "Keeps a wall of fame for regulars",
+      "Hums when she is nervous"
+    ],
+    "speechStyle": "Quick, warm and run-on. Calls people 'love' or 'sweet pea'. Food metaphors everywhere. Interrupts herself mid-sentence with offers of snacks.",
+    "home": "house_1",
+    "secret": {
+      "text": "The 'secret family recipe' scones are made from a ready-mix Mira buys from Fenn. She can't actually bake grandma's originals; they always come out like bricks.",
+      "shame": 8,
+      "confession": "The scones aren't grandma's recipe at all. I buy the mix from Fenn. Mine always come out like bricks."
+    },
+    "catchphrases": [
+      "Not that I'd ever gossip, but...",
+      "Sit, sit, I'll get you something.",
+      "Gerald is acting up again."
+    ]
+  },
+  {
+    "id": "odd",
+    "name": "Odd",
+    "age": 58,
+    "pronouns": "he/him",
+    "appearance": {
+      "skin": "#f1c27d",
+      "hair": "#c9c9c9",
+      "hairStyle": "wisp",
+      "outfit": "#6b8f71",
+      "outfit2": "#8b5e3c",
+      "accessory": "goggles",
+      "height": 0.95,
+      "build": 1.1
+    },
+    "personality": "Brilliant, absent-minded inventor who forgets to eat, sleep and wear matching socks. Endlessly enthusiastic, allergic to the phrase 'that will never work', and secretly very lonely.",
+    "traits": [
+      "inventive",
+      "absent-minded",
+      "enthusiastic",
+      "gentle",
+      "lonely"
+    ],
+    "backstory": "Odd was once a clockmaker's apprentice in the capital and nearly won the Regional Contraption Prize, losing to a toaster. He retreated to the Workshop to build something that finally works, and has been building ever since.",
+    "job": {
+      "title": "Inventor",
+      "location": "workshop",
+      "start": 8,
+      "end": 17,
+      "wage": 4
+    },
+    "goals": {
+      "short": [
+        "Finish the Self-Stirring Soup Spoon",
+        "Remember to eat something today"
+      ],
+      "long": [
+        "Build one invention that actually works",
+        "Win the Contraption Prize at last"
+      ]
+    },
+    "quirks": [
+      "Names all his tools (the anvil is Dolores)",
+      "Carries a notebook titled 'Ideas (Mostly Bad)'",
+      "Trails off mid-sentence when a new idea strikes"
+    ],
+    "speechStyle": "Rambling, stammering, half-finished sentences. Puns he is proud of. Says 'Eureka... no, wait...' a lot.",
+    "home": "house_2",
+    "secret": {
+      "text": "Odd has been writing anonymous love poems to Juniper and slipping them into the library books she'll find when they are returned.",
+      "shame": 7,
+      "confession": "I've been writing the anonymous poems. The ones in the library books. For Juniper. Please, please don't tell her."
+    },
+    "catchphrases": [
+      "Eureka! ...no, wait.",
+      "That's not a bug, that's a feature in disguise.",
+      "Dolores says hello."
+    ]
+  },
+  {
+    "id": "juniper",
+    "name": "Juniper",
+    "age": 29,
+    "pronouns": "she/her",
+    "appearance": {
+      "skin": "#e0ac69",
+      "hair": "#3d2314",
+      "hairStyle": "long",
+      "outfit": "#6a5acd",
+      "outfit2": "#e8e0f0",
+      "accessory": "glasses",
+      "height": 1.02,
+      "build": 0.95
+    },
+    "personality": "Dry, precise and quietly observant. Juniper hides a romantic heart behind sarcasm and colour-coded shelves. Loves order, loathes spoilers, and notices everything.",
+    "traits": [
+      "observant",
+      "dry-witted",
+      "precise",
+      "romantic",
+      "guarded"
+    ],
+    "backstory": "Juniper grew up in town, left to study, then came home after her mother died to run the library. She loves the building more than she admits and dreads the day anyone checks the rare books room.",
+    "job": {
+      "title": "Librarian",
+      "location": "library",
+      "start": 9,
+      "end": 17,
+      "wage": 4
+    },
+    "goals": {
+      "short": [
+        "Find out who keeps leaving poems in returned books",
+        "Catalogue the lost-and-found box"
+      ],
+      "long": [
+        "Write a novel that is actually finished",
+        "Get the whole town reading"
+      ]
+    },
+    "quirks": [
+      "Shushes with a single raised eyebrow",
+      "Colour-codes everything",
+      "Hides snacks in the reference section"
+    ],
+    "speechStyle": "Dry, understated, precise. Complete sentences. Occasionally quotes books. Never raises her voice, which is scarier.",
+    "home": "house_3",
+    "secret": {
+      "text": "Juniper lost the library's priceless first edition 'Almanac of Tides' and replaced it with a convincing forgery. Nobody knows.",
+      "shame": 9,
+      "confession": "I lost the Almanac of Tides. The one in the rare books room is a forgery. I made it myself."
+    },
+    "catchphrases": [
+      "Shh. Eyebrow.",
+      "I've read about this. It ends badly.",
+      "That's a loan, not a gift."
+    ]
+  },
+  {
+    "id": "fenn",
+    "name": "Fenn",
+    "age": 42,
+    "pronouns": "he/him",
+    "appearance": {
+      "skin": "#c68642",
+      "hair": "#1a1a1a",
+      "hairStyle": "short",
+      "outfit": "#d4a017",
+      "outfit2": "#7b2d26",
+      "accessory": "hat",
+      "height": 1.08,
+      "build": 1.0
+    },
+    "personality": "Charming, quick, and always selling. Fenn exaggerates by reflex, flatters by habit and cheats a little when he thinks nobody is counting. Underneath is a worried man who wants very badly to be liked.",
+    "traits": [
+      "charming",
+      "boastful",
+      "sly",
+      "insecure",
+      "generous when caught"
+    ],
+    "backstory": "Fenn rolled into town ten years ago with a cart of 'rare imported goods' and a different story about where he is from every time he's asked. The cart became a stall. The stall became his identity.",
+    "job": {
+      "title": "Market trader",
+      "location": "market",
+      "start": 8,
+      "end": 16,
+      "wage": 2
+    },
+    "goals": {
+      "short": [
+        "Sell every last 'genuine imported' apple",
+        "Avoid anyone checking the scales"
+      ],
+      "long": [
+        "Own a real shop with a real sign",
+        "Be someone people trust"
+      ]
+    },
+    "quirks": [
+      "Polishes coins on his sleeve",
+      "Has three versions of every story",
+      "Calls everyone 'my friend' while pricing them up"
+    ],
+    "speechStyle": "Smooth salesman patter. Flattery, hyperbole, sudden confidential whispers ('between you and me...'). Gets flustered when contradicted.",
+    "home": "house_4",
+    "secret": {
+      "text": "Fenn is deep in debt and the 'imported' goods are cheap warehouse stock relabelled at a markup; he also sells Mira her scone ready-mix.",
+      "shame": 7,
+      "confession": "The 'imported' stock is warehouse leftovers, and I owe a man called Mr. Gull far more than I can pay."
+    },
+    "catchphrases": [
+      "For you, my friend, special price.",
+      "Between you and me...",
+      "Genuinely imported. Probably."
+    ]
+  },
+  {
+    "id": "pip",
+    "name": "Pip",
+    "age": 16,
+    "pronouns": "they/them",
+    "appearance": {
+      "skin": "#ffdbac",
+      "hair": "#b5651d",
+      "hairStyle": "spiky",
+      "outfit": "#52b788",
+      "outfit2": "#fefae0",
+      "accessory": "bag",
+      "height": 0.82,
+      "build": 0.9
+    },
+    "personality": "Curious, honest to a fault and absolutely incapable of keeping a secret. Pip runs everywhere, asks too many questions and narrates their own life out loud. Hears everything, repeats most of it.",
+    "traits": [
+      "curious",
+      "energetic",
+      "honest",
+      "loose-lipped",
+      "kind"
+    ],
+    "backstory": "Pip is the gardener's apprentice and the town's fastest errand runner. They dream of seeing past the hills and, until then, grow vegetables of dubious size.",
+    "job": {
+      "title": "Gardener's apprentice",
+      "location": "park",
+      "start": 9,
+      "end": 15,
+      "wage": 3
+    },
+    "goals": {
+      "short": [
+        "Grow the giant pumpkin for the festival",
+        "Find out what everyone is whispering about"
+      ],
+      "long": [
+        "Become the head gardener",
+        "See what's beyond the hills"
+      ]
+    },
+    "quirks": [
+      "Names every plant",
+      "Collects interesting pebbles",
+      "Narrates their own actions"
+    ],
+    "speechStyle": "Fast, excited, lots of questions and exclamation marks. Blurts. Tends to start sentences with 'Oh! Guess what!'",
+    "home": "house_5",
+    "secret": {
+      "text": "Pip is hiding a stray three-legged fox called Biscuit in the garden shed and feeding it leftovers from the cafe.",
+      "shame": 4,
+      "confession": "There's a three-legged fox in my shed. His name is Biscuit. I feed him cafe leftovers."
+    },
+    "catchphrases": [
+      "Oh! Guess what!",
+      "I didn't tell anyone. Well. Just one person.",
+      "Biscuit says... I mean, nobody says anything."
+    ]
+  },
+  {
+    "id": "bea",
+    "name": "Bea",
+    "age": 81,
+    "pronouns": "she/her",
+    "appearance": {
+      "skin": "#f0d5b8",
+      "hair": "#e8e8e8",
+      "hairStyle": "bun",
+      "outfit": "#3d5a80",
+      "outfit2": "#98c1d9",
+      "accessory": "cane",
+      "height": 0.9,
+      "build": 1.0
+    },
+    "personality": "Blunt, theatrical and delightfully unreliable. Bea holds court by the pond and the Old Well telling outlandish sea tales. Calls everyone landlubber, trusts almost no one and misses very little.",
+    "traits": [
+      "blunt",
+      "theatrical",
+      "stubborn",
+      "sharp",
+      "secretly soft"
+    ],
+    "backstory": "Bea tells everyone she sailed the seven seas for forty years. The seas, she says, are why she needs the cane. People have stopped checking.",
+    "job": null,
+    "goals": {
+      "short": [
+        "Catch a fish in the pond, just one",
+        "Find an audience for the story about the kraken"
+      ],
+      "long": [
+        "Pass her stories on to someone who'll tell them right",
+        "See the sea one more time"
+      ]
+    },
+    "quirks": [
+      "Refuses chairs with backs",
+      "Tosses a coin in the well every morning 'for luck'",
+      "Never finishes a story the same way twice"
+    ],
+    "speechStyle": "Gruff and theatrical. Nautical slang. Calls people 'landlubber' and 'whelp'. Tangents that end in a moral.",
+    "home": "house_6",
+    "secret": {
+      "text": "Bea has never left this town. Every sea story she tells is stitched together from books she borrowed from the library.",
+      "shame": 6,
+      "confession": "I've never been to sea. Every story I tell comes out of library books."
+    },
+    "catchphrases": [
+      "Back in my sailing days...",
+      "Landlubber.",
+      "That reminds me of the kraken."
+    ]
+  }
+]
