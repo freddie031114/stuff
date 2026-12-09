@@ -70,5 +70,6 @@ export const OBJECT_EFFECTS: Record<ObjectKind, ObjectEffect> = {
   shelf: { verb: 'looks over the shelves', ticks: 2, delta: { fun: 2 } },
   catalog: { verb: 'flips through the card catalog', ticks: 2, delta: { fun: 5, purpose: 4 } },
   armchair: { verb: 'sinks into the armchair', ticks: 3, delta: { energy: 8, fun: 3 } },
+  appletree: { verb: 'picks an apple and crunches into it', ticks: 2, delta: { hunger: 14, fun: 4 } },
   chest: { verb: 'rummages through a chest', ticks: 2, delta: { fun: 2 } },
 };

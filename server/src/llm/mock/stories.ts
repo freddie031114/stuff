@@ -148,7 +148,7 @@ export function mockPlan(c: PlanContext, rng: Rng): PlanOut {
   }
   // late afternoon / evening
   const liked = c.likedPlaces.filter((p) => isOpen(p, 17) && p !== c.homeId);
-  const evening = liked.length && rng.chance(0.6) ? rng.pick(liked) : rng.pick(wet ? ['cafe', 'library'] : ['square', 'cafe', 'park', 'well', 'pond']);
+  const evening = liked.length && rng.chance(0.6) ? rng.pick(liked) : rng.pick(wet ? ['cafe', 'library'] : ['square', 'cafe', 'park', 'well', 'pond', 'orchard']);
   const g3 = c.goals.map((x) => GOAL_PLACE.find(([re]) => re.test(x))).find(Boolean);
   add(c.job && c.job.end > 16 ? c.job.end : 16, g3 && rng.chance(0.4) ? g3[2] : 'meet up and chat with whoever is around', g3 && rng.chance(0.4) && isOpen(g3[1], 17) ? g3[1] : evening);
   add(19, 'supper and a catch-up', isOpen('cafe', 19) && rng.chance(0.5) ? 'cafe' : evening === 'cafe' ? 'cafe' : c.homeId);

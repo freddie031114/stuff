@@ -425,6 +425,14 @@ export function buildObject(o: ObjectDef): THREE.Group {
       add(box(0.62, 0.1, 0.42, '#c9a06b'), 0, 0.45, 0);
       break;
     }
+    case 'appletree': {
+      add(cyl(0.12, 0.17, 0.9, '#7b5738', 7), 0, 0.45, 0);
+      add(sphere(0.62, '#5f9f4f', 8), 0, 1.25, 0);
+      add(sphere(0.46, '#6fb25a', 8), 0.3, 1.0, 0.2);
+      add(sphere(0.42, '#56934a', 8), -0.32, 1.05, -0.15);
+      for (const [ax, ay, az] of [[0.5, 1.2, 0.3], [-0.4, 1.4, 0.35], [0.1, 1.65, -0.3], [-0.5, 1.05, -0.2], [0.35, 0.95, -0.45]]) add(sphere(0.08, '#d9433a', 6), ax, ay, az);
+      break;
+    }
     case 'well': {
       add(cyl(0.5, 0.55, 0.62, '#aaa39a', 12), 0, 0.31, 0);
       add(cyl(0.38, 0.38, 0.05, '#2b4a63', 12), 0, 0.6, 0);
@@ -583,7 +591,7 @@ export function buildObjects(map: MapData): { group: THREE.Group; byId: Map<stri
     post.position.set(s.position.x, 0.45, s.position.z);
     group.add(s, post);
   }
-  for (const [id, label, dx, dz] of [['market', 'Market', 0, 5.6], ['park', 'Park', 0, 11.4], ['pond', 'Pond', 0, -0.2], ['well', 'Old Well', 0, -0.6]] as Array<[string, string, number, number]>) {
+  for (const [id, label, dx, dz] of [['market', 'Market', 0, 5.6], ['park', 'Park', 0, 11.4], ['pond', 'Pond', 0, -0.2], ['well', 'Old Well', 0, -0.6], ['orchard', 'Orchard', 0, -0.5]] as Array<[string, string, number, number]>) {
     const l = map.locations.find((x) => x.id === id);
     if (!l) continue;
     const sgn = signMesh(label, 1.4, 0.46);

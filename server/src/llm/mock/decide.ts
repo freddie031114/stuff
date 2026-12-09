@@ -12,6 +12,7 @@ const PLACE_WORDS: Array<[RegExp, string]> = [
   [/\b(workshop|invent\w*|tinker|anvil|forge)\b/i, 'workshop'],
   [/\b(square|fountain|festival|stage)\b/i, 'square'],
   [/\b(well|wish)\b/i, 'well'],
+  [/\b(orchard|apples?|cider)\b/i, 'orchard'],
 ];
 
 const isHome = (ctx: DecisionContext) => ctx.self.locationId === ctx.self.homeId;
@@ -30,11 +31,12 @@ function pickLeisurePlace(ctx: DecisionContext, rng: Rng): string {
     if (p.id === ctx.self.locationId) w *= 0.15;
     // people like going where others are
     if (ctx.self.needs.social < 45 && (p.id === 'square' || p.id === 'cafe')) w *= 1.8;
-    if (ctx.self.needs.fun < 40 && (p.id === 'park' || p.id === 'pond')) w *= 1.6;
+    if (ctx.self.needs.fun < 40 && (p.id === 'park' || p.id === 'pond' || p.id === 'orchard')) w *= 1.6;
+    if (p.id === 'orchard' && ctx.self.needs.hunger < 55) w *= 1.8;
     if (ctx.self.needs.purpose < 40 && (p.id === 'library' || p.id === 'workshop' || p.id === 'market')) w *= 1.3;
     if (ctx.weather === 'rain' || ctx.weather === 'storm' || ctx.weather === 'snow') {
       if (p.kind === 'cafe' || p.kind === 'library' || p.kind === 'workshop') w *= 2.2;
-      else if (p.kind === 'park' || p.kind === 'pond') w *= 0.3;
+      else if (p.kind === 'park' || p.kind === 'pond' || p.kind === 'orchard') w *= 0.3;
     }
     return w;
   });

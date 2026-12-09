@@ -226,6 +226,14 @@ export function buildTownMap(): TownMap {
   addObject('well', 'well', 'well', 15, 26, 1, 1);
   addObject('well', 'bench', 'bench', 17, 27, 1, 1, false);
 
+  // ---- Orchard ------------------------------------------------------------------
+  addLocation({ id: 'orchard', name: 'Orchard', kind: 'orchard', x: 19, y: 24, w: 5, h: 6, color: '#8fbf6a' }, false, undefined, { x: 21, y: 23 }, { visit: { x: 21, y: 27 } });
+  addObject('orchard', 'tree_a', 'appletree', 19, 25, 1, 1);
+  addObject('orchard', 'tree_b', 'appletree', 23, 25, 1, 1);
+  addObject('orchard', 'tree_c', 'appletree', 20, 28, 1, 1);
+  addObject('orchard', 'tree_d', 'appletree', 23, 28, 1, 1);
+  addObject('orchard', 'bench', 'bench', 21, 26, 1, 1, false);
+
   // ---- Houses ------------------------------------------------------------------
   HOUSE_SPECS.forEach((hs, i) => {
     const id = `house_${i + 1}`;

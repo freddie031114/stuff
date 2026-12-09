@@ -44,6 +44,10 @@ export function setWeather(w: World, kind: string, durationTicks: number, announ
 }
 
 export function updateWeather(w: World) {
+  // a season turning mid-spell: rain freezes into snow, snow melts into rain
+  const cur = w.state.weather.kind;
+  if (w.time.season === 'winter' && cur === 'rain') return setWeather(w, 'snow', Math.max(5, w.state.weather.until - w.state.tick));
+  if (w.time.season !== 'winter' && cur === 'snow') return setWeather(w, 'rain', Math.max(5, w.state.weather.until - w.state.tick));
   if (w.state.tick < w.state.weather.until) return;
   const season = w.time.season;
   const tilt = SEASON_WEIGHT[season];

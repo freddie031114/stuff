@@ -24,7 +24,7 @@ export const TILE = {
 } as const;
 export type TileCode = (typeof TILE)[keyof typeof TILE];
 
-export type LocationKind = 'cafe' | 'park' | 'library' | 'market' | 'workshop' | 'square' | 'house' | 'pond' | 'well';
+export type LocationKind = 'cafe' | 'park' | 'library' | 'market' | 'workshop' | 'square' | 'house' | 'pond' | 'well' | 'orchard';
 
 export type ObjectKind =
   | 'bench'
@@ -52,7 +52,8 @@ export type ObjectKind =
   | 'shelf'
   | 'catalog'
   | 'armchair'
-  | 'chest';
+  | 'chest'
+  | 'appletree';
 
 export interface ObjectDef {
   id: string;
