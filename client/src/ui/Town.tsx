@@ -6,7 +6,7 @@ import { bus } from './bus';
 import { Portrait } from './Portrait';
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const ICON: Record<string, string> = { open_mic: '🎤', market_day: '🧺', festival: '🎪' };
+const ICON: Record<string, string> = { open_mic: '🎤', market_day: '🧺', festival: '🎪', blossom_picnic: '🌸', midsummer_dip: '🏊', apple_day: '🍎', lantern_night: '🏮' };
 const press = (fn: () => void) => ({ onClick: fn, role: 'button' as const, tabIndex: 0, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } } });
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 

@@ -27,3 +27,23 @@ describe('seasons', () => {
     expect(bySeason.winter.rain ?? 0).toBe(0);
   }, 120000);
 });
+
+describe('seasonal festivals', () => {
+  it('each season has its own once-a-year festival and villagers turn up', async () => {
+    const { w } = makeWorld({ seed: 17, env: { MAX_CHARACTERS: '6' } });
+    const began = new Set<string>();
+    let attended = 0;
+    for (let i = 0; i < 288 * 28; i++) {
+      const r = await runTick(w);
+      for (const e of r.events) {
+        if (e.kind !== 'calendar') continue;
+        const m = e.text.match(/^(Blossom picnic|Midsummer pond party|Apple Day|Midwinter lantern night) has begun/);
+        if (m) began.add(m[1]);
+        const f = e.text.match(/^The (Blossom picnic|Midsummer pond party|Apple Day|Midwinter lantern night) wound down at the [\w ']+: (\d+) villager/);
+        if (f) attended += Number(f[2]);
+      }
+    }
+    expect([...began].sort()).toEqual(['Apple Day', 'Blossom picnic', 'Midsummer pond party', 'Midwinter lantern night']);
+    expect(attended).toBeGreaterThan(4);
+  }, 120000);
+});

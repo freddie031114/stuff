@@ -14,6 +14,8 @@ export interface CalDef {
   startHour: number;
   endHour: number;
   blurb: string;
+  /** seasonal one-offs: happens on this day of the 28-day year instead of every week */
+  dayOfYear?: number;
 }
 
 /** The town's weekly rhythm. */
@@ -22,6 +24,15 @@ export const CALENDAR: CalDef[] = [
   { id: 'market_day', title: 'Market day', placeId: 'market', weekday: 5, startHour: 9, endHour: 14, blurb: 'Stalls out, prices shaved, everybody shopping.' },
   { id: 'festival', title: 'Sunday festival', placeId: 'square', weekday: 6, startHour: 15, endHour: 19, blurb: 'The weekly festival in the Town Square.' },
 ];
+
+/** Once-a-year festivals, one per season (weekday follows from the day, since a year is exactly four weeks). */
+export const SEASONAL: CalDef[] = [
+  { id: 'blossom_picnic', title: 'Blossom picnic', placeId: 'park', dayOfYear: 3, weekday: 3, startHour: 12, endHour: 16, blurb: 'Blankets, boiled eggs and falling blossom in the Park.' },
+  { id: 'midsummer_dip', title: 'Midsummer pond party', placeId: 'pond', dayOfYear: 10, weekday: 3, startHour: 15, endHour: 19, blurb: 'The longest light of the year: paddling, fishing and showing off at the Pond.' },
+  { id: 'apple_day', title: 'Apple Day', placeId: 'orchard', dayOfYear: 17, weekday: 3, startHour: 11, endHour: 16, blurb: 'The whole town picks, presses and eats apples in the Orchard.' },
+  { id: 'lantern_night', title: 'Midwinter lantern night', placeId: 'square', dayOfYear: 24, weekday: 3, startHour: 17, endHour: 21, blurb: 'Lanterns round the fountain on the longest, darkest night.' },
+];
+const ALL_EVENTS = [...CALENDAR, ...SEASONAL];
 
 const HIGHLIGHTS = [
   { id: 'lanterns', name: 'lantern parade', skill: {} as Record<string, number>, prize: 0, line: 'Paper lanterns bobbed around the fountain' },
@@ -34,20 +45,27 @@ const HIGHLIGHTS = [
 const day = (w: World) => w.time.day;
 const hourF = (w: World) => w.time.hour + w.time.minute / 60;
 
+/** Does this event fall on today? */
+function isToday(w: World, d: CalDef) {
+  return d.dayOfYear != null ? w.time.dayOfYear === d.dayOfYear : w.time.weekday === d.weekday;
+}
+
 function entry(w: World, d: CalDef) {
-  const active = w.time.weekday === d.weekday && hourF(w) >= d.startHour && hourF(w) < d.endHour;
+  const active = isToday(w, d) && hourF(w) >= d.startHour && hourF(w) < d.endHour;
   return { id: d.id, title: d.title, placeId: d.placeId, startHour: d.startHour, endHour: d.endHour, weekday: d.weekday, active };
 }
 
 export function calendarEntries(w: World) {
-  return CALENDAR.map((d) => entry(w, d));
+  // the weekly rhythm, plus any seasonal festival coming up within the next week
+  const soon = SEASONAL.filter((d) => ((d.dayOfYear! - w.time.dayOfYear + 28) % 28) < 7);
+  return [...CALENDAR, ...soon].map((d) => entry(w, d));
 }
 
 /** Calendar lines for the decision prompt. Format: "text @placeId" (+ "(now on)" while it is happening). */
 export function calendarNow(w: World, c?: CharacterState): string[] {
   const out: string[] = c ? projectLines(w, c) : [];
-  for (const d of CALENDAR) {
-    if (w.time.weekday !== d.weekday) continue;
+  for (const d of ALL_EVENTS) {
+    if (!isToday(w, d)) continue;
     const h = hourF(w);
     if (h >= d.startHour && h < d.endHour) out.push(`${d.title} (now on) @${d.placeId}`);
     else if (h >= d.startHour - 1 && h < d.startHour) out.push(`${d.title} starts at ${d.startHour}:00 @${d.placeId}`);
@@ -56,7 +74,7 @@ export function calendarNow(w: World, c?: CharacterState): string[] {
 }
 
 export function calendarForDay(w: World): Array<{ hour: number; text: string; place: string }> {
-  return CALENDAR.filter((d) => d.weekday === w.time.weekday).map((d) => ({ hour: d.startHour, text: d.title, place: d.placeId }));
+  return ALL_EVENTS.filter((d) => isToday(w, d)).map((d) => ({ hour: d.startHour, text: d.title, place: d.placeId }));
 }
 
 interface Running {
@@ -75,8 +93,8 @@ const attendeesAt = (w: World, placeId: string) => w.chars.filter((c) => c.locat
 
 export function tickCalendar(w: World) {
   const run = running(w);
-  for (const d of CALENDAR) {
-    const on = w.time.weekday === d.weekday;
+  for (const d of ALL_EVENTS) {
+    const on = isToday(w, d);
     const h = hourF(w);
     const r = run[d.id];
     if (on && h >= d.startHour && h < d.endHour) {
@@ -123,6 +141,14 @@ function during(w: World, d: CalDef, r: Running) {
     for (const a of here) for (const b of here) if (a.id < b.id) {
       adjustRel(w.state.rels, a.id, b.id, { affinity: 0.6, familiarity: 1 }, w.state.tick);
       adjustRel(w.state.rels, b.id, a.id, { affinity: 0.6, familiarity: 1 }, w.state.tick);
+    }
+  }
+  if (d.dayOfYear != null) {
+    // the big yearly occasions go further than the weekly ones: everyone present is fed and cheered
+    for (const c of here) {
+      c.needs.fun = Math.min(100, c.needs.fun + 0.8);
+      if (d.id === 'apple_day' || d.id === 'blossom_picnic') c.needs.hunger = Math.min(100, c.needs.hunger + 2);
+      c.moodResidue = Math.min(1, c.moodResidue + 0.015);
     }
   }
   if (d.id === 'open_mic') openMicAct(w, d, r, here);
@@ -184,6 +210,7 @@ function finish(w: World, d: CalDef, r: Running) {
     if (takings) w.log('economy', `Market day closed: ${takings.profile.name} counted ${takings.coins} coins in the tin.`, { actors: [takings.id], place: 'market', importance: 3.5 });
     w.state.flags.marketDayUntil = 0;
   }
+  if (d.dayOfYear != null) w.addTimeline('calendar', d.title, `${d.blurb} ${n} villager${n === 1 ? '' : 's'} joined in${record ? ': a record' : ''}.`, r.attendees);
   for (const id of r.attendees) w.remember(id, `The ${d.title} was lovely. ${n} of us were there.`, { importance: 4, place: d.placeId });
 }
 
