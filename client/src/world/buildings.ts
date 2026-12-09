@@ -14,6 +14,8 @@ export interface BuildingView {
   opacity: number;
   nameplate?: { mesh: THREE.Mesh; set(text: string): void };
   chimneyTop?: THREE.Vector3;
+  /** winter snow on the roof (hidden the rest of the year) */
+  snow?: THREE.Mesh;
 }
 
 export interface LightRegistry {
@@ -329,6 +331,19 @@ export function buildBuildings(map: MapData, reg: LightRegistry): { group: THREE
     view.chimneyTop = new THREE.Vector3(X1 - 1.1, H + rh * 1.1, Z0 + 1.2);
     mergeStatic(fade, () => false, { vertexColors: true });
     mergeStatic(g, (o) => o === fade, { vertexColors: true });
+    // snow blanket: the top 70% of the hip roof, a hair outside it, switched on in winter by the scene
+    {
+      const cap = new THREE.ConeGeometry(1, 1, 4);
+      cap.rotateY(Math.PI / 4);
+      const snow = new THREE.Mesh(cap, toon('#f3f7f9'));
+      const k = 0.7;
+      snow.scale.set(((b.w + ov * 2) / 2) * Math.SQRT2 * k * 1.04, rh * k * 1.02, ((b.h + ov * 2) / 2) * Math.SQRT2 * k * 1.04);
+      snow.position.set((X0 + X1) / 2, H + rh - (rh * k) / 2 + 0.01, (Z0 + Z1) / 2);
+      snow.receiveShadow = true;
+      snow.visible = false;
+      fade.add(snow);
+      view.snow = snow;
+    }
     fadeify(fade, view.fadeMats);
     if (!out.includes(view)) out.push(view);
     group.add(g);

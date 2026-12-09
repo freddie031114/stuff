@@ -395,6 +395,7 @@ export class TownScene {
       this.terrain.setSeason(wantSeason);
       this.props.setSeason(wantSeason);
       this.atmosphere.setSeason(wantSeason);
+      for (const b of this.buildings) if (b.snow) b.snow.visible = wantSeason === 'winter';
     }
     // ease weather
     const k = Math.min(1, dt * 0.6);
