@@ -49,4 +49,14 @@ console.log('llm calls by kind:', JSON.stringify(llm.stats.byKind));
 for (const c of w.chars) console.log(`${c.profile.name.padEnd(8)} ${c.mood.emoji} ${c.mood.word.padEnd(10)} coins ${String(c.coins).padStart(3)} @ ${w.locName(c.locationId).padEnd(14)} ${c.action}`);
 console.log('avg needs (energy/hunger/social/fun/purpose):');
 for (const c of w.chars) { const n = needSum[c.id]; const t = Math.max(1, s.ticksRun); console.log(`  ${c.profile.name.padEnd(8)} ${Object.keys(n).map((k) => (n[k] / t).toFixed(0).padStart(3)).join(' ')}`); }
+if (arg('social') !== undefined) {
+  console.log('\nrelationships (affinity/trust/familiarity):');
+  for (const c of w.chars) {
+    const row = w.chars.filter((o) => o.id !== c.id).map((o) => { const r = w.state.rels[`${c.id}>${o.id}`]; return r ? `${o.profile.name}:${Math.round(r.affinity)}/${Math.round(r.trust)}/${Math.round(r.familiarity)}` : `${o.profile.name}:-`; });
+    console.log(`  ${c.profile.name.padEnd(8)} ${row.join('  ')}`);
+  }
+  console.log('top liked places:');
+  for (const c of w.chars) console.log(`  ${c.profile.name.padEnd(8)} ${Object.entries(c.prefs.places).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k}:${v.toFixed(1)}`).join('  ')}   | disliked: ${Object.entries(c.prefs.places).sort((a, b) => a[1] - b[1]).slice(0, 2).filter(([, v]) => v < 0).map(([k, v]) => `${k}:${v.toFixed(1)}`).join(' ')}`);
+  console.log('timeline:'); for (const t of w.state.timeline) console.log(`  [${t.time}] ${t.title}: ${t.text}`);
+}
 db?.close();

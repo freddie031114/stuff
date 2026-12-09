@@ -227,7 +227,7 @@ export function eatHere(w: World, c: CharacterState) {
   c.lastAteTick = w.state.tick;
   setAction(c, text);
   const gain = (c.needs.hunger - before) / 40;
-  reward(c.prefs, 'places', c.locationId ?? '', 0.25 + Math.max(0, gain) * 0.35);
+  reward(c.prefs, 'places', c.locationId ?? '', 0.06 + Math.max(0, gain) * 0.12);
 }
 
 export function useObjectNow(w: World, c: CharacterState, obj: ObjectDef) {

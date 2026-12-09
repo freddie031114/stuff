@@ -3,7 +3,7 @@ import { clamp } from '../util/text.js';
 import type { ObjectKind } from '@town/shared';
 
 /** Per-tick need changes, scaled for a 5-game-minute tick. */
-export function decayNeeds(needs: Needs, status: Status, minutesPerTick: number): Needs {
+export function decayNeeds(needs: Needs, status: Status, minutesPerTick: number, hasJob = true): Needs {
   const k = minutesPerTick / 5;
   const sleeping = status === 'sleeping';
   const working = status === 'working';
@@ -13,7 +13,7 @@ export function decayNeeds(needs: Needs, status: Status, minutesPerTick: number)
   n.hunger += sleeping ? -0.2 * k : -0.45 * k;
   n.social += sleeping ? 0 : talking ? 0.8 * k : -0.25 * k;
   n.fun += sleeping ? 0 : status === 'using' ? 0 : working ? -0.12 * k : -0.2 * k;
-  n.purpose += sleeping ? 0 : working ? 0.35 * k : -0.15 * k;
+  n.purpose += sleeping ? 0 : working ? 0.35 * k : (hasJob ? -0.15 : -0.07) * k;
   return clampNeeds(n);
 }
 

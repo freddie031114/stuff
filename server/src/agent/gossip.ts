@@ -100,6 +100,18 @@ export function applyConversationKnowledge(w: World, participants: string[], sha
           reward(w.state.chars[l].prefs, 'topics', 'gossip', 0.1);
         }
         relate(w, l, s.from, { trust: 0.5 });
+        // the owner of a leaked secret may hear who blabbed
+        const leakKey = `leak:${fact.subject}:${s.from}`;
+        const leakFlags = (w.state.flags.leaks ??= {}) as Record<string, number>;
+        if (fact.kind === 'secret' && fact.subject && fact.subject !== s.from && fact.subject !== l && !leakFlags[leakKey] && w.rng.chance(0.35)) {
+          const owner = fact.subject;
+          leakFlags[leakKey] = w.state.tick;
+          relate(w, owner, s.from, { affinity: -14, trust: -22 }, `${w.name(s.from)} can't be trusted with a secret.`);
+          w.log('relationship', `${w.name(owner)} has heard that ${w.name(s.from)} has been spreading their secret.`, { actors: [owner, s.from], importance: 7 });
+          w.remember(owner, `I found out ${w.name(s.from)} has been telling people my secret.`, { importance: 8.5, people: [s.from], type: 'event' });
+          w.state.chars[owner].planDirty = true;
+          w.addTimeline('relationship', 'A secret leaks', `${w.name(owner)} discovered that ${w.name(s.from)} spread their secret.`, [owner, s.from]);
+        }
         // eavesdroppers: anyone within earshot who isn't part of it
         const speaker = w.state.chars[s.from];
         for (const o of w.nearbyChars(speaker, 4)) {
@@ -149,4 +161,41 @@ export function secretDiscovery(w: World) {
       }
     }
   }
+}
+
+export interface TraceStep {
+  tick: number;
+  from: string | null;
+  to: string;
+  factId: number;
+  text: string;
+}
+
+/** Every hop a story took through the town, oldest first (works across retellings). */
+export function traceFact(w: World, anyFactId: number): { root: Fact | undefined; steps: TraceStep[] } {
+  const root = w.state.facts[rootOf(w, anyFactId)];
+  const steps: TraceStep[] = [];
+  for (const [charId, known] of Object.entries(w.state.knowledge)) {
+    for (const [fid, entry] of Object.entries(known)) {
+      const f = w.state.facts[Number(fid)];
+      if (f && rootOf(w, f.id) === root?.id) steps.push({ tick: entry.tick, from: entry.from, to: charId, factId: f.id, text: f.text });
+    }
+  }
+  return { root, steps: steps.sort((a, b) => a.tick - b.tick) };
+}
+
+/** Who knows which story (by root). */
+export function whoKnowsWhat(w: World): Array<{ root: Fact; knownBy: string[]; versions: number }> {
+  const out = new Map<number, { root: Fact; knownBy: Set<string>; versions: Set<number> }>();
+  for (const [charId, known] of Object.entries(w.state.knowledge)) {
+    for (const fid of Object.keys(known)) {
+      const r = rootOf(w, Number(fid));
+      const root = w.state.facts[r];
+      if (!root) continue;
+      if (!out.has(r)) out.set(r, { root, knownBy: new Set(), versions: new Set() });
+      out.get(r)!.knownBy.add(charId);
+      out.get(r)!.versions.add(Number(fid));
+    }
+  }
+  return [...out.values()].map((v) => ({ root: v.root, knownBy: [...v.knownBy], versions: v.versions.size }));
 }

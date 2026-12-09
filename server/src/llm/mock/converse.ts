@@ -3,6 +3,7 @@ import type { Rng } from '../../util/rng.js';
 import type { ConversationOut } from '../schemas.js';
 import { say } from './voices.js';
 import { clamp } from '../../util/text.js';
+import { clash } from '../../agent/temperament.js';
 
 export interface ConverseParticipant {
   id: string;
@@ -52,7 +53,7 @@ const MUTATIONS: Array<[RegExp, string]> = [
 
 export function mutateFact(text: string, rng: Rng): string {
   const prefix = rng.pick(['Apparently ', 'I heard that ', 'Word is that ', 'Supposedly ']);
-  let t = text;
+  let t = text.replace(/^(apparently|i heard that|word is that|word is|supposedly)\s+/i, '');
   for (const [re, rep] of MUTATIONS) {
     if (re.test(t) && rng.chance(0.5)) {
       t = t.replace(re, rep);
@@ -186,7 +187,12 @@ export function mockConverse(ctx: ConverseContext, rng: Rng): ConversationOut {
   lines.push({ speaker: closer.id, text: say(closer.id, 'farewell', rng, { name: other.name }) });
 
   // outcomes
-  const tense = (affAB < -20 || affBA < -20) && rng.chance(0.55);
+  const friction = clash(a.traits, b.traits);
+  const moodDrag = Math.max(0, -(a.mood.valence + b.mood.valence) / 2);
+  const grudge = affAB < -20 || affBA < -20 ? 0.5 : 0;
+  const closeness = Math.max(affAB, affBA) > 45 ? -0.08 : 0;
+  const tense = rng.chance(clamp(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
+  if (tense) lines.splice(Math.min(lines.length - 1, 3), 0, { speaker: b.id, text: rng.pick(['I don\'t think that\'s fair, and I\'m not going to pretend otherwise.', 'Is that really how you see it? Honestly.', 'Perhaps you should mind your own business.', 'That was uncalled for.']) }, { speaker: a.id, text: rng.pick(['Well! There\'s no need to take that tone.', 'I was only being honest.', 'Fine. Have it your way.']) });
   const participants: ConversationOut['participants'] = P.map((p) => {
     const others = P.filter((o) => o.id !== p.id);
     const avgAff = others.reduce((s, o) => s + (p.rel[o.id]?.affinity ?? 0), 0) / others.length;

@@ -13,6 +13,7 @@ import { reward } from './preferences.js';
 import { speak } from './actions.js';
 import { retrieve } from './retrieval.js';
 import { dist } from '../world/map.js';
+import { sociability } from './temperament.js';
 
 function participantContext(w: World, c: CharacterState, others: CharacterState[]): ConverseParticipant {
   const rel: ConverseParticipant['rel'] = {};
@@ -188,10 +189,10 @@ export function finishConversation(w: World, convo: Conversation, interrupted = 
       w.remember(p.id, out.memory, { type: 'conversation', importance: out.importance, people: others.map((o) => o.id), place: place ?? undefined });
       for (const o of others) relate(w, p.id, o.id, { affinity: out.affinityDelta / Math.max(1, others.length) * (others.length > 1 ? 1.3 : 1), trust: out.trustDelta, familiarity: 3 }, out.note || undefined);
       p.moodResidue = Math.max(-1, Math.min(1, p.moodResidue + out.mood * 0.4));
-      reward(p.prefs, 'places', place ?? '', out.mood * 0.5);
+      reward(p.prefs, 'places', place ?? '', out.mood * (0.1 + 0.4 * sociability(p.profile.traits)));
       if (convo.topic) reward(p.prefs, 'topics', convo.topic.slice(0, 40).toLowerCase(), out.mood * 0.3);
     }
-    p.needs = applyDelta(p.needs, { social: interrupted ? 5 : 16, fun: 4 });
+    p.needs = applyDelta(p.needs, { social: interrupted ? 5 : 16, fun: 4, purpose: 3 });
     p.convoId = null;
     p.status = 'idle';
     p.busyUntil = w.state.tick + 1;

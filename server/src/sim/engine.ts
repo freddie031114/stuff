@@ -14,6 +14,7 @@ import { updateWeather } from '../world/weather.js';
 import { decayPrefs, reward } from '../agent/preferences.js';
 import { runBrainHooks } from '../agent/brain.js';
 import { runWorldHooks } from './hooks.js';
+import { sociability } from '../agent/temperament.js';
 
 export interface TickResult {
   tick: number;
@@ -85,7 +86,7 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
 
   // ---- needs, mood, activity timeouts ----------------------------------
   for (const c of w.chars) {
-    c.needs = decayNeeds(c.needs, c.status, mpt);
+    c.needs = decayNeeds(c.needs, c.status, mpt, !!c.profile.job);
     c.moodResidue = decayResidue(c.moodResidue);
     c.mood = deriveMood(c.needs, c.moodResidue);
     if (c.status === 'working') {
@@ -159,8 +160,13 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
   for (const c of w.chars) {
     perceive(w, c);
     // idling somewhere pleasant slowly reinforces the preference for it
-    if (c.locationId && c.status !== 'sleeping' && c.status !== 'walking' && c.mood.valence > 0.15) reward(c.prefs, 'places', c.locationId, 0.004);
-    if (c.locationId && c.mood.valence < -0.2 && c.status !== 'sleeping') reward(c.prefs, 'places', c.locationId, -0.004);
+    if (c.locationId && c.status !== 'sleeping' && c.status !== 'walking') {
+      const crowd = Math.min(3, w.nearbyChars(c, 6).length);
+      const soc = sociability(c.profile.traits);
+      // quiet souls drift away from crowds, social butterflies towards them; plus a mood-driven baseline
+      const delta = 0.004 * (c.mood.valence - 0.1) + (soc - 0.5) * 0.007 * crowd;
+      reward(c.prefs, 'places', c.locationId, delta);
+    }
   }
   secretDiscovery(w);
   if (st.tick % 48 === 0) for (const c of w.chars) decayPrefs(c.prefs);

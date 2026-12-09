@@ -10,14 +10,14 @@ export type PrefKind = keyof PrefTable;
 export function reward(prefs: PrefTable, kind: PrefKind, key: string, amount: number) {
   if (!key) return;
   const t = prefs[kind];
-  t[key] = clamp(Math.round(((t[key] ?? 0) + amount) * 100) / 100, -3, 3);
+  t[key] = clamp(Math.round(((t[key] ?? 0) + amount) * 1000) / 1000, -3, 3);
 }
 
 export function decayPrefs(prefs: PrefTable) {
   for (const kind of ['places', 'objects', 'topics'] as const) {
     const t = prefs[kind];
     for (const k of Object.keys(t)) {
-      t[k] = Math.round(t[k] * 0.97 * 100) / 100;
+      t[k] = Math.round(t[k] * 0.97 * 1000) / 1000;
       if (Math.abs(t[k]) < 0.05) delete t[k];
     }
   }
