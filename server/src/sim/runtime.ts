@@ -5,6 +5,7 @@ import type { LLMService } from '../llm/provider.js';
 import { World } from './world.js';
 import { runTick, type TickResult } from './engine.js';
 import { itemViews, locationViews } from '../api/views.js';
+import { refreshHeadlines } from './rss.js';
 
 type Listener = (msg: ServerMessage) => void;
 
@@ -81,9 +82,20 @@ export class SimRuntime {
   start() {
     if (this.running) return;
     this.running = true;
+    this.startRss();
     this.schedule(this.effectiveTickMs());
   }
+  private rssTimer: NodeJS.Timeout | null = null;
+  private startRss() {
+    if (!this.cfg.rssUrl || this.rssTimer) return;
+    const go = () => void refreshHeadlines(this.world, this.cfg.rssUrl);
+    go();
+    this.rssTimer = setInterval(go, this.cfg.rssEveryMin * 60_000);
+    this.rssTimer.unref?.();
+  }
   stop() {
+    if (this.rssTimer) clearInterval(this.rssTimer);
+    this.rssTimer = null;
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;

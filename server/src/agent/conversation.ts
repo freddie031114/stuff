@@ -13,6 +13,7 @@ import { reward } from './preferences.js';
 import { speak } from './actions.js';
 import { retrieve } from './retrieval.js';
 import { dist } from '../world/map.js';
+import { currentHeadlines } from '../sim/rss.js';
 import { sociability } from './temperament.js';
 
 const NEWS_KINDS = new Set(['economy', 'craft', 'calendar', 'arrival', 'story', 'goal', 'world']);
@@ -26,6 +27,7 @@ function townNews(w: World): Array<{ text: string; about: string[] }> {
     if (e.tick < horizon) break;
     if (e.importance >= 4.5 && NEWS_KINDS.has(e.kind) && !/new goal/.test(e.text)) out.push({ text: e.text, about: e.actors });
   }
+  for (const h of currentHeadlines(w).slice(0, 2)) out.push({ text: `a traveller's newspaper says: “${h}”`, about: [] });
   return out;
 }
 

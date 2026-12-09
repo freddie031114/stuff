@@ -35,6 +35,9 @@ export interface Config {
   adminToken: string;
   maxCharacters: number;
   newcomerChancePerDay: number;
+  /** optional RSS/Atom feed whose headlines reach the town as hearsay (empty = off) */
+  rssUrl: string;
+  rssEveryMin: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -57,5 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     adminToken: env.ADMIN_TOKEN || '',
     maxCharacters: num(env.MAX_CHARACTERS, 8),
     newcomerChancePerDay: num(env.NEWCOMER_CHANCE_PER_DAY, 0.25),
+    rssUrl: env.RSS_URL || '',
+    rssEveryMin: Math.max(5, num(env.RSS_EVERY_MIN, 60)),
   };
 }

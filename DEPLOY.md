@@ -50,6 +50,7 @@ the box). Set `TRUST_PROXY=1` so visitor rate limits see real client IPs. Behind
 | `DAILY_CALL_CAP` | 2000 | hard limit of real API calls per UTC day; past it the town quietly uses the mock until midnight |
 | `PRICE_IN_PER_MTOK` / `PRICE_OUT_PER_MTOK` | 1 / 5 | only used for the cost estimate shown in `/admin` |
 | `ADMIN_TOKEN` | – | enables `/admin` and `/api/admin/*`; empty = disabled |
+| `RSS_URL` / `RSS_EVERY_MIN` | – / 60 | optional RSS/Atom feed; its headlines become town gossip ("a traveller's newspaper says…") |
 | `MAX_CHARACTERS` | 8 | upper bound including newcomers |
 | `TRUST_PROXY` | 0 | set `1` behind a reverse proxy |
 
