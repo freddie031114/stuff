@@ -219,6 +219,7 @@ const WEATHER_TAIL: Record<string, string[]> = {
   storm: ['Quite a storm.', 'Did you hear that thunder?', 'Best stay indoors, really.'],
 };
 const PLACE_TAIL = ['Busy at the {place} today.', 'I always like the {place}.', 'Quiet in the {place}, for once.', 'Funny to meet at the {place}.', 'How is the day treating you?', 'Anything new?'];
+const GENERIC_TAIL = ['How is the day treating you?', 'Anything new?', 'Fancy meeting you out here.', 'Nice to run into you.', 'Out and about, I see.'];
 const FAREWELLS = ['Right, I must be off, {name}.', 'Catch you later, {name}.', 'Back to it, then.', 'Good talking, {name}.', 'Mind how you go, {name}.', 'Take care of yourself, {name}.', 'Well. Mustn\'t keep you, {name}.'];
 const FAREWELL_TAIL = ['', '', ' Say hello to the others.', ' Don\'t be a stranger.', ' Enjoy the rest of the {period}.', ' We should do this more often.'];
 const SMALLTALK_TIME: Record<string, string[]> = {
@@ -231,14 +232,16 @@ const SMALLTALK_TIME: Record<string, string[]> = {
 /** Neutral, context-aware lines used only when a character has run out of fresh lines of their own. */
 function compose(s: Situation, vars: Record<string, string>, o: SayOpts, rng: Rng): string | null {
   const period = periodOf(o.hour ?? 12);
-  const place = o.place ?? vars.place ?? 'square';
+  const named = (v?: string) => (v && !/^(outside|outdoors?)$/i.test(v) ? v : undefined);
+  const place = named(o.place) ?? named(vars.place) ?? 'square';
   const wk = WEATHER_TAIL[o.weather ?? 'clear'] ?? WEATHER_TAIL.clear;
   switch (s) {
     case 'greet':
     case 'greetClose':
     case 'greetCold': {
       if (s === 'greetCold') return null;
-      const tail = rng.chance(0.5) ? rng.pick(wk) : rng.pick(PLACE_TAIL);
+      const indoors = !!o.place && !/^(outside|outdoors?)$/i.test(o.place);
+      const tail = rng.chance(0.5) ? rng.pick(wk) : rng.pick(indoors ? PLACE_TAIL : GENERIC_TAIL);
       return fill(`${rng.pick(GREET_OPEN[period])} ${tail}`, { ...vars, place });
     }
     case 'farewell':

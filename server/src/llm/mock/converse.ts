@@ -20,6 +20,8 @@ export interface ConverseParticipant {
   traits: string[];
   /** normalised keys of lines this person said recently (to avoid repeating themselves) */
   recent?: string[];
+  /** town happenings from the last couple of days this person could have heard about, as short plain sentences */
+  news?: Array<{ text: string; about: string[] }>;
 }
 
 export interface ConverseContext {
@@ -62,13 +64,21 @@ export function mutateFact(text: string, rng: Rng): string {
       break;
     }
   }
-  if (rng.chance(0.4)) t += ' ...and that\'s just what I heard.';
+  if (rng.chance(0.4) && t.length < 130) t += ' ...and that\'s just what I heard.';
   const first = t.split(' ')[0];
   const lowerable = /^(the|a|an|some|someone|every|everyone|it|there|his|her|their|this|that|he|she|they|no|nobody)$/i.test(first);
   return prefix + (lowerable ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 }
 
 const TOPIC_LINES: Record<string, (rng: Rng, a: ConverseParticipant, b: ConverseParticipant, ctx: ConverseContext) => [string, string]> = {};
+
+const NEWS_LEADS = ['Did you hear? ', 'Have you heard? ', 'Big news: ', 'You will never guess. ', 'Did you see? ', 'Funny thing, ', 'So, apparently: '];
+const NEWS_REPLIES = ['Well, well.', 'I hadn\'t heard that!', 'That is something.', 'Good for them. Probably.', 'This town never sits still.', 'Huh. I\'ll have to see for myself.', 'And I thought today would be quiet.'];
+
+/** News the speaker could pass on to this listener (not about the listener, and not already told in this chat). */
+function newsFor(a: ConverseParticipant, b: ConverseParticipant) {
+  return (a.news ?? []).filter((n) => !n.about.includes(b.id) && !n.about.includes(a.id));
+}
 
 function topicChoices(a: ConverseParticipant, b: ConverseParticipant, ctx: ConverseContext, rng: Rng) {
   const topics: Array<[string, number]> = [
@@ -81,6 +91,7 @@ function topicChoices(a: ConverseParticipant, b: ConverseParticipant, ctx: Conve
     ['tease', (a.rel[b.id]?.affinity ?? 0) > 10 ? 1 : 0.2],
     ['worry', a.mood.valence < -0.1 ? 1.5 : 0.2],
     ['memory', a.memories.length ? 1.2 : 0],
+    ['news', newsFor(a, b).length ? 2.2 : 0],
   ];
   return rng.weighted(
     topics.map((t) => t[0]),
@@ -112,6 +123,10 @@ function topicExchange(topic: string, a: ConverseParticipant, b: ConversePartici
       return [sayFor(a, 'tease', vars), sayFor(b, 'tease', varsB), 'a bit of teasing'];
     case 'worry':
       return [sayFor(a, 'worry', vars), sayFor(b, 'compliment', varsB), 'a worry'];
+    case 'news': {
+      const n = rng.pick(newsFor(a, b));
+      return [`${pickFresh(NEWS_LEADS, undefined, rng)}${n.text.charAt(0).toLowerCase() === n.text.charAt(0) ? n.text : n.text}`.slice(0, 230), pickFresh(NEWS_REPLIES, undefined, rng), 'the news'];
+    }
     case 'memory': {
       const m = rng.pick(a.memories).replace(/^I /, '');
       return [`I keep thinking about it: I ${m.charAt(0).toLowerCase() + m.slice(1)}`.slice(0, 220), sayFor(b, 'smalltalk', varsB), 'something that happened'];

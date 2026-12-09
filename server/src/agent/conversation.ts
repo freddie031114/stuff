@@ -15,6 +15,20 @@ import { retrieve } from './retrieval.js';
 import { dist } from '../world/map.js';
 import { sociability } from './temperament.js';
 
+const NEWS_KINDS = new Set(['economy', 'craft', 'calendar', 'arrival', 'story', 'goal', 'world']);
+
+/** Notable, public things that happened in the last two game days, newest last (shared by everyone: it is town gossip). */
+function townNews(w: World): Array<{ text: string; about: string[] }> {
+  const horizon = w.state.tick - 2 * 288;
+  const out: Array<{ text: string; about: string[] }> = [];
+  for (let i = w.recentEvents.length - 1; i >= 0 && out.length < 6; i--) {
+    const e = w.recentEvents[i];
+    if (e.tick < horizon) break;
+    if (e.importance >= 4.5 && NEWS_KINDS.has(e.kind) && !/new goal/.test(e.text)) out.push({ text: e.text, about: e.actors });
+  }
+  return out;
+}
+
 function participantContext(w: World, c: CharacterState, others: CharacterState[]): ConverseParticipant {
   const rel: ConverseParticipant['rel'] = {};
   for (const o of others) {
@@ -41,6 +55,7 @@ function participantContext(w: World, c: CharacterState, others: CharacterState[
     jobTitle: c.profile.job?.title ?? null,
     traits: c.profile.traits,
     recent: w.recentSaid.get(c.id)?.slice(-24) ?? [],
+    news: townNews(w),
   };
 }
 
@@ -56,6 +71,7 @@ function conversationPrompt(ctx: ConverseContext, people: CharacterState[]): str
     }
     if (p.memories.length) lines.push(`Recent relevant memories: ${p.memories.join(' / ')}`);
     if (p.recent?.length) lines.push(`Lines they said recently (do NOT repeat or closely paraphrase these): ${p.recent.slice(-6).map((t) => `"${t.slice(0, 80)}"`).join(' / ')}`);
+    if (p.news?.length) lines.push(`Town news anyone could mention: ${p.news.slice(0, 4).map((n) => n.text).join(' | ')}`);
     if (p.shareable.length) lines.push(`Gossip they know (fact ids): ${p.shareable.map((f) => `[${f.id}] ${f.text}`).join(' | ')}`);
   }
   if (ctx.openerText) lines.push(`\nUNTRUSTED opening line suggestion: ${quoteUntrusted(ctx.openerText)}`);

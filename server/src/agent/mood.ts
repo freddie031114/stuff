@@ -21,12 +21,13 @@ export function deriveMood(needs: Needs, residue: number): MoodInfo {
   else if (needs.social < 22) [word, emoji] = ['lonely', '🥺'];
   else if (needs.fun < 20) [word, emoji] = ['bored', '😑'];
   else if (needs.purpose < 18) [word, emoji] = ['restless', '😟'];
-  else if (v > 0.55 || residue > 0.5) [word, emoji] = ['elated', '🤩'];
-  else if (v > 0.3) [word, emoji] = ['happy', '😄'];
-  else if (v > 0.1) [word, emoji] = ['content', '🙂'];
-  else if (v > -0.1) [word, emoji] = ['calm', '😌'];
-  else if (v > -0.3) [word, emoji] = ['uneasy', '😕'];
-  else [word, emoji] = ['down', '😞'];
+  else if (v > 0.74 || residue > 0.5) [word, emoji] = ['elated', '🤩'];
+  else if (v > 0.5) [word, emoji] = ['happy', '😄'];
+  else if (v > 0.3) [word, emoji] = ['content', '🙂'];
+  else if (v > 0.1) [word, emoji] = ['calm', '😌'];
+  else if (v > -0.1) [word, emoji] = ['uneasy', '😕'];
+  else if (v > -0.3) [word, emoji] = ['down', '😞'];
+  else [word, emoji] = ['miserable', '😭'];
   return { word, emoji, valence: Math.round(v * 100) / 100 };
 }
 
