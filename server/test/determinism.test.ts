@@ -106,3 +106,16 @@ describe('long-run balance', () => {
     expect(richest).toBeLessThan(4000);
   }, 120000);
 });
+
+describe('sleep', () => {
+  it('villagers go to bed once a night and sleep through (no wake/sleep flicker)', async () => {
+    const { w } = makeWorld({ seed: 44 });
+    const ev = await run(w, 288 * 6);
+    const sleeps = ev.filter((e) => e.kind === 'action' && /goes to sleep|wakes up/.test(e.text));
+    const perCharDay = sleeps.length / (w.chars.length * 6);
+    expect(perCharDay).toBeLessThan(4); // one sleep + one wake a day, plus the odd nap
+    // nobody wakes up in the middle of the evening
+    const evening = sleeps.filter((e) => /wakes up/.test(e.text) && /\b(2[2-3]):/.test(e.time));
+    expect(evening.length).toBe(0);
+  }, 60000);
+});

@@ -113,7 +113,9 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
     if (BUSY_STATUSES.has(c.status) && c.busyUntil <= st.tick) c.status = 'idle';
     if (c.status === 'sleeping') {
       const h = w.time.hour + w.time.minute / 60;
-      if ((h >= 6 && c.needs.energy >= 70) || (h >= 5.5 && c.needs.energy >= 100) || (h >= 9 && c.needs.energy >= 40)) wakeUp(w, c);
+      // morning only: the evening hours (22+) are also "after 6" but nobody should wake up at 22:45
+      const day = h < 22;
+      if (day && ((h >= 6 && c.needs.energy >= 70) || (h >= 5.5 && c.needs.energy >= 100) || (h >= 9 && c.needs.energy >= 40))) wakeUp(w, c);
     }
     if (c.speech && st.tick - c.speech.tick > 1) c.speech = null;
   }
