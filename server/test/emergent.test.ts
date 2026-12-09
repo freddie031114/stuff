@@ -8,6 +8,10 @@ import { economyView, eco } from '../src/sim/economy';
 import { goalProgress } from '../src/sim/goals';
 import { calendarEntries, calendarNow } from '../src/sim/calendar';
 import { locationSpots } from '../src/world/map';
+import { projectViews } from '../src/sim/projects';
+import { z } from 'zod';
+
+const NewcomerProfile = z.object({ name: z.string().min(2).max(30), traits: z.array(z.string()).min(3) });
 
 const DAY = 288;
 
@@ -89,4 +93,32 @@ describe('Stage 11: money, calendar, goals, creations (6-day mock sim)', () => {
     expect(b.w.chars.map((c) => c.coins)).toEqual(coinsBefore);
     expect(b.w).toBeInstanceOf(World);
   }, 60_000);
+
+  it('newcomers arrive (capped), joint projects finish and leave things standing', async () => {
+    const { w } = makeWorld({ seed: 11, env: { NEWCOMER_CHANCE_PER_DAY: '1', MAX_CHARACTERS: '8' } });
+    await run(w, DAY * 16);
+    // newcomers: at most two spare houses / MAX_CHARACTERS, each in a distinct free house, with a valid profile
+    expect(w.chars.length).toBeGreaterThan(6);
+    expect(w.chars.length).toBeLessThanOrEqual(8);
+    const homes = w.chars.map((c) => c.profile.home);
+    expect(new Set(homes).size).toBe(homes.length);
+    const arrivals = w.state.timeline.filter((e) => e.kind === 'arrival');
+    expect(arrivals.length).toBe(w.chars.length - 6);
+    for (const id of (w.state.flags.arrivals as string[]) ?? []) {
+      const c = w.char(id)!;
+      expect(NewcomerProfile.safeParse({ name: c.profile.name, traits: c.profile.traits }).success).toBe(true);
+      expect(c.profile.secret.text.length).toBeGreaterThan(5);
+      expect(w.memories.all(id).length).toBeGreaterThan(5); // they live like everyone else
+      expect(goalProgress(w, c).length).toBeGreaterThan(0);
+    }
+    // joint projects
+    const done = projectViews(w).filter((p) => p.status === 'done');
+    expect(done.length).toBeGreaterThanOrEqual(1);
+    for (const p of done) expect(p.members).toHaveLength(2);
+    expect(w.state.items.some((i) => i.kind === 'creation' && ['sign', 'mural', 'bunting', 'bench', 'book', 'invention', 'flowers'].includes(i.sub ?? ''))).toBe(true);
+    // MAX_CHARACTERS=6 means nobody arrives
+    const none = makeWorld({ seed: 11, env: { NEWCOMER_CHANCE_PER_DAY: '1', MAX_CHARACTERS: '6' } });
+    await run(none.w, DAY * 8);
+    expect(none.w.chars.length).toBe(6);
+  }, 120_000);
 });

@@ -4,8 +4,8 @@ import { createLLM } from '../src/llm/index';
 import { World } from '../src/sim/world';
 import { runTick } from '../src/sim/engine';
 
-export function makeWorld(opts: { db?: string; seed?: number } = {}) {
-  const cfg = loadConfig({ DB_PATH: opts.db ?? ':memory:', LLM_PROVIDER: 'mock', TOWN_SEED: String(opts.seed ?? 1337) } as any);
+export function makeWorld(opts: { db?: string; seed?: number; env?: Record<string, string> } = {}) {
+  const cfg = loadConfig({ DB_PATH: opts.db ?? ':memory:', LLM_PROVIDER: 'mock', TOWN_SEED: String(opts.seed ?? 1337), ...(opts.env ?? {}) } as any);
   const db = opts.db && opts.db !== ':memory:' ? new TownDb(opts.db) : null;
   const llm = createLLM(cfg, { forceMock: true });
   const w = World.create(cfg, db, llm);
