@@ -8,3 +8,7 @@ export function calendarNow(_w: World): string[] {
 export function calendarForDay(_w: World): Array<{ hour: number; text: string; place: string }> {
   return [];
 }
+
+export function calendarEntries(_w: World): Array<{ id: string; title: string; placeId: string; startHour: number; endHour: number; weekday: number | null; active: boolean }> {
+  return [];
+}

@@ -62,6 +62,13 @@ export class TownDb {
     return r ? (JSON.parse(r.json) as T) : null;
   }
 
+  /** Wipe all simulation data (admin reset). */
+  reset() {
+    this.db.transaction(() => {
+      for (const t of ['state', 'memories', 'events', 'diaries', 'newspapers', 'timeline', 'llm_calls']) this.db.prepare(`DELETE FROM ${t}`).run();
+    })();
+  }
+
   transaction<T>(fn: () => T): T {
     return this.db.transaction(fn)();
   }
