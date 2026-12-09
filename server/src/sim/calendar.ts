@@ -3,6 +3,7 @@ import type { CharacterState } from './state.js';
 import { adjustRel } from '../agent/relationships.js';
 import { earn } from './economy.js';
 import { recordGoalEvent } from './goals.js';
+import { projectLines } from './projects.js';
 
 export interface CalDef {
   id: string;
@@ -43,8 +44,8 @@ export function calendarEntries(w: World) {
 }
 
 /** Calendar lines for the decision prompt. Format: "text @placeId" (+ "(now on)" while it is happening). */
-export function calendarNow(w: World): string[] {
-  const out: string[] = [];
+export function calendarNow(w: World, c?: CharacterState): string[] {
+  const out: string[] = c ? projectLines(w, c) : [];
   for (const d of CALENDAR) {
     if (w.time.weekday !== d.weekday) continue;
     const h = hourF(w);

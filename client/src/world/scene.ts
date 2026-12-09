@@ -193,6 +193,13 @@ export class TownScene {
     const l = this.map.locations.find((x) => x.id === id);
     if (l) this.focusPoint(l.bounds.x + l.bounds.w / 2, l.bounds.y + l.bounds.h / 2, l.building ? 15 : 17);
   }
+  /** A newcomer arrived while the page was open. */
+  addCharacter(info: CharInfo) {
+    if (this.chars.has(info.id)) return;
+    const v = buildCharacter(info.id, info.name, info.appearance, info.appearance.outfit);
+    this.chars.set(info.id, v);
+    this.scene.add(v.root);
+  }
   focusChar(id: string) {
     this.select(id, true);
   }
@@ -234,7 +241,7 @@ export class TownScene {
       if (it.claimedBy) continue;
       seen.add(it.id);
       if (!this.items.has(it.id)) {
-        const g = itemMesh(it.kind, it.name);
+        const g = itemMesh(it.kind, it.name, it.sub);
         g.position.set(it.x + 0.5, 0.06, it.y + 0.5);
         this.itemsGroup.add(g);
         this.items.set(it.id, g);
@@ -308,6 +315,13 @@ export class TownScene {
     this.terrain.updateWater(this.time, 0.35 + 0.65 * sky.day, this.sky.fog.color);
     this.atmosphere.update(dt, this.time, this.weather, sky.night, this.camera, this.controls.target);
 
+    // things the villagers made gently turn / bob
+    for (const g of this.items.values()) {
+      const body = g.getObjectByName('itemBody');
+      const spin = body?.getObjectByName('spin');
+      if (spin) spin.rotation.z += dt * 1.2;
+    }
+
     // characters + building occupancy
     const occ = new Map<string, number>();
     for (const c of this.chars.values()) {
@@ -322,7 +336,7 @@ export class TownScene {
         }
       }
     }
-    for (const b of this.buildings) updateBuildingFade(b, (occ.get(b.id) ?? 0) > 0 && this.focusInside(b), dt);
+    for (const b of this.buildings) updateBuildingFade(b, ((occ.get(b.id) ?? 0) > 0 && this.focusInside(b)) || this.lookingInto(b), dt);
 
     // selection ring
     const sel = this.follow ? this.chars.get(this.follow) : null;
@@ -360,6 +374,13 @@ export class TownScene {
   }
 
   /** only fade a building if the camera is looking at it from outside, or the followed char is inside */
+  /** The camera is centred inside this building (e.g. after picking a creation in the Town panel): open it up. */
+  private lookingInto(b: BuildingView): boolean {
+    const t = this.controls.target;
+    const r = b.interior;
+    return t.x >= r.x && t.x <= r.x + r.w && t.z >= r.y && t.z <= r.y + r.h && this.camera.position.distanceTo(t) < 24;
+  }
+
   private focusInside(_b: BuildingView): boolean {
     return true;
   }

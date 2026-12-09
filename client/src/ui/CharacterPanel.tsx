@@ -83,10 +83,31 @@ export function CharacterPanel({ id, onClose }: { id: string; onClose: () => voi
           <div class="coins">🪙 {d.state.coins} coins{Object.entries(d.state.inventory).filter(([, n]) => n > 0).map(([k, n]) => <span class="pill">{k} ×{n}</span>)}</div>
           <p class="bio">{p!.backstory}</p>
           <div class="chips">{p!.traits.map((t) => <span class="pill">{t}</span>)}</div>
-          {d.goals.long.length + d.goals.short.length > 0 && (
+          {d.goalStates.length > 0 && (
             <>
               <h3>Goals</h3>
-              <ul class="goals">{[...d.goals.long, ...d.goals.short].map((g) => <li>{g}</li>)}</ul>
+              <ul class="goals">
+                {[...d.goalStates].sort((a, b) => Number(a.status === 'achieved') - Number(b.status === 'achieved') || (a.term === 'short' ? -1 : 1)).map((g) => (
+                  <li class={g.status}>
+                    <span class="gt">{g.status === 'achieved' ? '🏅' : g.term === 'long' ? '🌅' : '🎯'} {g.text}{g.status === 'achieved' && g.achievedDay !== null ? <em> · day {g.achievedDay + 1}</em> : null}</span>
+                    {g.status === 'active' && <div class="track" title={`${Math.round(g.progress * 100)}%`}><i style={{ width: `${Math.max(2, g.progress * 100)}%`, background: g.term === 'long' ? '#b794f4' : '#f2cf6e' }} /></div>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {d.projects.length > 0 && (
+            <>
+              <h3>Projects</h3>
+              {d.projects.map((pr) => (
+                <div class="proj"><div class="pt"><b>{pr.title}</b></div><div class="track"><i style={{ width: `${Math.round(pr.progress * 100)}%`, background: pr.status === 'done' ? '#8fd19e' : '#f2cf6e' }} /></div></div>
+              ))}
+            </>
+          )}
+          {d.creations.length > 0 && (
+            <>
+              <h3>Made</h3>
+              <div class="chips">{d.creations.slice(-6).map((c) => <span class="pill" title={c.desc}>{c.name}</span>)}</div>
             </>
           )}
           <h3>Today's plan</h3>

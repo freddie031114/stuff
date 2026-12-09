@@ -3,6 +3,8 @@ import type { World } from '../sim/world.js';
 import { relationshipLabel } from '../agent/relationships.js';
 import { top } from '../agent/preferences.js';
 import { calendarEntries } from '../sim/calendar.js';
+import { goalProgress } from '../sim/goals.js';
+import { projectViews } from '../sim/projects.js';
 import { timeAt } from '../world/clock.js';
 import { diariesFor } from '../sim/stories.js';
 import type { SimRuntime } from '../sim/runtime.js';
@@ -99,6 +101,9 @@ export function characterDetail(w: World, id: string): CharacterDetail | null {
     knows: knows.filter((k) => k.about !== c.profile.name || !k.text.includes('secret')).slice(-8).reverse(),
     diary: diariesFor(w, id).slice(0, 14),
     goals: c.profile.goals,
+    goalStates: goalProgress(w, c),
+    projects: projectViews(w).filter((p) => p.members.includes(c.id)),
+    creations: w.state.items.filter((i) => i.kind === 'creation' && i.creator === c.id).map((i) => ({ id: i.id, name: i.name, desc: i.desc, locId: i.locId, sub: i.sub })),
   };
 }
 

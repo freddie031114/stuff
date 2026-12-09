@@ -7,6 +7,7 @@ import { Graph } from './Graph';
 import { Interact } from './Interact';
 import { Paper } from './Paper';
 import { Timeline } from './Timeline';
+import { TownPanel } from './Town';
 import { bus } from './bus';
 
 const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '⛅', rain: '🌧️', fog: '🌫️', storm: '⛈️' };
@@ -60,6 +61,7 @@ export function Nav() {
       {btn('interact', 'Visit', '🎐')}
       {btn('feed', 'Feed', '💬')}
       {btn('graph', 'Bonds', '🕸️')}
+      {btn('town', 'Town', '🏘️')}
       {btn('timeline', 'History', '📜')}
       {btn('paper', 'Crier', '📰')}
       {btn('about', 'About', 'ℹ️')}
@@ -128,6 +130,7 @@ export function Panels() {
       {panel === 'graph' && <div class="dock dock-center"><Graph onClose={close} /></div>}
       {panel === 'interact' && <div class="dock dock-center"><Interact onClose={close} /></div>}
       {panel === 'about' && <div class="dock dock-center"><About onClose={close} /></div>}
+      {panel === 'town' && <div class="dock dock-right"><TownPanel onClose={close} /></div>}
       {panel === 'timeline' && <div class="dock dock-right"><Timeline onClose={close} /></div>}
       {panel === 'paper' && <div class="dock dock-paper"><Paper onClose={close} /></div>}
       {selected && <div class="dock dock-left"><CharacterPanel id={selected} onClose={() => { bus.scene?.release(); store.set({ selected: null }); }} /></div>}

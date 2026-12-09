@@ -155,3 +155,15 @@ export class RateLimiter {
     return r;
   }
 }
+
+/** Light clean-up for text our own LLM generated (newcomer profiles): no markup, urls or control characters, bounded length. */
+export function cleanGenerated(raw: string, maxLen: number): string {
+  return String(raw)
+    .normalize('NFKC')
+    .replace(ZERO_WIDTH, ' ')
+    .replace(/<[^>]*>|```[\s\S]*?```|`+|https?:\/\/\S+|www\.\S+/g, ' ')
+    .replace(/[{}\[\]\\|^~<>#*_=]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}

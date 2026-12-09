@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 10 done → Stage 11 (economy, calendar, objects, goals, newcomers) next
+**Current stage:** 11 done → Stage 12 (atmosphere: audio, ambient life, perf, a11y) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -24,8 +24,10 @@
 
 - Stage 10: Town Crier newspaper + per-character nightly diaries written at game-midnight (mock + LLM paths, stored in SQLite), Paper and Timeline panels (server/test/chronicle.test.ts).
 
+- Stage 11: economy ledger + dynamic prices + Fenn's scales, weekly calendar (open-mic, market day, festival with prizes), rule-tracked evolving goals, persistent creations in 3D (inventions, books, pumpkins, recipe cards, signs, murals…), joint projects, newcomers (LLM/mock generated, live-added 3D), Town panel (server/test/emergent.test.ts).
+
 ## Next
-- Stage 11: economy, calendar/festivals, persistent created objects, evolving goals, newcomers.
+- Stage 12: WebAudio ambience (muted by default), more ambient life, draw-call merge, accessibility pass.
 
 ## Known bugs / debt
 - ~1600 draw calls (buildings built from many small meshes) → merge static geometry in the Stage 12 perf pass.

@@ -24,7 +24,7 @@ interface Maker {
 const MAKERS: Record<string, Maker> = {
   odd: { sub: 'invention', place: 'workshop', objects: ['workbench', 'anvil', 'forge'], workEffort: 1, threshold: 150, max: 8 },
   juniper: { sub: 'book', place: 'library', objects: ['desk', 'bookshelf', 'armchair', 'catalog'], workEffort: 0.6, threshold: 180, max: 8 },
-  pip: { sub: 'pumpkin', place: 'park', objects: ['flowerbed'], workEffort: 1, threshold: 170, max: 3 },
+  pip: { sub: 'pumpkin', place: 'park', objects: ['flowerbed'], workEffort: 1, threshold: 300, max: 3 },
   mira: { sub: 'recipe', place: 'cafe', objects: ['stove', 'counter'], workEffort: 0.5, threshold: 260, max: 4 },
 };
 
@@ -118,6 +118,10 @@ export function freeSpot(w: World, locId: string, avoid: Array<{ x: number; y: n
   // prefer spots next to something (an object or edge) so things sit on shelves/benches rather than mid-floor
   const near = spots.filter((s) => objs.some((o) => Math.abs(o.x - s.x) <= 1 && Math.abs(o.y - s.y) <= 1));
   return w.rng.pick(near.length > 2 ? near : spots);
+}
+
+export function addCreation(w: World, item: Omit<WorldItem, 'id' | 'tick' | 'claimedBy' | 'kind'>): WorldItem | null {
+  return addItem(w, { ...item, kind: 'creation' });
 }
 
 function addItem(w: World, item: Omit<WorldItem, 'id' | 'tick' | 'claimedBy'>): WorldItem | null {

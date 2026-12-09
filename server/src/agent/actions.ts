@@ -36,7 +36,15 @@ export type Resolved = { dest: Destination; closed?: string } | null;
 export function pickSpot(w: World, c: CharacterState, locId: string, then?: Destination['then']): Vec2 | null {
   const loc = w.loc(locId);
   if (!loc) return null;
-  if (then === 'work' && loc.anchors.work) return loc.anchors.work;
+  if (then === 'work' && loc.anchors.work) {
+    const a = loc.anchors.work;
+    // a colleague already stands at the work spot: take a neighbouring tile instead
+    const taken = w.chars.some((o) => o.id !== c.id && o.status === 'working' && dist(o, a) < 0.5);
+    if (!taken) return a;
+    const alt = locationSpots(w.map, locId).filter((s) => dist(s, a) <= 2.5 && !w.chars.some((o) => o.id !== c.id && dist(o, s) < 0.5));
+    if (alt.length) return w.rng.pick(alt);
+    return a;
+  }
   if (then === 'sleep' && loc.anchors.bed) return loc.anchors.bed;
   const spots = locationSpots(w.map, locId).filter((s) => !(s.x === c.x && s.y === c.y));
   if (!spots.length) return loc.entrance;

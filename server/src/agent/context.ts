@@ -103,7 +103,7 @@ export function buildDecisionContext(w: World, c: CharacterState): DecisionConte
     nearbyObjects: nearbyObjects(w, c),
     memories: mems,
     plan: step,
-    calendar: calendarNow(w),
+    calendar: calendarNow(w, c),
     perceptions: [],
     whispers: [...c.pendingWhispers],
     likedPlaces: top(c.prefs.places, 3),

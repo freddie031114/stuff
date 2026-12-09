@@ -12,6 +12,8 @@ import { traceFact, whoKnowsWhat } from '../agent/gossip.js';
 import { WORLD_EVENTS, triggerWorldEvent } from '../world/worldEvents.js';
 import { registerVisitorRoutes } from './visitors.js';
 import { newspaperFor, newspaperList } from '../sim/newspaper.js';
+import { economyView } from '../sim/economy.js';
+import { projectViews } from '../sim/projects.js';
 
 export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, trustProxy: process.env.TRUST_PROXY === '1' });
@@ -59,6 +61,8 @@ export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
     return paper;
   });
   app.get('/api/stats', async () => stats(rt));
+  app.get('/api/economy', async () => economyView(w()));
+  app.get('/api/projects', async () => projectViews(w()));
   app.get('/api/relationships', async () => graphView(w()));
   app.get('/api/timeline', async () => timelineViews(w()));
   app.get('/api/gossip', async () => whoKnowsWhat(w()).map((g) => ({ id: g.root.id, kind: g.root.kind, text: g.root.text, about: g.root.subject, knownBy: g.knownBy, versions: g.versions })));

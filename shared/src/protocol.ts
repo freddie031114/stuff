@@ -113,6 +113,40 @@ export interface CharacterDetail {
   knows: Array<{ id: number; text: string; from: string | null; about: string | null; tick: number }>;
   diary: Array<{ day: number; text: string }>;
   goals: { short: string[]; long: string[] };
+  goalStates: GoalView[];
+  projects: ProjectView[];
+  creations: Array<{ id: number; name: string; desc: string; locId: string; sub?: string }>;
+}
+
+export interface GoalView {
+  text: string;
+  term: 'short' | 'long';
+  progress: number;
+  status: 'active' | 'achieved';
+  achievedDay: number | null;
+}
+
+export interface ProjectView {
+  id: string;
+  title: string;
+  members: string[];
+  place: string;
+  progress: number;
+  status: 'active' | 'done';
+  startedDay: number;
+  doneDay: number | null;
+}
+
+export interface EconomyView {
+  prices: Record<'cafe' | 'market', Array<{ id: string; name: string; price: number }>>;
+  basePrices: Record<'cafe' | 'market', Record<string, number>>;
+  multipliers: { cafe: number; market: number };
+  wealth: Array<{ id: string; name: string; coins: number }>;
+  total: number;
+  days: Array<{ day: number; in: number; out: number; volume: number; sales: Record<string, number> }>;
+  cheats: number;
+  caught: number;
+  marketDay: boolean;
 }
 
 export interface NewspaperStory {

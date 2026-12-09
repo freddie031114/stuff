@@ -1,6 +1,6 @@
 # Tiny Town: morning report
 
-_Updated at every commit. Currently: **Stage 10 complete** (Town Crier, diaries, timeline); Stage 11 (economy, festivals, goals) next._
+_Updated at every commit. Currently: **Stage 11 complete** (economy, calendar, goals, creations, newcomers); Stage 12 (atmosphere, audio, perf) next._
 
 ## (a) What the town can do now
 - Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea) live on a simulated clock (5 game minutes per tick) with needs, moods,
@@ -33,12 +33,18 @@ npm test
 ![timeline](docs/screenshots/stage-10-timeline.png)
 ![diary](docs/screenshots/stage-10-diary.png)
 
+![Town life](docs/screenshots/stage-11-town.png)
+![goals](docs/screenshots/stage-11-goals.png)
+![inventions in the workshop](docs/screenshots/stage-11-creations.png)
+
+The town now has a small economy (wages, rent, shop prices that drift, Fenn's dodgy scales), a weekly rhythm (Friday open-mic, Saturday market day, Sunday festival with prizes), goals that progress, get achieved and are replaced, joint projects between friends that leave things standing in town (signs, murals, bunting, benches), things villagers make (Odd's inventions, Juniper's books, Pip's pumpkins, Mira's recipe cards) and occasional newcomers who move into spare houses. Open the **Town** panel to see it all.
+
 Every game-midnight the Town Crier prints a daily paper and each villager writes a private diary entry (mock or LLM); read them in the Crier / History / character panels.
 
 Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
-- Still to come: economy/festivals/goals (11), atmosphere audio + perf (12), ops/admin (13), hardening (14).
+- Still to come: atmosphere audio + perf (12), ops/admin (13), hardening (14).
 - Draw-call count is high; will be merged in the performance pass.
 
 ## (e) Notable decisions

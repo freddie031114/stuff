@@ -168,7 +168,3 @@ export function mockSummary(c: SummaryContext, _rng: Rng): SummaryOut {
   return { summary: `${c.weekLabel}: about ${c.lines.length} small moments blurred together. ${who}${what}`.slice(0, 480) };
 }
 
-// ---------------------------------------------------------------------------- stage 11 placeholder
-export function mockNewcomer(_c: any, _rng: Rng): any {
-  return {};
-}

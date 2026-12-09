@@ -146,3 +146,9 @@ export function newspaperPrompt(d: import('../sim/digest.js').DayDigest): string
 export function goalPrompt(c: { name: string; term: 'short' | 'long'; achieved: string; current: string[]; job: string | null; history: string[] }): string {
   return `${c.name} just achieved the goal "${c.achieved}". Suggest ONE new ${c.term}-term goal for them: concrete, gentle, achievable in a small town, different from what they already want (${c.current.join('; ') || 'nothing else'}). Respond as JSON: {"text":"..."}`;
 }
+
+export function newcomerPrompt(ctx: { existingNames: string[]; traits: string[]; day: number }): string {
+  return `A stranger arrives in a cosy small town on day ${ctx.day + 1}. Invent them: distinct from the current villagers (${ctx.existingNames.join(', ')}), whose traits include ${[...new Set(ctx.traits)].slice(0, 14).join(', ')}.
+Gentle, family-friendly, specific and a little quirky. jobLocation must be one of cafe, library, market, workshop, park, none (an assistant role at an existing place, or none).
+Respond as JSON with: name, age, pronouns, personality, traits[3-6], backstory, jobTitle, jobLocation, shortGoals[1-3], longGoals[1-2], quirks[2-3], speechStyle, catchphrases[2-3], secret, arrivalLine, look{skin,hair (hex colours),hairStyle (short|long|bun|spiky|cap|curly|bald|braid|wisp),outfit,outfit2 (hex),accessory? (glasses|apron|scarf|goggles|hat|shawl|bag|beard|bow|cane)}.`;
+}

@@ -19,6 +19,7 @@ import { sociability } from '../agent/temperament.js';
 import { earn } from './economy.js';
 import { processGoalQueue, recordGoalEvent } from './goals.js';
 import { tickCalendar } from './calendar.js';
+import { tickProjects } from './projects.js';
 import { onCraftEvent, perceiveCreations } from './crafting.js';
 
 export interface TickResult {
@@ -119,6 +120,7 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
   // ---- brain/world hooks that run before decisions (planning, midnight etc.) --------
   await runWorldHooks(w);
   tickCalendar(w);
+  tickProjects(w);
   await runBrainHooks(w);
 
   // ---- decisions --------------------------------------------------------

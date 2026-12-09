@@ -1,0 +1,105 @@
+import type { Rng } from '../../util/rng.js';
+import type { NewcomerOut } from '../schemas.js';
+
+const ARCHETYPES: NewcomerOut[] = [
+  {
+    name: 'Wren',
+    age: 27,
+    pronouns: 'she/her',
+    personality: 'A restless cartographer with ink-stained fingers who maps everything she sees, including people\'s habits. Cheerful, nosy in a scientific way, and never without a pencil behind her ear.',
+    traits: ['curious', 'cheerful', 'restless', 'observant'],
+    backstory: 'Wren spent three years walking the valley road drawing maps nobody asked for. Her boots finally wore through at Tiny Town, which looked so oddly mappable that she decided to stay a season.',
+    jobTitle: 'Cafe assistant',
+    jobLocation: 'cafe',
+    shortGoals: ['Draw the first complete map of Tiny Town', 'Find out where the best view is'],
+    longGoals: ['Have a map of hers hung in the Library'],
+    quirks: ['Names every path she walks', 'Measures things in paces out loud', 'Pencil behind each ear, just in case'],
+    speechStyle: 'Bright, quick, full of directions and distances. Asks lots of questions mid-sentence.',
+    catchphrases: ['By my reckoning...', 'That is not on the map yet!', 'Eleven paces, give or take.'],
+    secret: 'Wren is not really a cartographer: she is running away from a family business of clockwork pigeons and has never finished a single map.',
+    arrivalLine: 'Is this the right place? It is not on any of my maps. Yet.',
+    look: { skin: '#e0ac69', hair: '#7a4a2b', hairStyle: 'braid', outfit: '#5b8e7d', outfit2: '#d8a47f', accessory: 'bag' },
+  },
+  {
+    name: 'Tobias',
+    age: 63,
+    pronouns: 'he/him',
+    personality: 'A retired lighthouse keeper who talks softly, listens carefully and still looks for ships on the horizon from habit. Gentle, a little melancholy, and a wonderful audience for other people\'s stories.',
+    traits: ['gentle', 'patient', 'nostalgic', 'good-listener'],
+    backstory: 'Tobias kept a lighthouse on the far coast for forty years until the sea moved on and the light was automated. He took the slow road inland, with a kettle and a barometer, and stopped where the pond looked like a small sea.',
+    jobTitle: 'Odd-jobs handyman',
+    jobLocation: 'none',
+    shortGoals: ['Learn who in town has a story worth hearing', 'Watch the pond at dawn'],
+    longGoals: ['Find a place that feels like a harbour again'],
+    quirks: ['Checks the weather twice an hour', 'Hums foghorn notes when thinking', 'Always carries a thermos'],
+    speechStyle: 'Slow and warm, nautical turns of phrase, long comfortable pauses.',
+    catchphrases: ['Fair winds.', 'The glass is rising.', 'I knew a gull once who...'],
+    secret: 'Tobias let a ship run aground on a foggy night forty years ago when he fell asleep at the lamp; nobody was hurt, and he has never told anyone.',
+    arrivalLine: 'Morning. Is there a harbour here? No? That will do.',
+    look: { skin: '#c68642', hair: '#d7d7d7', hairStyle: 'short', outfit: '#35506b', outfit2: '#8b6b4a', accessory: 'beard' },
+  },
+  {
+    name: 'Calla',
+    age: 31,
+    pronouns: 'she/her',
+    personality: 'A travelling baker-turned-poet with a loud laugh and a fearless streak. Writes verse on flour sacks, is delighted by everyone, and gets into friendly competition with whoever bakes best.',
+    traits: ['bold', 'warm', 'competitive', 'poetic'],
+    backstory: 'Calla won a regional bake-off with a pie she cannot reproduce and has been chasing the recipe ever since. She follows festivals across the valley and arrived just in time for a weekly one.',
+    jobTitle: 'Market baker',
+    jobLocation: 'market',
+    shortGoals: ['Recreate the prize-winning pie', 'Beat Mira in a friendly bake-off'],
+    longGoals: ['Write a poem good enough to print on a pie box'],
+    quirks: ['Dusted with flour at all times', 'Names her pies', 'Counts rhymes on her fingers'],
+    speechStyle: 'Big-hearted and loud, rhyming accidentally and then pretending she meant to.',
+    catchphrases: ['Rise and shine, buttercup!', 'That is a rhyme and you know it.', 'More butter!'],
+    secret: 'Calla has never actually won any bake-off: the prize-winning pie was bought from a stranger on a bridge.',
+    arrivalLine: 'Is that festival bunting? I knew it. I can smell a festival from three valleys away.',
+    look: { skin: '#8d5524', hair: '#2b1b17', hairStyle: 'curly', outfit: '#e27d60', outfit2: '#f4e3b1', accessory: 'apron' },
+  },
+  {
+    name: 'Ansel',
+    age: 19,
+    pronouns: 'he/him',
+    personality: 'A shy apprentice musician who communicates better through a battered violin than words. Easily startled, fiercely loyal and secretly dreams of playing at the festival.',
+    traits: ['shy', 'loyal', 'musical', 'earnest'],
+    backstory: 'Ansel left a conservatory after freezing on stage. He travels light, with a violin, a blanket and a letter of introduction he is too nervous to deliver.',
+    jobTitle: 'Library page',
+    jobLocation: 'library',
+    shortGoals: ['Play one tune for someone, anyone', 'Deliver the letter of introduction'],
+    longGoals: ['Play on the open-mic stage without freezing'],
+    quirks: ['Taps rhythms on any surface', 'Apologises to furniture', 'Tunes the violin when anxious'],
+    speechStyle: 'Quiet and hesitant, trailing off, music metaphors when he forgets to be shy.',
+    catchphrases: ['Sorry, was that loud?', 'It is more of an... allegro feeling.', 'Maybe? I think?'],
+    secret: 'The letter of introduction is addressed to Juniper, and it is from the conservatory asking him to come back.',
+    arrivalLine: 'Hello! Sorry! I mean hello. Is there somewhere quiet to... sit?',
+    look: { skin: '#f1c27d', hair: '#3b2f2f', hairStyle: 'spiky', outfit: '#8e7dbe', outfit2: '#50514f', accessory: 'scarf' },
+  },
+  {
+    name: 'Marguerite',
+    age: 71,
+    pronouns: 'she/her',
+    personality: 'A sharp-tongued retired schoolteacher with a soft spot for lost causes. Corrects grammar on signs, adopts strays of every species, and expects better of everyone.',
+    traits: ['stern', 'caring', 'precise', 'dry-witted'],
+    backstory: 'Marguerite taught three generations of one town, then retired to find a quieter one. She found Tiny Town and promptly started finding it wanting, in a loving sort of way.',
+    jobTitle: 'Volunteer gardener',
+    jobLocation: 'park',
+    shortGoals: ['Correct every misspelled sign in town', 'Adopt a stray cat'],
+    longGoals: ['Start a Sunday reading circle in the square'],
+    quirks: ['Red pencil in her cardigan pocket', 'Says "tut" as a full sentence', 'Feeds every bird by name'],
+    speechStyle: 'Crisp, formal and dryly funny; the occasional "young man" or "young lady" to anyone under sixty.',
+    catchphrases: ['Tut.', 'Full sentences, please.', 'Well, I never said it would be easy.'],
+    secret: 'Marguerite writes sentimental romance novels under a pen name and is dreadfully embarrassed that they sell.',
+    arrivalLine: 'I see "Cafe" is spelled correctly. A promising start.',
+    look: { skin: '#f6d5b1', hair: '#e8e8e8', hairStyle: 'bun', outfit: '#9b6b8e', outfit2: '#4f6d5c', accessory: 'glasses' },
+  },
+];
+
+/** Offline newcomer: picks an archetype the town has not met yet. */
+export function mockNewcomer(ctx: { existingNames: string[] }, rng: Rng): NewcomerOut {
+  const taken = new Set(ctx.existingNames.map((n) => n.toLowerCase()));
+  const free = ARCHETYPES.filter((a) => !taken.has(a.name.toLowerCase()));
+  const pool = free.length ? free : ARCHETYPES;
+  const a = rng.pick(pool);
+  if (!free.length) return { ...a, name: `${a.name} ${rng.int(2, 9)}` };
+  return a;
+}

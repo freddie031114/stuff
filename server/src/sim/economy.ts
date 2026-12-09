@@ -217,11 +217,17 @@ export function economyView(w: World) {
       cafe: CAFE_MENU.map((m) => ({ id: m.id, name: m.name, price: priceOf(w, 'cafe', m) })),
       market: MARKET_MENU.map((m) => ({ id: m.id, name: m.name, price: priceOf(w, 'market', m) })),
     },
+    basePrices: {
+      cafe: Object.fromEntries(CAFE_MENU.map((m) => [m.id, m.price])),
+      market: Object.fromEntries(MARKET_MENU.map((m) => [m.id, m.price])),
+    },
     multipliers: { cafe: priceMult(w, 'cafe'), market: priceMult(w, 'market') },
+    marketDay: ((w.state.flags.marketDayUntil as number | undefined) ?? 0) > w.state.tick,
     wealth: w.chars.map((c) => ({ id: c.id, name: c.profile.name, coins: c.coins })).sort((a, b) => b.coins - a.coins),
     total: w.chars.reduce((s, c) => s + c.coins, 0),
     days: days.map((d) => ({ day: d.day, in: sumIn(d), out: sumOut(d), volume: d.volume, sales: d.sales })),
-    cheats: f.cheats,
+    // the cheating count is only public once someone has caught him
+    cheats: f.caught ? f.cheats : 0,
     caught: f.caught,
   };
 }

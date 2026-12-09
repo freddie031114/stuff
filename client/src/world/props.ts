@@ -571,16 +571,19 @@ export function buildObjects(map: MapData): { group: THREE.Group; byId: Map<stri
   return { group, byId };
 }
 
-export function itemMesh(kind: 'offering' | 'creation', name: string): THREE.Group {
+export function itemMesh(kind: 'offering' | 'creation', name: string, sub?: string): THREE.Group {
   const g = new THREE.Group();
-  const n = name.toLowerCase();
+  const n = (kind === 'creation' && sub ? `~${sub} ` : '') + name.toLowerCase();
   const glow = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 20), new THREE.MeshBasicMaterial({ color: kind === 'offering' ? '#ffe9a8' : '#b9f0d0', transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.03;
   g.add(glow);
   const body = new THREE.Group();
   body.name = 'itemBody';
-  if (/flower|rose|tulip|daisy/.test(n)) {
+  if (kind === 'creation') {
+    creationBody(body, sub ?? 'invention', name);
+    if (['invention', 'book', 'recipe', 'trophy', 'pumpkin', 'flowers'].includes(sub ?? 'invention')) body.scale.setScalar(1.45);
+  } else if (/flower|rose|tulip|daisy/.test(n)) {
     const stem = cyl(0.015, 0.015, 0.25, '#5d9e5b', 5);
     stem.position.y = 0.15;
     const head = sphere(0.09, '#f28cb1', 8);
@@ -607,13 +610,6 @@ export function itemMesh(kind: 'offering' | 'creation', name: string): THREE.Gro
     const shaft = cyl(0.015, 0.015, 0.2, '#f2c14e', 5);
     shaft.position.y = 0.1;
     body.add(ring, shaft);
-  } else if (kind === 'creation') {
-    const base = box(0.22, 0.1, 0.22, '#8d99a6');
-    base.position.y = 0.08;
-    const gear = cyl(0.1, 0.1, 0.05, '#d98b5f', 8);
-    gear.position.y = 0.2;
-    gear.rotation.x = Math.PI / 2;
-    body.add(base, gear);
   } else {
     const gift = box(0.2, 0.18, 0.2, '#b794f4');
     gift.position.y = 0.12;
@@ -625,4 +621,155 @@ export function itemMesh(kind: 'offering' | 'creation', name: string): THREE.Gro
   }
   g.add(body);
   return g;
+}
+
+/** 3D bodies for things the villagers make (kept low-poly and toon-friendly). */
+function creationBody(body: THREE.Group, sub: string, name: string) {
+  const seed = [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const pick = <T,>(xs: T[], k = 0) => xs[(seed >>> k) % xs.length];
+  switch (sub) {
+    case 'invention': {
+      const col = pick(['#d98b5f', '#7fb6e8', '#8fd19e', '#f2cf6e', '#c38d9e'], 3);
+      const base = box(0.26, 0.1, 0.22, '#8d99a6');
+      base.position.y = 0.08;
+      const tank = cyl(0.09, 0.09, 0.2, col, 10);
+      tank.position.set(-0.04, 0.23, 0);
+      const gear = cyl(0.1, 0.1, 0.04, '#e0b04a', 8);
+      gear.rotation.x = Math.PI / 2;
+      gear.position.set(0.08, 0.24, 0.1);
+      gear.name = 'spin';
+      const pipe = cyl(0.025, 0.025, 0.2, '#6b6f78', 6);
+      pipe.position.set(0.1, 0.2, -0.03);
+      const top = sphere(0.05, '#f2c14e', 8);
+      top.position.set(-0.04, 0.38, 0);
+      body.add(base, tank, gear, pipe, top);
+      break;
+    }
+    case 'book': {
+      const cols = ['#4f81bd', '#c0504d', '#8064a2', '#4bacc6', '#d9a441'];
+      const n = 2 + (seed % 2);
+      for (let i = 0; i < n; i++) {
+        const b = box(0.3 - i * 0.02, 0.07, 0.22, cols[(seed + i * 2) % cols.length]);
+        b.position.set(0, 0.06 + i * 0.075, 0);
+        b.rotation.y = (i - 1) * 0.12;
+        const pages = box(0.27 - i * 0.02, 0.05, 0.2, '#f6e7c8');
+        pages.position.set(0.012, 0.06 + i * 0.075, 0);
+        pages.rotation.y = b.rotation.y;
+        body.add(pages, b);
+      }
+      break;
+    }
+    case 'pumpkin': {
+      for (let i = -1; i <= 1; i++) {
+        const lobe = sphere(0.2 - Math.abs(i) * 0.03, '#e8873a', 10);
+        lobe.scale.set(0.8, 0.85, 0.8);
+        lobe.position.set(i * 0.1, 0.17, 0);
+        body.add(lobe);
+      }
+      const stem = cyl(0.025, 0.035, 0.1, '#5d7a3a', 6);
+      stem.position.y = 0.4;
+      body.add(stem);
+      break;
+    }
+    case 'recipe': {
+      const post = cyl(0.015, 0.015, 0.26, '#8b6b4a', 5);
+      post.position.y = 0.13;
+      const card = box(0.26, 0.2, 0.025, '#fff4d6');
+      card.position.y = 0.33;
+      const line = box(0.18, 0.02, 0.03, '#c9a36a');
+      line.position.set(0, 0.36, 0);
+      const line2 = box(0.14, 0.02, 0.03, '#c9a36a');
+      line2.position.set(-0.02, 0.31, 0);
+      body.add(post, card, line, line2);
+      break;
+    }
+    case 'trophy': {
+      const plank = box(0.34, 0.04, 0.12, '#8b6b4a');
+      plank.position.y = 0.05;
+      const fish = sphere(0.08, '#7fb6e8', 8);
+      fish.scale.set(1.5, 0.8, 0.6);
+      fish.position.y = 0.13;
+      const tail = box(0.06, 0.08, 0.02, '#5a9ac8');
+      tail.position.set(0.14, 0.13, 0);
+      tail.rotation.z = 0.5;
+      body.add(plank, fish, tail);
+      break;
+    }
+    case 'sign': {
+      const p1 = cyl(0.025, 0.025, 0.5, '#8b6b4a', 6);
+      p1.position.set(-0.2, 0.25, 0);
+      const p2 = p1.clone();
+      p2.position.x = 0.2;
+      const board = box(0.5, 0.2, 0.04, '#e0b04a');
+      board.position.y = 0.5;
+      board.rotation.z = 0.03;
+      const stripe = box(0.4, 0.04, 0.05, '#d1573f');
+      stripe.position.y = 0.5;
+      body.add(p1, p2, board, stripe);
+      break;
+    }
+    case 'mural': {
+      const wall = box(0.8, 0.45, 0.05, '#efe5d0');
+      wall.position.y = 0.3;
+      const cols = ['#d1573f', '#7fb6e8', '#8fd19e', '#f2cf6e', '#c38d9e'];
+      for (let i = 0; i < 5; i++) {
+        const blob = sphere(0.07 + (i % 2) * 0.03, cols[i], 6);
+        blob.position.set(-0.28 + i * 0.14, 0.3 + (i % 2) * 0.08, 0.04);
+        blob.scale.z = 0.3;
+        body.add(blob);
+      }
+      body.add(wall);
+      break;
+    }
+    case 'bunting': {
+      const cols = ['#d1573f', '#f2cf6e', '#7fb6e8', '#8fd19e', '#c38d9e'];
+      const l = cyl(0.02, 0.02, 0.7, '#8b6b4a', 5);
+      l.position.set(-0.55, 0.35, 0);
+      const r = l.clone();
+      r.position.x = 0.55;
+      body.add(l, r);
+      for (let i = 0; i < 7; i++) {
+        const flag = box(0.1, 0.12, 0.01, cols[i % cols.length]);
+        flag.position.set(-0.45 + i * 0.15, 0.62 - Math.sin((i / 6) * Math.PI) * 0.1, 0);
+        flag.rotation.z = Math.PI / 4;
+        body.add(flag);
+      }
+      break;
+    }
+    case 'bench': {
+      const seat = box(0.5, 0.05, 0.18, '#a97c50');
+      seat.position.y = 0.2;
+      const back = box(0.5, 0.18, 0.03, '#a97c50');
+      back.position.set(0, 0.32, -0.08);
+      for (const x of [-0.2, 0.2]) {
+        const leg = box(0.04, 0.2, 0.15, '#7a5a38');
+        leg.position.set(x, 0.1, 0);
+        body.add(leg);
+      }
+      body.add(seat, back);
+      break;
+    }
+    case 'flowers': {
+      for (let i = 0; i < 5; i++) {
+        const st = cyl(0.012, 0.012, 0.22, '#5d9e5b', 5);
+        st.position.set(-0.2 + i * 0.1, 0.12, (i % 2) * 0.06);
+        const hd = sphere(0.06, ['#f28cb1', '#f2cf6e', '#e8873a'][i % 3], 7);
+        hd.position.set(st.position.x, 0.26, st.position.z);
+        body.add(st, hd);
+      }
+      const pk = sphere(0.14, '#e8873a', 9);
+      pk.scale.set(1, 0.8, 1);
+      pk.position.set(0.25, 0.12, 0.1);
+      body.add(pk);
+      break;
+    }
+    default: {
+      const base = box(0.22, 0.1, 0.22, '#8d99a6');
+      base.position.y = 0.08;
+      const gear = cyl(0.1, 0.1, 0.05, '#d98b5f', 8);
+      gear.position.y = 0.2;
+      gear.rotation.x = Math.PI / 2;
+      body.add(base, gear);
+    }
+  }
 }
