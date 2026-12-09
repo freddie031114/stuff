@@ -70,6 +70,7 @@ export function CharacterPanel({ id, onClose }: { id: string; onClose: () => voi
       <div class="doing">
         <b>{live?.status ?? ''}</b> {d?.state.action || live?.action}
       </div>
+      <div class="whisperbar"><button onClick={() => store.set({ panel: 'interact', whisperTo: id })}>🎐 Whisper to {info.name.split(' ')[0]}</button></div>
       <div class="seg tabs" role="tablist">
         {(['overview', 'bonds', 'mind', 'diary'] as Tab[]).map((t) => (
           <button role="tab" aria-selected={tab === t} class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{{ overview: 'About', bonds: 'Bonds', mind: 'Mind', diary: 'Diary' }[t]}</button>

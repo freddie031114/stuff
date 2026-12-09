@@ -72,7 +72,7 @@ export function buildDecisionContext(w: World, c: CharacterState): DecisionConte
   }).map((s) => s.memory.text);
 
   const offerings = w.state.items
-    .filter((i) => i.kind === 'offering' && !i.claimedBy && Math.hypot(i.x - c.x, i.y - c.y) < 6)
+    .filter((i) => i.kind === 'offering' && !i.claimedBy && Math.hypot(i.x - c.x, i.y - c.y) < 10)
     .map((i) => ({ id: String(i.id), item: i.name, place: w.locName(i.locId) }));
 
   const known = w.state.knowledge[c.id] ?? {};

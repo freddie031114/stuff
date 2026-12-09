@@ -19,3 +19,7 @@ One line each: decision, why.
 - **Sky gradient is mostly screen-space** (blended with view direction) → the camera looks steeply down, so a pure direction gradient would be a flat colour.
 - **Name tags/bubbles are canvas sprites with `toneMapped:false, fog:false`** → stay crisp and white regardless of lighting.
 - **Buildings fade roof+front wall when anyone is inside** → life indoors (beds, Zzz) is visible without a separate interior view.
+- **Visitor text is sanitised at the door, then quoted + labelled UNTRUSTED in prompts** → layers: control/markup/URL stripping, hard length limits, whole-sentence removal of instruction-like text, profanity filter (whole-word, leetspeak-aware, no Scunthorpe), per-IP + global rate limits; the system prompt never contains visitor text; LLM output is Zod-validated so even a jailbroken model can't emit an out-of-schema action.
+- **Offerings are an enum (flower/book/cake/key) + optional short note** → no free text needed for gifts; max 6 unclaimed at once; houses are off-limits.
+- **Visitor votes need min(3, visitors) distinct IPs + cooldowns (3 min global, 15 min per event)** → small world events can't be spammed. `TRUST_PROXY=1` must be set behind a reverse proxy, otherwise per-IP limits use the socket address.
+- **Only one branch exists on the remote (the dev branch is also the default)** → no PR can be opened from it to itself; work is pushed to `claude/new-session-gpxl57`.

@@ -31,6 +31,7 @@ export interface TownState {
   panel: string | null;
   map: MapData | null;
   muted: boolean;
+  whisperTo: string | null;
 }
 
 export const initialState = (): TownState => ({
@@ -55,6 +56,7 @@ export const initialState = (): TownState => ({
   panel: typeof window !== 'undefined' && window.innerWidth >= 900 ? 'feed' : null,
   map: null,
   muted: true,
+  whisperTo: null,
 });
 
 type Listener = () => void;

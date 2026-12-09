@@ -1,3 +1,4 @@
+import { installVisitorHooks } from './visitor.js';
 import type { CharacterLive, GameTime, TownEvent, Vec2 } from '@town/shared';
 import type { World } from './world.js';
 import type { CharacterState } from './state.js';
@@ -74,6 +75,7 @@ function perceive(w: World, c: CharacterState) {
 
 export async function runTick(w: World, opts: { persist?: boolean } = {}): Promise<TickResult> {
   const st = w.state;
+  if (!w.onOffering) installVisitorHooks(w);
   st.tick++;
   w.clock.tick = st.tick;
   w.time = w.clock.at(st.tick);

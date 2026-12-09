@@ -50,4 +50,6 @@ export interface WorldItem {
   creator: string | null;
   tick: number;
   claimedBy: string | null;
+  /** sub-kind (e.g. 'flower', 'book') */
+  sub?: string;
 }

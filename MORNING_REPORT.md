@@ -1,6 +1,6 @@
 # Tiny Town: morning report
 
-_Updated at every commit. Currently: **Stage 8 complete** (UI panels); Stage 9 (visitor interaction) in progress._
+_Updated at every commit. Currently: **Stage 9 complete** (visitor interaction); Stage 10 (newspaper, diaries, timeline) in progress._
 
 ## (a) What the town can do now
 - Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea) live on a simulated clock (5 game minutes per tick) with needs, moods,
@@ -26,6 +26,10 @@ npm test
 ![desktop UI](docs/screenshots/stage-8-char.png)
 ![graph](docs/screenshots/stage-8-graph.png)
 <img src="docs/screenshots/stage-8-mobile-char.png" width="260">
+
+![gift](docs/screenshots/stage-9-gift.png)
+
+Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
 - Stage 8+ (panels, visitors, newspaper, economy, atmosphere audio, ops, hardening) still to come.

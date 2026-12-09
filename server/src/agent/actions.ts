@@ -20,7 +20,7 @@ const WORK_VERBS: Record<string, string> = {
   park: 'tending the plants',
 };
 
-function setAction(c: CharacterState, text: string) {
+export function setAction(c: CharacterState, text: string) {
   c.action = text;
   c.recentActions.push(text);
   if (c.recentActions.length > 8) c.recentActions.shift();
@@ -140,6 +140,7 @@ export function onArrive(w: World, c: CharacterState) {
     case 'eat':
       return eatHere(w, c);
     case 'use':
+      if (d.objId?.startsWith('offering:')) return w.onOffering?.(c, Number(d.objId.slice(9)));
       return d.objId ? useObjectNow(w, c, w.map.objById.get(d.objId)!) : undefined;
     case 'converse':
       if (d.targetChar) w.queueConversation(c.id, d.targetChar, undefined);

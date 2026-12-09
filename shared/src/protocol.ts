@@ -10,6 +10,7 @@ export interface ItemView {
   y: number;
   creator: string | null;
   claimedBy: string | null;
+  sub?: string;
 }
 
 export interface LocationView {

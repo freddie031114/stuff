@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 8 done → Stage 9 (visitor interaction) next
+**Current stage:** 9 done → Stage 10 (Town Crier, diaries, timeline) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -19,8 +19,11 @@
   (portrait, mood, needs, plan, goals, bonds with affinity bars, memories/reflections/gossip, diary), force-directed
   relationship graph, clock/weather/visitor HUD, villager roster, responsive layout with bottom sheets on phones.
 
+- Stage 9: visitor whispers (voice in the wind), offerings (flower/book/cake/key dropped at a place, claimed by villagers),
+  rate-limited event votes; sanitiser + injection/profanity/rate-limit tests (server/test/visitor.test.ts).
+
 ## Next
-- Stage 9: visitor interaction (whisper, offerings, votes) + safety tests.
+- Stage 10: Town Crier newspaper, nightly diaries, history timeline panel.
 
 ## Known bugs / debt
 - ~1600 draw calls (buildings built from many small meshes) → merge static geometry in the Stage 12 perf pass.

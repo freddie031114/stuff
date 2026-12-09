@@ -4,6 +4,7 @@ import { Portrait } from './Portrait';
 import { Feed } from './Feed';
 import { CharacterPanel } from './CharacterPanel';
 import { Graph } from './Graph';
+import { Interact } from './Interact';
 import { bus } from './bus';
 
 const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '⛅', rain: '🌧️', fog: '🌫️', storm: '⛈️' };
@@ -54,6 +55,7 @@ export function Nav() {
   );
   return (
     <nav class="hud hud-nav" aria-label="Panels">
+      {btn('interact', 'Visit', '🎐')}
       {btn('feed', 'Feed', '💬')}
       {btn('graph', 'Bonds', '🕸️')}
       {btn('timeline', 'History', '📜')}
@@ -131,6 +133,7 @@ export function Panels() {
     <>
       {panel === 'feed' && <div class="dock dock-right"><Feed onClose={close} /></div>}
       {panel === 'graph' && <div class="dock dock-center"><Graph onClose={close} /></div>}
+      {panel === 'interact' && <div class="dock dock-center"><Interact onClose={close} /></div>}
       {panel === 'about' && <div class="dock dock-center"><About onClose={close} /></div>}
       {panel === 'timeline' && <div class="dock dock-right"><Placeholder title="Town history" text="The timeline appears here once the town has history." onClose={close} /></div>}
       {panel === 'paper' && <div class="dock dock-center"><Placeholder title="The Town Crier" text="The first edition is printed at midnight." onClose={close} /></div>}

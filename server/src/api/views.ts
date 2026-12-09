@@ -10,7 +10,7 @@ import type { SimRuntime } from '../sim/runtime.js';
 export function itemViews(w: World): ItemView[] {
   return w.state.items
     .filter((i) => !(i.kind === 'offering' && i.claimedBy))
-    .map((i) => ({ id: i.id, kind: i.kind, name: i.name, desc: i.desc, locId: i.locId, x: i.x, y: i.y, creator: i.creator, claimedBy: i.claimedBy }));
+    .map((i) => ({ id: i.id, kind: i.kind, name: i.name, desc: i.desc, locId: i.locId, x: i.x, y: i.y, creator: i.creator, claimedBy: i.claimedBy, sub: i.sub }));
 }
 
 export function locationViews(w: World): LocationView[] {

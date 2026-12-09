@@ -14,7 +14,7 @@ import { registerVisitorRoutes } from './visitors.js';
 import { newspaperFor, newspaperList } from '../sim/newspaper.js';
 
 export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false, trustProxy: true });
+  const app = Fastify({ logger: false, trustProxy: process.env.TRUST_PROXY === '1' });
   await app.register(cors, { origin: true });
   await app.register(websocket);
 
