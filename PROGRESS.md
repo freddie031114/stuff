@@ -30,7 +30,7 @@
 - Stage 12: WebAudio ambience (muted by default), more ambient life, draw-call merge, accessibility pass.
 
 ## Known bugs / debt
-- ~1600 draw calls (buildings built from many small meshes) → merge static geometry in the Stage 12 perf pass.
+- Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).
 - Dev hooks: `window.__town` exposes the scene (`hourOverride`, `weatherOverride`) for screenshots.
 
 ## Blocked

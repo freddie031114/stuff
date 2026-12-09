@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { LocationDef, MapData, Rect } from '@town/shared';
 import { PAL } from './palette';
 import { box, cyl, sphere, signMesh, textTexture, toon } from './materials';
+import { mergeStatic } from './merge';
 
 export interface BuildingView {
   id: string;
@@ -25,13 +26,11 @@ export interface LightRegistry {
 const DAY_GLASS = new THREE.Color('#aed6e8');
 export const NIGHT_GLOW = new THREE.Color('#ffd27a');
 
-function windowPane(reg: LightRegistry, w: number, h: number, facing: 'south' | 'east' | 'west' | 'north', fadeMats?: THREE.Material[]): THREE.Group {
+function windowPane(glass: THREE.MeshBasicMaterial, w: number, h: number, facing: 'south' | 'east' | 'west' | 'north'): THREE.Group {
   const g = new THREE.Group();
   const frame = box(w + 0.14, h + 0.14, 0.06, '#f4ecd8', { cast: false });
   g.add(frame);
-  const mat = new THREE.MeshBasicMaterial({ color: DAY_GLASS.clone() });
-  reg.windows.push(mat);
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass);
   pane.position.z = 0.035;
   g.add(pane);
   const bar1 = box(0.04, h, 0.02, '#f4ecd8', { cast: false });
@@ -40,7 +39,6 @@ function windowPane(reg: LightRegistry, w: number, h: number, facing: 'south' | 
   bar2.position.z = 0.045;
   g.add(bar1, bar2);
   g.rotation.y = facing === 'south' ? 0 : facing === 'north' ? Math.PI : facing === 'east' ? Math.PI / 2 : -Math.PI / 2;
-  void fadeMats;
   return g;
 }
 
@@ -79,6 +77,10 @@ export function buildBuildings(map: MapData, reg: LightRegistry): { group: THREE
     const trim = '#f4ecd8';
     const roofColor = loc.kind === 'library' ? '#5d6d7e' : loc.kind === 'cafe' ? '#c8553d' : loc.kind === 'workshop' ? '#6b8f71' : PAL.roofs[(houseIndex++ * 5 + 1) % PAL.roofs.length];
 
+    // one glass material per group (static / fading) so a building's window panes merge into a single draw
+    const glassStatic = new THREE.MeshBasicMaterial({ color: DAY_GLASS.clone() });
+    const glassFade = new THREE.MeshBasicMaterial({ color: DAY_GLASS.clone() });
+    reg.windows.push(glassStatic, glassFade);
     const g = new THREE.Group();
     g.name = loc.id;
     const fade = new THREE.Group();
@@ -124,13 +126,13 @@ export function buildBuildings(map: MapData, reg: LightRegistry): { group: THREE
     const nSide = Math.max(1, Math.floor((b.h - 2) / 2.2));
     for (let i = 0; i < nSide; i++) {
       const z = Z0 + 1.5 + ((b.h - 3.2) * (i + 0.5)) / nSide + 0.4;
-      const w1 = windowPane(reg, 0.55, 0.65, 'west');
+      const w1 = windowPane(glassStatic, 0.55, 0.65, 'west');
       w1.position.set(X0 - 0.005, H * 0.58, z);
-      const w2 = windowPane(reg, 0.55, 0.65, 'east');
+      const w2 = windowPane(glassStatic, 0.55, 0.65, 'east');
       w2.position.set(X1 + 0.005, H * 0.58, z);
       g.add(w1, w2);
     }
-    const wn = windowPane(reg, 0.6, 0.65, 'north');
+    const wn = windowPane(glassStatic, 0.6, 0.65, 'north');
     wn.position.set((X0 + X1) / 2, H * 0.58, Z0 - 0.005);
     g.add(wn);
 
@@ -165,7 +167,7 @@ export function buildBuildings(map: MapData, reg: LightRegistry): { group: THREE
     if (b.w >= 8 && leftW > 3.2) winXs.push(X0 + 1.6);
     if (b.w >= 8 && rightW > 3.2) winXs.push(X1 - 1.6);
     for (const x of winXs) {
-      const w = windowPane(reg, 0.7, 0.62, 'south');
+      const w = windowPane(glassFade, 0.7, 0.62, 'south');
       w.position.set(x, H * 0.55, Z1 + 0.005);
       fade.add(w);
       const sill = box(0.9, 0.07, 0.18, trim);
@@ -325,6 +327,8 @@ export function buildBuildings(map: MapData, reg: LightRegistry): { group: THREE
     const view: BuildingView =
       out.find((o) => o.id === loc.id) ?? { id: loc.id, loc, group: g, fade, fadeMats: [], interior: { x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 }, opacity: 1 };
     view.chimneyTop = new THREE.Vector3(X1 - 1.1, H + rh * 1.1, Z0 + 1.2);
+    mergeStatic(fade, () => false, { vertexColors: true });
+    mergeStatic(g, (o) => o === fade, { vertexColors: true });
     fadeify(fade, view.fadeMats);
     if (!out.includes(view)) out.push(view);
     group.add(g);

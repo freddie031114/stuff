@@ -3,6 +3,7 @@ import type { Decoration, MapData, ObjectDef } from '@town/shared';
 import { PAL } from './palette';
 import { box, cyl, hash2, signMesh, sphere, toon } from './materials';
 import type { LightRegistry } from './buildings';
+import { mergeStatic } from './merge';
 
 export interface PropsResult {
   group: THREE.Group;
@@ -249,6 +250,7 @@ export function buildDecorations(map: MapData, reg: LightRegistry): PropsResult 
     lampPositions.push(housing.position.clone());
   }
 
+  mergeStatic(group, () => false, { vertexColors: true });
   const res: PropsResult = {
     group,
     lampPositions,
@@ -568,13 +570,18 @@ export function buildObjects(map: MapData): { group: THREE.Group; byId: Map<stri
     post.position.set(sgn.position.x, 0.42, sgn.position.z);
     group.add(sgn, post);
   }
+  mergeStatic(group, () => false, { vertexColors: true });
   return { group, byId };
 }
+
+const RING_GEO = new THREE.RingGeometry(0.22, 0.3, 20);
+const RING_MAT_OFFERING = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+const RING_MAT_CREATION = new THREE.MeshBasicMaterial({ color: '#b9f0d0', transparent: true, opacity: 0.7, side: THREE.DoubleSide });
 
 export function itemMesh(kind: 'offering' | 'creation', name: string, sub?: string): THREE.Group {
   const g = new THREE.Group();
   const n = (kind === 'creation' && sub ? `~${sub} ` : '') + name.toLowerCase();
-  const glow = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 20), new THREE.MeshBasicMaterial({ color: kind === 'offering' ? '#ffe9a8' : '#b9f0d0', transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+  const glow = new THREE.Mesh(RING_GEO, kind === 'offering' ? RING_MAT_OFFERING : RING_MAT_CREATION);
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.03;
   g.add(glow);
@@ -620,6 +627,7 @@ export function itemMesh(kind: 'offering' | 'creation', name: string, sub?: stri
     body.add(gift, ribbon, ribbon2);
   }
   g.add(body);
+  mergeStatic(g, (o) => o.name === 'spin', { vertexColors: true });
   return g;
 }
 

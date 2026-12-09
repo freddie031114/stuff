@@ -45,7 +45,7 @@ Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place
 
 ## (d) Known issues / next steps
 - Still to come: atmosphere audio + perf (12), ops/admin (13), hardening (14).
-- Draw-call count is high; will be merged in the performance pass.
+- Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
 
 ## (e) Notable decisions
 See DECISIONS.md.
