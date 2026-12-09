@@ -219,3 +219,10 @@ button.primary:disabled, .evt button:disabled { opacity: .45; cursor: default; }
 .goals li.achieved { opacity: .6; }
 .goals li em { font-style: normal; opacity: .7; }
 .small { font-size: 12px; }
+
+/* ---- accessibility ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 8px; top: -48px; z-index: 100; background: #f2cf6e; color: #1b1826; padding: 8px 12px; border-radius: 10px; font-weight: 600; }
+.skip:focus { top: 8px; }
+:where(button, a, [tabindex], input, select, textarea):focus-visible { outline: 2px solid var(--accent, #f2cf6e); outline-offset: 2px; }
+.cal li:focus-visible, .proj:focus-visible, .wrow:focus-visible, .made li:focus-visible { outline: 2px solid var(--accent, #f2cf6e); }

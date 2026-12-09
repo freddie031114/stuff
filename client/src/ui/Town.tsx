@@ -7,6 +7,7 @@ import { Portrait } from './Portrait';
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ICON: Record<string, string> = { open_mic: '🎤', market_day: '🧺', festival: '🎪' };
+const press = (fn: () => void) => ({ onClick: fn, role: 'button' as const, tabIndex: 0, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } } });
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 const SUB_ICON: Record<string, string> = { invention: '⚙️', book: '📘', pumpkin: '🎃', recipe: '📜', trophy: '🐟', sign: '🪧', mural: '🎨', bunting: '🎏', bench: '🪑', flowers: '🌻' };
@@ -52,7 +53,7 @@ export function TownPanel({ onClose }: { onClose: () => void }) {
         <h3>This week</h3>
         <ul class="cal">
           {[...calendar].sort((a, b) => (a.weekday ?? 0) - (b.weekday ?? 0)).map((e) => (
-            <li class={e.active ? 'now' : ''} onClick={() => bus.scene?.focusLocation(e.placeId)}>
+            <li class={e.active ? 'now' : ''} {...press(() => bus.scene?.focusLocation(e.placeId))}>
               <span class="ci" aria-hidden="true">{ICON[e.id] ?? '📅'}</span>
               <span class="cm"><b>{e.title}</b><em>{e.weekday !== null ? WD[e.weekday] : 'daily'} {hh(e.startHour)}–{hh(e.endHour)}</em></span>
               {e.active && <span class="pill good">on now</span>}
@@ -81,7 +82,7 @@ export function TownPanel({ onClose }: { onClose: () => void }) {
             <h3>Wallets <span class="dim small">· {eco.total} coins in town</span></h3>
             <div class="wealth">
               {eco.wealth.map((w) => (
-                <div class="wrow" onClick={() => { bus.scene?.focusChar(w.id); store.set({ selected: w.id, panel: null }); }}>
+                <div class="wrow" {...press(() => { bus.scene?.focusChar(w.id); store.set({ selected: w.id, panel: null }); })}>
                   {infos[w.id] && <Portrait ap={infos[w.id].appearance} size={24} />}
                   <span class="wn">{nameOf(w.id)}</span>
                   <div class="track"><i style={{ width: `${(w.coins / maxCoins) * 100}%` }} /></div>
@@ -100,7 +101,7 @@ export function TownPanel({ onClose }: { onClose: () => void }) {
         <h3>Joint projects</h3>
         {projects.length === 0 && <div class="empty">Nobody has teamed up yet. Friends sometimes do.</div>}
         {projects.slice().reverse().map((p) => (
-          <div class={`proj ${p.status}`} onClick={() => bus.scene?.focusLocation(p.place)}>
+          <div class={`proj ${p.status}`} {...press(() => bus.scene?.focusLocation(p.place))}>
             <div class="pt"><b>{p.title}</b><span class="dim small">{p.members.map(nameOf).join(' & ')}</span></div>
             <div class="track"><i style={{ width: `${Math.round(p.progress * 100)}%`, background: p.status === 'done' ? '#8fd19e' : '#f2cf6e' }} /></div>
           </div>
@@ -110,7 +111,7 @@ export function TownPanel({ onClose }: { onClose: () => void }) {
         {creations.length === 0 && <div class="empty">Nothing yet. Odd is tinkering…</div>}
         <ul class="made">
           {creations.slice().reverse().map((c) => (
-            <li onClick={() => bus.scene?.focusPoint(c.x + 0.5, c.y + 0.5, 9)}>
+            <li {...press(() => bus.scene?.focusPoint(c.x + 0.5, c.y + 0.5, 9))}>
               <span aria-hidden="true">{SUB_ICON[c.sub ?? ''] ?? '✨'}</span>
               <span><b>{c.name}</b><em>{c.creator ? nameOf(c.creator) : ''}</em></span>
             </li>

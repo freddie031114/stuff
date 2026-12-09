@@ -32,11 +32,34 @@ const GENERIC = {
   long: ['Make this town a proper home', 'Be remembered fondly by everyone here', 'Leave something lasting in the square'],
 };
 
+const SOCIAL_SHORT = [
+  (n: string) => `Spend a whole afternoon with ${n}`,
+  (n: string) => `Learn ${n}'s favourite story`,
+  (n: string) => `Cook something for ${n}`,
+  (n: string) => `Ask ${n} for advice, and actually take it`,
+  (n: string) => `Make ${n} laugh out loud`,
+];
+const SOCIAL_LONG = [(n: string) => `Become ${n}'s closest friend`, (n: string) => `Plan something big with ${n}`];
+const THEME: Record<string, string[]> = {
+  cafe: ['Invent a new cafe special', 'Fill the cafe with flowers for a week', 'Learn every regular\'s usual order'],
+  library: ['Read every book on the bottom shelf', 'Start a lending box in the square', 'Find the oldest book in town'],
+  workshop: ['Build a toy for the festival', 'Fix every broken bench in town', 'Make a music box that actually plays'],
+  market: ['Haggle a fair deal for once', 'Learn where the apples really come from', 'Open the stall early on market day'],
+  park: ['Grow something nobody has grown here before', 'Count every tree in the park', 'Build a bird feeder and name the regulars'],
+  pond: ['Learn the pond\'s ducks by name', 'Sketch the pond in all four weather types', 'Skip a stone exactly seven times'],
+};
+
 /** Offline replacement for the "pick a new goal" call: a per-character pool, never repeating a goal. */
-export function mockGoal(ctx: { id: string; term: 'short' | 'long'; current: string[]; history: string[] }, rng: Rng): { text: string } {
+export function mockGoal(ctx: { id: string; term: 'short' | 'long'; current: string[]; history: string[]; job?: string | null; others?: string[] }, rng: Rng): { text: string } {
   const used = new Set([...ctx.current, ...ctx.history].map((s) => s.toLowerCase()));
-  const own = (POOL[ctx.id]?.[ctx.term] ?? []).filter((g) => !used.has(g.toLowerCase()));
-  const gen = GENERIC[ctx.term].filter((g) => !used.has(g.toLowerCase()));
-  const pool = own.length ? own : gen.length ? gen : [`Do something kind for a neighbour (${ctx.history.length + 1})`];
-  return { text: rng.pick(pool) };
+  const fresh = (xs: string[]) => xs.filter((g) => !used.has(g.toLowerCase()));
+  const own = fresh(POOL[ctx.id]?.[ctx.term] ?? []);
+  if (own.length) return { text: rng.pick(own) };
+  const gen = fresh(GENERIC[ctx.term]);
+  const themed = ctx.term === 'short' ? fresh(Object.values(THEME).flat()) : [];
+  const social = ctx.others?.length ? fresh((ctx.term === 'short' ? SOCIAL_SHORT : SOCIAL_LONG).map((f) => f(rng.pick(ctx.others!)))) : [];
+  const pool = [...gen, ...themed, ...social];
+  if (pool.length) return { text: rng.pick(pool) };
+  const old = ctx.history.length ? rng.pick(ctx.history).replace(/^(Try again|Once more): /, '') : 'be kind';
+  return { text: `Once more, but better: ${old.charAt(0).toLowerCase()}${old.slice(1)}`.slice(0, 118) };
 }

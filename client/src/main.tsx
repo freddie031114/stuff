@@ -5,6 +5,7 @@ import { store } from './net/store';
 import { TownScene } from './world/scene';
 import { Overlay } from './ui/App';
 import { bus } from './ui/bus';
+import { Ambient } from './audio/ambient';
 
 async function boot() {
   const app = document.getElementById('app')!;
@@ -40,6 +41,7 @@ async function boot() {
     const s = store.state;
     scene.nameHouses(store.state.infos, s.homes);
     scene.syncItems(s.items);
+    scene.setCalendar(s.calendar);
     ensureChars(s.chars.map((c) => c.id));
     const t = s.time!;
     scene.applyTick({ tick: s.tick, time: t, weather: s.weather, tickMs: s.tickMs, paused: s.paused, speed: s.speed, chars: s.chars, items: s.items });
@@ -47,6 +49,28 @@ async function boot() {
   onTick((m) => {
     ensureChars(m.chars.map((c) => c.id));
     scene.applyTick(m);
+  });
+  // ---- sound (muted until the visitor asks for it)
+  const ambient = new Ambient();
+  (window as any).__ambient = ambient;
+  let wasMuted = true;
+  store.subscribe(() => {
+    const m = store.state.muted;
+    if (m !== wasMuted) {
+      wasMuted = m;
+      ambient.setMuted(m);
+      if (!m) ambient.update({ daylight: store.state.time?.daylight ?? 1, weather: store.state.weather });
+    }
+  });
+  setInterval(() => ambient.update({ daylight: store.state.time?.daylight ?? 1, weather: store.state.weather }), 2000);
+  let lastEvent = 0;
+  onTick((m) => {
+    for (const e of m.events) {
+      if (e.id <= lastEvent) continue;
+      lastEvent = e.id;
+      if (e.kind === 'calendar' && /has begun/.test(e.text)) ambient.chime('bell');
+      else if (e.kind === 'goal' && /achieved/.test(e.text)) ambient.chime('sparkle');
+    }
   });
   connect();
 }

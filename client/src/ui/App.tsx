@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { store, useStore } from '../net/store';
 import { Portrait } from './Portrait';
 import { Feed } from './Feed';
@@ -46,6 +46,61 @@ export function Hud() {
       </span>
     </div>
   );
+}
+
+/** Screen-reader announcements for the big moments (events of importance, goals, arrivals, the paper). */
+export function LiveRegion() {
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let last = store.state.events.at(-1)?.id ?? 0;
+    let queue: string[] = [];
+    let busy = false;
+    const pump = () => {
+      if (busy || !queue.length) return;
+      busy = true;
+      setMsg(queue.shift()!);
+      setTimeout(() => { busy = false; pump(); }, 4500);
+    };
+    return store.subscribe(() => {
+      const fresh = store.state.events.filter((e) => e.id > last);
+      if (!fresh.length) return;
+      last = fresh[fresh.length - 1].id;
+      for (const e of fresh) if (e.importance >= 6 || ['arrival', 'goal', 'calendar', 'story'].includes(e.kind) && e.importance >= 4.5) queue.push(e.text);
+      queue = queue.slice(-4);
+      pump();
+    });
+  }, []);
+  return <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{msg}</div>;
+}
+
+/** Keeps the tab title in step with the town clock, and adds keyboard camera controls. */
+export function Keyboard() {
+  const time = useStore((s) => s.time);
+  useEffect(() => {
+    document.title = time ? `Tiny Town · ${time.label}` : 'Tiny Town';
+  }, [time?.label]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      const step = e.shiftKey ? 3 : 1;
+      const s = bus.scene;
+      if (!s || e.ctrlKey || e.metaKey || e.altKey) return;
+      switch (e.key) {
+        case 'ArrowLeft': s.nudge(-step, 0); break;
+        case 'ArrowRight': s.nudge(step, 0); break;
+        case 'ArrowUp': s.nudge(0, -step); break;
+        case 'ArrowDown': s.nudge(0, step); break;
+        case '+': case '=': s.zoomBy(0.85); break;
+        case '-': case '_': s.zoomBy(1.18); break;
+        default: return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  return null;
 }
 
 export function Nav() {
@@ -144,7 +199,10 @@ export function Overlay() {
       <Hud />
       <Nav />
       <Roster />
+      <span id="panels-start" tabIndex={-1} />
       <Panels />
+      <LiveRegion />
+      <Keyboard />
       <Loading />
     </>
   );

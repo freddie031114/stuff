@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 11 done → Stage 12 (atmosphere: audio, ambient life, perf, a11y) next
+**Current stage:** 12 done → Stage 13 (ops: Docker, deploy docs, admin page, cost controls) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -26,8 +26,10 @@
 
 - Stage 11: economy ledger + dynamic prices + Fenn's scales, weekly calendar (open-mic, market day, festival with prizes), rule-tracked evolving goals, persistent creations in 3D (inventions, books, pumpkins, recipe cards, signs, murals…), joint projects, newcomers (LLM/mock generated, live-added 3D), Town panel (server/test/emergent.test.ts).
 
+- Stage 12: WebAudio ambience (muted by default; wind/rain/crickets/birds/thunder/chimes), ambient life (pond ripples, ducks, butterflies, lanterns at festivals), draw-call merge, accessibility pass (aria-live feed announcements, keyboard pan/zoom, skip link, focus rings), Playwright e2e (`npm run test:e2e`).
+
 ## Next
-- Stage 12: WebAudio ambience (muted by default), more ambient life, draw-call merge, accessibility pass.
+- Stage 13: Dockerfile, compose, systemd, DEPLOY.md, /admin stats, cost-control docs, API back-off.
 
 ## Known bugs / debt
 - Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).

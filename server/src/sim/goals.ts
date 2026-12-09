@@ -173,6 +173,7 @@ export async function processGoalQueue(w: World) {
         current: goals.filter((g) => g.status === 'active').map((g) => g.text),
         job: c.profile.job?.title ?? null,
         history: goals.filter((g) => g.status === 'achieved').map((g) => g.text),
+        others: w.chars.filter((o) => o.id !== c.id).map((o) => o.profile.name),
       };
       const out = await w.llm.call({ kind: 'goal', system: decisionSystem(c.profile), prompt: goalPrompt(ctx), context: ctx, schema: GoalSchema, maxTokens: 120, charId: c.id }, w.rng);
       text = out.text;

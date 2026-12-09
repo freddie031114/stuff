@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { CharacterLive, ItemView, MapData, TickMessage } from '@town/shared';
+import type { CalendarEntry, CharacterLive, ItemView, MapData, TickMessage } from '@town/shared';
 import { buildTerrain, type Terrain } from './terrain';
 import { buildBuildings, setWindowLight, updateBuildingFade, type BuildingView, type LightRegistry } from './buildings';
+import { buildLife, type Life } from './life';
 import { buildDecorations, buildObjects, itemMesh, type PropsResult } from './props';
 import { buildCharacter, type CharacterView } from './characters';
 import { buildAtmosphere, buildSky, WEATHER_LOOK, type Atmosphere, type Sky, type WeatherLook } from './daynight';
@@ -40,6 +41,11 @@ export class TownScene {
   tickWall = 0;
   hourOverride: number | null = null;
   weatherOverride: string | null = null;
+  /** screenshots/tests: pretend these calendar events are on */
+  eventOverride: string[] | null = null;
+  private life!: Life;
+  private calendar: CalendarEntry[] = [];
+  private weekday = 0;
   weather: WeatherLook = { ...WEATHER_LOOK.clear };
   weatherTarget: WeatherLook = { ...WEATHER_LOOK.clear };
   time = 0;
@@ -107,6 +113,9 @@ export class TownScene {
     this.objectMap = o.byId;
     this.sky = buildSky(this.scene, { w: map.width, h: map.height });
     const smoke = this.buildings.filter((x) => x.chimneyTop).map((x) => x.chimneyTop!.clone().add(x.group.position));
+    const wm = this.terrain.waterMesh;
+    this.life = buildLife(map, wm ? { cx: wm.position.x, cz: wm.position.z, hw: wm.scale.x / 2 - 0.5, hh: wm.scale.z / 2 - 0.5 } : null);
+    this.scene.add(this.life.group);
     this.atmosphere = buildAtmosphere({ w: map.width, h: map.height }, smoke);
     this.scene.add(this.atmosphere.group);
 
@@ -211,6 +220,7 @@ export class TownScene {
     this.tickSeconds = Math.max(0.25, m.tickMs / 1000);
     this.minutesPerTick = minutesPerTick;
     this.gameMinuteAtTick = m.time.minuteOfDay;
+    this.weekday = m.time.weekday;
     this.tickWall = this.time;
     this.weatherTarget = WEATHER_LOOK[this.weatherOverride ?? m.weather] ?? WEATHER_LOOK.clear;
     const byPos = new Map<string, CharacterLive>();
@@ -280,6 +290,32 @@ export class TownScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** keyboard camera: pan along the ground (screen-relative) and zoom */
+  nudge(dx: number, dz: number) {
+    const f = new THREE.Vector3();
+    this.camera.getWorldDirection(f);
+    f.y = 0;
+    f.normalize();
+    const r = new THREE.Vector3(-f.z, 0, f.x);
+    const move = f.multiplyScalar(-dz).add(r.multiplyScalar(dx));
+    this.follow = null;
+    this.camGoal = null;
+    this.controls.target.add(move);
+    this.camera.position.add(move);
+  }
+  zoomBy(factor: number) {
+    const off = this.camera.position.clone().sub(this.controls.target);
+    const len = Math.min(this.controls.maxDistance || 80, Math.max(this.controls.minDistance || 4, off.length() * factor));
+    this.camera.position.copy(this.controls.target).add(off.setLength(len));
+  }
+  setCalendar(c: CalendarEntry[]) {
+    this.calendar = c;
+  }
+  private activeEvents(hour: number): Set<string> {
+    if (this.eventOverride) return new Set(this.eventOverride);
+    return new Set(this.calendar.filter((e) => e.weekday === this.weekday && hour >= e.startHour && hour < e.endHour).map((e) => e.id));
+  }
+
   gameHour(): number {
     const elapsed = this.paused ? 0 : (this.time - this.tickWall) / this.tickSeconds;
     const frac = Math.min(1, elapsed);
@@ -314,6 +350,7 @@ export class TownScene {
     this.props.update(this.time, Math.min(1, sky.night * 1.15 + this.weather.cloud * 0.1));
     this.terrain.updateWater(this.time, 0.35 + 0.65 * sky.day, this.sky.fog.color);
     this.atmosphere.update(dt, this.time, this.weather, sky.night, this.camera, this.controls.target);
+    this.life.update(dt, this.time, { night: sky.night, rain: this.weather.rain, events: this.activeEvents(hour) });
 
     // things the villagers made gently turn / bob
     for (const g of this.items.values()) {

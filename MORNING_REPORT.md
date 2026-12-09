@@ -1,6 +1,6 @@
 # Tiny Town: morning report
 
-_Updated at every commit. Currently: **Stage 11 complete** (economy, calendar, goals, creations, newcomers); Stage 12 (atmosphere, audio, perf) next._
+_Updated at every commit. Currently: **Stage 12 complete** (atmosphere, audio, ambient life, accessibility, e2e); Stage 13 (ops/admin) next._
 
 ## (a) What the town can do now
 - Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea) live on a simulated clock (5 game minutes per tick) with needs, moods,
@@ -41,10 +41,16 @@ The town now has a small economy (wages, rent, shop prices that drift, Fenn's do
 
 Every game-midnight the Town Crier prints a daily paper and each villager writes a private diary entry (mock or LLM); read them in the Crier / History / character panels.
 
+Atmosphere: an optional WebAudio soundscape (muted by default, toggle in the HUD: wind, rain, crickets, birdsong, thunder, bell/sparkle chimes), pond ripples, ducks, butterflies and festival lanterns. The page is keyboard-usable (arrows pan, +/- zoom, skip link, focus rings) and announces important events to screen readers. `npm run test:e2e` drives the real UI with Playwright.
+
+![Festival](docs/screenshots/stage-12-festival.png)
+![desktop](docs/screenshots/e2e-desktop-town.png)
+<img src="docs/screenshots/e2e-mobile-town.png" width="260">
+
 Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
-- Still to come: atmosphere audio + perf (12), ops/admin (13), hardening (14).
+- Still to come: ops/admin (13), hardening (14).
 - Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
 
 ## (e) Notable decisions
