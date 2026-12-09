@@ -1,4 +1,4 @@
-import { installVisitorHooks } from './visitor.js';
+import { installVisitorHooks, drawToNoticeboard } from './visitor.js';
 import type { CharacterLive, GameTime, TownEvent, Vec2 } from '@town/shared';
 import type { World } from './world.js';
 import type { CharacterState } from './state.js';
@@ -186,6 +186,7 @@ export async function runTick(w: World, opts: { persist?: boolean } = {}): Promi
   }
   secretDiscovery(w);
   perceiveCreations(w);
+  drawToNoticeboard(w);
   if (st.tick % 48 === 0) for (const c of w.chars) decayPrefs(c.prefs);
 
   await processGoalQueue(w);

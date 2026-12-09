@@ -1,3 +1,4 @@
+import { expireNotices } from './visitor.js';
 import { seasonOfDay, type Season } from '@town/shared';
 import type { World } from './world.js';
 import { compressMemories } from '../agent/brain.js';
@@ -44,6 +45,7 @@ async function onNewDay(w: World, finishedDay: number) {
   await maybeArrive(w, finishedDay);
   maybeStartProject(w);
   driftRelationships(w);
+  expireNotices(w);
   w.db?.prune(w.state.tick);
   await Promise.all(w.chars.map((c) => compressMemories(w, c)));
   for (const c of w.chars) {

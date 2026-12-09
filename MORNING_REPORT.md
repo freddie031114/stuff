@@ -76,7 +76,7 @@ A tour of every view (from `node scripts/gallery.mjs`):
 <img src="docs/screenshots/seasons-spring.png" width="48%"> <img src="docs/screenshots/seasons-autumn.png" width="48%">
 <img src="docs/screenshots/seasons-winter.png" width="48%">
 
-Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
+Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, pin short notes on the town noticeboard (villagers wander over to read them; ![notice board](docs/screenshots/stage-15-noticeboard.png)), and vote for small events; all input is filtered and rate limited (see DECISIONS.md).
 
 ## (d) Known issues / next steps
 - Backlog ideas: time-lapse replay, visitor notice board, more places, RSS headlines. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.

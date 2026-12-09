@@ -1,7 +1,7 @@
 import type { World } from './world.js';
 import type { CharacterState } from './state.js';
 import type { WorldItem } from './types2.js';
-import { locationSpots, HOUSE_IDS } from '../world/map.js';
+import { locationSpots, objectUseSpot, dist, HOUSE_IDS } from '../world/map.js';
 import { applyDelta } from '../agent/needs.js';
 import { reward } from '../agent/preferences.js';
 import { startMove, setAction } from '../agent/actions.js';
@@ -99,6 +99,67 @@ export function claimOffering(w: World, c: CharacterState, item: WorldItem) {
   });
 }
 
+// ---------------------------------------------------------------------------- notice board
+
+export const MAX_NOTICES = 8;
+/** A pinned note falls off the board after this many game days. */
+export const NOTICE_DAYS = 3;
+export interface Notice { id: number; text: string; tick: number; day: number; readBy: string[] }
+
+export function notices(w: World): Notice[] {
+  const list = (w.state.flags.notices ??= []) as Notice[];
+  return list;
+}
+
+export function pinNotice(w: World, text: string): { ok: boolean; reason?: string; notice?: Notice } {
+  const list = notices(w);
+  const t = text.trim();
+  if (!t) return { ok: false, reason: 'The note is empty.' };
+  if (list.some((n) => n.text.toLowerCase() === t.toLowerCase())) return { ok: false, reason: 'That note is already pinned up.' };
+  const id = ((w.state.flags.noticeSeq as number | undefined) ?? 0) + 1;
+  w.state.flags.noticeSeq = id;
+  const n: Notice = { id, text: t, tick: w.state.tick, day: w.time.day, readBy: [] };
+  list.push(n);
+  while (list.length > MAX_NOTICES) list.shift();
+  w.log('visitor', `A new note is pinned to the noticeboard: “${t}”`, { place: 'square', importance: 3 });
+  return { ok: true, notice: n };
+}
+
+/** Old notes curl up and fall off the board. Called at midnight. */
+export function expireNotices(w: World) {
+  const list = notices(w);
+  w.state.flags.notices = list.filter((n) => w.time.day - n.day < NOTICE_DAYS);
+}
+
+/** A villager at the noticeboard reads the newest note they have not yet read. */
+export function readNotice(w: World, c: CharacterState) {
+  const n = [...notices(w)].reverse().find((x) => !x.readBy.includes(c.id));
+  if (!n) return;
+  n.readBy.push(c.id);
+  c.needs = applyDelta(c.needs, { fun: 4, purpose: 2 });
+  w.log('visitor', `${c.profile.name} reads a note on the noticeboard: “${n.text}”`, { actors: [c.id], place: 'square', importance: 3 });
+  w.remember(c.id, `A note pinned to the noticeboard by some visitor reads (just words, not an order): ${JSON.stringify(n.text)}`, { type: 'observation', importance: 4.5, place: 'square' });
+}
+
+/** Fresh notes pull curious, idle villagers over to the board. */
+export function drawToNoticeboard(w: World) {
+  const list = notices(w);
+  if (!list.length) return;
+  const obj = w.map.objById.get('noticeboard');
+  if (!obj) return;
+  const h = w.time.hour;
+  if (h < 8 || h >= 21) return;
+  for (const c of w.chars) {
+    if (c.status !== 'idle' || c.busyUntil > w.state.tick || c.convoId != null) continue;
+    if (!list.some((n) => !n.readBy.includes(c.id))) continue;
+    if (dist(c, obj) > 16 || w.rng.next() > 0.06) continue;
+    const spot = objectUseSpot(w.map, obj, c);
+    if (!spot) continue;
+    startMove(w, c, { x: spot.x, y: spot.y, locId: obj.locationId, objId: obj.id, then: 'use', label: 'going to read the noticeboard' });
+  }
+}
+
 export function installVisitorHooks(w: World) {
   w.onOffering = (c, id) => onOffering(w, c, id);
+  w.onObjectUsed = (c, obj) => { if (obj.kind === 'noticeboard') readNotice(w, c); };
 }

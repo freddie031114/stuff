@@ -2,11 +2,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { SimRuntime } from '../sim/runtime.js';
 import { RateLimiter, sanitizeVisitorText, type LimitRule } from '../safety/sanitize.js';
-import { OFFERINGS, OFFERING_KINDS, dropOffering, offeringPlaces, whisperTo } from '../sim/visitor.js';
+import { OFFERINGS, OFFERING_KINDS, dropOffering, notices, offeringPlaces, pinNotice, whisperTo } from '../sim/visitor.js';
 import { WORLD_EVENTS, triggerWorldEvent } from '../world/worldEvents.js';
 
 export const WHISPER_MAX = 140;
 export const NOTE_MAX = 60;
+export const NOTICE_MAX = 90;
 
 export const LIMITS = {
   whisperIp: { max: 3, windowMs: 5 * 60_000 } as LimitRule,
@@ -14,6 +15,8 @@ export const LIMITS = {
   whisperGlobal: { max: 40, windowMs: 10 * 60_000 } as LimitRule,
   offeringIp: { max: 3, windowMs: 10 * 60_000 } as LimitRule,
   offeringGlobal: { max: 12, windowMs: 10 * 60_000 } as LimitRule,
+  noticeIp: { max: 2, windowMs: 10 * 60_000 } as LimitRule,
+  noticeGlobal: { max: 8, windowMs: 10 * 60_000 } as LimitRule,
   voteIp: { max: 6, windowMs: 10 * 60_000 } as LimitRule,
   /** at most one visitor-driven event per this many ms */
   eventCooldownMs: 3 * 60_000,
@@ -22,6 +25,7 @@ export const LIMITS = {
 };
 
 const WhisperBody = z.object({ to: z.string().min(1).max(40), text: z.string().max(WHISPER_MAX * 6) });
+const NoticeBody = z.object({ text: z.string().min(1).max(NOTICE_MAX * 6) });
 const OfferingBody = z.object({ kind: z.enum(OFFERING_KINDS as [string, ...string[]]), place: z.string().min(1).max(40), note: z.string().max(NOTE_MAX * 6).optional() });
 const VoteBody = z.object({ event: z.string().min(1).max(40) });
 
@@ -55,6 +59,7 @@ export function registerVisitorRoutes(app: FastifyInstance, rt: SimRuntime, now:
 
   app.get('/api/visitor/info', async () => ({
     whisperMax: WHISPER_MAX,
+    noticeMax: NOTICE_MAX,
     noteMax: NOTE_MAX,
     offerings: OFFERING_KINDS.map((k) => ({ kind: k, label: OFFERINGS[k].label, icon: OFFERINGS[k].icon })),
     places: offeringPlaces(w()),
@@ -98,6 +103,25 @@ export function registerVisitorRoutes(app: FastifyInstance, rt: SimRuntime, now:
     board.limiter.record(`o:${ip}`, LIMITS.offeringIp);
     board.limiter.record('o:*', LIMITS.offeringGlobal);
     return { ok: true, item: { id: r.item!.id, name: r.item!.name, place: r.item!.locId } };
+  });
+
+  app.get('/api/notices', async () => notices(w()).map((n) => ({ id: n.id, text: n.text, day: n.day, readBy: n.readBy.length })).reverse());
+
+  app.post('/api/notice', async (req, reply) => {
+    const body = NoticeBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ ok: false, error: 'Write a short note to pin up.' });
+    const ip = ipOf(req);
+    for (const [key, rule] of [[`n:${ip}`, LIMITS.noticeIp], ['n:*', LIMITS.noticeGlobal]] as Array<[string, LimitRule]>) {
+      const c = board.limiter.check(key, rule);
+      if (!c.ok) return reply.code(429).header('Retry-After', String(Math.ceil(c.retryAfterMs / 1000))).send({ ok: false, error: 'The board is full of your notes for now. Try again in a little while.', retryAfterSec: Math.ceil(c.retryAfterMs / 1000) });
+    }
+    const s = sanitizeVisitorText(body.data.text, { maxLen: NOTICE_MAX });
+    if (!s.ok) return reply.code(422).send({ ok: false, error: s.reason });
+    const r = pinNotice(w(), s.text);
+    if (!r.ok) return reply.code(409).send({ ok: false, error: r.reason });
+    board.limiter.record(`n:${ip}`, LIMITS.noticeIp);
+    board.limiter.record('n:*', LIMITS.noticeGlobal);
+    return { ok: true, id: r.notice!.id, text: s.text };
   });
 
   app.post('/api/vote', async (req, reply) => {

@@ -6,11 +6,13 @@ import { bus } from './bus';
 interface Info {
   whisperMax: number;
   noteMax: number;
+  noticeMax?: number;
   offerings: Array<{ kind: string; label: string; icon: string }>;
   places: Array<{ id: string; name: string }>;
   events: Array<{ id: string; label: string; description: string; votes: number; needed: number; cooldownSec: number }>;
 }
-type Tab = 'whisper' | 'gift' | 'events';
+type Tab = 'whisper' | 'gift' | 'board' | 'events';
+interface NoticeView { id: number; text: string; day: number; readBy: number }
 interface Msg { ok: boolean; text: string }
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; data: any }> {
@@ -34,8 +36,13 @@ export function Interact({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notices, setNotices] = useState<NoticeView[]>([]);
+  const [pin, setPin] = useState('');
 
-  const load = () => api<Info>('/api/visitor/info').then(setInfo).catch(() => {});
+  const load = () => {
+    api<Info>('/api/visitor/info').then(setInfo).catch(() => {});
+    api<NoticeView[]>('/api/notices').then(setNotices).catch(() => {});
+  };
   useEffect(() => {
     load();
     const t = setInterval(load, 6000);
@@ -58,7 +65,7 @@ export function Interact({ onClose }: { onClose: () => void }) {
     <section class="panel interact" aria-label="Interact with the town">
       <header class="panel-head"><h2>Reach into the town</h2><button class="x" onClick={onClose} aria-label="Close">×</button></header>
       <div class="seg tabs" role="tablist">
-        {([['whisper', '🎐 Whisper'], ['gift', '🎁 Leave a gift'], ['events', '✨ Nudge the day']] as Array<[Tab, string]>).map(([t, l]) => (
+        {([['whisper', '🎐 Whisper'], ['gift', '🎁 Gift'], ['board', '📌 Notice'], ['events', '✨ Nudge the day']] as Array<[Tab, string]>).map(([t, l]) => (
           <button role="tab" aria-selected={tab === t} class={tab === t ? 'on' : ''} onClick={() => { setTab(t); setMsg(null); }}>{l}</button>
         ))}
       </div>
@@ -94,6 +101,19 @@ export function Interact({ onClose }: { onClose: () => void }) {
               <input value={note} maxLength={info?.noteMax ?? 60} placeholder="for whoever needs it" onInput={(e) => setNote((e.target as HTMLInputElement).value)} />
             </label>
             <div class="row"><span /><button class="primary" disabled={busy}>Leave gift</button></div>
+          </form>
+        )}
+        {tab === 'board' && (
+          <form onSubmit={async (e) => { e.preventDefault(); if (pin.trim() && await send('/api/notice', { text: pin }, () => 'Pinned to the noticeboard in the square.')) { setPin(''); bus.scene?.focusLocation('square'); } }}>
+            <p class="hint">Pin a short note to the town noticeboard. Villagers who wander past will read it, and it falls off the board after a few days.</p>
+            <label class="field">Your note
+              <input value={pin} maxLength={info?.noticeMax ?? 90} placeholder="Lost: one very smug cat. Answers to nothing." onInput={(e) => setPin((e.target as HTMLInputElement).value)} />
+            </label>
+            <div class="row"><span class="dim">{pin.length}/{info?.noticeMax ?? 90}</span><button class="primary" disabled={busy || !pin.trim()}>Pin it</button></div>
+            <ul class="notes">
+              {notices.length === 0 && <li class="dim">The board is bare.</li>}
+              {notices.map((n) => <li key={n.id}>“{n.text}” <span class="dim">· read by {n.readBy}</span></li>)}
+            </ul>
           </form>
         )}
         {tab === 'events' && (
