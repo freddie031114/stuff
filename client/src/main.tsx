@@ -1,0 +1,35 @@
+import { render } from 'preact';
+import './style.css';
+import { connect, loadStatic, onHello, onTick } from './net/connection';
+import { store } from './net/store';
+import { TownScene } from './world/scene';
+import { Hud, Loading } from './ui/App';
+
+async function boot() {
+  const app = document.getElementById('app')!;
+  const world = document.createElement('div');
+  world.id = 'world';
+  const ui = document.createElement('div');
+  ui.id = 'ui';
+  app.append(world, ui);
+  render(
+    <>
+      <Hud />
+      <Loading />
+    </>,
+    ui,
+  );
+  const { map, infos } = await loadStatic();
+  const scene = new TownScene(world, map, infos, { onSelect: (id) => store.set({ selected: id }) });
+  (window as any).__town = scene;
+  onHello(() => {
+    const s = store.state;
+    scene.nameHouses(infos, s.homes);
+    scene.syncItems(s.items);
+    const t = s.time!;
+    scene.applyTick({ tick: s.tick, time: t, weather: s.weather, tickMs: s.tickMs, paused: s.paused, speed: s.speed, chars: s.chars, items: s.items });
+  });
+  onTick((m) => scene.applyTick(m));
+  connect();
+}
+boot();

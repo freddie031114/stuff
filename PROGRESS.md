@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 6 (server API + live streaming)
+**Current stage:** 7 done → Stage 8 (UI panels) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -9,12 +9,18 @@
 - Stage 3: memory stream + TF-IDF retrieval (unit tested), reflections, daily plans/re-plans, weekly compression.
 - Stage 4: needs, mood, directional relationships, emergent place/object/topic preferences (temperament-driven).
 - Stage 5: multi-turn conversations (2–3 people), gossip with mutation + tracing, secrets, confessions, discovery, leak consequences.
+- Stage 6: Fastify REST + WebSocket, SimRuntime (pause/speed/idle slowdown), admin endpoints, API tests.
+- Stage 7: 3D world — procedural low-poly diorama town (toon shading, soft shadows, fog), chibi characters with
+  hair/accessory variety, name tags, speech/thought bubbles, walk/idle/talk/work/eat/sleep(Zzz) animation along the
+  server-reported route, day/night cycle with lit windows + lamps + fireflies, weather (rain, fog, storm lightning),
+  orbit/pan/zoom, click-to-follow, double-click to release, cut-away interiors, chimney smoke, birds, leaves.
 
 ## Next
-- Stage 6: REST + WebSocket + admin. Stage 7: 3D world.
+- Stage 8: UI panels (feed, character panel, relationship graph, HUD, mobile sheets).
 
-## Known bugs
-_none known_
+## Known bugs / debt
+- ~1600 draw calls (buildings built from many small meshes) → merge static geometry in the Stage 12 perf pass.
+- Dev hooks: `window.__town` exposes the scene (`hourOverride`, `weatherOverride`) for screenshots.
 
 ## Blocked
 _none_

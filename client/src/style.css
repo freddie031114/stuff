@@ -1,0 +1,36 @@
+:root {
+  --bg: #1b1826;
+  --panel: rgba(30, 24, 44, 0.86);
+  --panel-solid: #262035;
+  --ink: #f6efe0;
+  --ink-dim: #b9b0c9;
+  --accent: #f2cf6e;
+  --accent2: #e8826a;
+  --good: #8fd19e;
+  --bad: #e8826a;
+  --line: rgba(255, 255, 255, 0.1);
+  --radius: 14px;
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+#app { position: fixed; inset: 0; }
+#world { position: absolute; inset: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.hud { position: absolute; z-index: 5; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.chip {
+  background: var(--panel); backdrop-filter: blur(8px); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 14px; display: inline-flex; gap: 8px; align-items: center; font-size: 14px;
+}
+.loading {
+  position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #3b2f57, #1b1826); transition: opacity 0.8s; gap: 14px;
+}
+.loading.done { opacity: 0; pointer-events: none; }
+.loading h1 { margin: 0; font-size: 36px; color: var(--accent); letter-spacing: 1px; }
+.loading p { margin: 0; color: var(--ink-dim); }
+.loading .bar { width: 180px; height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+.loading .bar i { display: block; height: 100%; width: 40%; background: var(--accent); border-radius: 3px; animation: slide 1.1s infinite ease-in-out; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }

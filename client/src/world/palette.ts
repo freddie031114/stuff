@@ -1,0 +1,31 @@
+export const PAL = {
+  outline: '#2b2036',
+  grass: ['#8fb86a', '#86b062', '#98c070', '#7fae62'],
+  road: ['#d9c19a', '#d1b890', '#dcc7a2'],
+  plaza: ['#cfbfa2', '#c6b496'],
+  floor: ['#c29a68', '#b98f5d', '#c8a173'],
+  water: '#5aa0bf',
+  waterDeep: '#3b7ea4',
+  shore: '#dccfa4',
+  garden: '#7a5c43',
+  soil: '#8a6a4b',
+  soilDark: '#5d4533',
+  wood: '#a0764a',
+  woodDark: '#6e4f32',
+  stone: '#aaa39a',
+  stoneDark: '#837d76',
+  roofs: ['#c8553d', '#5d6d7e', '#6b8f71', '#7a4e6d', '#b9783f', '#4f6d8f'],
+  foliage: ['#5d9e5b', '#4f8a54', '#79b361', '#6aa95a'],
+  pine: ['#3f7a52', '#35694a'],
+  trunk: '#7b5738',
+  cream: '#f6e7c8',
+  butter: '#f2cf6e',
+  plum: '#4a3b5c',
+};
+
+export const SKY = {
+  night: { top: '#0f1230', bottom: '#2a2c5c' },
+  dawn: { top: '#6f8fc9', bottom: '#f6b48b' },
+  day: { top: '#6fb7e8', bottom: '#d8f0f7' },
+  dusk: { top: '#4f5ea6', bottom: '#f08e6c' },
+};

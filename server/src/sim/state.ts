@@ -81,7 +81,7 @@ export function newCharacterState(profile: CharacterProfile, pos: Vec2): Charact
     path: [],
     dest: null,
     busyUntil: 0,
-    speed: profile.id === 'pip' ? 4 : profile.id === 'bea' ? 2 : 3,
+    speed: profile.id === 'pip' ? 7 : profile.id === 'bea' ? 3 : 5,
     needs: defaultNeeds(),
     mood: { word: 'content', emoji: '🙂', valence: 0.2 },
     moodResidue: 0,

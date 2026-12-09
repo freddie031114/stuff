@@ -12,3 +12,10 @@ One line each: decision, why.
 - **Preact** for UI panels (light, JSX), plain three.js for the scene.
 - **Facts (gossip) are versioned**: each retelling may create a mutated child fact with `parent_id` → gossip can be traced through the town.
 - **Seeded PRNG everywhere** → reproducible mock sims, stable tests.
+- **Art direction ("golden-hour diorama")**: the town is a toy-like floating slab with soil sides, seen from ~45° above. Limited warm palette (cream, terracotta, sage, dusty teal water, plum shadows, butter-yellow accents), `MeshToonMaterial` with a 3-step ramp, soft PCF shadows, plum outlines (inverted hull) on characters, soft fog tinted by time of day, lit windows and lamp bulbs at night. Everything procedural from primitives; no external assets. All art decisions stay inside this look.
+- **Walls**: buildings are walled with an open front half-wall (south) and a door gap; roofs fade out when anyone is inside so you can watch life indoors.
+- **Characters walk 5 tiles/tick (Pip 7, Bea 3)** → ~0.5 tiles/s at the default 10 s tick; the client walks them continuously along the tiles the server reports, so motion is smooth regardless of tick length.
+- **Client time is interpolated between ticks** (game minute at tick + fraction × minutesPerTick) → smooth sun/lighting even at 10 s ticks.
+- **Sky gradient is mostly screen-space** (blended with view direction) → the camera looks steeply down, so a pure direction gradient would be a flat colour.
+- **Name tags/bubbles are canvas sprites with `toneMapped:false, fog:false`** → stay crisp and white regardless of lighting.
+- **Buildings fade roof+front wall when anyone is inside** → life indoors (beds, Zzz) is visible without a separate interior view.
