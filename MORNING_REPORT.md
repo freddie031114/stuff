@@ -67,6 +67,10 @@ A tour of every view (from `node scripts/gallery.mjs`):
 ![character](docs/screenshots/stage-14-character.png)
 <img src="docs/screenshots/stage-14-mobile-town.png" width="260"> <img src="docs/screenshots/stage-14-mobile-character.png" width="260">
 
+**Weather life:** in rain or snow villagers caught outdoors pop open a little umbrella (colour matches their outfit).
+
+![Umbrellas](docs/screenshots/stage-15-umbrella.png)
+
 **Replay:** press ⏪ *Replay* for a time-lapse of the last ~day (the server keeps the last 300 ticks of positions; it starts empty after a restart).
 
 ![Replay](docs/screenshots/stage-15-replay.png)

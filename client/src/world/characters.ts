@@ -190,6 +190,8 @@ export interface CharacterView {
   /** the live speech bubble sprite, if any */
   getBubble(): THREE.Sprite | null;
   inside: boolean;
+  /** want an umbrella up (set by the scene: bad weather and not indoors) */
+  umbrella: boolean;
   dispose(): void;
 }
 
@@ -497,6 +499,19 @@ export function buildCharacter(id: string, name: string, ap: Appearance, accent:
     root.add(z);
   }
 
+  // umbrella: a little canopy on a stick that pops up when the weather turns and they are caught outside
+  const umbrella = new THREE.Group();
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.16, 10), toon(accent));
+  canopy.position.y = 0.52;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.55, 5), toon('#5b4636'));
+  handle.position.y = 0.26;
+  umbrella.add(canopy, handle);
+  umbrella.position.set(0.3, 1.18 * s, 0.0);
+  umbrella.visible = false;
+  umbrella.scale.setScalar(0.001);
+  root.add(umbrella);
+  let umbrellaBlend = 0;
+
   // hitbox for picking
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.7 * s, 8), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.y = 0.85 * s;
@@ -515,6 +530,7 @@ export function buildCharacter(id: string, name: string, ap: Appearance, accent:
     bubbleLift: 0,
     getBubble: () => bubble,
     inside: false,
+    umbrella: false,
     update() {},
     setLive() {},
     setFacing() {},
@@ -622,6 +638,13 @@ export function buildCharacter(id: string, name: string, ap: Appearance, accent:
   const tmpV = new THREE.Vector3();
   view.update = (dt, time) => {
     if (hidden) return;
+    const want = view.umbrella && curStatus !== 'sleeping' ? 1 : 0;
+    umbrellaBlend += (want - umbrellaBlend) * Math.min(1, dt * 5);
+    umbrella.visible = umbrellaBlend > 0.02;
+    if (umbrella.visible) {
+      umbrella.scale.setScalar(Math.max(0.001, umbrellaBlend));
+      umbrella.rotation.z = -0.32 + Math.sin(time * 2 + id.length) * 0.03;
+    }
     // ----- movement along queue
     moving = false;
     if (queue.length) {

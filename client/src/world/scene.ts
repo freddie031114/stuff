@@ -418,7 +418,9 @@ export class TownScene {
 
     // characters + building occupancy
     const occ = new Map<string, number>();
+    const wet = this.weather.rain > 0.35 || this.weather.snow > 0.35;
     for (const c of this.chars.values()) {
+      c.inside = false;
       c.update(dt, this.time);
       const tx = c.pos.x;
       const tz = c.pos.z;
@@ -430,6 +432,7 @@ export class TownScene {
         }
       }
     }
+    for (const c of this.chars.values()) c.umbrella = wet && !c.inside;
     this.layoutBubbles();
     for (const b of this.buildings) updateBuildingFade(b, ((occ.get(b.id) ?? 0) > 0 && this.focusInside(b)) || this.lookingInto(b), dt);
 
