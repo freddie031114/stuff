@@ -23,3 +23,5 @@ One line each: decision, why.
 - **Offerings are an enum (flower/book/cake/key) + optional short note** → no free text needed for gifts; max 6 unclaimed at once; houses are off-limits.
 - **Visitor votes need min(3, visitors) distinct IPs + cooldowns (3 min global, 15 min per event)** → small world events can't be spammed. `TRUST_PROXY=1` must be set behind a reverse proxy, otherwise per-IP limits use the socket address.
 - **Only one branch exists on the remote (the dev branch is also the default)** → no PR can be opened from it to itself; work is pushed to `claude/new-session-gpxl57`.
+- **Chronicle (diaries/paper) uses its own seeded RNG stream per day** → writing the paper never perturbs the simulation's randomness, so sims stay comparable whether or not the chronicle runs.
+- **Paper/diary text in mock mode is built from a structured DayDigest (never prompt text); visitor quotes are replaced by “…”** → no visitor text can leak into the printed paper.

@@ -1,6 +1,6 @@
 # Progress
 
-**Current stage:** 9 done → Stage 10 (Town Crier, diaries, timeline) next
+**Current stage:** 10 done → Stage 11 (economy, calendar, objects, goals, newcomers) next
 
 ## Done
 - Stage 0: monorepo, tooling, docs.
@@ -22,8 +22,10 @@
 - Stage 9: visitor whispers (voice in the wind), offerings (flower/book/cake/key dropped at a place, claimed by villagers),
   rate-limited event votes; sanitiser + injection/profanity/rate-limit tests (server/test/visitor.test.ts).
 
+- Stage 10: Town Crier newspaper + per-character nightly diaries written at game-midnight (mock + LLM paths, stored in SQLite), Paper and Timeline panels (server/test/chronicle.test.ts).
+
 ## Next
-- Stage 10: Town Crier newspaper, nightly diaries, history timeline panel.
+- Stage 11: economy, calendar/festivals, persistent created objects, evolving goals, newcomers.
 
 ## Known bugs / debt
 - ~1600 draw calls (buildings built from many small meshes) → merge static geometry in the Stage 12 perf pass.

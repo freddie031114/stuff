@@ -168,13 +168,7 @@ export function mockSummary(c: SummaryContext, _rng: Rng): SummaryOut {
   return { summary: `${c.weekLabel}: about ${c.lines.length} small moments blurred together. ${who}${what}`.slice(0, 480) };
 }
 
-// ---------------------------------------------------------------------------- stage 10/11 placeholders
-export function mockDiary(_c: any, _rng: Rng): any {
-  return { text: 'Another day.' };
-}
-export function mockNewspaper(_c: any, _rng: Rng): any {
-  return { headline: 'Nothing happened', tagline: '', stories: [] };
-}
+// ---------------------------------------------------------------------------- stage 11 placeholder
 export function mockNewcomer(_c: any, _rng: Rng): any {
   return {};
 }

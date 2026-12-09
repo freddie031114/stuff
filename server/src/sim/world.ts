@@ -50,6 +50,8 @@ export class World {
   state: FullState;
   memories = new MemoryStore();
   recentEvents: TownEvent[] = [];
+  /** all non-move events of the current in-memory session (used for digests when there is no database) */
+  dayLog: TownEvent[] = [];
   buf: TickBuffer = { events: [], arrivals: [] };
   private pendingEvents: TownEvent[] = [];
   time: GameTime;
@@ -236,6 +238,10 @@ export class World {
       importance: opts.importance ?? 3,
     };
     this.recentEvents.push(e);
+    if (e.kind !== 'move') {
+      this.dayLog.push(e);
+      if (this.dayLog.length > 6000) this.dayLog.splice(0, 1500);
+    }
     if (this.recentEvents.length > 400) this.recentEvents.shift();
     this.pendingEvents.push(e);
     this.buf.events.push(e);

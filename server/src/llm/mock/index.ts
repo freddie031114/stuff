@@ -2,7 +2,8 @@ import type { LLMProvider, LLMRawResult, LLMRequest } from '../provider.js';
 import type { Rng } from '../../util/rng.js';
 import { mockDecide } from './decide.js';
 import { mockConverse } from './converse.js';
-import { mockReflect, mockPlan, mockDiary, mockNewspaper, mockSummary, mockNewcomer } from './stories.js';
+import { mockReflect, mockPlan, mockSummary, mockNewcomer } from './stories.js';
+import { mockDiary, mockNewspaper } from './chronicle.js';
 
 /** Free, offline provider. Reads the structured `context`, never the prompt text. */
 export class MockLLM implements LLMProvider {

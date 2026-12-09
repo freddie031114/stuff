@@ -5,6 +5,8 @@ import { Feed } from './Feed';
 import { CharacterPanel } from './CharacterPanel';
 import { Graph } from './Graph';
 import { Interact } from './Interact';
+import { Paper } from './Paper';
+import { Timeline } from './Timeline';
 import { bus } from './bus';
 
 const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '⛅', rain: '🌧️', fog: '🌫️', storm: '⛈️' };
@@ -89,15 +91,6 @@ export function Roster() {
   );
 }
 
-function Placeholder({ title, text, onClose }: { title: string; text: string; onClose: () => void }) {
-  return (
-    <section class="panel">
-      <header class="panel-head"><h2>{title}</h2><button class="x" onClick={onClose} aria-label="Close">×</button></header>
-      <p class="empty">{text}</p>
-    </section>
-  );
-}
-
 export function About({ onClose }: { onClose: () => void }) {
   const provider = useStore((s) => s.provider);
   return (
@@ -135,8 +128,8 @@ export function Panels() {
       {panel === 'graph' && <div class="dock dock-center"><Graph onClose={close} /></div>}
       {panel === 'interact' && <div class="dock dock-center"><Interact onClose={close} /></div>}
       {panel === 'about' && <div class="dock dock-center"><About onClose={close} /></div>}
-      {panel === 'timeline' && <div class="dock dock-right"><Placeholder title="Town history" text="The timeline appears here once the town has history." onClose={close} /></div>}
-      {panel === 'paper' && <div class="dock dock-center"><Placeholder title="The Town Crier" text="The first edition is printed at midnight." onClose={close} /></div>}
+      {panel === 'timeline' && <div class="dock dock-right"><Timeline onClose={close} /></div>}
+      {panel === 'paper' && <div class="dock dock-paper"><Paper onClose={close} /></div>}
       {selected && <div class="dock dock-left"><CharacterPanel id={selected} onClose={() => { bus.scene?.release(); store.set({ selected: null }); }} /></div>}
     </>
   );
