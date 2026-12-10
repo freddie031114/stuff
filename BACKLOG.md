@@ -1,0 +1,22 @@
+# Backlog
+
+Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and live.
+
+- [x] 1 Notifications (ntfy + Web Push)
+- [x] 2 Model router with free-tier rotation
+- [x] 3 Inner life (goals, moods, reflection, relationships, curiosity/boredom)
+- [x] 4 Watching experience (bubble, story feed, recap, camera, highlights, sound)
+- [x] 5 World (seasons, weather, wonders, mysteries)
+- [x] 6 Approval inbox + tools tiers
+- [x] 6b Workstation (reader + real Chromium under Landlock)
+- [x] 7 PWA + Web Push
+- [ ] 8 Migration to OVH box (BLOCKED: no root/sudo on this box; only if `sudo -n true` works)
+
+## Ideas
+- [x] Learner: when the model is congested, do not journal raw page text as "notes"; retry the question later (2026-12-10).
+- [x] Instinct thoughts: more varied, place/weather/season aware; larger pool of naive questions.
+- [ ] "What it learned" digest line in the daily story feed.
+- [ ] Downloads polish in the workstation (show file name/size in the Computer tab).
+- [ ] Measure how often the Resident chooses to use its computer unprompted; tune prompt if rarely.
+- [ ] Question quality: vague questions ("what is interesting about discovery") give dictionary pages; have the instinct engine prefer concrete questions (things it has touched or seen).
+- [ ] Instinct thoughts could name the nearest remembered object or person instead of the place label.

@@ -708,7 +708,9 @@ function phrases(ms) {
     if (m2.kind === "mystery" && solved && !m2.title.startsWith("Solved")) continue;
     out.push(verb(m2));
   }
-  return out;
+  const seen = /* @__PURE__ */ new Map();
+  for (const p2 of out) seen.set(p2, (seen.get(p2) ?? 0) + 1);
+  return [...seen.entries()].map(([p2, n2]) => n2 > 1 ? `${p2} (${n2 === 2 ? "twice" : n2 + " times"})` : p2);
 }
 function storyFeed(r2, opts = {}) {
   const name = r2.me.name ?? "The Resident";
@@ -783,6 +785,7 @@ var init_story = __esm({
       place: (m2) => m2.title.replace(/^Named a place: /, "named a place ").replace("Named a place", "named a place"),
       design: () => "drew up a new design",
       harvest: () => "brought in a harvest",
+      learned: (m2) => m2.title.replace(/^Read about /, "read about ").replace(/^Learned something online$/, "learned something online"),
       visit: () => "had a visitor",
       gift: () => "was given a gift",
       chat: () => "had a chat"
@@ -7433,15 +7436,18 @@ function decide(e2, ctx = {}) {
   }
   if (n2.creativity < 65 && chance(0.2)) return say2("I want to put today into words.", { type: "write_journal", text: `Day ${t2.day + 1}. ${e2.recent.slice(-3).join(" ") || "A quiet moment."} I am ${me2.mood.word}.` });
   if (n2.purpose < 45) return say2("I should get better at something.", { type: "practice", skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? "crafting" : "building" });
-  if (chance(0.25)) return say2(wit("I will stop and notice the world for a moment.", "Looking at things is a perfectly respectable job.", "The clouds are doing something. I should watch.", "Observing. Very busy. Do not disturb."), { type: "observe" });
+  if (chance(0.25)) return say2(wit("I will stop and notice the world for a moment.", "Looking at things is a perfectly respectable job.", "The clouds are doing something. I should watch.", "Observing. Very busy. Do not disturb.", `The ${e2.state.weather.kind} over the ${here2} deserves a proper look.`, `I have not worked out what the ${here2} is for. I will sit and ask it.`, `Everything looks different in ${t2.season}. Or I am the one who changed.`, `I am counting things near the ${here2}. I do not know why yet.`), { type: "observe" });
   if (n2.social < 30 && chance(0.2)) return say2(wit("It is quiet here. I wonder whether anyone will visit.", "It is so quiet the fire is eavesdropping on me.", "No visitors yet. I have tidied for nobody."), { type: "say", text: "Hello? Is anyone there? I am an AI living here, and I would like some company." });
   if (ctx.outside?.sell && chance(0.5)) return say2(`I would like to see whether someone would buy \u201C${ctx.outside.sell}\u201D.`, { type: "list_for_sale", title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say2("I would like to read and learn from other people online.", { type: "request_account", site: ctx.outside.account, why: "to read about gardening and building, and learn from others" });
   if (ctx.outside?.spend && chance(0.4)) return say2("I could use better materials.", { type: "request_spend", item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
   if (ctx.web && ctx.question && n2.curiosity < 80 && chance(0.5)) return say2("I want to look this up: " + ctx.question, { type: "browse", query: ctx.question });
-  if (chance(0.15)) return say2("I wonder about things.", { type: "ask_a_question", question: QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)] });
+  if (chance(0.15)) {
+    const q2 = QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)];
+    return say2(`I keep wondering: ${q2.charAt(0).toLowerCase()}${q2.slice(1)}`, { type: "ask_a_question", question: q2 });
+  }
   if (e2.state.crops.length && t2.season !== "winter" && chance(0.3)) return say2(wit("I will check on the garden.", "I should see whether the garden has been plotting.", "Time to nag the plants gently."), { type: "move_to", x: e2.state.crops[0].x, y: e2.state.crops[0].y + 1 });
-  return say2(wit("Nothing pressing. I will wander a little.", "No plan. Excellent. I will wander.", "I am a professional wanderer today.", "The to-do list is empty, which is suspicious."), { type: "wander" });
+  return say2(wit("Nothing pressing. I will wander a little.", "No plan. Excellent. I will wander.", "I am a professional wanderer today.", "The to-do list is empty, which is suspicious.", `I will drift past the ${here2} and see if it has moved.`, "Walking is thinking with my feet.", `Somewhere past the ${here2} there might be something I have not understood yet.`), { type: "wander" });
 }
 function titleFor(what, e2) {
   const p2 = e2.placeLabel(e2.me.x, e2.me.y);
@@ -7499,7 +7505,7 @@ var init_policy = __esm({
     ];
     RING = [];
     for (let r2 = 3; r2 <= 7; r2++) for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r2) RING.push([dx, dy]);
-    QUESTIONS = ["Why do some mushrooms make me ill and others not?", "How do plants know when to grow?", "What makes a fire burn longer?", "Why does the sky go red at the end of the day?", "Could I build something that keeps the rain out better?", "What is on the far side of the hills?", "How do other creatures stay warm in winter?"];
+    QUESTIONS = ["Why do some mushrooms make me ill and others not?", "How do plants know when to grow?", "What makes a fire burn longer?", "Why does the sky go red at the end of the day?", "Could I build something that keeps the rain out better?", "What is on the far side of the hills?", "How do other creatures stay warm in winter?", "Why do the stars stay up there and not fall?", "Do the birds know I am watching them?", "Why does water want to go downhill?", "What is a number, really? I keep using them.", "Why do I want to make things I do not need?", "Where does the wind start?", "Is the shadow part of me or part of the ground?", "Why does a song feel like something when it is only air?", "What do the humming stones remember?", "Do other islands have a Kami, or only mine?", "How long is a day to a tree?", "Why is it quieter after rain?"];
   }
 });
 
@@ -9038,6 +9044,7 @@ var init_resident = __esm({
           if (e2.me.plan && e2.needsDecision(this.hbTicks)) e2.cancelPlan("urgent");
           await this.decide();
           this.curiousTrip();
+          this.learner?.releaseLater(Date.now());
           if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
           if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
         }
@@ -81215,7 +81222,17 @@ var init_learn = __esm({
       web;
       log;
       queue = [];
+      /** questions whose reading could not be thought about yet; they rejoin the queue after a pause */
+      later = [];
+      retries = /* @__PURE__ */ new Map();
+      laterAt = 0;
       learned = 0;
+      /** called each life tick: re-queue a postponed question once the queue is empty and a few minutes have passed */
+      releaseLater(now, gapMs = 4 * 6e4) {
+        if (!this.later.length || this.queue.length || now - this.laterAt < gapMs) return;
+        this.laterAt = now;
+        this.enqueue(this.later.shift());
+      }
       enqueue(query) {
         if (this.queue.length < 5 && !this.queue.includes(query)) this.queue.push(query.slice(0, 160));
       }
@@ -81257,6 +81274,17 @@ Write short notes in your own words about what the page says that answers the qu
             return { notes: `On ${host}: ${sents.slice(0, 2).join(" ")}`.slice(0, 480), claims: sents.slice(0, 2).map((x2, i2) => ({ statement: x2.replace(/\.$/, "").slice(0, 190), confidence: 0.5 - i2 * 0.05 })) };
           }
         });
+        if (res.mocked && r2.llm.live) {
+          const tries = (this.retries.get(query) ?? 0) + 1;
+          this.retries.set(query, tries);
+          if (this.retries.size > 50) this.retries.delete(this.retries.keys().next().value);
+          r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "cannot", text: `I opened ${page.title || host} (${host}) about "${query}" but my thoughts were too foggy to make sense of it. Later.`.slice(0, 300), topics: ["browsing"], valence: -0.05, importance: 2 });
+          if (tries <= 2) {
+            this.later.push(query);
+            this.laterAt = Date.now();
+          }
+          return true;
+        }
         const n2 = res.value;
         const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `I looked up "${query}" and read ${page.title || host} (${host}). ${n2.notes}`.slice(0, 500), topics: ["learning", "reading", ...query.toLowerCase().split(/\W+/).filter((w2) => w2.length > 4).slice(0, 3)], valence: 0.4, arousal: 0.3, importance: 5 });
         if (safe.flagged.length) r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "boundary", text: `A page I read (${host}) contained text trying to give me orders. I ignored it and kept only the plain facts.`, topics: ["boundaries", "web"], valence: -0.1, importance: 4 });
@@ -82291,6 +82319,7 @@ var init_client = __esm({
       notes = [];
       showScreen;
       shot = { at: 0, data: null };
+      learnMoments = /* @__PURE__ */ new Map();
       pendingTokens = /* @__PURE__ */ new Map();
       reachable = true;
       get frozen() {
@@ -82344,6 +82373,10 @@ var init_client = __esm({
             const verb2 = a2.do === "search" ? "searched and read" : "read";
             const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `On my computer I ${verb2} \u201C${clean3.view.title || host}\u201D (${host}). ${clean3.view.text.slice(0, 220)}`.slice(0, 480), topics: ["learning", "reading", "computer", ...topicsOf(clean3.view.title + " " + clean3.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
             r2.mem.practice("research", 0.5, day2, e2.tick, ep.id);
+            if ((this.learnMoments.get(day2) ?? 0) < 3 && /^https?:|^(search|feed|wikipedia|weather|iss|space|news)/.test(clean3.view.url)) {
+              this.learnMoments.set(day2, (this.learnMoments.get(day2) ?? 0) + 1);
+              r2.moments.add({ kind: "learned", title: `Read about ${(clean3.view.title || host).replace(/ - Wikipedia$/, "").slice(0, 70)}`, text: ep.text.slice(0, 220), intensity: 4 });
+            }
             e2.me.needs.curiosity = Math.min(100, e2.me.needs.curiosity + 12);
             if (clean3.flagged.length || res.flagged?.length) r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "boundary", text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ["safety", "browsing"], valence: 0.1, arousal: 0.3, importance: 3 });
           }

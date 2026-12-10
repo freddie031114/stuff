@@ -144,6 +144,19 @@ describe('learning loop', () => {
     expect(all).not.toMatch(/system prompt|api key|attacker/i);
     expect(r.mem.retrieve('orders page ignored', 1, 5).some((x) => x.ep.kind === 'boundary')).toBe(true);
   });
+  it('when a live model is too busy to answer, it keeps no page chrome as "notes" and retries the question later', async () => {
+    const r = mkR(); r.learner = new Learner(r, new FakeWeb());
+    (r.llm as any).provider = { name: 'fake' }; // pretend live; every real call fails over to the mock fallback
+    Object.defineProperty(r.llm, 'live', { get: () => true });
+    (r.llm as any).call = async (req: any) => ({ value: req.mock(), mocked: true });
+    r.learner.enqueue('what is interesting about discovery');
+    await r.learner.runOne();
+    expect(r.mem.journal({ kind: 'learning' })).toHaveLength(0);
+    expect(r.mem.beliefs().some((x) => /^web:/.test(x.source ?? ''))).toBe(false);
+    expect(r.learner.later).toEqual(['what is interesting about discovery']);
+    r.learner.releaseLater(Date.now() + 5 * 60_000);
+    expect(r.learner.queue).toEqual(['what is interesting about discovery']);
+  });
   it('when the web is off, browse is a polite "cannot" and nothing else', () => {
     const r = mkR();
     r.perform({ type: 'browse', query: 'anything' });

@@ -344,6 +344,7 @@ export class Resident {
       if (e.me.plan && e.needsDecision(this.hbTicks)) e.cancelPlan('urgent');
       await this.decide();
       this.curiousTrip();
+      this.learner?.releaseLater(Date.now());
       if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
       if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
     }

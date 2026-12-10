@@ -20,7 +20,8 @@ echo "==> 4. full settings (alerts, push, the computer) and start"; cp "$BASE/re
 touch "$BASE/ACTIVE"; systemctl --user start resident-app
 for i in $(seq 1 30); do sleep 2; [ "$(curl -s -m 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/health)" = 200 ] && break; done
 curl -s http://127.0.0.1:8088/api/stats | python3 -c "import sys,json;d=json.load(sys.stdin);print('   here now: episodes',d['memory']['episodes'],'beliefs',d['memory']['beliefs'],'provider',d['llm']['provider'],'resting',d['llm']['resting'])"
-echo "==> 5. public address"; systemctl --user restart resident-tunnel
+echo "==> 5. public address (the trial tunnel keeps its address if it already answers; restarting needlessly risks Cloudflare rate limits)"
+U0="$("$REPO/ops/resident/run.sh" url)"; if [ -z "$U0" ] || [ "$(curl -s -m 8 -o /dev/null -w '%{http_code}' "$U0/api/health")" != 200 ]; then systemctl --user restart resident-tunnel; fi
 for i in $(seq 1 40); do sleep 5; U="$("$REPO/ops/resident/run.sh" url)"; [ -n "$U" ] && [ "$(curl -s -m 8 -o /dev/null -w '%{http_code}' "$U/api/health")" = 200 ] && break; U=""; done
 [ -n "${U:-}" ] && echo "   new address: $U" || echo "   !! the tunnel has no address yet (Cloudflare may be rate limiting; the watcher keeps trying and will announce it)"
 echo "==> 6. the old reverse tunnel for the computer is no longer needed"; "$REPO/ops/workstation/tunnel.sh" stop || true

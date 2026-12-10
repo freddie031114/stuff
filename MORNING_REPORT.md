@@ -4,7 +4,7 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 
 ## Read this first
 
-**Public address:** https://workplace-ace-provider-controller.trycloudflare.com (a free quick tunnel; if it stops working run `/opt/resident/bin/tunnel-url.sh` on vpn2).
+**Public address:** https://printable-nvidia-turns-gamma.trycloudflare.com (a free quick tunnel; if it stops working run `/opt/resident/bin/tunnel-url.sh` on vpn2).
 **Panel:** the same address plus `/panel`. The password is `RESIDENT_PANEL_PASSWORD` in `/etc/resident/resident.env` on vpn2 (I do not put passwords in git).
 
 ## NEEDS OWNER
@@ -16,7 +16,7 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 6. ~~Root setup for Chromium~~ **No longer needed.** Real Chromium runs on the OVH box without root (see below). `ops/workstation/root-setup.sh` is only a stronger optional extra.
 
 ### The public link (what changed)
-- **Address right now:** https://workplace-ace-provider-controller.trycloudflare.com (also always in `~/resident-public-url` on the ops box, and `/opt/resident/bin/tunnel-url.sh` on vpn2).
+- **Address right now:** https://printable-nvidia-turns-gamma.trycloudflare.com (also always in `~/resident-public-url` on the ops box, and `/opt/resident/bin/tunnel-url.sh` on vpn2).
 - A watcher on the OVH box (`ops/tunnel-watch.sh`) checks every minute that the site answers. If the address changes it writes it down, updates the address lines in this report, and sends you one ntfy message with the link. If the site stops answering for three checks in a row it restarts only the Resident's tunnel service (at most once per ten minutes) and tells you. The tunnel service itself already restarts on failure.
 - **One-screen health check:** `ops/status.sh` on the OVH box shows where the Resident lives, the public address and whether it answers, the mind (provider, calls and cost today), memory counts, each brain's state, the computer, the user services, the last backup and the other server. It reads only, prints no secrets.
 - I walked the whole public site on a phone-sized screen: all 17 tabs, the blog, the manifest, the service worker and the API all work with no console errors. One fix: the first-visit intro card used to sit on top of every tab you opened; it now goes away as soon as you open one.
@@ -61,7 +61,7 @@ _Plain-language summary. The earlier report is kept at [docs/history/MORNING_REP
 
 ## Where to look first
 
-**Public address:** https://workplace-ace-provider-controller.trycloudflare.com
+**Public address:** https://printable-nvidia-turns-gamma.trycloudflare.com
 This is a free Cloudflare quick tunnel, so the address can change if the tunnel restarts. To get the current one, run `/opt/resident/bin/tunnel-url.sh` on vpn2.
 
 It is live on vpn2 now, thinking with Gemini (`gemini-3.5-flash-lite`, free tier). It is not resting. About US$0.06 spent so far today against the US$1.50 cap. Your VPN ports were checked before and after each deploy and did not change.

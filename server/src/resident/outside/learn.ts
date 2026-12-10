@@ -23,7 +23,17 @@ export function sourceReliability(host: string): number {
  */
 export class Learner {
   queue: string[] = [];
+  /** questions whose reading could not be thought about yet; they rejoin the queue after a pause */
+  later: string[] = [];
+  private retries = new Map<string, number>();
+  private laterAt = 0;
   learned = 0;
+  /** called each life tick: re-queue a postponed question once the queue is empty and a few minutes have passed */
+  releaseLater(now: number, gapMs = 4 * 60_000) {
+    if (!this.later.length || this.queue.length || now - this.laterAt < gapMs) return;
+    this.laterAt = now;
+    this.enqueue(this.later.shift()!);
+  }
   constructor(private r: Resident, private web: WebGateway, private log: (s: string) => void = () => {}) {}
   enqueue(query: string) { if (this.queue.length < 5 && !this.queue.includes(query)) this.queue.push(query.slice(0, 160)); }
 
@@ -48,6 +58,16 @@ export class Learner {
         return { notes: `On ${host}: ${sents.slice(0, 2).join(' ')}`.slice(0, 480), claims: sents.slice(0, 2).map((x, i) => ({ statement: x.replace(/\.$/, '').slice(0, 190), confidence: 0.5 - i * 0.05 })) };
       },
     });
+    if (res.mocked && r.llm.live) {
+      // No real model answered (busy or resting): the fallback "notes" would just be raw page text with menus and sign-in links in it.
+      // Keep nothing of that; remember only that I went, and try this question again a little later (at most twice).
+      const tries = (this.retries.get(query) ?? 0) + 1;
+      this.retries.set(query, tries);
+      if (this.retries.size > 50) this.retries.delete(this.retries.keys().next().value as string);
+      r.mem.addEpisode({ tick: e.tick, day, kind: 'cannot', text: `I opened ${page.title || host} (${host}) about "${query}" but my thoughts were too foggy to make sense of it. Later.`.slice(0, 300), topics: ['browsing'], valence: -0.05, importance: 2 });
+      if (tries <= 2) { this.later.push(query); this.laterAt = Date.now(); }
+      return true;
+    }
     const n = res.value;
     const ep = r.mem.addEpisode({ tick: e.tick, day, kind: 'learned', text: `I looked up "${query}" and read ${page.title || host} (${host}). ${n.notes}`.slice(0, 500), topics: ['learning', 'reading', ...query.toLowerCase().split(/\W+/).filter((w) => w.length > 4).slice(0, 3)], valence: 0.4, arousal: 0.3, importance: 5 });
     if (safe.flagged.length) r.mem.addEpisode({ tick: e.tick, day, kind: 'boundary', text: `A page I read (${host}) contained text trying to give me orders. I ignored it and kept only the plain facts.`, topics: ['boundaries', 'web'], valence: -0.1, importance: 4 });
