@@ -4,6 +4,7 @@ import type { Outside } from './outside/index.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
 import { MindLLM } from './llm.js';
+import { ModelRouter } from './router.js';
 import { Memory, type Episode } from './memory.js';
 import { ResidentEngine, type Outcome, type EngineEvent } from './engine.js';
 import { TurnSchema, type Appraisal, type Action, type Turn } from './actions.js';
@@ -40,7 +41,10 @@ export function describeAction(a: Action): string {
 export const FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; dream?: string; dreamDay?: number; thoughts: string[]; thoughtLog?: Array<{ tick: number; day: number; label: string; thought: string; action: string; feeling?: string }>; thoughtSeq?: number; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
+/** every this many ticks one turn is a deliberate, planning-grade one (tier 2 when the router is on) */
+export const DELIBERATE_EVERY = 40;
+
+export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; dream?: string; dreamDay?: number; thoughts: string[]; thoughtLog?: Array<{ tick: number; day: number; label: string; thought: string; action: string; feeling?: string; model?: string }>; thoughtSeq?: number; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
 
 export interface ResidentOpts { mem?: Memory; llm?: MindLLM; now?: () => number }
 export interface Visible { tick: number; day: number }
@@ -78,6 +82,7 @@ export class Resident {
     this.mem = opts.mem ?? new Memory(cfg.dbPath);
     this.llm = opts.llm ?? new MindLLM(cfg);
     this.llm.recorder = (r) => this.mem.recordCall(r);
+    if (cfg.router && this.llm.live && !this.llm.router) this.llm.router = new ModelRouter(this.mem.db, cfg.router);
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const spent = this.mem.spendSince(dayStart.getTime());
     this.llm.restoreToday(spent.cost, spent.calls);
@@ -135,13 +140,17 @@ export class Resident {
     const retrieved = this.mem.retrieve(query, e.tick, 4);
     const qs = this.mem.questions('open').slice(0, 2).map((q) => q.question);
     const stable = this.stableText();
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines()], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const heard = this.inbox.splice(0, 4);
+    const heardVisitor = heard.length > 0 && !this.withholdVisitors;
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines()], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
     const ctx = { ...this.policyCtx(resting), visitor: this.visitorQueue[0] };
     const res = await this.llm.call<Turn>({
       role: 'routine', kind: 'turn', stable, dynamic, schema: TurnSchema, effort: 'off', maxTokens: 700,
+      // someone is talking to it (and the owner allowed that text to reach the model): use the better brain for the conversation
+      ...(heardVisitor ? { chain: 'visitor' as const } : e.tick > 0 && e.tick % DELIBERATE_EVERY === 0 ? { chain: 'plan' as const } : {}),
       mock: () => { const d = decide(e, ctx); return { thought: d.thought, action: d.action, appraisal: mockAppraise(pending, e) }; },
     });
     const turn = res.value;
@@ -149,7 +158,7 @@ export class Resident {
     this.pending = [];
     this.orch.thoughts.push(turn.thought);
     if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
-    const log = (this.orch.thoughtLog ??= []); log.push({ tick: e.tick, day: e.time.day, label: e.time.label, thought: turn.thought, action: describeAction(turn.action), feeling: turn.appraisal?.feeling }); if (log.length > 40) log.shift();
+    const log = (this.orch.thoughtLog ??= []); log.push({ tick: e.tick, day: e.time.day, label: e.time.label, thought: turn.thought, action: describeAction(turn.action), feeling: turn.appraisal?.feeling, model: res.model ?? 'instinct' }); if (log.length > 40) log.shift();
     this.orch.thoughtSeq = (this.orch.thoughtSeq ?? 0) + 1;
     if (turn.action.type === 'say' && this.visitorQueue.length) this.visitorQueue.shift();
     this.inner.observeAction(turn.action.type);
@@ -403,7 +412,7 @@ export class Resident {
 
   private nightlyExtras(): string {
     const goals = this.inner.active.map((g) => `#${g.id} ${g.text} (${Math.round(g.progress * 100)}%)`).join('; ');
-    const bel = this.mem.beliefs().slice(0, 5).map((b) => `"${b.statement}" [${Math.round(b.confidence * 100)}%]`).join('; ');
+    const bel = this.mem.beliefs().filter((b) => !(this.withholdVisitors && /^visitor:/.test(b.source ?? ''))).slice(0, 5).map((b) => `"${b.statement}" [${Math.round(b.confidence * 100)}%]`).join('; ');
     const mood = this.inner.moodStreak();
     return `Your active long-term goals: ${goals || 'none yet'}. ${mood} Your strongest beliefs: ${bel || 'none yet'}. goal/goal_updates/private_note/belief_checks are all optional; use belief_checks only when the day gave you a real reason to trust a belief more or less. Everything in private_note stays private.`;
   }

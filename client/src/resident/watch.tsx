@@ -21,6 +21,9 @@ export function useTyped(text: string, ms = 24): [string, boolean] {
   return [text.slice(0, n), n >= text.length];
 }
 
+/** short, friendly name for the model that wrote the current thought */
+export function brainLabel(m: string) { return m === 'instinct' ? 'instinct' : m.replace(/^models\//, '').replace(/^gemini-/, '').replace(/-it$/, ''); }
+
 export function ThoughtBubble({ onOpen }: { onOpen: () => void }) {
   const s = useStore(state);
   const [typed, done] = useTyped(s?.thought ?? '');
@@ -29,6 +32,7 @@ export function ThoughtBubble({ onOpen }: { onOpen: () => void }) {
     <span class="bt">“{typed}{!done && <i class="caret" />}”</span>
     {done && (s.intent || s.plan) && <span class="next">next → {s.intent ?? s.plan?.label}</span>}
     <span class="chip">{s.mood}</span>
+    {s.brain && <span class="chip brain" title="which model is thinking">{brainLabel(s.brain)}</span>}
   </button>);
 }
 

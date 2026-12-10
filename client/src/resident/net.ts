@@ -16,7 +16,7 @@ export interface RState {
   weather: string; x: number; y: number; facing: number; status: string; plan: { kind: string; label: string; progress: number } | null;
   needs: Record<string, number>; mood: string; inventory: Record<string, number>; thought: string; goal: string | null; selfVersion: number;
   resting: boolean; restReason: string | null; provider: string; live: boolean; paused: boolean; rev: string;
-  tone?: 'low' | 'tense' | 'calm' | 'bright'; sky?: { kind: string; label: string } | null; thoughtSeq?: number; intent?: string | null; goals?: Array<{ text: string; progress: number }>; ff?: boolean;
+  tone?: 'low' | 'tense' | 'calm' | 'bright'; sky?: { kind: string; label: string } | null; thoughtSeq?: number; intent?: string | null; brain?: string | null; goals?: Array<{ text: string; progress: number }>; ff?: boolean;
   counts: { structures: number; crops: number; recipes: number; blueprints: number; creations: number; collapses: number }; lifeSpeed: number;
 }
 export const state = store<RState | null>(null);

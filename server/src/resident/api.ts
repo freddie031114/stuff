@@ -17,6 +17,13 @@ import { storyFeed, recap, renderBlog, renderRss, blogPosts } from './story.js';
 export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
 
 /** What a visitor may see. No keys, no prompts, no paths. */
+/** The "brains" section: for every model in the router, calls today, quota left, cooldown and recent errors. */
+export function brainsView(r: Resident) {
+  const rt = r.llm.router;
+  if (!rt) return { router: false, models: Object.entries(r.llm.stats.byModel).map(([model, calls]) => ({ model, callsToday: calls })), note: 'single-model mode' };
+  return { router: true, ...rt.status() };
+}
+
 export function publicState(r: Resident, paused = false, ff = false) {
   const e = r.engine, me = e.me, t = e.time;
   const self = r.selfStore.latest();
@@ -26,7 +33,7 @@ export function publicState(r: Resident, paused = false, ff = false) {
     weather: e.state.weather.kind, x: me.x, y: me.y, facing: me.facing, status: me.status, plan: me.plan ? { kind: me.plan.kind, label: me.plan.label, progress: Math.min(1, me.plan.ticks / me.plan.total) } : null,
     needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
     tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
-    thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', thoughtSeq: r.orch.thoughtSeq ?? 0, intent: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.action ?? null, goals: r.inner.active.map((g) => ({ text: g.text, progress: g.progress })), goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
+    thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', thoughtSeq: r.orch.thoughtSeq ?? 0, brain: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.model ?? null, intent: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.action ?? null, goals: r.inner.active.map((g) => ({ text: g.text, progress: g.progress })), goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
     resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused, ff,
     rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
     counts: { structures: e.state.structures.length, crops: e.state.crops.length, recipes: Object.keys(me.known).length, blueprints: Object.keys(me.blueprints).length, creations: e.state.creations.length, collapses: e.state.stats.collapses ?? 0 },
@@ -121,7 +128,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     known: Object.entries(e().me.known).map(([id, k]) => { const rec = RECIPES.find((x) => x.id === id)!; return { id, day: k.day, how: k.how, story: k.story, inputs: rec.inputs, out: rec.out, skill: rec.skill }; }),
     hints: e().me.hints, blueprints: Object.values(e().me.blueprints), undiscovered: RECIPES.length - Object.keys(e().me.known).length,
   }));
-  app.get('/api/stats', async () => ({ memory: m().stats(), llm: { provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, costTotalUsd: Math.round(r.llm.stats.costTotalUsd * 10000) / 10000 }, world: { seed: r.cfg.worldSeed, difficulty: r.cfg.difficulty }, spendByDay: m().spendByDay() }));
+  app.get('/api/stats', async () => ({ memory: m().stats(), llm: { provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, costTotalUsd: Math.round(r.llm.stats.costTotalUsd * 10000) / 10000, byModel: r.llm.stats.byModel, lastModel: r.llm.stats.lastModel }, brains: brainsView(r), world: { seed: r.cfg.worldSeed, difficulty: r.cfg.difficulty }, spendByDay: m().spendByDay() }));
   app.get('/api/gallery', async () => ({ creations: e().state.creations.slice(-40).reverse(), exhibit: desk.exhibit.filter((x) => x.status === 'shown').slice(-30).reverse() }));
   app.get('/api/thoughts', async () => r.orch.thoughts.slice(-12));
 

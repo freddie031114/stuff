@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { brainsView } from './api.js';
 import type { Resident } from './resident.js';
 import type { ResidentRunner } from './runner.js';
 import type { VisitorDesk } from './visitors.js';
@@ -59,6 +60,7 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   app.get('/panel/api/accounts', A, async () => ({ accounts: outside.accounts.list(), vault: outside.vault.list(), computer: outside.computer?.name ?? 'off', mail: outside.mail?.name ?? 'off' }));
   app.get('/panel/api/money', A, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? 'off', reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
   app.get('/panel/api/money.csv', A, async (_req, reply) => reply.type('text/csv').header('content-disposition', 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
+  app.get('/panel/api/brains', A, async () => brainsView(r));
   app.get('/panel/api/costs', A, async () => ({ byDay: r.mem.spendByDay(), budgetUsd: r.cfg.dailyBudgetUsd, provider: r.llm.name, models: r.cfg.models }));
   app.get('/panel/api/visitors', A, async () => ({ visitors: r.mem.visitors(), blocked: desk.blocks.toJSON().blocked, exhibit: desk.exhibit.slice(-30).reverse() }));
   app.post<{ Params: { id: string } }>('/panel/api/block/:id', A, async (req) => { desk.block(req.params.id); return { ok: true }; });
@@ -99,7 +101,8 @@ async function api(p,o){const r=await fetch('/panel/api/'+p,Object.assign({crede
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
-const TABS=[['approvals','Approvals'],['tools','Tools'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+const row2=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
+const TABS=[['approvals','Approvals'],['tools','Tools'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
 let pend=0;
 function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
 async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
@@ -119,6 +122,16 @@ async tools(m){const d=await api('tools');
   ...d.tools.map(t=>h('div',{class:'card'},h('h3',{},t.label),h('div',{class:'dim'},t.help),h('div',{class:'seg'},t.modes.map(md=>h('button',{class:md===t.mode?'on':'',onclick:async()=>{await post('tools',{tool:t.id,mode:md});show()}},md[0].toUpperCase()+md.slice(1)))))),
   h('div',{class:'card'},h('h3',{},'Phone alerts (ntfy)'),h('div',{class:'dim'},d.alerts.enabled?'On. Sent '+d.alerts.sent+' so far'+(d.alerts.lastError?' · last error: '+d.alerts.lastError:'')+'.':'Off. Set RESIDENT_NTFY_TOPIC on the server to turn on alerts for surprising moments and approvals.')),
   h('div',{class:'card'},h('h3',{},'Activity log'),d.activity.length?h('table',{},d.activity.map(l=>h('tr',{},h('td',{class:'dim'},new Date(l.at).toLocaleTimeString()),h('td',{},l.tool.replace('_',' ')),h('td',{},l.what),h('td',{},l.outcome)))):h('p',{class:'dim'},'Nothing yet.')))},
+async brains(m){const b=await api('brains');
+ if(!b.router){m.replaceChildren(h('div',{class:'card'},h('h3',{},'Brains'),h('div',{class:'dim'},'Single-model mode. Set RESIDENT_ROUTER=free to rotate through the free-tier models.'),h('table',{},(b.models||[]).map(x=>h('tr',{},h('td',{},x.model),h('td',{},x.callsToday+' calls'))))));return}
+ const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<90?s+'s ago':Math.round(s/60)+' min ago'};
+ const left=t=>{const s=Math.max(0,Math.round((t-Date.now())/1000));return s<90?s+'s':Math.round(s/60)+' min'};
+ const col=x=>x.state==='ready'?'#7fd18b':x.state==='cooldown'||x.state==='breaker'?'#ef6f6f':'#e8c45a';
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},'Brains'),h('div',{class:'dim'},'Quota day (Pacific) '+b.day+' · resets in '+left(b.resetsAt)+' · using at most '+Math.round(b.headroom*100)+'% of every limit')),
+ ...b.models.map(x=>h('div',{class:'card'},h('h3',{},x.model+' ',h('span',{style:'color:'+col(x)},'● '+x.state)),
+  h('table',{},row2('Calls today',x.callsToday+(x.dayLimit?' of '+x.dayLimit:'')),row2('Quota left today',x.quotaLeft===null?'no limit set':x.quotaLeft),row2('This minute',x.callsThisMinute+' calls · '+x.tokensThisMinute+' tokens'),row2('Tokens today',x.tokensToday),row2('Rate limited today',x.rateLimitedToday),row2('Errors today',x.errorsToday),
+   x.cooldownUntil?row2('Cooldown','resumes in '+left(x.cooldownUntil)):null,x.breakerUntil?row2('Breaker open','skipped for '+left(x.breakerUntil)):null),
+  x.recentErrors.length?h('div',{class:'dim'},x.recentErrors.map(e=>h('div',{},ago(e.ts)+' · '+e.status+' · '+e.message))):null)))},
 async notes(m){const d=await api('notes');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Private notes'),h('div',{class:'dim'},'Only you can read these. It writes them to itself each night; they shape what it does next.')),
   ...d.notes.map(n=>h('div',{class:'card'},h('div',{class:'dim'},'Day '+(n.day+1)),h('div',{},n.text))),
   h('div',{class:'card'},h('h3',{},'Goals'),d.goals.map(g=>h('div',{},(g.status==='achieved'?'✅ ':g.status==='dropped'?'🍂 ':'🎯 ')+g.text+' · '+Math.round(g.progress*100)+'%'))),
