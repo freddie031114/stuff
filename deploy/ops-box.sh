@@ -24,7 +24,9 @@ id ops >/dev/null 2>&1 || adduser --disabled-password --gecos "" ops
 loginctl enable-linger ops 2>/dev/null || true
 
 # Claude Code, installed for the ops user only.
+# shellcheck disable=SC2016
 su - ops -c 'command -v claude >/dev/null 2>&1 || [ -x "$HOME/.local/bin/claude" ] || curl -fsSL https://claude.ai/install.sh | bash'
+# shellcheck disable=SC2016
 grep -q '.local/bin' /home/ops/.bashrc 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/ops/.bashrc
 
 # A working folder with the project in it, so Claude has context.
