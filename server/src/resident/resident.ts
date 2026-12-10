@@ -26,6 +26,7 @@ export class Resident {
   readonly selfStore: SelfStore;
   pending: Outcome[] = [];
   inbox: string[] = [];
+  visitorQueue: Array<{ id: string; name: string; text: string; flags: string[]; tries?: number }> = [];
   webNotes: string[] = [];
   hbTicks: number;
   secondsPerTick: number;
@@ -88,7 +89,9 @@ export class Resident {
     const stable = this.stableText();
     const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4), web: this.webNotes.splice(0, 3), questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
-    const ctx = this.policyCtx(resting);
+    const vq = this.visitorQueue[0];
+    if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
+    const ctx = { ...this.policyCtx(resting), visitor: this.visitorQueue[0] };
     const res = await this.llm.call<Turn>({
       role: 'routine', kind: 'turn', stable, dynamic, schema: TurnSchema, effort: 'off', maxTokens: 700,
       mock: () => { const d = decide(e, ctx); return { thought: d.thought, action: d.action, appraisal: mockAppraise(pending, e) }; },
@@ -98,6 +101,7 @@ export class Resident {
     this.pending = [];
     this.orch.thoughts.push(turn.thought);
     if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
+    if (turn.action.type === 'say' && this.visitorQueue.length) this.visitorQueue.shift();
     this.perform(turn.action);
     this.emit('turn', { thought: turn.thought, action: turn.action.type });
   }

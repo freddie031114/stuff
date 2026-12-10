@@ -1,0 +1,139 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import cors from '@fastify/cors';
+import websocket from '@fastify/websocket';
+import fastifyStatic from '@fastify/static';
+import { ROOT } from '../config.js';
+import type { Resident } from './resident.js';
+import type { ResidentRunner } from './runner.js';
+import type { VisitorDesk } from './visitors.js';
+import { PIECES, RECIPES } from './data.js';
+import { W, H } from './state.js';
+import { renderDoc, SECTIONS, SECTION_TITLE } from './self.js';
+import { NODE_ITEM } from './world.js';
+
+export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
+
+/** What a visitor may see. No keys, no prompts, no paths. */
+export function publicState(r: Resident, paused = false) {
+  const e = r.engine, me = e.me, t = e.time;
+  const self = r.selfStore.latest();
+  return {
+    residentId: r.residentId, name: me.name, form: me.form, tick: e.tick,
+    time: { label: t.label, day: t.day, hour: t.hour, minute: t.minute, season: t.season, daylight: Math.round(t.daylight * 100) / 100, dayOfYear: t.dayOfYear },
+    weather: e.state.weather.kind, x: me.x, y: me.y, facing: me.facing, status: me.status, plan: me.plan ? { kind: me.plan.kind, label: me.plan.label, progress: Math.min(1, me.plan.ticks / me.plan.total) } : null,
+    needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
+    thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
+    resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused,
+    rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
+    counts: { structures: e.state.structures.length, crops: e.state.crops.length, recipes: Object.keys(me.known).length, blueprints: Object.keys(me.blueprints).length, creations: e.state.creations.length, collapses: e.state.stats.collapses ?? 0 },
+    lifeSpeed: r.cfg.lifeSpeed,
+  };
+}
+
+export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
+  const { r, runner, desk } = d;
+  const app = Fastify({ logger: false, trustProxy: process.env.TRUST_PROXY === '1', bodyLimit: 64 * 1024 });
+  await app.register(cors, { origin: true });
+  await app.register(websocket);
+  const e = () => r.engine;
+  const m = () => r.mem;
+  const clientKey = (req: FastifyRequest) => String(req.ip);
+
+  app.get('/api/health', async () => ({ ok: true, app: 'The Resident', mode: 'resident', tick: e().tick, provider: r.llm.name, resting: r.llm.resting }));
+  app.get('/api/resident', async () => publicState(r, runner.paused));
+  app.get('/api/world', async () => {
+    const eng = e();
+    const nodes = eng.world.allNodes().filter((n) => !n.dead).map((n) => ({ id: n.id, k: n.kind, x: n.x, y: n.y, a: Math.round(n.amount * 10) / 10, m: n.max, l: n.logs }));
+    return {
+      w: W, h: H, terrain: Buffer.from(eng.world.terrain).toString('base64'), nodes,
+      structures: eng.state.structures.map((p) => ({ id: p.id, k: p.kind, fn: PIECES[p.kind]?.fn, x: p.x, y: p.y, hp: Math.round(p.hp), max: p.maxHp, fuel: p.fuel, color: PIECES[p.kind]?.color })),
+      crops: eng.state.crops.map((c) => ({ id: c.id, x: c.x, y: c.y, stage: c.stage })), ground: eng.state.ground, places: eng.me.places, pieces: Object.fromEntries(Object.entries(PIECES).map(([k, v]) => [k, { fn: v.fn, color: v.color }])),
+      creations: eng.state.creations.slice(-30).map((c) => ({ id: c.id, kind: c.kind, title: c.title, day: c.day, quality: c.quality })),
+    };
+  });
+  app.get('/api/journal', async (req) => {
+    const q = req.query as any;
+    return m().journal({ kind: q.kind || undefined, q: q.q ? String(q.q).slice(0, 60) : undefined, day: q.day !== undefined ? Number(q.day) : undefined, limit: Math.min(300, Number(q.limit ?? 100) || 100) });
+  });
+  app.get('/api/changes', async (req) => { const q = req.query as any; return m().changes({ kind: q.kind || undefined, sinceDay: Number(q.since ?? 0) || 0, limit: Math.min(1000, Number(q.limit ?? 200) || 200) }); });
+  app.get<{ Params: { id: string } }>('/api/episode/:id', async (req, reply) => { const ep = m().episode(Number(req.params.id)); return ep ?? reply.code(404).send({ error: 'unknown or forgotten' }); });
+  app.get('/api/self', async () => {
+    const all = r.selfStore.all();
+    return { latest: all[all.length - 1] ?? null, versions: all.map((v) => ({ version: v.version, day: v.day, summary: v.summary, changes: v.changes, stays: v.stays })), sections: SECTIONS.map((s) => ({ id: s, title: SECTION_TITLE[s] })) };
+  });
+  app.get<{ Params: { v: string } }>('/api/self/:v', async (req, reply) => { const v = r.selfStore.get(Number(req.params.v)); return v ?? reply.code(404).send({ error: 'unknown version' }); });
+  app.get<{ Params: { v: string } }>('/api/self/:v/md', async (req, reply) => { const v = r.selfStore.get(Number(req.params.v)); if (!v) return reply.code(404).send({ error: 'unknown version' }); return reply.type('text/markdown').send(renderDoc(v)); });
+  app.get('/api/growth', async () => m().growth());
+  app.get('/api/tastes', async () => m().tastes().filter((t) => t.count >= 2).slice(0, 80).map((t) => ({ ...t, label: m().tasteLabel(t) })));
+  app.get('/api/beliefs', async () => m().beliefs(true));
+  app.get('/api/skills', async () => m().skills());
+  app.get('/api/wonder', async () => m().questions());
+  app.get('/api/dayone', async () => {
+    const all = r.selfStore.all();
+    const g = m().growth();
+    return { first: all[0] ?? null, latest: all[all.length - 1] ?? null, firstGrowth: g[0] ?? null, latestGrowth: g[g.length - 1] ?? null, firstJournal: m().journal({ kind: 'first_waking', limit: 1 })[0] ?? null, latestJournal: m().journal({ kind: 'reflection', limit: 1 })[0] ?? null, ledger: m().changes({ limit: 5000 }).length };
+  });
+  app.get('/api/timelapse', async () => m().snapshots().map((s) => ({ day: s.day, ...s.snap })));
+  app.get('/api/knowhow', async () => ({
+    known: Object.entries(e().me.known).map(([id, k]) => { const rec = RECIPES.find((x) => x.id === id)!; return { id, day: k.day, how: k.how, story: k.story, inputs: rec.inputs, out: rec.out, skill: rec.skill }; }),
+    hints: e().me.hints, blueprints: Object.values(e().me.blueprints), undiscovered: RECIPES.length - Object.keys(e().me.known).length,
+  }));
+  app.get('/api/stats', async () => ({ memory: m().stats(), llm: { provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, costTotalUsd: Math.round(r.llm.stats.costTotalUsd * 10000) / 10000 }, world: { seed: r.cfg.worldSeed, difficulty: r.cfg.difficulty }, spendByDay: m().spendByDay() }));
+  app.get('/api/gallery', async () => ({ creations: e().state.creations.slice(-40).reverse(), exhibit: desk.exhibit.filter((x) => x.status === 'shown').slice(-30).reverse() }));
+  app.get('/api/thoughts', async () => r.orch.thoughts.slice(-12));
+
+  // ---------------------------------------------------------------- visitors (influence, not control)
+  app.post<{ Body: { name?: string; text?: string; visitorId?: string } }>('/api/whisper', async (req, reply) => {
+    const b = req.body ?? {};
+    const res = desk.whisper(String(b.visitorId ?? clientKey(req)), String(b.name ?? 'Visitor'), String(b.text ?? ''), clientKey(req));
+    if (res.status === 'rate_limited') return reply.code(429).send(res);
+    if (res.status === 'blocked') return reply.code(403).send(res);
+    return res;
+  });
+  app.post<{ Body: { name?: string; item?: string; n?: number; note?: string; visitorId?: string } }>('/api/offer', async (req, reply) => {
+    const b = req.body ?? {};
+    const res = desk.offer(String(b.visitorId ?? clientKey(req)), String(b.name ?? 'Visitor'), String(b.item ?? ''), Number(b.n ?? 1), String(b.note ?? ''));
+    return res.ok ? res : reply.code(400).send(res);
+  });
+  app.post<{ Body: { name?: string; title?: string; text?: string; visitorId?: string } }>('/api/exhibit', async (req, reply) => {
+    const b = req.body ?? {};
+    const res = desk.submitExhibit(String(b.visitorId ?? clientKey(req)), String(b.name ?? 'Visitor'), String(b.title ?? ''), String(b.text ?? ''));
+    return res.ok ? res : reply.code(400).send(res);
+  });
+  app.get<{ Querystring: { since?: string } }>('/api/replies', async (req) => desk.recentReplies(Number(req.query.since ?? 0) || 0));
+  app.get('/api/gifts/allowed', async () => ['berries', 'fruit', 'nuts', 'herbs', 'grain', 'branch', 'stone', 'flint', 'clay', 'sand', 'reeds', 'fish', 'mushrooms']);
+
+  // ---------------------------------------------------------------- admin (token) — kill switch and control
+  const requireAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
+    const token = r.cfg.adminToken;
+    if (!token) return reply.code(403).send({ error: 'admin is disabled: set ADMIN_TOKEN' });
+    const got = String(req.headers['x-admin-token'] ?? (req.headers.authorization ?? '').replace(/^Bearer /, ''));
+    if (got !== token) return reply.code(401).send({ error: 'bad token' });
+  };
+  app.post('/api/admin/pause', { preHandler: requireAdmin }, async () => { runner.pause(); return { paused: true }; });
+  app.post('/api/admin/resume', { preHandler: requireAdmin }, async () => { runner.resume(); return { paused: false }; });
+  app.post<{ Params: { id: string } }>('/api/admin/block/:id', { preHandler: requireAdmin }, async (req) => { desk.block(req.params.id); return { ok: true }; });
+  app.post<{ Params: { id: string } }>('/api/admin/exhibit/:id/hide', { preHandler: requireAdmin }, async (req) => { desk.hideExhibit(Number(req.params.id)); return { ok: true }; });
+  app.get('/api/admin/status', { preHandler: requireAdmin }, async () => ({ llm: r.llm.stats, memory: m().stats(), paused: runner.paused, lastError: runner.lastError }));
+  if (d.extra) await d.extra(app);
+
+  // ---------------------------------------------------------------- websocket: a small state message every tick
+  app.get('/ws', { websocket: true }, (socket) => {
+    const send = (msg: unknown) => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg)); };
+    send({ type: 'hello', state: publicState(r, runner.paused) });
+    const off = runner.subscribe((msg) => send(msg));
+    socket.on('message', (raw: Buffer) => { try { const msg = JSON.parse(raw.toString()); if (msg.type === 'ping') send({ type: 'pong' }); } catch { /* ignore */ } });
+    socket.on('close', () => off());
+  });
+
+  // ---------------------------------------------------------------- static client
+  const dist = path.join(ROOT, 'client/dist');
+  if (fs.existsSync(path.join(dist, 'index.html'))) {
+    await app.register(fastifyStatic, { root: dist, wildcard: false });
+    app.setNotFoundHandler((req, reply) => (req.url.startsWith('/api') ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
+  }
+  void NODE_ITEM;
+  return app;
+}

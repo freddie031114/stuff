@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean }
+export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -108,6 +108,13 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   }
   if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood('My food is running low.');
 
+  if (ctx.visitor && !ctx.surviveOnly) {
+    const v = ctx.visitor;
+    const doing = e.me.plan ? e.me.plan.label : e.me.lastAction;
+    const feel = me.mood.word;
+    const q = /\?/.test(v.text) ? 'That is a good question; I will think about it. ' : '';
+    return say(`${v.name} spoke to me. I want to answer kindly.`, { type: 'say', to: v.name, text: `Hello ${v.name}. ${q}I'm an AI who lives here, and right now I'm feeling ${feel}${n.hunger < 40 ? ' and a little hungry' : ''}. I've been ${doing}. Thank you for stopping by.` });
+  }
   if (ctx.surviveOnly) return say('I am resting today; I will only do what keeps me well.', night ? { type: 'sleep' } : { type: 'rest' });
 
   // ---- crops
