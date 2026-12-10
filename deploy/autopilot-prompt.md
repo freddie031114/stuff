@@ -20,7 +20,7 @@ STATE OF THE WORK (updated 2026-12-10, read before touching anything):
 - Reality (measured): flash-lite is reliable; the Gemma models and gemini-3.8-flash / gemini-4-hydrogen often return 503 "high demand" on the free tier. The router handles this (timeouts, breaker, paced flash-lite fallback, then instinct). Do not "fix" it by raising timeouts or removing the breaker.
 - Voice: the Resident talks like a person but must still say it is an AI when sincerely asked. Never remove that rule or the code-level hard-no rules.
 - Item 8 (migration) is BLOCKED: the ops user has no root/sudo on the OVH box, so install.sh cannot run. Do not attempt workarounds; skip it unless `sudo -n true` works.
-- No GitHub credentials on the ops box: `git push` fails; deploy with `npm run bundle` then `deploy/ops-deploy.sh` (it also copies a git bundle backup to vpn2). Never print /etc/resident/resident.env.
+- GitHub push now works from the ops box (a repo-scoped token in the ops user's credential store, branch claude/new-session-gpxl57 only). Push after each step; never force-push, merge origin first. Never print, copy or commit that credential file. Deploy to vpn2 with `npm run bundle` then `deploy/ops-deploy.sh` (it also copies a git bundle backup to vpn2). Never print /etc/resident/resident.env.
 - Tools to remember: panel Brains tab, /api/stats "brains", deploy/gen-vapid.sh, DECISIONS.md has the maths.
 - Remaining ideas: BACKLOG.md. When all items are done or blocked, improve the Resident's aliveness (new world content, better stories), keep the report fresh.
 
