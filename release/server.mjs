@@ -9023,8 +9023,9 @@ var init_resident = __esm({
         }
         if (e2.tick - this.lastTrip < 180 || n2.curiosity < 55) return;
         const q2 = this.mem.questions("open")[0]?.question;
-        const taste = this.mem.presentTastes().filter((t2) => t2.affect > 0.3 && t2.count >= 3)[0]?.topic;
-        const query = q2 ?? (taste ? `what is interesting about ${String(taste).replace(/_/g, " ")}` : "");
+        const taste = this.mem.presentTastes().filter((t2) => t2.affect > 0.3 && t2.count >= 3 && String(t2.topic).length >= 5)[0]?.topic;
+        const goal = this.inner.active[0]?.text ?? e2.state.flags.goal?.text;
+        const query = q2 ?? (goal ? goal.slice(0, 100) : taste ? `${String(taste).replace(/_/g, " ")} explained for beginners` : "");
         if (!query) return;
         this.lastTrip = e2.tick;
         this.learner.enqueue(query);

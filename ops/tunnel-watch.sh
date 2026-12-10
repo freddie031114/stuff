@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps the public address painless. The free Cloudflare quick tunnel gets a NEW address whenever it restarts.
 # Every minute this (run on the ops box):
-#   1. asks the server for the current address (read-only: runs /opt/resident/bin/tunnel-url.sh over ssh),
+#   1. asks where the Resident runs for the current address (read-only: tunnel-url.sh over ssh, or the local tunnel's log),
 #   2. checks the site really answers there (/api/health),
 #   3. on a change: writes it to ~/resident-public-url, updates the "Public address" lines in MORNING_REPORT.md
 #      (working tree only, no commit), and sends the owner one ntfy message with the link (topic read from ~/.ntfy-topic, never printed),
@@ -25,8 +25,12 @@ update_report() {
   [ -f "$REPO/MORNING_REPORT.md" ] || return 0
   sed -i -E "s#https://[a-z0-9-]+\.trycloudflare\.com#$1#g" "$REPO/MORNING_REPORT.md"
 }
+# Where does the Resident live? If ~/resident/ACTIVE exists it runs on THIS box (see ops/resident/run.sh), otherwise on the other server.
+local_mode() { [ -f "$HOME/resident/ACTIVE" ]; }
+geturl() { if local_mode; then "$REPO/ops/resident/run.sh" url 2>/dev/null; else "${SSH[@]}" /opt/resident/bin/tunnel-url.sh 2>/dev/null; fi; }
+restart_tunnel() { if local_mode; then XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" systemctl --user restart resident-tunnel >/dev/null 2>&1 || true; else "${SSH[@]}" systemctl restart resident-tunnel >/dev/null 2>&1 || true; fi; }
 once() {
-  url="$("${SSH[@]}" /opt/resident/bin/tunnel-url.sh 2>/dev/null | tr -d '[:space:]')"
+  url="$(geturl | tr -d '[:space:]')"
   case "$url" in https://*.trycloudflare.com) ;; *) return 0 ;; esac
   known="$(cat "$CURRENT" 2>/dev/null || true)"
   if [ "$url" != "$known" ]; then
@@ -41,7 +45,7 @@ once() {
   if [ "$f" -ge 3 ]; then
     last="$(get restarted)"; now="$(date +%s)"
     if [ -z "$last" ] || [ $(( now - last )) -ge 600 ]; then
-      "${SSH[@]}" systemctl restart resident-tunnel >/dev/null 2>&1 || true
+      restart_tunnel
       put restarted "$now"; put fails 0
       notify "Restarted the Resident's tunnel" "The public link stopped answering, so I restarted the tunnel. A new link follows if it changed." "$url"
       echo "$(date -Is) tunnel restarted (link not answering)"

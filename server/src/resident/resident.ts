@@ -330,8 +330,9 @@ export class Resident {
     }
     if (e.tick - this.lastTrip < 180 || n.curiosity < 55) return;
     const q = this.mem.questions('open')[0]?.question;
-    const taste = this.mem.presentTastes().filter((t: any) => t.affect > 0.3 && t.count >= 3)[0]?.topic;
-    const query = q ?? (taste ? `what is interesting about ${String(taste).replace(/_/g, ' ')}` : '');
+    const taste = this.mem.presentTastes().filter((t: any) => t.affect > 0.3 && t.count >= 3 && String(t.topic).length >= 5)[0]?.topic;
+    const goal = this.inner.active[0]?.text ?? (e.state.flags.goal as { text?: string } | undefined)?.text;
+    const query = q ?? (goal ? goal.slice(0, 100) : taste ? `${String(taste).replace(/_/g, ' ')} explained for beginners` : '');
     if (!query) return;
     this.lastTrip = e.tick; this.learner.enqueue(query);
   }
