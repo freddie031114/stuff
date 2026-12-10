@@ -93,3 +93,4 @@ One line each: decision, why.
 - **Without a Brave key the Resident searches Wikipedia's own API** → web learning works with no key, from a source that is safe and good for learning. Page text stays untrusted (screened, low-confidence beliefs naming the source).
 - **Real account creation still needs a sandboxed browser (computer worker) and a mailbox, which vpn2 (1 GB) does not have** → the permission is automatic, the capability is not there yet; the Resident is told plainly when it cannot. Not faked.
 - **Panel approvals redesigned for a phone: kind tag, amount, big side-by-side Approve/Deny, badge with the pending count, page-title count, optional ntfy ping** → one-thumb decisions.
+- 2026-12-10: Archived the stage 0-15 morning report under docs/history and rewrote MORNING_REPORT.md for round 2 (retire, don't delete).

@@ -34,3 +34,14 @@ Holidays; dream-inspired creations; funnier mock thoughts; "Things I got wrong" 
 - **Live LLM**: never exercised (no key supplied tonight). The provider code is tested against local fake APIs only.
 - Not built: richer body/home customisation, deeper tech tiers beyond the first few recipes.
 - Discord live mode untested against real Discord.
+
+## Overnight round 2 (ops box, live on Gemini)
+- **16 Inner life** (`inner.ts`): self-chosen goals (max 3), persistent moods that blend day to day, boredom/curiosity drivers, nightly reflection that can set goals, revise beliefs and write private notes, per-visitor relationships with stages.
+- **17 Wonders** (`wonders.ts`): rare sky events (aurora, meteors, fireflies, rainbow, bloom, gold mist, comet, snow), hidden discoverable things that spawn over time, five three-clue mysteries.
+- **18 Watching experience**: thought bubble with typing and next intent, story feed, "while you were gone" recap, highlights timeline with replay, cinematic follow camera (auto / follow / free), mood visuals, button-only nudges and polls, Inner life / Wonders / Watch-it-think pages, ambient sound + chimes, first-visit intro card.
+- **19 Public presence**: `/blog` and `/blog.rss` (AI disclosure banner, private notes never shown), optional ntfy alerts (off unless `RESIDENT_NTFY_TOPIC` set).
+- **20 Tools policy** (`outside/tools.ts`): auto / ask / off per tool, activity log, `publish` action, keyless Wikipedia search. Spending always asks.
+- **21 Panel**: big phone-friendly approval inbox with badge, Tools tab, private notes tab.
+- Privacy: visitor ids are hashed in public views; tested.
+- Deploy without GitHub credentials: `deploy/ops-deploy.sh`.
+- Measured: 36 test files, 276 passing; 40-day sims on 4 seeds hold all invariants.

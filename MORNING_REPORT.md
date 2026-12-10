@@ -1,61 +1,55 @@
-# Morning report: The Resident
+# Morning report: The Resident (round 2)
 
-_Plain-language summary. Updated at every commit._
+_Plain-language summary. The earlier report is kept at [docs/history/MORNING_REPORT_stages0-15.md](docs/history/MORNING_REPORT_stages0-15.md)._
 
-## 1. What exists, and how far I got
+## Where to look first
 
-**All stages 0-15 are built and working on fake services.** You now have one AI "Resident" who lives in a small 3D world, by itself, around the clock, and nobody has to tell it what to do.
-It starts with nothing (a bare clearing, no shelter, no food), has to survive, and then builds a settlement. As it lives, it develops tastes, beliefs, skills, a way of speaking and a written
-description of itself, and **every lasting change is linked to the moments that caused it**.
+**Public address:** https://workplace-ace-provider-controller.trycloudflare.com
+This is a free Cloudflare quick tunnel, so the address can change if the tunnel restarts. To get the current one, run `/opt/resident/bin/tunnel-url.sh` on vpn2.
 
-It is honest that it is an AI. It never claims to be human, and the rules about what it must never do (no adult / gambling / crypto sites, no fake identities, no CAPTCHA tricks, no card details) are enforced in code, not just in its instructions.
+It is live on vpn2 now, thinking with Gemini (`gemini-3.5-flash-lite`, free tier). It is not resting. About US$0.06 spent so far today against the US$1.50 cap. Your VPN ports were checked before and after each deploy and did not change.
 
-Tonight everything ran **offline on a free "mock mind"**. I did not use any real service and spent no money (no keys were provided). In a 30-day test on six different random worlds it survived all of them; the growth check (12 tests) passes.
+## What I built tonight
 
-**Not finished / not tested for real** (details in section 4): the real install on your server, real payments, real email, live AI thinking, live Discord.
+1. **An inner life.** It now picks its own long-term goals (for example "solve the mystery of the humming stones"). It has moods that carry from day to day, gets bored or curious, and each night it reflects, rewrites beliefs and writes private notes that visitors never see. It remembers each visitor and its relationship with them grows from stranger to friend.
+2. **A more interesting world.** Rare sky events (aurora, meteors, fireflies, rainbow, comet, snow), hidden things to find, and five small three-clue mysteries. New hidden things appear over time.
+3. **A better show to watch (works on a phone).**
+   - A thought bubble that types out what it is thinking and what it plans next.
+   - A story feed written like a narrator.
+   - A "while you were gone" recap you can tap to jump to the moment.
+   - A highlights timeline with replay.
+   - A camera that follows it, skips boring stretches, and lets you take over.
+   - Visible moods, ambient sound with a mute button, and chimes on big moments.
+   - A short intro card for first-time visitors.
+4. **Buttons only for visitors.** Cheer-ups, nudges and polls are fixed buttons. Nothing a visitor types goes to the model.
+5. **A public blog** at `/blog` (and `/blog.rss`). It is always labelled as AI-written. Private notes are never published.
+6. **Tools with your rules.** Web search/reading, journal and blog posting run automatically. Spending money always needs your tap. You can switch each tool auto / ask / off in the panel's Tools tab, and there is an activity log.
+7. **Phone-friendly approval inbox** in `/panel`: big Approve and Deny buttons, a pending badge, a Tools tab and a private-notes tab.
+8. **Optional phone alerts (ntfy).** Off by default.
 
-## 2. Your to-do list, in order
+## What to try first (5 minutes)
 
-1. **Look at it now (2 minutes, free).** On a computer: `npm install`, `npm run build -w client`, `npm run start -w server`, open http://localhost:8787. To watch growth fast: `RESIDENT_LIFE_SPEED=200 npm run start -w server`.
-2. **See how it grew, headless.** `npm run sim -- --days 30 --seed 5` prints a plain report. How to read the Growth tab and run the growth test: [docs/GROWTH_GUIDE.md](docs/GROWTH_GUIDE.md).
-3. **Get a paid API key so it can really think** (Anthropic or Gemini, prepaid, with a spending limit; the free Gemini tier lets Google train on prompts, so don't use it with visitors). Steps: [SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §1. Costs and caps: [docs/COST.md](docs/COST.md).
-   Then run `npm run eval:growth` with the key to check real growth (it caps itself at US$1).
-4. **Put it on your Vultr server** by pasting one line into the Vultr console: [DEPLOY_FOR_HUMAN.md](DEPLOY_FOR_HUMAN.md). It is built to leave your VPN alone (private Node, memory-capped, low priority, no firewall changes). It prints a panel password at the end.
-5. **Reach it from your phone** with a free Cloudflare Tunnel: [DEPLOY_FOR_HUMAN.md](DEPLOY_FOR_HUMAN.md) step 3.
-6. **Discord server and bot** (optional): [SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §2.
-7. **Phone panel at `/panel`**: log in with the panel password; approve or deny what the Resident asks for with one tap; the big kill switch turns off everything that reaches outside its world. [SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §4.
-8. **Optional extras**: second machine with a sandboxed browser ([DEPLOY_COMPUTER_FOR_HUMAN.md](DEPLOY_COMPUTER_FOR_HUMAN.md)); a mailbox and a domain ([SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §5); money and selling rules: [docs/MONEY.md](docs/MONEY.md), [docs/SELLING.md](docs/SELLING.md).
+1. Open the public address on your phone and tap through the intro.
+2. Watch the thought bubble, then open the Story feed and Highlights tabs.
+3. Open `/panel` (password is in `/etc/resident/resident.env` on vpn2) and look at Approvals and Tools.
+4. Read `/blog` after it has had a night or two to reflect.
 
-## 3. Best screenshots
+## Needs your decision or action
 
-| | |
-|---|---|
-| ![day 1](docs/screenshots/resident-day1.png) | Day 1: a bare clearing |
-| ![day 31](docs/screenshots/resident-world.png) | Day 31: shelter, fire, garden, workshop it built itself |
-| ![changes](docs/screenshots/resident-changes.png) | Every change with its cause |
-| ![growth](docs/screenshots/resident-growth.png) | Growth charts |
-| ![day one vs now](docs/screenshots/resident-dayone.png) | Day one vs now, word by word |
-| ![story](docs/screenshots/resident-story.png) | Life story |
-| ![settlement](docs/screenshots/resident-settlement.png) | Settlement time-lapse |
-| <img src="docs/screenshots/resident-mobile.png" width="200"> | On a phone |
-| <img src="docs/screenshots/panel-approvals.png" width="200"> | Your phone panel: approvals |
+- **Rotate the root password on vpn2.** You typed it in chat. I did not save it anywhere and did not change it, but it is now in a chat log. Key login for the ops box is installed.
+- **ntfy alerts:** to get phone pings, install the ntfy app and add `RESIDENT_NTFY_TOPIC=<a long random name>` to `/etc/resident/resident.env`, then restart the service. I did not touch that file's secrets.
+- **Real account creation** needs a sandboxed browser on a second machine plus a mailbox. vpn2 (1 GB) cannot host that. Until then the policy is auto, but the capability is not there yet.
+- **Real payments and real email** are still fake only. No real money can move.
+- **Brave search key** is optional. Without it the Resident searches Wikipedia.
+- **Free-tier note:** Google may use free-tier prompts for training. That is why visitor and Discord text never reaches the model. Keep `RESIDENT_PAID_TIER_CONFIRMED` unset unless you move to a paid key.
+- **Git push:** the ops box has no GitHub credentials, so nothing was pushed. All work is committed in the local repo on the ops box (`/home/ops/work/stuff`, branch `claude/new-session-gpxl57`) and a git bundle is on vpn2 at `/root/resident-repo-backup.bundle`. Push from a machine with credentials, or give the ops box a token.
 
-More: `docs/screenshots/` (journal, know-how, gallery, visit, things-I-got-wrong, money and accounts panels).
+## Known issues
 
-## 4. Things that went wrong or are untested
+- ESLint reports a few old errors in `outside/web.ts` and `safety.ts` that were there before tonight. Tests and typecheck pass.
+- Emoji icons could not be checked in my headless screenshots; they should show on a phone.
+- Quick-tunnel address may change on restart.
 
-- **The server install has never run on a real server.** There was no systemd or Docker in my sandbox. The scripts pass shellcheck and structural tests and I ran the release bundle from a clean folder (it works, ~96 MB RAM), but expect to possibly debug the first install. The container test in `deploy/test/` was written but not run.
-- **Live AI was never tried** (no key). The Anthropic/Gemini code is tested against local fake servers only.
-- **Real payments and real email are not built** (fake versions only), so it cannot take or send real money or mail yet.
-- **Winter is hard.** Early on it sometimes collapsed from cold or hunger (0-3 times in 30 days across test worlds). I fixed the worst case; it always recovers, and the Life story page shows it.
-- Not built: richer body/home customisation and deeper tech tiers.
-- Everything I hit along the way (and how I fixed it) is in `DECISIONS.md` and `PROGRESS.md`.
+## How it was checked
 
-## 5. Decisions I made for you
-
-Full one-line list in [DECISIONS.md](DECISIONS.md). The ones that matter most:
-- Default mode is the Resident; the old Tiny Town still runs with `TOWN_MODE=legacy` (old docs are in `docs/LEGACY_*`).
-- Nothing reaches the outside world without your approval; spending is never "always allowed"; money in the wallet comes only from sales.
-- Visitor and Discord text is never sent to a live AI unless you confirm you are on a paid tier.
-- Installs privately under `/opt/resident`, listening only on the server itself; public access is through a Cloudflare Tunnel, no open ports.
-- No keys, no spending, no real contacts tonight. `.env` is git-ignored; `.env.example` lists every setting.
+36 test files, 276 tests pass; typecheck clean; 40-day simulations on four worlds kept every safety invariant. Four deploys to vpn2 each confirmed: service active, VPN ports unchanged, provider gemini, not resting, no error lines. Details: [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md).
