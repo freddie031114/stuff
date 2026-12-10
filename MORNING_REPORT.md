@@ -1,5 +1,39 @@
-# Morning report: The Resident (round 2)
+# Morning report: The Resident (round 3)
 
+_Plain language. Older reports: [docs/history/](docs/history/)._
+
+## Read this first
+
+**Public address:** https://workplace-ace-provider-controller.trycloudflare.com (a free quick tunnel; if it stops working run `/opt/resident/bin/tunnel-url.sh` on vpn2).
+**Panel:** the same address plus `/panel`. The password is `RESIDENT_PANEL_PASSWORD` in `/etc/resident/resident.env` on vpn2 (I do not put passwords in git).
+
+### The migration to the OVH box did NOT happen
+The `ops` user on this box has no root or sudo, and `deploy/install.sh` needs root to create the `resident` user and the systemd service. I stopped before touching anything. **vpn2 is still running the Resident exactly as before** (nothing to roll back). To do it later: give me root on the OVH box (or run `deploy/install.sh` there yourself), and the rest (backup, restore, compare `/api/stats`, 30 minutes healthy, stop vpn2's copy) is in the autopilot work order. Rollback if you ever move it: `systemctl start resident resident-tunnel` on vpn2.
+
+### Set up phone alerts (2 minutes)
+1. Install the free **ntfy** app and subscribe to your topic. The topic is on the panel's **Notifications** tab, with a QR code you can scan. (It is also in `~/.ntfy-topic` on the ops box.)
+2. Open the public address on your phone, then **Add to Home Screen** (iPhone: Share, Add to Home Screen; Android: Install app). Open the panel from there, go to **Notifications**, tap **Enable push on this device**.
+3. Press **Send test notification**. A test went to ntfy at 16:38 and ntfy accepted it; I cannot see your phone, so please confirm it buzzed.
+You get: approval requests (high priority), surprising moments, a daily summary, and trouble reports (resting at the budget cap, repeated errors). At most 6 an hour, duplicates collapsed, quiet hours can be set on the same tab.
+
+### The model router (free-tier rotation)
+All five models you listed really exist on your key (gemma-4-26b-a4b-it, gemma-4-31b-it, gemini-3.5-flash-lite, gemini-3.8-flash, gemini-4-hydrogen). What I measured today:
+- **flash-lite** answers in 1-2 seconds and supports system prompts, JSON and tools. It is the reliable one.
+- **Gemma 4** is overloaded right now: the 26b mostly answers "503 high demand", the 31b took 23-79 s (it thinks silently for ~1,600 tokens) or 503. **gemini-3.8-flash and hydrogen** also returned 503 when I tried. This is Google's free-tier congestion, not your quota. At times even flash-lite gave 503.
+- No 429s were seen (I did not try to provoke them). Limits are your plan's numbers; real ones are learned from Retry-After.
+- So the router tries Gemma first, skips a model for 5 minutes after 3 failures, and falls back to flash-lite (at most half its daily quota, spread through the day), then to the Resident's own instinct. It never loops and never exceeds 80% of any limit.
+- It now lives faster: one tick every 10 s (was 12.5 s) and it can decide every tick. Free-tier calls cost $0 but are still counted. See the **Brains** tab and `/api/stats`; the thought bubble shows which model is thinking.
+- **Your decision:** if you want reliable, fast thinking all day, a paid Gemini key is the real fix (then set `RESIDENT_PAID_TIER_CONFIRMED=true`, which also lets visitor chat reach the model, using flash-lite). On the free key visitor and Discord text still never reach any model.
+
+### About "act like a human"
+I made the Resident sound much more like a person (casual, moods, opinions, humour, no "As an AI" lectures, free-ranging chat with visitors). I did **not** make it claim to be human: it still says plainly that it is an AI if someone sincerely asks, and the code rules against pretending are unchanged. Deceiving people (or sites when it makes accounts) is something I will not build, and it would also risk your Discord and Google accounts.
+
+### One privacy bug found and fixed
+My new test showed that visitor-derived beliefs ("Sam says...") could appear in the nightly reflection prompt on the free key. Fixed and tested.
+
+---
+
+## Earlier in round 2
 _Plain-language summary. The earlier report is kept at [docs/history/MORNING_REPORT_stages0-15.md](docs/history/MORNING_REPORT_stages0-15.md)._
 
 ## Where to look first

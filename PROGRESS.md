@@ -45,3 +45,10 @@ Holidays; dream-inspired creations; funnier mock thoughts; "Things I got wrong" 
 - Privacy: visitor ids are hashed in public views; tested.
 - Deploy without GitHub credentials: `deploy/ops-deploy.sh`.
 - Measured: 36 test files, 276 passing; 40-day sims on 4 seeds hold all invariants.
+
+## Overnight round 3 (ops box, live on Gemini)
+- **22 Model router** (`router.ts`, `llm.ts`): chains per job, per-model quotas/cooldowns/breaker in SQLite, Pacific-midnight reset, Retry-After, paced flash-lite fallback, per-model timeouts, Gemma quirks (skip thought parts, system prompt fallback), brains view in `/api/stats`, panel Brains tab, model label in the thought bubble. 28 tests.
+- **23 Notifications** (`alerts.ts`, `push.ts`): ntfy + Web Push, rate limit, dedupe, quiet hours, history, panel card with QR; PWA (manifest, icons, service worker, install, notify-me). 17+ tests.
+- **24 Voice**: human-like way of talking, still honest that it is an AI.
+- Fix: visitor-derived beliefs no longer reach the nightly prompt on a free key.
+- Blocked: migration to the OVH box (no root). Measured: 38 test files, 322 passing.

@@ -13,6 +13,17 @@ STANDING WORK ORDER (do in this order; tick items off in BACKLOG.md):
 7. PWA: manifest, icons, service worker, install prompt, Web Push with VAPID (private key only in resident.env); a Notifications card in /panel with a QR code for the ntfy topic and a test button.
 8. LAST, only if everything above is healthy: migrate the Resident to this OVH box (install.sh as a separate user + tunnel, restore a fresh backup, copy resident.env over scp, verify /api/stats matches, run 30+ min healthy, then stop but do not delete vpn2's copy; new URL and rollback steps at the top of MORNING_REPORT.md). Abort and log if anything fails.
 
+
+STATE OF THE WORK (updated 2026-12-10, read before touching anything):
+- DONE and live on vpn2: item 1 (ntfy + Web Push alerts: server/src/resident/alerts.ts, push.ts, panel "Notifications" tab with QR, test button, last 20), item 2 (MODEL ROUTER: server/src/resident/router.ts + MindLLM in llm.ts), item 7 (PWA: client/public/sw.js, manifest, icons, client/src/resident/pwa.tsx), plus inner life, watching experience, wonders, tools policy and approval inbox.
+- THE ROUTER EXISTS. Do not break it: chains routine/plan/reflect/hard/visitor in router.ts (FREE_PLAN), per-model quotas, cooldowns and breaker stored in SQLite tables router_*, enabled on vpn2 by RESIDENT_ROUTER=free (single-model config still works without it). Tests in server/test/resident-router.test.ts and resident-notify.test.ts must keep passing. Never route a call around the router, never loop on errors, stay under 80% of every quota, and never send visitor/Discord text to any model while RESIDENT_PAID_TIER_CONFIRMED is unset (a test enforces it).
+- Reality (measured): flash-lite is reliable; the Gemma models and gemini-3.8-flash / gemini-4-hydrogen often return 503 "high demand" on the free tier. The router handles this (timeouts, breaker, paced flash-lite fallback, then instinct). Do not "fix" it by raising timeouts or removing the breaker.
+- Voice: the Resident talks like a person but must still say it is an AI when sincerely asked. Never remove that rule or the code-level hard-no rules.
+- Item 8 (migration) is BLOCKED: the ops user has no root/sudo on the OVH box, so install.sh cannot run. Do not attempt workarounds; skip it unless `sudo -n true` works.
+- No GitHub credentials on the ops box: `git push` fails; deploy with `npm run bundle` then `deploy/ops-deploy.sh` (it also copies a git bundle backup to vpn2). Never print /etc/resident/resident.env.
+- Tools to remember: panel Brains tab, /api/stats "brains", deploy/gen-vapid.sh, DECISIONS.md has the maths.
+- Remaining ideas: BACKLOG.md. When all items are done or blocked, improve the Resident's aliveness (new world content, better stories), keep the report fresh.
+
 RULES:
 - Small steps. Typecheck and Vitest must pass before every commit. Commit and push to branch claude/new-session-gpxl57 after each step.
 - Never claim the Resident is human. Be kind and honest. No secrets in git (.env.example lists names only). One-line decisions in DECISIONS.md. Retire, don't delete, history.
