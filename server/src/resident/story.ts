@@ -19,6 +19,7 @@ const VERB: Record<string, (m: Moment) => string> = {
   place: (m) => m.title.replace(/^Named a place: /, 'named a place ').replace('Named a place', 'named a place'),
   design: () => 'drew up a new design',
   harvest: () => 'brought in a harvest',
+  learned: (m) => m.title.replace(/^Read about /, 'read about ').replace(/^Learned something online$/, 'learned something online'),
   visit: () => 'had a visitor', gift: () => 'was given a gift', chat: () => 'had a chat',
 };
 const verb = (m: Moment) => (VERB[m.kind] ? VERB[m.kind](m) : m.title.toLowerCase());
@@ -34,7 +35,9 @@ export function phrases(ms: Moment[]): string[] {
     if (m.kind === 'mystery' && solved && !m.title.startsWith('Solved')) continue;
     out.push(verb(m));
   }
-  return out;
+  // the same phrase twice reads badly ("made Night Rain, made Night Rain"): say it once, with a count
+  const seen = new Map<string, number>(); for (const p of out) seen.set(p, (seen.get(p) ?? 0) + 1);
+  return [...seen.entries()].map(([p, n]) => (n > 1 ? `${p} (${n === 2 ? 'twice' : n + ' times'})` : p));
 }
 
 export interface FeedDay { day: number; text: string; mood: string | null; items: Array<{ id: number; tick: number; kind: string; title: string; intensity: number; x: number; y: number }> }

@@ -216,3 +216,16 @@ describe('dead ends are remembered', () => {
     expect(p).toMatch(/DEAD ENDS.*nuts\+nuts x3/);
   });
 });
+
+import { phrases } from '../src/resident/story';
+describe('story phrasing', () => {
+  it('says a repeated phrase once with a count, and turns reading into a story line', () => {
+    const m = (kind: string, title: string) => ({ kind, title, text: title } as any);
+    expect(phrases([m('creation', 'Made: Night Rain'), m('creation', 'Made: Night Rain'), m('creation', 'Made: Storm Song')])).toEqual(['made night Rain (twice)', 'made storm Song']);
+    expect(phrases([m('learned', 'Read about Axolotl')])).toEqual(['read about Axolotl']);
+  });
+  it('reading through the computer leaves at most three highlights a day', async () => {
+    for (let i = 0; i < 6; i++) { fb.pages[`https://example.org/p${i}`] = { title: `Page ${i}`, text: 'Something quite interesting about frogs and ponds. '.repeat(3) }; await w.perform({ do: 'open', url: `https://example.org/p${i}` }); }
+    expect(r.moments.list({ sinceTick: -1, minIntensity: 1, limit: 100 }).filter((x: any) => x.kind === 'learned')).toHaveLength(3);
+  });
+});

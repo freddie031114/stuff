@@ -68,6 +68,7 @@ export class Workstation {
   notes: Array<{ day: number; text: string }> = [];
   showScreen: boolean;
   private shot: { at: number; data: Buffer | null } = { at: 0, data: null };
+  private learnMoments = new Map<number, number>();
   private pendingTokens = new Map<number, { action: WsAction; token: string }>();
   private reachable = true;
 
@@ -106,6 +107,7 @@ export class Workstation {
         const verb = a.do === 'search' ? 'searched and read' : 'read';
         const ep = r.mem.addEpisode({ tick: e.tick, day, kind: 'learned', text: `On my computer I ${verb} “${clean.view.title || host}” (${host}). ${clean.view.text.slice(0, 220)}`.slice(0, 480), topics: ['learning', 'reading', 'computer', ...topicsOf(clean.view.title + ' ' + clean.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
         r.mem.practice('research', 0.5, day, e.tick, ep.id);
+        if ((this.learnMoments.get(day) ?? 0) < 3 && /^https?:|^(search|feed|wikipedia|weather|iss|space|news)/.test(clean.view.url)) { this.learnMoments.set(day, (this.learnMoments.get(day) ?? 0) + 1); r.moments.add({ kind: 'learned', title: `Read about ${(clean.view.title || host).replace(/ - Wikipedia$/, '').slice(0, 70)}`, text: ep.text.slice(0, 220), intensity: 4 }); }
         e.me.needs.curiosity = Math.min(100, e.me.needs.curiosity + 12);
         if (clean.flagged.length || res.flagged?.length) r.mem.addEpisode({ tick: e.tick, day, kind: 'boundary', text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ['safety', 'browsing'], valence: 0.1, arousal: 0.3, importance: 3 });
       }
