@@ -1,3 +1,4 @@
+import { birthdayLabel } from '../sim/birthdays.js';
 import type { CalendarEntry, CharacterDetail, GraphView, ItemView, LocationView, Snapshot, StatsView, TimelineView } from '@town/shared';
 import type { World } from '../sim/world.js';
 import { relationshipLabel } from '../agent/relationships.js';
@@ -87,7 +88,7 @@ export function characterDetail(w: World, id: string): CharacterDetail | null {
   const { secret, ...profile } = c.profile;
   const nameOf = (k: string) => (w.map.locById.has(k) ? w.locName(k) : (w.map.objById.get(k)?.name ?? k));
   return {
-    profile: { ...profile, secret: secretKnownByOthers ? secret.text : null },
+    profile: { ...profile, birthday: birthdayLabel(c.id), secret: secretKnownByOthers ? secret.text : null },
     state: { x: c.x, y: c.y, status: c.status, action: c.action, mood: c.mood, needs: c.needs, coins: c.coins, inventory: c.inventory, locationId: c.locationId, locationName: w.locName(c.locationId) },
     plan: c.plan.map((s) => ({ ...s, placeName: w.locName(s.place) })),
     relationships,

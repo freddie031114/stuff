@@ -62,7 +62,7 @@ export function CharacterPanel({ id, onClose }: { id: string; onClose: () => voi
         <Portrait ap={info.appearance} size={58} mood={live?.mood.valence ?? 0} ring={info.appearance.outfit} />
         <div class="char-title">
           <h2>{info.name}</h2>
-          <div class="sub">{p ? `${p.age} · ${p.pronouns}` : ''}{info.job ? ` · ${info.job}` : ' · no fixed job'}</div>
+          <div class="sub">{p ? `${p.age} · ${p.pronouns}${p.birthday ? ` · 🎂 ${p.birthday}` : ''}` : ''}{info.job ? ` · ${info.job}` : ' · no fixed job'}</div>
           <div class="mood">{live?.mood.emoji} {live?.mood.word} <span class="where">· {d?.state.locationName ?? '…'}</span></div>
         </div>
         <button class="x" onClick={onClose} aria-label="Close">×</button>

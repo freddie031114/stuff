@@ -10,6 +10,12 @@ export function birthdayDay(id: string): number {
   return (h >>> 0) % 28;
 }
 
+export function birthdayLabel(id: string): string {
+  const d = birthdayDay(id);
+  const season = ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(d / 7)];
+  return `${season} ${(d % 7) + 1}`;
+}
+
 export const isBirthdayToday = (w: World, c: CharacterState) => w.time.dayOfYear === birthdayDay(c.id);
 
 /** Run once at the start of each new game day. */

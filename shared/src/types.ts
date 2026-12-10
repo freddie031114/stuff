@@ -158,6 +158,8 @@ export interface CharacterProfile {
   id: string;
   name: string;
   age: number;
+  /** e.g. "Autumn 4" (filled in for the character detail view) */
+  birthday?: string;
   pronouns: string;
   appearance: Appearance;
   personality: string;
