@@ -33,7 +33,7 @@ function realRequest(u: URL, ip: string, signal: AbortSignal, maxBytes: number):
   return new Promise((resolve, reject) => {
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.request({ host: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname + u.search, method: 'GET', signal, servername: u.hostname,
-      lookup: (_h: string, _o: any, cb: any) => cb(null, ip, ip.includes(':') ? 6 : 4),
+      lookup: (_h: string, o: any, cb: any) => { const fam = ip.includes(':') ? 6 : 4; if (o && o.all) cb(null, [{ address: ip, family: fam }]); else cb(null, ip, fam); },
       headers: { 'user-agent': 'TheResident/1.0 (an AI reading the web; contact via the site it lives on)', accept: 'text/html,text/plain;q=0.9,*/*;q=0.1', 'accept-language': 'en', 'accept-encoding': 'identity' } }, (res) => {
       const chunks: Buffer[] = []; let n = 0; let truncated = false;
       res.on('data', (c: Buffer) => { n += c.length; if (n > maxBytes) { truncated = true; res.destroy(); return; } chunks.push(c); });

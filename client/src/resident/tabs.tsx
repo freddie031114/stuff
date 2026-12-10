@@ -167,3 +167,23 @@ export function Visit() {
     <h3>What it has said</h3>{!replies.length && <p class="empty">Nothing yet.</p>}{replies.map((r) => <p key={r.id} class={`reply ${r.kind}`}><b>To {r.to}:</b> {r.text}</p>)}
     <p class="note">Everything you write is treated as untrusted text. Messages that try to give it orders are declined.</p></div>);
 }
+
+export function Computer() {
+  const c = useApi<any>('/api/computer', [], 5000);
+  const [shot, setShot] = useState(0); const [noShot, setNoShot] = useState(false);
+  useEffect(() => { const t = setInterval(() => setShot((n) => n + 1), 6000); return () => clearInterval(t); }, []);
+  if (!c) return <div class="pane"><p class="empty">Loading…</p></div>;
+  if (!c.enabled) return <div class="pane"><p class="empty">It does not have a computer yet. When it does, you will be able to watch its screen here.</p></div>;
+  const showImg = c.mode === 'chromium' && c.showScreen && c.live && !c.stopped && !noShot;
+  return (<div class="pane computer">
+    <p class="dim">Its own sandboxed computer. It can read the public web here; it cannot use any accounts, and anything like submitting a form waits for its owner's tap. {c.stopped ? 'It is paused right now.' : c.reachable ? '' : 'The computer is not answering at the moment.'}</p>
+    <div class="screen">
+      <div class="bar">{c.url || 'about:blank'}</div>
+      {showImg ? <img src={`/api/computer/screen.jpg?n=${shot}`} alt="Its screen" onError={() => setNoShot(true)} /> : (<div class="reader"><strong>{c.title || 'Nothing open'}</strong><p>{c.excerpt || 'It is not looking at anything right now.'}</p>{c.page && <small>page {c.page}</small>}{!!c.links?.length && <ul>{c.links.map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>}</div>)}
+    </div>
+    {!!c.notes?.length && (<><h4>What it learned</h4>{c.notes.map((n: any, i: number) => <article key={i} class="entry"><header><span>{dayOf(n.day)}</span></header><p>{n.text}</p></article>)}</>)}
+    <h4>Recent actions</h4>
+    {!c.log?.length && <p class="empty">Nothing yet.</p>}
+    <ul class="wslog">{c.log?.map((l: any, i: number) => <li key={i} class={l.ok ? '' : 'bad'}><small>{new Date(l.ts).toLocaleTimeString()}</small> {l.do} {l.target}</li>)}</ul>
+  </div>);
+}

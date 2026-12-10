@@ -97,3 +97,12 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .chip.brain{opacity:.6;font-size:10px;margin-left:6px;letter-spacing:.02em}
 .linkish{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;opacity:.85}
 .applinks i{font-style:normal;opacity:.8}
+
+.computer .screen{border:1px solid #3a4a44;border-radius:10px;overflow:hidden;background:#0f1513;margin:8px 0}
+.computer .screen .bar{padding:6px 10px;font-size:12px;background:#1a2420;color:#9fb5ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.computer .screen img{width:100%;display:block}
+.computer .reader{padding:12px;color:#d7e4dd;font-size:14px;line-height:1.45}
+.computer .reader ul{padding-left:18px;margin:8px 0 0;font-size:13px;color:#9fb5ab}
+.computer .wslog{list-style:none;padding:0;margin:0;font-size:13px}
+.computer .wslog li{padding:3px 0;border-bottom:1px solid #243029}
+.computer .wslog li.bad{color:#e0a48f}

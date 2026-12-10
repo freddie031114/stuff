@@ -3,12 +3,12 @@ import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, 
 import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble } from './watch';
 import { AppLinks } from './pwa';
 import { ResidentScene } from './scene';
-import { Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
+import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
 import { Ambient } from '../audio/ambient';
 
 const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
 const INNER: Array<[string, string]> = [['curiosity', 'Curiosity'], ['social', 'Company'], ['creativity', 'Creativity'], ['comfort', 'Comfort'], ['purpose', 'Purpose']];
-const TABS: Array<[string, string]> = [['feed', 'Story feed'], ['highlights', 'Highlights'], ['think', 'Watch it think'], ['inner', 'Inner life'], ['cheer', 'Cheer & vote'], ['world', 'Wonders'], ['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']];
+const TABS: Array<[string, string]> = [['feed', 'Story feed'], ['highlights', 'Highlights'], ['think', 'Watch it think'], ['inner', 'Inner life'], ['cheer', 'Cheer & vote'], ['world', 'Wonders'], ['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['computer', 'Its computer'], ['visit', 'Visit']];
 
 function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean }) {
   const cls = v < 20 ? 'crit' : v < 40 ? 'low' : '';
@@ -45,7 +45,7 @@ export function App() {
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, visit: Visit }[tab ?? ''];
+  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">

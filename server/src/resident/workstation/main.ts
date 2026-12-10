@@ -25,7 +25,7 @@ const preflight = credentialExposure();
 let proxyStats: (() => { allowed: number; denied: number }) | undefined;
 let browser;
 if (mode === 'chromium' && preflight.length) {
-  console.error(`[workstation] REFUSING to start a real browser: this account can read credentials (${preflight.join(', ')}). Run it as the sandbox user (deploy/workstation-root-setup.sh). Falling back to the reader.`);
+  console.error(`[workstation] REFUSING to start a real browser: this account can read credentials (${preflight.join(', ')}). Run it as the sandbox user (ops/workstation/root-setup.sh). Falling back to the reader.`);
   mode = 'fetch';
 }
 if (mode === 'chromium') {
