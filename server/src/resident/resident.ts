@@ -66,7 +66,7 @@ export class Resident {
   /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
   killed = false;
   /** optional phone alerts (ntfy); set by main */
-  alerts: { enabled: boolean; notify: (title: string, message: string, priority?: number) => Promise<void> } | null = null;
+  alerts: { enabled: boolean; sent?: number; lastError?: string; notify: (title: string, message: string, priority?: number) => Promise<void> } | null = null;
   hbTicks: number;
   secondsPerTick: number;
   private stableCache: { key: string; text: string } | null = null;

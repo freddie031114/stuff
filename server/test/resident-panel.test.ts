@@ -80,4 +80,16 @@ describe('owner panel', () => {
     const script = /<script>([\s\S]*)<\/script>/.exec(res.body)![1];
     expect(() => new Function(script)).not.toThrow(); // the page's own code at least parses
   });
+  it('tools tab: shows policy and activity, lets the owner change modes (never spending to auto), and private notes are owner-only', async () => {
+    const { app, r, outside } = await mk(); const { cookie } = await login(app); const H = { cookie, 'x-panel': '1' };
+    const d = (await app.inject({ url: '/panel/api/tools', headers: H })).json();
+    expect(d.tools.find((t: any) => t.id === 'spend').mode).toBe('ask');
+    expect((await app.inject({ method: 'POST', url: '/panel/api/tools', headers: H, payload: { tool: 'spend', mode: 'auto' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/panel/api/tools', headers: H, payload: { tool: 'post_external', mode: 'off' } })).statusCode).toBe(200);
+    expect(outside.tools.mode('post_external')).toBe('off');
+    r.inner.addPrivateNote(1, 'A secret just for me.');
+    expect((await app.inject({ url: '/panel/api/notes', headers: H })).json().notes[0].text).toBe('A secret just for me.');
+    expect((await app.inject({ url: '/panel/api/notes' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/panel/api/overview', headers: H })).json()).toHaveProperty('pendingApprovals');
+  });
 });

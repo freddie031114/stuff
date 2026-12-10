@@ -42,7 +42,7 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   app.get('/panel/api/overview', A, async () => {
     const e = r.engine;
     return { name: r.me.name ?? 'Unnamed', day: e.time.day + 1, time: e.time.label, mood: r.me.mood.word, status: r.me.status, paused: runner.paused, provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, restReason: r.llm.stats.restReason,
-      callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, lastError: runner.lastError, outside: outside.status(), selfVersion: r.selfStore.latest()?.version ?? 0, tierConfirmed: r.cfg.paidTierConfirmed };
+      pendingApprovals: outside.gate.pending().length, callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, lastError: runner.lastError, outside: outside.status(), selfVersion: r.selfStore.latest()?.version ?? 0, tierConfirmed: r.cfg.paidTierConfirmed };
   });
   app.get('/panel/api/approvals', A, async () => ({ pending: outside.gate.pending(), recent: outside.gate.recent(30).filter((a) => a.status !== 'pending'), rules: outside.gate.rules }));
   app.post<{ Params: { id: string }; Body: { action?: string; maxCents?: number } }>('/panel/api/approvals/:id', A, async (req, reply) => {
@@ -52,6 +52,10 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
     return 'error' in res ? reply.code(409).send(res) : res;
   });
   app.delete<{ Querystring: { kind?: string; scope?: string } }>('/panel/api/rules', A, async (req) => { outside.gate.removeRule(String(req.query.kind) as any, String(req.query.scope)); return { ok: true }; });
+  app.get('/panel/api/tools', A, async () => ({ tools: outside.tools.view(), activity: outside.tools.recent(80), alerts: { enabled: !!r.alerts?.enabled, sent: r.alerts?.sent ?? 0, lastError: r.alerts?.lastError ?? '' }, killed: outside.killed }));
+  app.post<{ Body: { tool?: string; mode?: string } }>('/panel/api/tools', A, async (req, reply) => (outside.tools.set(String(req.body?.tool) as any, String(req.body?.mode) as any) ? { ok: true, tools: outside.tools.view() } : reply.code(400).send({ error: 'not allowed' })));
+  /** The owner (and only the owner) can read the Resident's private notes. */
+  app.get('/panel/api/notes', A, async () => ({ notes: r.mem.journal({ kind: 'private', limit: 40 }), goals: r.inner.publicView().goals, drives: r.inner.publicView().drives, relationships: r.inner.relationships() }));
   app.get('/panel/api/accounts', A, async () => ({ accounts: outside.accounts.list(), vault: outside.vault.list(), computer: outside.computer?.name ?? 'off', mail: outside.mail?.name ?? 'off' }));
   app.get('/panel/api/money', A, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? 'off', reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
   app.get('/panel/api/money.csv', A, async (_req, reply) => reply.type('text/csv').header('content-disposition', 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
@@ -82,6 +86,10 @@ button.b{font:inherit;font-weight:600;padding:14px 16px;border-radius:10px;borde
 .yes{background:#00875f!important}.no{background:#b3374f!important}.alt{background:#2e5f9e!important}.danger{background:#b3374f!important;width:100%}
 input{font:inherit;padding:14px;border-radius:10px;border:1px solid var(--line);background:#0e1115;color:var(--ink);width:100%;margin:8px 0}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.bigbtns{display:flex;gap:10px;margin-top:14px}.bigbtns button.b{flex:1;min-height:66px;font-size:20px;margin:0;border-radius:14px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:20px}
+.seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:#222a34;color:var(--ink);font:inherit}.seg button.on{background:var(--accent);border-color:var(--accent);font-weight:700}
+.kindtag{display:inline-block;padding:2px 9px;border-radius:99px;background:#2e3a4d;font-size:12px;margin-bottom:6px}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#2a313b;font-size:12px}.err{color:var(--bad)}
 </style></head><body><header><h1 id="t">Resident panel</h1><button class="b" id="out" style="margin:0;display:none">Log out</button></header><main id="m"></main><nav id="n"></nav>
 <script>
@@ -91,19 +99,30 @@ async function api(p,o){const r=await fetch('/panel/api/'+p,Object.assign({crede
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
-const TABS=[['approvals','Approvals'],['overview','Overview'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
-function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l)))}
+const TABS=[['approvals','Approvals'],['tools','Tools'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+let pend=0;
+function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
+async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
 function login(){$('#n').replaceChildren();$('#out').style.display='none';const pw=h('input',{type:'password',placeholder:'Panel password',autocomplete:'current-password'});const msg=h('p',{class:'err'});
 $('#m').replaceChildren(h('div',{class:'card'},h('h3',{},'Owner login'),pw,h('button',{class:'b yes',onclick:async()=>{const r=await fetch('/panel/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw.value})});if(r.ok){start()}else msg.textContent=(await r.json()).error}},'Log in'),msg))}
 async function show(){const m=$('#m');try{await VIEWS[tab](m)}catch(e){if(e.message!=='login')m.replaceChildren(h('p',{class:'err'},'Something went wrong: '+e.message))}}
 const VIEWS={
-async approvals(m){const d=await api('approvals');const cards=d.pending.map(a=>h('div',{class:'card'},h('h3',{},a.title),h('div',{class:'dim'},a.detail),h('div',{class:'dim'},'Expires '+new Date(a.expiresAt).toLocaleString()),
- h('button',{class:'b yes',onclick:()=>decide(a.id,'approve')},'Approve'),h('button',{class:'b no',onclick:()=>decide(a.id,'deny')},'Deny'),
- a.scope&&a.kind!=='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always')},'Always allow'):null,
+async approvals(m){const d=await api('approvals');pend=d.pending.length;nav();const cards=d.pending.map(a=>h('div',{class:'card'},h('span',{class:'kindtag'},a.kind.replace('_',' ')+(a.cents?' · '+aud(a.cents):'')),h('h3',{},a.title),h('div',{class:'dim'},a.detail),h('div',{class:'dim'},'Expires '+new Date(a.expiresAt).toLocaleString()),
+ h('div',{class:'bigbtns'},h('button',{class:'b yes',onclick:()=>decide(a.id,'approve')},'Approve'),h('button',{class:'b no',onclick:()=>decide(a.id,'deny')},'Deny')),
+ a.scope&&a.kind!=='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always')},'Always allow this'):null,
  a.kind==='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always',a.cents)},'Always allow up to '+aud(a.cents)):null));
  m.replaceChildren(...[...(cards.length?cards:[h('div',{class:'card'},h('h3',{},'Nothing waiting'),h('div',{class:'dim'},'When the Resident asks for something, it shows up here and in #admin-approvals on Discord.'))]),
   d.rules.length?h('div',{class:'card'},h('h3',{},'Always-allow rules'),d.rules.map(x=>h('div',{},x.kind+' · '+x.scope+(x.maxCents?' · up to '+aud(x.maxCents):'')+' ',h('button',{class:'b no',style:'padding:6px 10px;min-width:0;margin:0',onclick:async()=>{await api('rules?kind='+encodeURIComponent(x.kind)+'&scope='+encodeURIComponent(x.scope),{method:'DELETE'});show()}},'Remove')))):null,
   h('div',{class:'card'},h('h3',{},'Recently decided'),h('table',{},d.recent.map(a=>h('tr',{},h('td',{},a.title),h('td',{},a.status+(a.viaRule?' (rule)':''))))))].filter(Boolean)) },
+async tools(m){const d=await api('tools');
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},'What it may do on its own'),h('div',{class:'dim'},'Auto = just does it and logs it. Ask = waits for your tap. Off = never. The hard no-go rules (no CAPTCHA tricks, no pretending to be human, no adult/gambling/crypto sites, no card details) and the kill switch always apply.')),
+  ...d.tools.map(t=>h('div',{class:'card'},h('h3',{},t.label),h('div',{class:'dim'},t.help),h('div',{class:'seg'},t.modes.map(md=>h('button',{class:md===t.mode?'on':'',onclick:async()=>{await post('tools',{tool:t.id,mode:md});show()}},md[0].toUpperCase()+md.slice(1)))))),
+  h('div',{class:'card'},h('h3',{},'Phone alerts (ntfy)'),h('div',{class:'dim'},d.alerts.enabled?'On. Sent '+d.alerts.sent+' so far'+(d.alerts.lastError?' · last error: '+d.alerts.lastError:'')+'.':'Off. Set RESIDENT_NTFY_TOPIC on the server to turn on alerts for surprising moments and approvals.')),
+  h('div',{class:'card'},h('h3',{},'Activity log'),d.activity.length?h('table',{},d.activity.map(l=>h('tr',{},h('td',{class:'dim'},new Date(l.at).toLocaleTimeString()),h('td',{},l.tool.replace('_',' ')),h('td',{},l.what),h('td',{},l.outcome)))):h('p',{class:'dim'},'Nothing yet.')))},
+async notes(m){const d=await api('notes');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Private notes'),h('div',{class:'dim'},'Only you can read these. It writes them to itself each night; they shape what it does next.')),
+  ...d.notes.map(n=>h('div',{class:'card'},h('div',{class:'dim'},'Day '+(n.day+1)),h('div',{},n.text))),
+  h('div',{class:'card'},h('h3',{},'Goals'),d.goals.map(g=>h('div',{},(g.status==='achieved'?'✅ ':g.status==='dropped'?'🍂 ':'🎯 ')+g.text+' · '+Math.round(g.progress*100)+'%'))),
+  h('div',{class:'card'},h('h3',{},'Drives'),h('div',{},'Restless '+d.drives.boredom+' · Curious '+d.drives.curiosity)))},
 async overview(m){const o=await api('overview');const row=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
  m.replaceChildren(h('div',{class:'card'},h('h3',{},o.name+' · day '+o.day),h('div',{class:'dim'},o.time+' · feeling '+o.mood+' · '+o.status)),
  h('div',{class:'card'},h('table',{},row('Mind',o.live?o.provider+' (live)':'mock (free)'),row('Resting',o.resting?'yes: '+o.restReason:'no'),row('Calls today',o.callsToday),row('Spent today','US$'+o.costTodayUsd+' of US$'+o.budgetUsd),row('Self-model version','v'+o.selfVersion),row('Paused',o.paused?'yes':'no'),row('Last error',o.lastError||'none'),
@@ -122,5 +141,5 @@ async function decide(id,action,maxCents){await post('approvals/'+id,{action,max
 async function start(){$('#out').style.display='';nav();show()}
 $('#out').onclick=async()=>{await fetch('/panel/logout',{method:'POST'});login()};
 api('overview').then(o=>{$('#t').textContent=o.name+' · panel';start()}).catch(()=>login());
-setInterval(()=>{if(document.visibilityState==='visible'&&tab==='approvals')show()},20000);
+setInterval(()=>{if(document.visibilityState==='visible'){poll();if(tab==='approvals')show()}},20000);
 </script></body></html>`;
