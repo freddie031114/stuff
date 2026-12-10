@@ -12,3 +12,6 @@ coverage/
 test-results/
 playwright-report/
 .DS_Store
+
+# the deployable bundle ships its built client
+!release/client/dist/
