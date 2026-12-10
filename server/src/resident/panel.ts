@@ -1,0 +1,126 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Resident } from './resident.js';
+import type { ResidentRunner } from './runner.js';
+import type { VisitorDesk } from './visitors.js';
+import type { Outside } from './outside/index.js';
+import { RateLimiter } from './safety.js';
+
+const DAYS = 14;
+const eq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+/**
+ * The owner's phone panel. Password login (rate limited), a signed HttpOnly cookie, and one-tap approvals.
+ * Off (with a log line) when RESIDENT_PANEL_PASSWORD is missing or shorter than 8 characters.
+ */
+export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: ResidentRunner; desk: VisitorDesk; outside: Outside; log?: (s: string) => void }) {
+  const { r, runner, desk, outside } = d; const log = d.log ?? console.log;
+  const password = r.cfg.panelPassword;
+  if (password.length < 8) { log('[resident] the owner panel is off: set RESIDENT_PANEL_PASSWORD (8+ characters) to enable /panel.'); return false; }
+  let key = r.mem.loadState<string>('panelKey');
+  if (!key) { key = randomBytes(32).toString('hex'); r.mem.saveState('panelKey', key, 0); }
+  const sign = (exp: number) => `${exp}.${createHmac('sha256', key!).update(String(exp)).digest('hex')}`;
+  const valid = (tok: string | undefined) => { if (!tok) return false; const [exp, sig] = tok.split('.'); if (!exp || !sig || Number(exp) < Date.now()) return false; return eq(sign(Number(exp)), tok); };
+  const cookieOf = (req: FastifyRequest) => /(?:^|;\s*)rp=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
+  const limiter = new RateLimiter();
+  const auth = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!valid(cookieOf(req))) return reply.code(401).send({ error: 'login required' });
+    if (req.method !== 'GET' && req.headers['x-panel'] !== '1') return reply.code(403).send({ error: 'missing header' });
+  };
+
+  app.post<{ Body: { password?: string } }>('/panel/login', async (req, reply) => {
+    if (!limiter.allow(`login:${req.ip}`, 6, 600_000)) return reply.code(429).send({ error: 'too many tries, wait ten minutes' });
+    if (!eq(String(req.body?.password ?? ''), password)) return reply.code(401).send({ error: 'wrong password' });
+    const exp = Date.now() + DAYS * 86_400_000;
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    reply.header('set-cookie', `rp=${sign(exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${DAYS * 86400}${secure}`);
+    return { ok: true };
+  });
+  app.post('/panel/logout', async (_req, reply) => { reply.header('set-cookie', 'rp=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'); return { ok: true }; });
+
+  const A = { preHandler: auth };
+  app.get('/panel/api/overview', A, async () => {
+    const e = r.engine;
+    return { name: r.me.name ?? 'Unnamed', day: e.time.day + 1, time: e.time.label, mood: r.me.mood.word, status: r.me.status, paused: runner.paused, provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, restReason: r.llm.stats.restReason,
+      callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, lastError: runner.lastError, outside: outside.status(), selfVersion: r.selfStore.latest()?.version ?? 0, tierConfirmed: r.cfg.paidTierConfirmed };
+  });
+  app.get('/panel/api/approvals', A, async () => ({ pending: outside.gate.pending(), recent: outside.gate.recent(30).filter((a) => a.status !== 'pending'), rules: outside.gate.rules }));
+  app.post<{ Params: { id: string }; Body: { action?: string; maxCents?: number } }>('/panel/api/approvals/:id', A, async (req, reply) => {
+    const act = String(req.body?.action ?? '');
+    if (!['approve', 'deny', 'always'].includes(act)) return reply.code(400).send({ error: 'bad action' });
+    const res = outside.gate.decide(Number(req.params.id), act !== 'deny', 'panel', act === 'always', req.body?.maxCents);
+    return 'error' in res ? reply.code(409).send(res) : res;
+  });
+  app.delete<{ Querystring: { kind?: string; scope?: string } }>('/panel/api/rules', A, async (req) => { outside.gate.removeRule(String(req.query.kind) as any, String(req.query.scope)); return { ok: true }; });
+  app.get('/panel/api/accounts', A, async () => ({ accounts: outside.accounts.list(), vault: outside.vault.list(), computer: outside.computer?.name ?? 'off', mail: outside.mail?.name ?? 'off' }));
+  app.get('/panel/api/money', A, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? 'off', reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
+  app.get('/panel/api/money.csv', A, async (_req, reply) => reply.type('text/csv').header('content-disposition', 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
+  app.get('/panel/api/costs', A, async () => ({ byDay: r.mem.spendByDay(), budgetUsd: r.cfg.dailyBudgetUsd, provider: r.llm.name, models: r.cfg.models }));
+  app.get('/panel/api/visitors', A, async () => ({ visitors: r.mem.visitors(), blocked: desk.blocks.toJSON().blocked, exhibit: desk.exhibit.slice(-30).reverse() }));
+  app.post<{ Params: { id: string } }>('/panel/api/block/:id', A, async (req) => { desk.block(req.params.id); return { ok: true }; });
+  app.post<{ Params: { id: string } }>('/panel/api/exhibit/:id/hide', A, async (req) => { desk.hideExhibit(Number(req.params.id)); return { ok: true }; });
+  app.post<{ Body: { on?: boolean } }>('/panel/api/kill', A, async (req) => { outside.kill(!!req.body?.on, 'panel'); return outside.status(); });
+  app.post('/panel/api/pause', A, async () => { runner.pause(); return { paused: true }; });
+  app.post('/panel/api/resume', A, async () => { runner.resume(); return { paused: false }; });
+  app.get('/panel/api/safety', A, async () => ({ tierConfirmed: r.cfg.paidTierConfirmed, provider: r.llm.name, live: r.llm.live, withholding: r.withholdVisitors, killed: outside.killed, notes: outside.notes.slice(-20) }));
+
+  app.get('/panel', async (_req, reply) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').header('content-security-policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'").send(PANEL_HTML));
+  log('[resident] owner panel ready at /panel');
+  return true;
+}
+
+const PANEL_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Resident control panel</title>
+<style>
+:root{color-scheme:dark;--bg:#12151a;--card:#1b2028;--ink:#e8edf2;--dim:#9aa6b2;--line:#2a313b;--ok:#00a888;--bad:#e24d8b;--warn:#e76624;--accent:#338ced}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:80px}
+header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg)}
+h1{font-size:18px;margin:0}main{padding:12px 14px;max-width:720px;margin:auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1115;border-top:1px solid var(--line);overflow-x:auto}
+nav button{flex:1;min-width:76px;padding:14px 8px;background:none;border:0;color:var(--dim);font:inherit;font-size:14px}nav button.on{color:var(--ink);border-top:2px solid var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.card h3{margin:0 0 4px;font-size:16px}.dim{color:var(--dim);font-size:14px}
+button.b{font:inherit;font-weight:600;padding:14px 16px;border-radius:10px;border:0;margin:8px 8px 0 0;min-width:96px;color:#fff;background:#3a4452}
+.yes{background:#00875f!important}.no{background:#b3374f!important}.alt{background:#2e5f9e!important}.danger{background:#b3374f!important;width:100%}
+input{font:inherit;padding:14px;border-radius:10px;border:1px solid var(--line);background:#0e1115;color:var(--ink);width:100%;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#2a313b;font-size:12px}.err{color:var(--bad)}
+</style></head><body><header><h1 id="t">Resident panel</h1><button class="b" id="out" style="margin:0;display:none">Log out</button></header><main id="m"></main><nav id="n"></nav>
+<script>
+const $=s=>document.querySelector(s);
+function h(tag,a,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(a||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+async function api(p,o){const r=await fetch('/panel/api/'+p,Object.assign({credentials:'same-origin',headers:{'x-panel':'1','content-type':'application/json'}},o||{}));if(r.status===401){login();throw new Error('login')}return r.json()}
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
+const aud=c=>'$'+(c/100).toFixed(2);
+let tab=location.hash.slice(1)||'approvals';
+const TABS=[['approvals','Approvals'],['overview','Overview'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l)))}
+function login(){$('#n').replaceChildren();$('#out').style.display='none';const pw=h('input',{type:'password',placeholder:'Panel password',autocomplete:'current-password'});const msg=h('p',{class:'err'});
+$('#m').replaceChildren(h('div',{class:'card'},h('h3',{},'Owner login'),pw,h('button',{class:'b yes',onclick:async()=>{const r=await fetch('/panel/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw.value})});if(r.ok){start()}else msg.textContent=(await r.json()).error}},'Log in'),msg))}
+async function show(){const m=$('#m');try{await VIEWS[tab](m)}catch(e){if(e.message!=='login')m.replaceChildren(h('p',{class:'err'},'Something went wrong: '+e.message))}}
+const VIEWS={
+async approvals(m){const d=await api('approvals');const cards=d.pending.map(a=>h('div',{class:'card'},h('h3',{},a.title),h('div',{class:'dim'},a.detail),h('div',{class:'dim'},'Expires '+new Date(a.expiresAt).toLocaleString()),
+ h('button',{class:'b yes',onclick:()=>decide(a.id,'approve')},'Approve'),h('button',{class:'b no',onclick:()=>decide(a.id,'deny')},'Deny'),
+ a.scope&&a.kind!=='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always')},'Always allow'):null,
+ a.kind==='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always',a.cents)},'Always allow up to '+aud(a.cents)):null));
+ m.replaceChildren(...[...(cards.length?cards:[h('div',{class:'card'},h('h3',{},'Nothing waiting'),h('div',{class:'dim'},'When the Resident asks for something, it shows up here and in #admin-approvals on Discord.'))]),
+  d.rules.length?h('div',{class:'card'},h('h3',{},'Always-allow rules'),d.rules.map(x=>h('div',{},x.kind+' · '+x.scope+(x.maxCents?' · up to '+aud(x.maxCents):'')+' ',h('button',{class:'b no',style:'padding:6px 10px;min-width:0;margin:0',onclick:async()=>{await api('rules?kind='+encodeURIComponent(x.kind)+'&scope='+encodeURIComponent(x.scope),{method:'DELETE'});show()}},'Remove')))):null,
+  h('div',{class:'card'},h('h3',{},'Recently decided'),h('table',{},d.recent.map(a=>h('tr',{},h('td',{},a.title),h('td',{},a.status+(a.viaRule?' (rule)':''))))))].filter(Boolean)) },
+async overview(m){const o=await api('overview');const row=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},o.name+' · day '+o.day),h('div',{class:'dim'},o.time+' · feeling '+o.mood+' · '+o.status)),
+ h('div',{class:'card'},h('table',{},row('Mind',o.live?o.provider+' (live)':'mock (free)'),row('Resting',o.resting?'yes: '+o.restReason:'no'),row('Calls today',o.callsToday),row('Spent today','US$'+o.costTodayUsd+' of US$'+o.budgetUsd),row('Self-model version','v'+o.selfVersion),row('Paused',o.paused?'yes':'no'),row('Last error',o.lastError||'none'),
+  Object.entries(o.outside).map(([k,v])=>row('Outside · '+k,v)))),
+ h('div',{class:'card'},h('button',{class:'b '+(o.paused?'yes':'alt'),onclick:async()=>{await post(o.paused?'resume':'pause');show()}},o.paused?'Resume life':'Pause life'),
+  h('button',{class:'b danger',onclick:async()=>{if(confirm(o.outside.killed?'Switch the outside world back on?':'Switch OFF everything outside (web, computer, accounts, selling, spending)?')){await post('kill',{on:!o.outside.killed});show()}}},o.outside.killed?'Outside is OFF: tap to switch on':'KILL SWITCH: switch off everything outside')))},
+async costs(m){const c=await api('costs');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Spend by day'),h('div',{class:'dim'},'Daily cap US$'+c.budgetUsd+' · provider '+c.provider),h('table',{},h('tr',{},h('th',{},'Day'),h('th',{},'Calls'),h('th',{},'US$')),c.byDay.map(d=>h('tr',{},h('td',{},d.day),h('td',{},d.calls),h('td',{},d.cost.toFixed(4)))))))},
+async accounts(m){const a=await api('accounts');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Accounts the Resident has'),h('div',{class:'dim'},'Computer: '+a.computer+' · Mailbox: '+a.mail+'. Passwords live only in the encrypted vault and are never shown.'),a.accounts.length?h('table',{},a.accounts.map(x=>h('tr',{},h('td',{},x.site),h('td',{},x.handle),h('td',{},x.status+(x.note?' ('+x.note+')':''))))):h('p',{class:'dim'},'None yet.')))},
+async money(m){const d=await api('money');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Wallet '+aud(d.balanceCents)+' AUD'),h('div',{class:'dim'},'Payments: '+d.payments+' · Reconciliation: '+(d.reconcile.ok?'OK':'PROBLEM: '+d.reconcile.problems.join('; '))),h('p',{},'Sales '+aud(d.totals.sale||0)+' · Spent '+aud(-(d.totals.spend||0))),h('a',{href:'/panel/api/money.csv'},'Download CSV')),
+ h('div',{class:'card'},h('h3',{},'Listings'),d.listings.length?h('table',{},d.listings.map(l=>h('tr',{},h('td',{},l.title),h('td',{},aud(l.priceCents)),h('td',{},l.status+' · sold '+l.sold)))):h('p',{class:'dim'},'Nothing listed.')),
+ h('div',{class:'card'},h('h3',{},'Ledger'),h('table',{},d.entries.map(e=>h('tr',{},h('td',{},new Date(e.ts).toLocaleDateString()),h('td',{},e.kind),h('td',{},aud(e.cents)),h('td',{class:'dim'},e.memo))))))},
+async visitors(m){const v=await api('visitors');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Visitors'),h('table',{},v.visitors.map(x=>h('tr',{},h('td',{},x.name),h('td',{class:'dim'},'familiarity '+Math.round(x.familiarity)),h('td',{},h('button',{class:'b no',style:'padding:6px 10px;min-width:0;margin:0',onclick:async()=>{await post('block/'+encodeURIComponent(x.id));show()}},'Block')))))),
+ h('div',{class:'card'},h('h3',{},'Exhibition'),v.exhibit.map(x=>h('div',{},h('b',{},x.title),' by '+x.by+' · '+x.status+' ',x.status==='shown'?h('button',{class:'b no',style:'padding:6px 10px;min-width:0;margin:0',onclick:async()=>{await post('exhibit/'+x.id+'/hide');show()}},'Hide'):null))))},
+async safety(m){const s=await api('safety');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Safety'),h('table',{},h('tr',{},h('td',{class:'dim'},'Provider'),h('td',{},s.live?s.provider+' (live)':'mock')),h('tr',{},h('td',{class:'dim'},'Paid tier confirmed'),h('td',{},s.tierConfirmed?'yes':'no')),h('tr',{},h('td',{class:'dim'},'Visitor text withheld from provider'),h('td',{},s.withholding?'YES (set RESIDENT_PAID_TIER_CONFIRMED=true on a paid key to lift)':'no')),h('tr',{},h('td',{class:'dim'},'Outside killed'),h('td',{},s.killed?'yes':'no')))),h('div',{class:'card'},h('h3',{},'Recent notes'),s.notes.map(n=>h('div',{class:'dim'},n))))}};
+async function decide(id,action,maxCents){await post('approvals/'+id,{action,maxCents});show()}
+async function start(){$('#out').style.display='';nav();show()}
+$('#out').onclick=async()=>{await fetch('/panel/logout',{method:'POST'});login()};
+api('overview').then(o=>{$('#t').textContent=o.name+' · panel';start()}).catch(()=>login());
+setInterval(()=>{if(document.visibilityState==='visible'&&tab==='approvals')show()},20000);
+</script></body></html>`;

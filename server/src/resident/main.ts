@@ -3,6 +3,8 @@ import { Resident } from './resident.js';
 import { ResidentRunner } from './runner.js';
 import { VisitorDesk } from './visitors.js';
 import { buildResidentApp } from './api.js';
+import { Outside } from './outside/index.js';
+import { registerPanel } from './panel.js';
 
 export function banner(cfg: ResidentConfig, live: boolean): string[] {
   const lines = [`[resident] provider=${cfg.provider}${live ? ' (LIVE: real API calls cost money)' : ' (mock: no cost, no network)'}  world seed ${cfg.worldSeed}  difficulty ${cfg.difficulty}  speed ${cfg.lifeSpeed} game days/day`];
@@ -20,7 +22,9 @@ export async function startResident(env: NodeJS.ProcessEnv = process.env) {
   if (cfg.provider !== 'mock' && !r.llm.live) console.warn(`[resident] RESIDENT_PROVIDER=${cfg.provider} but the API key is missing: running in mock mode (features that need the key are off).`);
   const runner = new ResidentRunner(r);
   const desk = new VisitorDesk(r);
-  const app = await buildResidentApp({ r, runner, desk });
+  const outside = new Outside(r, desk, env);
+  const app = await buildResidentApp({ r, runner, desk, extra: (a) => { registerPanel(a, { r, runner, desk, outside }); } });
+  await outside.start();
   await app.listen({ port: cfg.port, host: cfg.host });
   runner.start();
   console.log(`[resident] ${r.me.name ?? 'Unnamed'} is alive at ${r.engine.time.label}. http://localhost:${cfg.port}  (one tick every ${r.secondsPerTick.toFixed(1)}s)`);
@@ -30,6 +34,7 @@ export async function startResident(env: NodeJS.ProcessEnv = process.env) {
     closing = true;
     console.log(`[resident] ${sig}: saving and shutting down`);
     runner.stop();
+    await outside.stop();
     r.save();
     await app.close();
     r.mem.close();
@@ -37,5 +42,5 @@ export async function startResident(env: NodeJS.ProcessEnv = process.env) {
   };
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
-  return { r, app, runner, desk };
+  return { r, app, runner, desk, outside };
 }

@@ -132,7 +132,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   const dist = path.join(ROOT, 'client/dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
     await app.register(fastifyStatic, { root: dist, wildcard: false });
-    app.setNotFoundHandler((req, reply) => (req.url.startsWith('/api') ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
+    app.setNotFoundHandler((req, reply) => ((req.url.startsWith('/api') || req.url.startsWith('/panel')) ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
   }
   void NODE_ITEM;
   return app;
