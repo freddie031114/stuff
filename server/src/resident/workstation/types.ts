@@ -1,0 +1,42 @@
+/** The workstation's action protocol, shared by the worker (on the sandbox machine) and the client (inside the Resident). */
+export type WsAction =
+  | { do: 'open'; url: string }
+  | { do: 'click'; link?: number; text?: string; confirm?: string }
+  | { do: 'type'; field: string; text: string }
+  | { do: 'submit'; confirm?: string }
+  | { do: 'scroll'; dy: number }
+  | { do: 'back' }
+  | { do: 'read' }
+  | { do: 'screenshot' }
+  | { do: 'save'; name: string }
+  | { do: 'download'; link: number }
+  | { do: 'write_file'; path: string; text: string }
+  | { do: 'read_file'; path: string }
+  | { do: 'list_files' };
+
+export interface WsLink { n: number; text: string; href: string }
+export interface WsView { url: string; title: string; text: string; links: WsLink[]; page: number; pages: number; forms: number }
+export interface WsApproval { token: string; kind: 'submit' | 'click' | 'download'; description: string; url: string; screenshot?: string }
+export interface WsResult { ok: boolean; view?: WsView; needsApproval?: WsApproval; error?: string; flagged?: string[]; files?: string[]; text?: string; stopped?: boolean }
+export interface WsState {
+  mode: string; stopped: boolean; url: string; title: string; actionsToday: number; busy: boolean; lastActionAt: number;
+  log: Array<{ ts: number; do: string; target: string; ok: boolean; note?: string }>; files: string[]; preflight: string[]; proxy?: { allowed: number; denied: number };
+}
+
+export const ACTIONS = ['open', 'click', 'type', 'submit', 'scroll', 'back', 'read', 'screenshot', 'save', 'download', 'write_file', 'read_file', 'list_files'] as const;
+export function isAction(a: any): a is WsAction {
+  if (!a || typeof a !== 'object' || !ACTIONS.includes(a.do)) return false;
+  const s = (v: any, max = 2000) => typeof v === 'string' && v.length <= max;
+  switch (a.do) {
+    case 'open': return s(a.url, 600);
+    case 'click': return (a.link === undefined || Number.isInteger(a.link)) && (a.text === undefined || s(a.text, 120)) && (a.confirm === undefined || s(a.confirm, 80)) && (a.link !== undefined || a.text !== undefined);
+    case 'type': return s(a.field, 80) && s(a.text, 500);
+    case 'submit': return a.confirm === undefined || s(a.confirm, 80);
+    case 'scroll': return Number.isFinite(a.dy);
+    case 'save': return s(a.name, 80);
+    case 'download': return Number.isInteger(a.link);
+    case 'write_file': return s(a.path, 80) && s(a.text, 200_000);
+    case 'read_file': return s(a.path, 80);
+    default: return true;
+  }
+}

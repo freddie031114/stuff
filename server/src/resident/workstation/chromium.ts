@@ -1,0 +1,121 @@
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { checkUrl, checkPageText } from '../outside/hardno.js';
+import { safeGet } from './net.js';
+import { Pager, NeedsApproval, Refused, type Browser } from './browser.js';
+import type { WsLink, WsView } from './types.js';
+
+/**
+ * Headless Chromium behind the egress policy proxy. Everything it does is screened in code:
+ *  - all traffic goes through the proxy (web ports only, public addresses only, logged); WebRTC cannot go around it
+ *  - fresh, empty, throw-away profile per session: no cookies, no saved logins, no extensions, no permissions
+ *  - top-level navigation only to http/https addresses that pass the hard no's; pop-ups are closed; dialogs dismissed
+ *  - passwords and card fields are never typed into; buttons that submit, post or buy need the owner's approval first
+ *  - downloads are allowed only as small, harmless file types, and only into the workspace
+ */
+const PLAYWRIGHT: string = 'playwright'; // a variable so the Resident server never needs Playwright installed
+async function loadPlaywright(): Promise<any> {
+  try { return await import(PLAYWRIGHT); } catch {
+    // not in node_modules: look in WS_PLAYWRIGHT_DIR (default ~/pw), where the sandbox machine keeps it
+    const dir = process.env.WS_PLAYWRIGHT_DIR ?? path.join(os.homedir(), 'pw');
+    return createRequire(path.join(dir, 'x.js'))(PLAYWRIGHT);
+  }
+}
+export interface ChromiumOpts { proxy: string; noSandbox?: boolean; launch?: () => Promise<any>; width?: number; height?: number }
+const SAFE_DOWNLOAD = /\.(txt|md|csv|json|pdf|png|jpe?g|gif|webp|svg)$/i;
+const SECRET_FIELD = /(pass(word)?|pwd|card|cvv|cvc|ccnum|expir|ssn|tax ?file|secret|token|2fa|otp)/i;
+const SUBMITTY = /(submit|sign ?(up|in)|log ?(in|on)|register|join|create (an )?account|buy|purchase|checkout|pay|order|send|post|publish|comment|reply|subscribe|donate|apply|book)/i;
+
+export class PlaywrightBrowser implements Browser {
+  readonly name = 'chromium';
+  private pw: any; private ctx: any; private page: any;
+  private pager = new Pager(); private links: WsLink[] = []; private forms = 0; private title = ''; private url = '';
+  constructor(private o: ChromiumOpts) {}
+
+  async start() {
+    this.pw = this.o.launch ? await this.o.launch() : await (await loadPlaywright()).chromium.launch({
+      headless: true,
+      proxy: { server: this.o.proxy },
+      args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-webrtc-hw-encoding', '--disable-dev-shm-usage', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--no-first-run', ...(this.o.noSandbox ? ['--no-sandbox'] : [])],
+    });
+    this.ctx = await this.pw.newContext({ viewport: { width: this.o.width ?? 1024, height: this.o.height ?? 640 }, acceptDownloads: true, serviceWorkers: 'block', permissions: [], javaScriptEnabled: true, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36 TheResident/1.0 (an AI)' });
+    await this.ctx.route('**/*', (route: any) => {
+      const req = route.request(); const u = req.url();
+      if (/^(data|blob):/.test(u)) return route.continue(); // inline images and fonts only; no navigation to them (see goto)
+      if (!/^https?:/.test(u)) return route.abort();
+      if (!checkUrl(u).ok) return route.abort();
+      return route.continue();
+    });
+    this.ctx.on('page', (p: any) => { if (this.page && p !== this.page) void p.close().catch(() => {}); });
+    this.page = await this.ctx.newPage();
+    this.page.on('dialog', (d: any) => d.dismiss().catch(() => {}));
+  }
+
+  private async snapshot(): Promise<WsView> {
+    const p = this.page;
+    this.url = p.url(); this.title = String(await p.title().catch(() => '')).slice(0, 120);
+    const v = checkUrl(this.url);
+    if (!v.ok && this.url !== 'about:blank') { await p.goto('about:blank').catch(() => {}); throw new Refused(v.reason ?? 'that address is not allowed'); }
+    const text = String(await p.innerText('body', { timeout: 5000 }).catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 60_000);
+    const pv = checkPageText(text);
+    if (!pv.ok) throw new Refused(pv.reason ?? 'that page is not something to read');
+    const raw: Array<{ text: string; href: string }> = await p.evaluate(() => Array.from(document.querySelectorAll('a[href]')).filter((a: any) => a.offsetParent !== null).slice(0, 120).map((a: any) => ({ text: (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 80), href: a.href })));
+    const seen = new Set<string>(); this.links = [];
+    for (const l of raw) { if (!l.text || seen.has(l.href) || !/^https?:/.test(l.href) || !checkUrl(l.href).ok) continue; seen.add(l.href); this.links.push({ n: this.links.length + 1, text: l.text, href: l.href }); if (this.links.length >= 40) break; }
+    this.forms = await p.evaluate(() => document.querySelectorAll('form').length).catch(() => 0);
+    this.pager.set(text);
+    return this.view();
+  }
+  private view(): WsView { return { url: this.url, title: this.title, text: this.pager.slice(), links: this.links, page: this.pager.page, pages: this.pager.pages, forms: this.forms }; }
+  read() { return this.view(); }
+  scroll(dy: number) { this.pager.scroll(dy); return this.view(); }
+  current() { return { url: this.url, title: this.title }; }
+
+  async open(url: string) {
+    const v = checkUrl(url); if (!v.ok) throw new Refused(v.reason);
+    try { await this.page.goto(url, { timeout: 15_000, waitUntil: 'domcontentloaded' }); } catch (e) { throw new Refused(`could not load the page (${(e as Error).message.split('\n')[0].slice(0, 100)})`); }
+    await this.page.waitForTimeout(400);
+    return this.snapshot();
+  }
+  async click(t: { link?: number; text?: string }, confirmed: boolean) {
+    if (t.link !== undefined) {
+      const l = this.links.find((x) => x.n === t.link); if (!l) throw new Refused('there is no such link on this page');
+      return this.open(l.href);
+    }
+    const loc = this.page.getByText(t.text ?? '', { exact: false }).first();
+    if (!(await loc.count())) throw new Refused('I cannot find that on the page');
+    const risky: boolean = await loc.evaluate((el: any, re: string) => { const b = el.closest('button, input[type=submit], input[type=button], [role=button], [type=submit]'); const f = el.closest('form'); return !!b && (!!f || new RegExp(re, 'i').test((b.innerText || b.value || '') + ' ' + (b.getAttribute('aria-label') || ''))); }, SUBMITTY.source).catch(() => false);
+    if (risky && !confirmed) throw new NeedsApproval('click', `Click the button "${(t.text ?? '').slice(0, 60)}" on ${this.url}. It may submit a form or post something.`);
+    await loc.click({ timeout: 8000 }).catch((e: Error) => { throw new Refused(`the click did not work (${e.message.split('\n')[0].slice(0, 80)})`); });
+    await this.page.waitForTimeout(600);
+    return this.snapshot();
+  }
+  async type(field: string, text: string) {
+    if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text)) throw new Refused('passwords, codes and card details are never typed');
+    const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).first();
+    if (!(await loc.count())) throw new Refused('I cannot find that field');
+    if ((await loc.getAttribute('type').catch(() => '')) === 'password') throw new Refused('passwords are never typed');
+    await loc.fill(text, { timeout: 5000 }).catch((e: Error) => { throw new Refused(`typing did not work (${e.message.split('\n')[0].slice(0, 80)})`); });
+    return this.view();
+  }
+  async submit(confirmed: boolean) {
+    if (!this.forms) throw new Refused('there is no form on this page');
+    if (!confirmed) throw new NeedsApproval('submit', `Submit the form on ${this.url}.`);
+    await this.page.keyboard.press('Enter'); await this.page.waitForTimeout(800);
+    return this.snapshot();
+  }
+  async back() { await this.page.goBack({ timeout: 8000 }).catch(() => {}); return this.snapshot(); }
+  async screenshot() { try { return (await this.page.screenshot({ type: 'jpeg', quality: 55 })) as Buffer; } catch { return null; } }
+  async download(link: number, confirmed: boolean, save: (name: string, data: Buffer) => string) {
+    const l = this.links.find((x) => x.n === link); if (!l) throw new Refused('there is no such link on this page');
+    const name = decodeURIComponent(new URL(l.href).pathname.split('/').pop() || 'file');
+    if (!SAFE_DOWNLOAD.test(name)) throw new Refused('only plain documents and images may be saved, never programs or archives');
+    if (!confirmed && !/\.(txt|md|csv|json)$/i.test(name)) throw new NeedsApproval('download', `Save ${name} from ${new URL(l.href).hostname} into the workspace.`);
+    // fetched with the same address checks as the reader (never through the browser's own request stack)
+    const res = await safeGet(l.href, { maxBytes: 5_000_000, timeoutMs: 15_000 }).catch((e: Error) => { throw new Refused(`the download failed (${e.message.slice(0, 80)})`); });
+    if (res.status >= 400 || res.truncated) throw new Refused('the download failed or the file is too big');
+    return save(name, res.body);
+  }
+  async close() { await this.ctx?.close().catch(() => {}); await this.pw?.close().catch(() => {}); }
+}
