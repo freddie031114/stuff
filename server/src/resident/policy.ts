@@ -15,6 +15,27 @@ export interface PolicyCtx { lead?: { x: number; y: number; why: string }; pollM
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
+/** 'branch' -> 'branches' when more than one; words already plural or uncountable stay as they are */
+export function plural(word: string, n: number): string {
+  if (n === 1 || /(s|clay|sand|grain|seeds|mud)$/.test(word)) return word;
+  if (/(ch|sh|x|z)$/.test(word)) return word + 'es';
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies';
+  return word + 's';
+}
+
+/** What to put in the chest when the hands are full: the biggest surplus of something not wanted right now (keeps a small reserve). */
+export function stashCandidate(inv: Record<string, number>, wanted: string, hasChest: boolean): { item: string; n: number } | null {
+  if (!hasChest) return null;
+  let best: { item: string; n: number } | null = null;
+  for (const [k, v] of Object.entries(inv)) {
+    if (k === wanted || !BASE_ITEMS.includes(k)) continue;
+    const reserve = k === 'branch' ? 6 : (RAW_FOOD.includes(k) ? 3 : 1);
+    const spare = v - reserve;
+    if (spare >= 2 && (!best || spare > best.n)) best = { item: k, n: spare };
+  }
+  return best;
+}
+
 const COOKED = ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts', 'dried_fruit'];
 const RAW_FOOD = ['nuts', 'fruit', 'berries', 'grain'];
 const FOOD_NODES = ['fruit_tree', 'nut_tree', 'berry_bush', 'grain', 'fish_spot'] as const;
@@ -128,10 +149,15 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const free = e.carryCap() - carryCount(inv);
   const need = (item: string, count: number, kindHint?: string): Decision | null => {
     if (have(item) >= count) return null;
-    if (free <= 0) { const f = [...COOKED, ...RAW_FOOD].find((k) => have(k) > 0); return f && n.hunger < 90 ? say('My hands are full; I will eat something.', { type: 'eat', item: f }) : say('My hands are full; I will rest a moment.', { type: 'rest' }); }
+    if (free <= 0) {
+      const stash = stashCandidate(inv, item, e.state.structures.some((p) => PIECES[p.kind].fn === 'storage' && p.hp > 0));
+      if (stash) return say(wit(`My hands are full; I will put some ${stash.item.replace(/_/g, ' ')} in the chest.`, `Too much to carry. The chest can keep the ${stash.item.replace(/_/g, ' ')}.`, `I am carrying more than I need; the ${stash.item.replace(/_/g, ' ')} can wait in the chest.`), { type: 'store', item: stash.item, n: stash.n });
+      const f = [...COOKED, ...RAW_FOOD].find((k) => have(k) > 0);
+      return f && n.hunger < 70 ? say('My hands are full; I will eat something.', { type: 'eat', item: f }) : say('My hands are full; I will rest a moment.', { type: 'rest' });
+    }
     const kind = ITEM_KIND[item];
     if (kind && !e.seenNodes().some((nd) => nd.kind === kind && nd.amount >= 1)) return explore(`I have not seen any ${item.replace(/_/g, ' ')} yet. I will explore.`);
-    return say(`I need ${count - have(item)} more ${item.replace(/_/g, ' ')}${kindHint ? ' ' + kindHint : ''}.`, { type: 'gather', what: item, count: Math.max(1, Math.min(count - have(item), free)) });
+    return say(`I need ${count - have(item)} more ${plural(item.replace(/_/g, ' '), count - have(item))}${kindHint ? ' ' + kindHint : ''}.`, { type: 'gather', what: item, count: Math.max(1, Math.min(count - have(item), free)) });
   };
   /** Recursively make or fetch whatever is missing for `count` of `item`, following the recipe graph. */
   const obtain = (item: string, count = 1, depth = 0): Decision | null => {
