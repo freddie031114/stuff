@@ -10,3 +10,4 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - NEXT: real Chromium needs the owner to run `ops/workstation/root-setup.sh` once with root (the worker refuses Chromium while `ops` can read ssh keys/tokens). Watch whether the Resident actually uses the computer; tune the prompt if not.
 - BROKEN: nothing known. Full suite 354 passed, 1 skipped; typecheck clean.
 - 2026-12-10 DEPLOYED workstation (reader mode) to vpn2 twice (second adds a curiosity nudge); ports unchanged, service active, no error lines. Worker + tunnel are systemd --user units with Restart; after an ops-box reboot the hourly autopilot run restarts them (`run.sh ensure`, `tunnel.sh ensure`). Waiting to see the Resident choose to use its computer.
+- 2026-12-10 Merged the overseer's origin commit (e2fbf25) and pushed (68e890a, no force). Push works from the ops box. Next: watch for the Resident using its computer; migration stays last and blocked without root.

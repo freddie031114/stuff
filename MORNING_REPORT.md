@@ -11,7 +11,7 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 1. **Confirm your phone buzzed.** A test notification was accepted by ntfy; I cannot see your phone.
 2. **For the Resident's real browser (optional):** run `sudo bash ops/workstation/root-setup.sh` once on the OVH box (it creates an empty-handed `resident-ws` account). Until then its computer is a safe "reader" (no JavaScript). I have no root, so I cannot do this.
 3. **A paid Gemini key** (then set `RESIDENT_PAID_TIER_CONFIRMED=true`) is the real fix for slow or congested thinking and the only way visitor chat reaches a model.
-4. **A repo-scoped GitHub token** so my commits can be pushed (they are only local on the ops box right now).
+4. ~~GitHub token~~ Done: pushing from the ops box works now and everything is on `claude/new-session-gpxl57`.
 5. **Rotate the vpn2 root password.** It was typed in chat earlier. I never stored it and key login is in place.
 6. **Migration to the OVH box** needs root there (see below). Say the word when you can give it.
 
