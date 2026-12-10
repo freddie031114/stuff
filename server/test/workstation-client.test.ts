@@ -37,6 +37,11 @@ describe('Resident workstation client', () => {
     expect(eps).toMatch(/On my computer I read/); expect(eps).toMatch(/giving me orders|trying to give me orders/);
     expect(gate.pending()).toHaveLength(0);
   });
+  it('idle prompt invites it to read when curious and fed, and says nothing pushy otherwise', () => {
+    r.engine.me.needs.curiosity = 90; r.engine.me.needs.hunger = 80; r.mem.addQuestion('why do frogs sleep in winter', 0);
+    const hot = w.promptLines().join(' '); expect(hot).toMatch(/YOUR COMPUTER: idle/); expect(hot).toMatch(/wondering/);
+    r.engine.me.needs.hunger = 10; expect(w.promptLines().join(' ')).not.toMatch(/wondering/);
+  });
   it('refuses forbidden addresses before the worker is even asked', async () => {
     const res = await w.perform({ do: 'open', url: 'http://127.0.0.1:8088/panel' });
     expect(res.ok).toBe(false); expect(wk.state().actionsToday).toBe(0);
