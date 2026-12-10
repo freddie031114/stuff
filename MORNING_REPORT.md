@@ -1,100 +1,61 @@
-# Tiny Town: morning report
+# Morning report: The Resident
 
-_Updated at every commit. Currently: **Stages 0-14 complete**; now working through the improvement backlog._
+_Plain-language summary. Updated at every commit._
 
-## (a) What the town can do now
-- Six AI villagers (Mira, Odd, Juniper, Fenn, Pip, Bea; newcomers move in over time) live on a simulated clock (5 game minutes per tick) with needs, moods,
-  memories, reflections, daily plans, relationships, gossip and secrets. Fully deterministic in mock mode, persisted in SQLite.
-- Fastify REST + WebSocket API streams every tick.
-- A 3D toon-shaded diorama town renders live in the browser: characters walk along real paths, talk (bubbles), work, eat, sleep
-  in their houses; sun/moon, lit windows, lamps, fireflies, rain/fog/storm.
+## 1. What exists, and how far I got
 
-## (b) Run it
-```
-npm install
-npm run dev                 # server :8787 + client http://localhost:5173
-npm run sim -- --ticks 500 --fast   # headless simulation summary
-npm test
-docker compose up -d --build        # or see DEPLOY.md (systemd / Raspberry Pi)
-# admin page: ADMIN_TOKEN=xyz npm run dev, then http://localhost:8787/admin
-# live Claude (optional): LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... npm run dev   (see .env.example)
-```
+**All stages 0-15 are built and working on fake services.** You now have one AI "Resident" who lives in a small 3D world, by itself, around the clock, and nobody has to tell it what to do.
+It starts with nothing (a bare clearing, no shelter, no food), has to survive, and then builds a settlement. As it lives, it develops tastes, beliefs, skills, a way of speaking and a written
+description of itself, and **every lasting change is linked to the moments that caused it**.
 
-## (c) Screenshots
-![noon](docs/screenshots/stage-7-noon.png)
-![dusk](docs/screenshots/stage-7-dusk.png)
-![night](docs/screenshots/stage-7-night.png)
-![faces](docs/screenshots/stage-7-faces.png)
-![desktop UI](docs/screenshots/stage-8-char.png)
-![graph](docs/screenshots/stage-8-graph.png)
-<img src="docs/screenshots/stage-8-mobile-char.png" width="260">
+It is honest that it is an AI. It never claims to be human, and the rules about what it must never do (no adult / gambling / crypto sites, no fake identities, no CAPTCHA tricks, no card details) are enforced in code, not just in its instructions.
 
-![gift](docs/screenshots/stage-9-gift.png)
+Tonight everything ran **offline on a free "mock mind"**. I did not use any real service and spent no money (no keys were provided). In a 30-day test on six different random worlds it survived all of them; the growth check (12 tests) passes.
 
-![Town Crier](docs/screenshots/stage-10-paper.png)
-![timeline](docs/screenshots/stage-10-timeline.png)
-![diary](docs/screenshots/stage-10-diary.png)
+**Not finished / not tested for real** (details in section 4): the real install on your server, real payments, real email, live AI thinking, live Discord.
 
-![Town life](docs/screenshots/stage-11-town.png)
-![goals](docs/screenshots/stage-11-goals.png)
-![inventions in the workshop](docs/screenshots/stage-11-creations.png)
+## 2. Your to-do list, in order
 
-The town now has a small economy (wages, rent, shop prices that drift, Fenn's dodgy scales), a weekly rhythm (Friday open-mic, Saturday market day, Sunday festival with prizes), goals that progress, get achieved and are replaced, joint projects between friends that leave things standing in town (signs, murals, bunting, benches), things villagers make (Odd's inventions, Juniper's books, Pip's pumpkins, Mira's recipe cards) and occasional newcomers who move into spare houses. Open the **Town** panel to see it all.
+1. **Look at it now (2 minutes, free).** On a computer: `npm install`, `npm run build -w client`, `npm run start -w server`, open http://localhost:8787. To watch growth fast: `RESIDENT_LIFE_SPEED=200 npm run start -w server`.
+2. **See how it grew, headless.** `npm run sim -- --days 30 --seed 5` prints a plain report. How to read the Growth tab and run the growth test: [docs/GROWTH_GUIDE.md](docs/GROWTH_GUIDE.md).
+3. **Get a paid API key so it can really think** (Anthropic or Gemini, prepaid, with a spending limit; the free Gemini tier lets Google train on prompts, so don't use it with visitors). Steps: [SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §1. Costs and caps: [docs/COST.md](docs/COST.md).
+   Then run `npm run eval:growth` with the key to check real growth (it caps itself at US$1).
+4. **Put it on your Vultr server** by pasting one line into the Vultr console: [DEPLOY_FOR_HUMAN.md](DEPLOY_FOR_HUMAN.md). It is built to leave your VPN alone (private Node, memory-capped, low priority, no firewall changes). It prints a panel password at the end.
+5. **Reach it from your phone** with a free Cloudflare Tunnel: [DEPLOY_FOR_HUMAN.md](DEPLOY_FOR_HUMAN.md) step 3.
+6. **Discord server and bot** (optional): [SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §2.
+7. **Phone panel at `/panel`**: log in with the panel password; approve or deny what the Resident asks for with one tap; the big kill switch turns off everything that reaches outside its world. [SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §4.
+8. **Optional extras**: second machine with a sandboxed browser ([DEPLOY_COMPUTER_FOR_HUMAN.md](DEPLOY_COMPUTER_FOR_HUMAN.md)); a mailbox and a domain ([SETUP_FOR_HUMAN.md](SETUP_FOR_HUMAN.md) §5); money and selling rules: [docs/MONEY.md](docs/MONEY.md), [docs/SELLING.md](docs/SELLING.md).
 
-Every game-midnight the Town Crier prints a daily paper and each villager writes a private diary entry (mock or LLM); read them in the Crier / History / character panels.
+## 3. Best screenshots
 
-Atmosphere: an optional WebAudio soundscape (muted by default, toggle in the HUD: wind, rain, crickets, birdsong, thunder, bell/sparkle chimes), pond ripples, ducks, butterflies and festival lanterns. The page is keyboard-usable (arrows pan, +/- zoom, skip link, focus rings) and announces important events to screen readers. `npm run test:e2e` drives the real UI with Playwright.
+| | |
+|---|---|
+| ![day 1](docs/screenshots/resident-day1.png) | Day 1: a bare clearing |
+| ![day 31](docs/screenshots/resident-world.png) | Day 31: shelter, fire, garden, workshop it built itself |
+| ![changes](docs/screenshots/resident-changes.png) | Every change with its cause |
+| ![growth](docs/screenshots/resident-growth.png) | Growth charts |
+| ![day one vs now](docs/screenshots/resident-dayone.png) | Day one vs now, word by word |
+| ![story](docs/screenshots/resident-story.png) | Life story |
+| ![settlement](docs/screenshots/resident-settlement.png) | Settlement time-lapse |
+| <img src="docs/screenshots/resident-mobile.png" width="200"> | On a phone |
+| <img src="docs/screenshots/panel-approvals.png" width="200"> | Your phone panel: approvals |
 
-![Festival](docs/screenshots/stage-12-festival.png)
-![desktop](docs/screenshots/e2e-desktop-town.png)
-<img src="docs/screenshots/e2e-mobile-town.png" width="260">
+More: `docs/screenshots/` (journal, know-how, gallery, visit, things-I-got-wrong, money and accounts panels).
 
-Ops: `DEPLOY.md` covers Docker, systemd, Raspberry Pi, HTTPS and cost control (daily call cap, cheap/smart model split, slow ticks, sleep when nobody watches, automatic mock fallback on API errors). The `/admin` page shows health and cost and has pause/speed/event/reset controls.
+## 4. Things that went wrong or are untested
 
-![admin](docs/screenshots/stage-13-admin.png)
+- **The server install has never run on a real server.** There was no systemd or Docker in my sandbox. The scripts pass shellcheck and structural tests and I ran the release bundle from a clean folder (it works, ~96 MB RAM), but expect to possibly debug the first install. The container test in `deploy/test/` was written but not run.
+- **Live AI was never tried** (no key). The Anthropic/Gemini code is tested against local fake servers only.
+- **Real payments and real email are not built** (fake versions only), so it cannot take or send real money or mail yet.
+- **Winter is hard.** Early on it sometimes collapsed from cold or hunger (0-3 times in 30 days across test worlds). I fixed the worst case; it always recovers, and the Life story page shows it.
+- Not built: richer body/home customisation and deeper tech tiers.
+- Everything I hit along the way (and how I fixed it) is in `DECISIONS.md` and `PROGRESS.md`.
 
-**Hardening (stage 14):** `npm run soak -- --ticks 10000` runs 35 game days with no tick errors, a flat heap and a DB that plateaus (old chatter is pruned). Long runs exposed three real problems, all fixed and covered by tests: relationships ratcheting to 100 (everyone best friends, everyone elated), wealth piling up forever, and a conversation deadlock that froze the whole town after a hot restart (now self-healing). The free mock mode also stopped repeating the same greetings (variety test). 83 tests, plus `npm run test:e2e`.
+## 5. Decisions I made for you
 
-A tour of every view (from `node scripts/gallery.mjs`):
-
-![noon](docs/screenshots/stage-14-town-noon.png)
-![dusk](docs/screenshots/stage-14-town-dusk.png)
-![night](docs/screenshots/stage-14-town-night.png)
-![rain](docs/screenshots/stage-14-town-rain.png)
-![bonds](docs/screenshots/stage-14-bonds.png)
-![crier](docs/screenshots/stage-14-crier.png)
-![history](docs/screenshots/stage-14-history.png)
-![character](docs/screenshots/stage-14-character.png)
-<img src="docs/screenshots/stage-14-mobile-town.png" width="260"> <img src="docs/screenshots/stage-14-mobile-character.png" width="260">
-
-**Birthdays and festivals:** every villager has a birthday (announced in the feed and timeline, friends chip in a present, people wish them well in chat), and each season has its own festival (Blossom picnic, Midsummer pond party, Apple Day, Midwinter lantern night).
-
-**Weather life:** in rain or snow villagers caught outdoors pop open a little umbrella (colour matches their outfit).
-
-![Umbrellas](docs/screenshots/stage-15-umbrella.png)
-
-**Replay:** press ⏪ *Replay* for a time-lapse of the last ~day (the server keeps the last 300 ticks of positions; it starts empty after a restart).
-
-![Replay](docs/screenshots/stage-15-replay.png)
-
-**New place:** the Orchard (apple trees south of the square); villagers wander over for an apple when hungry or bored.
-
-![Orchard](docs/screenshots/stage-15-orchard.png)
-
-**Tour:** press 🎬 *Tour* and the camera directs itself: it cuts every ~12 s to the most interesting thing happening (big events, chats, newcomers), with a caption, and steps aside when you touch the camera.
-
-![Tour](docs/screenshots/stage-15-tour.png)
-
-**Seasons:** the town lives through a 28-day year (7 days per season, about 5.6 real hours each at the default speed): blossom in spring, deep green summer, copper autumn leaves, snow and a frozen pond in winter, with seasonal weather, an announcement when a season turns and season-aware chatter.
-
-<img src="docs/screenshots/seasons-spring.png" width="48%"> <img src="docs/screenshots/seasons-autumn.png" width="48%">
-<img src="docs/screenshots/seasons-winter.png" width="48%">
-
-Visitors can whisper to a villager ("voice in the wind"), leave gifts at a place, pin short notes on the town noticeboard (villagers wander over to read them; ![notice board](docs/screenshots/stage-15-noticeboard.png)), vote for small events, and (optionally, `RSS_URL=`) hear real headlines as gossip; all input is filtered and rate limited (see DECISIONS.md).
-
-## (d) Known issues / next steps
-- Backlog ideas: more places (a lookout hill, a bakery with its own queue), richer character animation, per-season festivals, smarter mock gossip. Time-lapse history is in memory only (lost on restart); e2e can flake when run while CPU is busy. The Dockerfile could not be built in the overnight sandbox (no Docker daemon); the same steps were replayed by hand and work, but give `docker compose up --build` a try.
-- Draw calls cut from ~1850 to ~550 by merging static geometry (vertex-colour toon); characters (~40 meshes each) are the remaining big cost.
-
-## (e) Notable decisions
-See DECISIONS.md.
+Full one-line list in [DECISIONS.md](DECISIONS.md). The ones that matter most:
+- Default mode is the Resident; the old Tiny Town still runs with `TOWN_MODE=legacy` (old docs are in `docs/LEGACY_*`).
+- Nothing reaches the outside world without your approval; spending is never "always allowed"; money in the wallet comes only from sales.
+- Visitor and Discord text is never sent to a live AI unless you confirm you are on a paid tier.
+- Installs privately under `/opt/resident`, listening only on the server itself; public access is through a Cloudflare Tunnel, no open ports.
+- No keys, no spending, no real contacts tonight. `.env` is git-ignored; `.env.example` lists every setting.

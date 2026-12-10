@@ -96,7 +96,7 @@ fi
 # ---------------------------------------------------------------- 5. the app (prebuilt: no compiling on this small box)
 fetch_app() {
   local dest="$1" tmp; tmp="$(mktemp -d)"
-  if [ -n "${RESIDENT_BUNDLE_URL:-}" ]; then curl -fsSL "$RESIDENT_BUNDLE_URL" -o "$tmp/b.tgz"; tar -xzf "$tmp/b.tgz" -C "$tmp"; mkdir -p "$tmp/x"; cp -r "$tmp"/release/. "$tmp/x/" 2>/dev/null || cp -r "$tmp"/. "$tmp/x/"
+  if [ -n "${RESIDENT_BUNDLE_URL:-}" ]; then curl -fsSL "$RESIDENT_BUNDLE_URL" -o "$tmp/b.tgz"; tar -xzf "$tmp/b.tgz" -C "$tmp"; mkdir -p "$tmp/x"; if [ -d "$tmp/release" ]; then cp -r "$tmp/release/." "$tmp/x/"; [ -d "$tmp/deploy" ] && { mkdir -p "$tmp/x/deploy"; cp -r "$tmp/deploy/." "$tmp/x/deploy/"; }; else cp -r "$tmp/." "$tmp/x/"; fi
   else curl -fsSL "https://codeload.github.com/${REPO}/tar.gz/${REF}" -o "$tmp/b.tgz" || die "Could not download ${REPO}@${REF}. If the repository is private, see DEPLOY_FOR_HUMAN.md (upload a bundle instead)."
        mkdir -p "$tmp/src" && tar -xzf "$tmp/b.tgz" -C "$tmp/src" --strip-components=1; mkdir -p "$tmp/x"; cp -r "$tmp/src/release/." "$tmp/x/"; mkdir -p "$tmp/x/deploy"; cp -r "$tmp/src/deploy/." "$tmp/x/deploy/"; fi
   [ -f "$tmp/x/server.mjs" ] || die "The download did not contain a built release (server.mjs)."

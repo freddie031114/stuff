@@ -11,7 +11,7 @@ if (process.argv[2]) fs.copyFileSync(process.argv[2], path.join(tmp, 'resident.d
 const out = process.argv[3] ?? 'docs/screenshots';
 fs.mkdirSync(out, { recursive: true });
 Object.assign(process.env, { RESIDENT_DB_PATH: path.join(tmp, 'resident.db'), RESIDENT_SELF_DIR: path.join(tmp, 'self'), PORT: '8795', RESIDENT_LIFE_SPEED: '1', RESIDENT_PANEL_PASSWORD: 'demo-password', RESIDENT_PAYMENTS: 'fake', RESIDENT_COMPUTER: 'fake', RESIDENT_MAIL: 'fake', RESIDENT_WEB: 'fake', RESIDENT_VAULT_KEY: 'a-long-demo-vault-passphrase', RESIDENT_DISCORD: 'fake' });
-const { startResident } = await import('../server/src/resident/main.ts');
+const { startResident } = await import('../server/src/resident/main.js');
 const { r, outside, app, runner } = await startResident();
 runner.pause();
 const g = outside.gate;

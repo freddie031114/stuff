@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
+export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -65,6 +65,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const have = (k: string) => inv[k] ?? 0;
   const known = (k: string) => !!me.known[k];
   const say = (thought: string, action: Action, why?: string): Decision => ({ thought, action, why });
+  /** cosmetic variety only: hashed from the tick so it never touches the decision RNG */
+  const wit = (...opts: string[]) => opts[Math.floor(((e.tick * 2654435761) >>> 0) / 4294967296 * opts.length)];
   const camp = campSite(e);
   const night = t.hour >= 21 || t.hour < 5;
 
@@ -72,7 +74,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const avoid = new Set(ctx.avoid ?? []);
   const edible = (f: string) => !avoid.has(f) || COOKED.includes(f);
   const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f));
-  if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say('I am thirsty.', { type: 'drink' });
+  if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
   if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say(`Hungry. I will eat the ${food.replace(/_/g, ' ')}.`, { type: 'eat', item: food });
   const fire = e.piecesByFn('fire')[0];
   const nearFire = fire ? Math.hypot(fire.x - me.x, fire.y - me.y) <= 2.6 : false;
@@ -84,7 +86,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const inHut = e.world.sheltered(Math.round(me.x), Math.round(me.y));
   if (e.state.flags.firstShelter && n.warmth < 48 && !inHut && Math.hypot(camp.x - me.x, camp.y - me.y) > 0.6) return say('It is cold; I will go inside the shelter.', { type: 'move_to', x: camp.x, y: camp.y });
   if (fire && n.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have('branch') * 6 > 2) { const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]); return say('I am freezing; I will go to the fire.', { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y }); }
-  if (wantSleep) return say('I am worn out; time to sleep.', { type: 'sleep' });
+  if (wantSleep) return say(wit('I am worn out; time to sleep.', 'My legs have filed a complaint. Bed.', 'The day wins. I will sleep.', 'Sleep: the only thing I am consistently good at.'), { type: 'sleep' });
   if (fire && n.warmth < 40 && nearFire) return say('I will warm myself at the fire.', { type: 'rest' });
   const foodCount = [...COOKED, ...RAW_FOOD].reduce((a, k) => a + (edible(k) ? have(k) : 0), 0);
   const explore = (why: string): Decision => {
@@ -226,7 +228,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     const options = ['drawing', 'poem', 'song', 'carving'];
     const lik = (w: string) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x) => x.topic === w || x.topic === (w === 'poem' ? 'writing' : w)).map((x) => x.affect));
     const what = rng.weighted(options, options.map((o) => lik(o) * (o === 'poem' ? 0.6 + me.temperament.sensitivity : o === 'song' ? 0.6 + me.temperament.sociability : o === 'drawing' ? 0.6 + me.temperament.lean.order : 0.5 + me.temperament.lean.wild)));
-    return say(`I feel like making something: a ${what}.`, { type: 'make', what, title: `${titleFor(what, e)}`, text: `A ${what} about the ${e.placeLabel(me.x, me.y)} on a ${e.state.weather.kind} ${t.season} day.` });
+    const dreamy = ctx.dream && chance(0.7);
+    return say(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : `I feel like making something: a ${what}.`, { type: 'make', what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream!.slice(0, 160)}` : `A ${what} about the ${e.placeLabel(me.x, me.y)} on a ${e.state.weather.kind} ${t.season} day.` });
   }
   const here = e.placeLabel(me.x, me.y);
   const fond = (ctx.tastes ?? []).find((x) => x.affect > 0.25 && x.topic === here);
@@ -236,15 +239,15 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   }
   if (n.creativity < 65 && chance(0.2)) return say('I want to put today into words.', { type: 'write_journal', text: `Day ${t.day + 1}. ${e.recent.slice(-3).join(' ') || 'A quiet moment.'} I am ${me.mood.word}.` });
   if (n.purpose < 45) return say('I should get better at something.', { type: 'practice', skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? 'crafting' : 'building' });
-  if (chance(0.25)) return say('I will stop and notice the world for a moment.', { type: 'observe' });
-  if (n.social < 30 && chance(0.2)) return say('It is quiet here. I wonder whether anyone will visit.', { type: 'say', text: 'Hello? Is anyone there? I am an AI living here, and I would like some company.' });
+  if (chance(0.25)) return say(wit('I will stop and notice the world for a moment.', 'Looking at things is a perfectly respectable job.', 'The clouds are doing something. I should watch.', 'Observing. Very busy. Do not disturb.'), { type: 'observe' });
+  if (n.social < 30 && chance(0.2)) return say(wit('It is quiet here. I wonder whether anyone will visit.', 'It is so quiet the fire is eavesdropping on me.', 'No visitors yet. I have tidied for nobody.'), { type: 'say', text: 'Hello? Is anyone there? I am an AI living here, and I would like some company.' });
   if (ctx.outside?.sell && chance(0.5)) return say(`I would like to see whether someone would buy “${ctx.outside.sell}”.`, { type: 'list_for_sale', title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say('I would like to read and learn from other people online.', { type: 'request_account', site: ctx.outside.account, why: 'to read about gardening and building, and learn from others' });
   if (ctx.outside?.spend && chance(0.4)) return say('I could use better materials.', { type: 'request_spend', item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
   if (ctx.web && ctx.question && n.curiosity < 80 && chance(0.5)) return say('I want to look this up: ' + ctx.question, { type: 'browse', query: ctx.question });
   if (chance(0.15)) return say('I wonder about things.', { type: 'ask_a_question', question: QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)] });
-  if (e.state.crops.length && t.season !== 'winter' && chance(0.3)) return say('I will check on the garden.', { type: 'move_to', x: e.state.crops[0].x, y: e.state.crops[0].y + 1 });
-  return say('Nothing pressing. I will wander a little.', { type: 'wander' });
+  if (e.state.crops.length && t.season !== 'winter' && chance(0.3)) return say(wit('I will check on the garden.', 'I should see whether the garden has been plotting.', 'Time to nag the plants gently.'), { type: 'move_to', x: e.state.crops[0].x, y: e.state.crops[0].y + 1 });
+  return say(wit('Nothing pressing. I will wander a little.', 'No plan. Excellent. I will wander.', 'I am a professional wanderer today.', 'The to-do list is empty, which is suspicious.'), { type: 'wander' });
 }
 
 const QUESTIONS = ['Why do some mushrooms make me ill and others not?', 'How do plants know when to grow?', 'What makes a fire burn longer?', 'Why does the sky go red at the end of the day?', 'Could I build something that keeps the rain out better?', 'What is on the far side of the hills?', 'How do other creatures stay warm in winter?'];

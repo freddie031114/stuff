@@ -1588,8 +1588,15 @@ var init_engine = __esm({
         this.checkCollapse();
         this.world.syncRng();
       }
+      /** set by the optional real-weather mirror; null = the world's own weather */
+      forcedWeather = null;
       updateWeather(t2) {
         const w2 = this.state.weather;
+        if (this.forcedWeather) {
+          if (w2.kind !== this.forcedWeather) this.state.weather = { kind: this.forcedWeather, until: this.tick + 6 };
+          else w2.until = this.tick + 6;
+          return;
+        }
         if (this.tick < w2.until) return;
         const r2 = this.rng;
         const p2 = {
@@ -6842,12 +6849,13 @@ function decide(e2, ctx = {}) {
   const have = (k2) => inv[k2] ?? 0;
   const known = (k2) => !!me2.known[k2];
   const say2 = (thought, action, why) => ({ thought, action, why });
+  const wit = (...opts) => opts[Math.floor((e2.tick * 2654435761 >>> 0) / 4294967296 * opts.length)];
   const camp = campSite(e2);
   const night = t2.hour >= 21 || t2.hour < 5;
   const avoid = new Set(ctx.avoid ?? []);
   const edible = (f2) => !avoid.has(f2) || COOKED.includes(f2);
   const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2));
-  if (n2.thirst < 55 || n2.thirst < 75 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2("I am thirsty.", { type: "drink" });
+  if (n2.thirst < 55 || n2.thirst < 75 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2(wit("I am thirsty.", "My mouth is a desert with opinions.", "Water. Now. Please.", "Even a pond looks like a feast right now."), { type: "drink" });
   if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say2(`Hungry. I will eat the ${food.replace(/_/g, " ")}.`, { type: "eat", item: food });
   const fire = e2.piecesByFn("fire")[0];
   const nearFire = fire ? Math.hypot(fire.x - me2.x, fire.y - me2.y) <= 2.6 : false;
@@ -6862,7 +6870,7 @@ function decide(e2, ctx = {}) {
     const s2 = slot(e2, "chair", fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
     return say2("I am freezing; I will go to the fire.", { type: "move_to", x: (s2 ?? fire).x, y: (s2 ?? fire).y });
   }
-  if (wantSleep) return say2("I am worn out; time to sleep.", { type: "sleep" });
+  if (wantSleep) return say2(wit("I am worn out; time to sleep.", "My legs have filed a complaint. Bed.", "The day wins. I will sleep.", "Sleep: the only thing I am consistently good at."), { type: "sleep" });
   if (fire && n2.warmth < 40 && nearFire) return say2("I will warm myself at the fire.", { type: "rest" });
   const foodCount = [...COOKED, ...RAW_FOOD].reduce((a2, k2) => a2 + (edible(k2) ? have(k2) : 0), 0);
   const explore = (why) => {
@@ -7024,7 +7032,8 @@ function decide(e2, ctx = {}) {
     const options = ["drawing", "poem", "song", "carving"];
     const lik = (w2) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x2) => x2.topic === w2 || x2.topic === (w2 === "poem" ? "writing" : w2)).map((x2) => x2.affect));
     const what = rng.weighted(options, options.map((o2) => lik(o2) * (o2 === "poem" ? 0.6 + me2.temperament.sensitivity : o2 === "song" ? 0.6 + me2.temperament.sociability : o2 === "drawing" ? 0.6 + me2.temperament.lean.order : 0.5 + me2.temperament.lean.wild)));
-    return say2(`I feel like making something: a ${what}.`, { type: "make", what, title: `${titleFor(what, e2)}`, text: `A ${what} about the ${e2.placeLabel(me2.x, me2.y)} on a ${e2.state.weather.kind} ${t2.season} day.` });
+    const dreamy = ctx.dream && chance(0.7);
+    return say2(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : `I feel like making something: a ${what}.`, { type: "make", what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e2)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream.slice(0, 160)}` : `A ${what} about the ${e2.placeLabel(me2.x, me2.y)} on a ${e2.state.weather.kind} ${t2.season} day.` });
   }
   const here2 = e2.placeLabel(me2.x, me2.y);
   const fond = (ctx.tastes ?? []).find((x2) => x2.affect > 0.25 && x2.topic === here2);
@@ -7034,15 +7043,15 @@ function decide(e2, ctx = {}) {
   }
   if (n2.creativity < 65 && chance(0.2)) return say2("I want to put today into words.", { type: "write_journal", text: `Day ${t2.day + 1}. ${e2.recent.slice(-3).join(" ") || "A quiet moment."} I am ${me2.mood.word}.` });
   if (n2.purpose < 45) return say2("I should get better at something.", { type: "practice", skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? "crafting" : "building" });
-  if (chance(0.25)) return say2("I will stop and notice the world for a moment.", { type: "observe" });
-  if (n2.social < 30 && chance(0.2)) return say2("It is quiet here. I wonder whether anyone will visit.", { type: "say", text: "Hello? Is anyone there? I am an AI living here, and I would like some company." });
+  if (chance(0.25)) return say2(wit("I will stop and notice the world for a moment.", "Looking at things is a perfectly respectable job.", "The clouds are doing something. I should watch.", "Observing. Very busy. Do not disturb."), { type: "observe" });
+  if (n2.social < 30 && chance(0.2)) return say2(wit("It is quiet here. I wonder whether anyone will visit.", "It is so quiet the fire is eavesdropping on me.", "No visitors yet. I have tidied for nobody."), { type: "say", text: "Hello? Is anyone there? I am an AI living here, and I would like some company." });
   if (ctx.outside?.sell && chance(0.5)) return say2(`I would like to see whether someone would buy \u201C${ctx.outside.sell}\u201D.`, { type: "list_for_sale", title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say2("I would like to read and learn from other people online.", { type: "request_account", site: ctx.outside.account, why: "to read about gardening and building, and learn from others" });
   if (ctx.outside?.spend && chance(0.4)) return say2("I could use better materials.", { type: "request_spend", item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
   if (ctx.web && ctx.question && n2.curiosity < 80 && chance(0.5)) return say2("I want to look this up: " + ctx.question, { type: "browse", query: ctx.question });
   if (chance(0.15)) return say2("I wonder about things.", { type: "ask_a_question", question: QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)] });
-  if (e2.state.crops.length && t2.season !== "winter" && chance(0.3)) return say2("I will check on the garden.", { type: "move_to", x: e2.state.crops[0].x, y: e2.state.crops[0].y + 1 });
-  return say2("Nothing pressing. I will wander a little.", { type: "wander" });
+  if (e2.state.crops.length && t2.season !== "winter" && chance(0.3)) return say2(wit("I will check on the garden.", "I should see whether the garden has been plotting.", "Time to nag the plants gently."), { type: "move_to", x: e2.state.crops[0].x, y: e2.state.crops[0].y + 1 });
+  return say2(wit("Nothing pressing. I will wander a little.", "No plan. Excellent. I will wander.", "I am a professional wanderer today.", "The to-do list is empty, which is suspicious."), { type: "wander" });
 }
 function titleFor(what, e2) {
   const p2 = e2.placeLabel(e2.me.x, e2.me.y);
@@ -7535,7 +7544,8 @@ var init_resident = __esm({
         this.engine.skillHint = skills;
         const avoid = this.mem.beliefs().filter((b2) => /ill|sick|poison/i.test(b2.statement) && b2.confidence >= 0.5).flatMap((b2) => ["berries", "fruit", "nuts", "mushrooms", "herbs", "grain", "fish"].filter((f2) => b2.statement.toLowerCase().includes(f2)));
         const web = !!this.learner && !this.killed;
-        return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
+        const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : void 0;
+        return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
       }
       // ------------------------------------------------------------------ one decision
       async decide() {
@@ -7723,7 +7733,29 @@ var init_resident = __esm({
         this.mem.dailySkillDecay(day2);
         this.mem.saveSnapshot(day2, this.settlementSnapshot());
         this.mem.saveGrowth(day2 - 1, this.growthRow(day2 - 1));
+        this.holiday(day2);
         if (day2 % 7 === 0) this.mem.consolidate(day2, e2.tick, (eps, a2, b2) => `Days ${a2 + 1}-${b2 + 1}: ${eps.length} quiet moments (${[...new Set(eps.flatMap((x2) => x2.topics))].slice(0, 6).join(", ")}).`);
+      }
+      /** Four holidays a game year (every 7th day, at each season's turn and midpoint): small, warm, and remembered. */
+      holiday(day2) {
+        const e2 = this.engine;
+        const doy = day2 % 28;
+        const H3 = {
+          0: { name: "First Thaw", line: "The first day of the year: the ground softens and everything starts again." },
+          7: { name: "Long Light", line: "The longest light of the year. It stays bright almost until I sleep." },
+          14: { name: "Harvest Home", line: "Everything that grew is gathered. A day for being grateful for what the garden gave." },
+          21: { name: "Longest Night", line: "The longest night. Nothing to do but keep the fire alive and wait for the light to turn." }
+        };
+        const h2 = H3[doy];
+        if (!h2 || day2 === 0) return;
+        const cosy = e2.state.flags.firstShelter && e2.hasFn("fire");
+        const text = `${h2.name}. ${h2.line}${cosy ? " I spent it warm by my own fire, in a home I built." : ""}`;
+        const ep = this.mem.addEpisode({ tick: e2.tick, day: day2, kind: "holiday", text, topics: ["holiday", h2.name.toLowerCase().replace(/ /g, "_"), "season"], valence: cosy ? 0.55 : 0.25, arousal: 0.4, importance: 5 });
+        void ep;
+        this.mem.addJournal({ day: day2, tick: e2.tick, kind: "note", title: h2.name, text });
+        e2.me.needs.comfort = clamp3(e2.me.needs.comfort + 8, 0, 100);
+        e2.me.needs.purpose = clamp3(e2.me.needs.purpose + 5, 0, 100);
+        this.emit("announce", { text: `It is ${h2.name} in the world today. ${h2.line}` });
       }
       settlementSnapshot() {
         const e2 = this.engine;
@@ -7825,6 +7857,10 @@ Write your journal entry in your own voice, note what you learned (only things t
         this.mem.addJournal({ day: day2, tick: e2.tick, kind: "reflection", title: `Night of day ${day2 + 1}`, text: r2.entry, data: { highlights: r2.highlights, mood: r2.mood } });
         const wep = this.mem.addEpisode({ tick: e2.tick, day: day2, kind: "journal", text: `Reflected on day ${day2 + 1} and wrote it down.`, topics: ["writing", "reflection"], valence: 0.15, arousal: 0.2, importance: 2 });
         this.mem.practice("writing", 0.8, day2, e2.tick, wep.id);
+        if (r2.dream) {
+          this.orch.dream = r2.dream;
+          this.orch.dreamDay = day2;
+        }
         if (r2.dream) this.mem.addJournal({ day: day2, tick: e2.tick, kind: "dream", title: `A dream (night of day ${day2 + 1})`, text: r2.dream });
         for (const l2 of r2.lessons) {
           const ev = this.mem.existingIds(l2.evidence);
@@ -78804,6 +78840,39 @@ async function buildResidentApp(d2) {
     const g2 = m2().growth();
     return { first: all[0] ?? null, latest: all[all.length - 1] ?? null, firstGrowth: g2[0] ?? null, latestGrowth: g2[g2.length - 1] ?? null, firstJournal: m2().journal({ kind: "first_waking", limit: 1 })[0] ?? null, latestJournal: m2().journal({ kind: "reflection", limit: 1 })[0] ?? null, ledger: m2().changes({ limit: 5e3 }).length };
   });
+  app2.get("/api/wrong", async () => m2().beliefs(true).filter((b2) => b2.history.length || b2.status === "abandoned").map((b2) => ({
+    id: b2.id,
+    statement: b2.statement,
+    status: b2.status,
+    source: b2.source,
+    confidence: Math.round(b2.confidence * 100) / 100,
+    firstDay: b2.first_day,
+    changes: b2.history.map((h2) => ({ from: h2.from, to: h2.to, day: h2.day, because: h2.because, evidence: h2.evidence ?? [] }))
+  })).sort((a2, b2) => (b2.changes[b2.changes.length - 1]?.day ?? 0) - (a2.changes[a2.changes.length - 1]?.day ?? 0)));
+  app2.get("/api/story", async () => {
+    const db2 = m2().db;
+    const milestones = db2.prepare("SELECT day, kind, title FROM changes WHERE kind='identity' ORDER BY id LIMIT 12").all().map((c2) => ({ day: c2.day, text: c2.title }));
+    const firsts = db2.prepare("SELECT day, kind, text FROM episodes WHERE kind IN ('build','discovery','collapse','sale','learned','account') AND importance >= 5 ORDER BY id LIMIT 400").all();
+    const seen = /* @__PURE__ */ new Set();
+    const firstOf = [];
+    for (const f2 of firsts) if (!seen.has(f2.kind)) {
+      seen.add(f2.kind);
+      firstOf.push({ day: f2.day, text: `First ${f2.kind === "build" ? "big build" : f2.kind === "learned" ? "thing looked up" : f2.kind}: ${String(f2.text).slice(0, 160)}` });
+    }
+    const best = db2.prepare("SELECT day, text FROM episodes ORDER BY valence DESC, importance DESC LIMIT 3").all();
+    const hardest = db2.prepare("SELECT day, text FROM episodes ORDER BY valence ASC, importance DESC LIMIT 3").all();
+    return {
+      name: r2.me.name,
+      days: e2().time.day + 1,
+      chapters: m2().summaries(30).reverse().map((c2) => ({ start: c2.start_day, end: c2.end_day, text: c2.text })),
+      milestones: [...milestones, ...firstOf].sort((a2, b2) => a2.day - b2.day),
+      best: best.map((x2) => ({ day: x2.day, text: String(x2.text).slice(0, 220) })),
+      hardest: hardest.map((x2) => ({ day: x2.day, text: String(x2.text).slice(0, 220) })),
+      versions: r2.selfStore.all().length,
+      creations: e2().state.creations.length,
+      pieces: e2().state.structures.length
+    };
+  });
   app2.get("/api/timelapse", async () => m2().snapshots().map((s2) => ({ day: s2.day, ...s2.snap })));
   app2.get("/api/knowhow", async () => ({
     known: Object.entries(e2().me.known).map(([id, k2]) => {
@@ -80467,6 +80536,72 @@ ${String(ev.data.text).slice(0, 400)}` : ""}`);
   }
 });
 
+// server/src/resident/outside/weather.ts
+function wmoToKind(code) {
+  if (code === 0 || code === 1) return "clear";
+  if (code === 2 || code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
+  if ([95, 96, 99].includes(code)) return "storm";
+  if (code >= 51 && code <= 67 || code >= 80 && code <= 82) return "rain";
+  return "cloudy";
+}
+function makeRealWeather(r2, env, log) {
+  const m2 = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(env.RESIDENT_REAL_WEATHER ?? "");
+  if (!m2) {
+    if (env.RESIDENT_REAL_WEATHER) log('[resident] RESIDENT_REAL_WEATHER must look like "-33.87,151.21"; real weather is off.');
+    return null;
+  }
+  return new RealWeather(r2, Number(m2[1]), Number(m2[2]), fetch, log);
+}
+var RealWeather;
+var init_weather = __esm({
+  "server/src/resident/outside/weather.ts"() {
+    "use strict";
+    RealWeather = class {
+      constructor(r2, lat, lon, f2 = fetch, log = () => {
+      }) {
+        this.r = r2;
+        this.lat = lat;
+        this.lon = lon;
+        this.f = f2;
+        this.log = log;
+      }
+      r;
+      lat;
+      lon;
+      f;
+      log;
+      last = null;
+      timer = null;
+      async poll() {
+        try {
+          const res = await this.f(`https://api.open-meteo.com/v1/forecast?latitude=${this.lat}&longitude=${this.lon}&current=weather_code`, { signal: AbortSignal.timeout(6e3) });
+          if (!res.ok) return null;
+          const code = Number((await res.json())?.current?.weather_code);
+          if (!Number.isFinite(code)) return null;
+          this.last = wmoToKind(code);
+          this.r.engine.forcedWeather = this.last;
+          return this.last;
+        } catch (e2) {
+          this.log(`[resident] real weather unavailable (${e2.message}); using the world's own`);
+          this.r.engine.forcedWeather = null;
+          return null;
+        }
+      }
+      start() {
+        void this.poll();
+        this.timer = setInterval(() => void this.poll(), 30 * 6e4);
+        this.timer.unref?.();
+      }
+      stop() {
+        if (this.timer) clearInterval(this.timer);
+        this.r.engine.forcedWeather = null;
+      }
+    };
+  }
+});
+
 // server/src/resident/outside/index.ts
 var Outside;
 var init_outside = __esm({
@@ -80485,6 +80620,7 @@ var init_outside = __esm({
     init_spending();
     init_discord();
     init_discordBridge();
+    init_weather();
     Outside = class {
       constructor(r2, desk, env = process.env, log = console.log) {
         this.r = r2;
@@ -80507,6 +80643,7 @@ var init_outside = __esm({
         this.accounts = new Accounts(r2, this.gate, this.computer, this.vault, this.mail);
         this.shop = new Shop(r2, this.gate, this.wallet, this.payments);
         this.spending = new Spending(r2, this.gate, this.wallet);
+        this.weather = makeRealWeather(r2, env, log);
         r2.killed = !!r2.mem.loadState("killed");
         r2.outside = this;
         r2.listeners.push((ev) => {
@@ -80529,8 +80666,10 @@ var init_outside = __esm({
       discord;
       bridge = null;
       learner = null;
+      weather = null;
       notes = [];
       async start() {
+        this.weather?.start();
         if (this.discord) {
           this.bridge = new DiscordBridge(this.r, this.desk, this.gate, this.discord, (this.env.DISCORD_ADMIN_USER_IDS ?? "").split(",").map((s2) => s2.trim()).filter(Boolean), this.log);
           try {
@@ -80542,6 +80681,7 @@ var init_outside = __esm({
         }
       }
       async stop() {
+        this.weather?.stop();
         await this.discord?.stop();
       }
       /** The big red button. Nothing leaves the world until it is lifted from the panel. */
@@ -96303,7 +96443,7 @@ function updateWeather(w2) {
   setWeather(w2, next, w2.rng.int(25, 90));
 }
 var SEASON_WEIGHT, NEXT, MESSAGES;
-var init_weather = __esm({
+var init_weather2 = __esm({
   "server/src/world/weather.ts"() {
     "use strict";
     SEASON_WEIGHT = {
@@ -96999,7 +97139,7 @@ var init_engine2 = __esm({
     init_actions2();
     init_conversation();
     init_gossip();
-    init_weather();
+    init_weather2();
     init_preferences();
     init_brain();
     init_hooks();
@@ -97374,7 +97514,7 @@ var WORLD_EVENTS;
 var init_worldEvents = __esm({
   "server/src/world/worldEvents.ts"() {
     "use strict";
-    init_weather();
+    init_weather2();
     WORLD_EVENTS = [
       { id: "rain", label: "Gentle rain", description: "A soft rain falls on the town.", visitor: true, run: (w2) => setWeather(w2, "rain", 40) },
       { id: "fog", label: "Morning fog", description: "A thick, dreamy fog drifts in.", visitor: true, run: (w2) => setWeather(w2, "fog", 36) },

@@ -105,6 +105,25 @@ export function Settlement() {
     {!snaps.length && <p class="empty">Nothing built yet. The world starts bare.</p>}</div>);
 }
 
+export function Wrong() {
+  const rows = useApi<any[]>('/api/wrong', [], 30000);
+  return (<div class="pane"><p class="lede">Things this Resident believed and later changed its mind about. Being wrong, and noticing, is part of growing.</p>
+    {rows && !rows.length && <p class="empty">Nothing yet. It has not found out it was wrong about anything.</p>}
+    {rows?.map((b) => (<article key={b.id} class="entry"><header><span class="kind">{b.status === 'abandoned' ? 'let go' : 'revised'}</span><span>{b.changes.length ? dayOf(b.changes[b.changes.length - 1].day) : dayOf(b.firstDay)}</span></header>
+      {b.changes.map((c: any, i: number) => (<div key={i}><p class="before">It used to think: “{c.from}”</p><p class="after">Now: “{c.to}”</p><p class="because">Because: {c.because}</p>{c.evidence?.length ? <Evidence ids={c.evidence} /> : null}</div>))}
+      {!b.changes.length && <p class="before">“{b.statement}”: dropped (source: {b.source}).</p>}</article>))}</div>);
+}
+
+export function Story() {
+  const st = useApi<any>('/api/story', [], 30000);
+  if (!st) return null;
+  return (<div class="pane story"><p class="lede">{st.name ?? 'The Resident'}’s life so far: {st.days} days, {st.pieces} things built, {st.creations} things made, {st.versions} versions of itself.</p>
+    <h3>Milestones</h3>{!st.milestones.length && <p class="empty">Nothing yet.</p>}<ol class="timeline">{st.milestones.map((x: any, i: number) => <li key={i}><b>{dayOf(x.day)}</b> {x.text}</li>)}</ol>
+    {st.chapters.length > 0 && <><h3>Chapters</h3>{st.chapters.map((c: any, i: number) => <article key={i} class="entry"><header><span class="kind">chapter</span><span>Days {c.start + 1}–{c.end + 1}</span></header><p>{c.text}</p></article>)}</>}
+    {st.best.length > 0 && <><h3>The best moments</h3><ul>{st.best.map((x: any, i: number) => <li key={i}><small>{dayOf(x.day)}</small> {x.text}</li>)}</ul></>}
+    {st.hardest.length > 0 && <><h3>The hardest</h3><ul>{st.hardest.map((x: any, i: number) => <li key={i}><small>{dayOf(x.day)}</small> {x.text}</li>)}</ul></>}</div>);
+}
+
 export function KnowHow() {
   const k = useApi<any>('/api/knowhow', [Math.floor((useStore(state)?.tick ?? 0) / 12)]);
   const w = useApi<any[]>('/api/wonder', [], 15000) ?? [];

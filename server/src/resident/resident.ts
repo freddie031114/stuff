@@ -15,7 +15,7 @@ import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchem
 export const FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; thoughts: string[]; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
+export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; dream?: string; dreamDay?: number; thoughts: string[]; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
 
 export interface ResidentOpts { mem?: Memory; llm?: MindLLM; now?: () => number }
 export interface Visible { tick: number; day: number }
@@ -84,7 +84,8 @@ export class Resident {
     this.engine.skillHint = skills;
     const avoid = this.mem.beliefs().filter((b) => /ill|sick|poison/i.test(b.statement) && b.confidence >= 0.5).flatMap((b) => ['berries', 'fruit', 'nuts', 'mushrooms', 'herbs', 'grain', 'fish'].filter((f) => b.statement.toLowerCase().includes(f)));
     const web = !!this.learner && !this.killed;
-    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
+    const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : undefined;
+    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
   }
 
   // ------------------------------------------------------------------ one decision
@@ -234,7 +235,27 @@ export class Resident {
     this.mem.dailySkillDecay(day);
     this.mem.saveSnapshot(day, this.settlementSnapshot());
     this.mem.saveGrowth(day - 1, this.growthRow(day - 1));
+    this.holiday(day);
     if (day % 7 === 0) this.mem.consolidate(day, e.tick, (eps, a, b) => `Days ${a + 1}-${b + 1}: ${eps.length} quiet moments (${[...new Set(eps.flatMap((x) => x.topics))].slice(0, 6).join(', ')}).`);
+  }
+
+  /** Four holidays a game year (every 7th day, at each season's turn and midpoint): small, warm, and remembered. */
+  holiday(day: number) {
+    const e = this.engine; const doy = day % 28;
+    const H: Record<number, { name: string; line: string }> = {
+      0: { name: 'First Thaw', line: 'The first day of the year: the ground softens and everything starts again.' },
+      7: { name: 'Long Light', line: 'The longest light of the year. It stays bright almost until I sleep.' },
+      14: { name: 'Harvest Home', line: 'Everything that grew is gathered. A day for being grateful for what the garden gave.' },
+      21: { name: 'Longest Night', line: 'The longest night. Nothing to do but keep the fire alive and wait for the light to turn.' },
+    };
+    const h = H[doy]; if (!h || day === 0) return;
+    const cosy = e.state.flags.firstShelter && e.hasFn('fire');
+    const text = `${h.name}. ${h.line}${cosy ? ' I spent it warm by my own fire, in a home I built.' : ''}`;
+    const ep = this.mem.addEpisode({ tick: e.tick, day, kind: 'holiday', text, topics: ['holiday', h.name.toLowerCase().replace(/ /g, '_'), 'season'], valence: cosy ? 0.55 : 0.25, arousal: 0.4, importance: 5 });
+    void ep;
+    this.mem.addJournal({ day, tick: e.tick, kind: 'note', title: h.name, text });
+    e.me.needs.comfort = clamp(e.me.needs.comfort + 8, 0, 100); e.me.needs.purpose = clamp(e.me.needs.purpose + 5, 0, 100);
+    this.emit('announce', { text: `It is ${h.name} in the world today. ${h.line}` });
   }
 
   settlementSnapshot() {
@@ -315,6 +336,7 @@ export class Resident {
     this.mem.addJournal({ day, tick: e.tick, kind: 'reflection', title: `Night of day ${day + 1}`, text: r.entry, data: { highlights: r.highlights, mood: r.mood } });
     const wep = this.mem.addEpisode({ tick: e.tick, day, kind: 'journal', text: `Reflected on day ${day + 1} and wrote it down.`, topics: ['writing', 'reflection'], valence: 0.15, arousal: 0.2, importance: 2 });
     this.mem.practice('writing', 0.8, day, e.tick, wep.id);
+    if (r.dream) { this.orch.dream = r.dream; this.orch.dreamDay = day; }
     if (r.dream) this.mem.addJournal({ day, tick: e.tick, kind: 'dream', title: `A dream (night of day ${day + 1})`, text: r.dream });
     for (const l of r.lessons) {
       const ev = this.mem.existingIds(l.evidence);

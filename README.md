@@ -1,43 +1,67 @@
-# Tiny Town
+# The Resident
 
-A small 3D town where AI characters live 24/7: memories, moods, needs, relationships, gossip and
-secrets. Visitors can watch, whisper, leave offerings and nudge events. Runs fully offline in
-**mock mode** (no API key, no cost); optionally powered by Claude.
+One autonomous AI lives in a small 3D world, **24 hours a day, and nobody ever prompts it**. It starts with nothing: no town, no house, no tools, no food. It has to survive, and then it builds a town,
+and while it does, it *changes*: it develops tastes, beliefs, skills and a voice, and every lasting change points back at the moments that caused it.
 
-## Quick start
+It is honestly an AI. It says so to everyone, always.
+
+Runs entirely offline on a free **mock mind** by default (no key, no cost). Optionally powered by Claude or Gemini (paid keys only; see `docs/COST.md`).
+
+![A settlement on day 31](docs/screenshots/resident-world.png)
+
+## Try it (2 minutes)
 
 ```bash
 npm install
-npm run dev          # server on :8787, client on http://localhost:5173
+npm run build -w client
+npm run start -w server        # http://localhost:8787
 ```
 
-Headless simulation (no browser):
+For development with hot reload: `npm run dev`. Speed it up to watch growth quickly: `RESIDENT_LIFE_SPEED=200 npm run start -w server`.
+
+Headless life, no browser (a month in a few seconds, with 12 invariants checked):
 
 ```bash
-npm run sim -- --ticks 500 --fast
+npm run sim -- --days 30 --seed 5       # prints a plain-language report of how it grew
+npm run eval:growth                     # the growth test (free on the mock mind; real model + US$1 cap if you set a key)
 ```
 
-Tests:
+## What you will see
+
+| | |
+|---|---|
+| ![bare](docs/screenshots/resident-day1.png) | **Day 1: a bare clearing.** It is "Unnamed" until its First Waking (about day 3), when it picks a name and a shape. |
+| ![settlement](docs/screenshots/resident-world.png) | **Day 31: a shelter, a fire, a garden, a workshop.** Built by itself; every piece was its own decision. |
+| ![changes](docs/screenshots/resident-changes.png) | **How I've changed:** every change with its cause. |
+| ![growth](docs/screenshots/resident-growth.png) | **Growth charts**: skills, things known, vocabulary. |
+| ![day one](docs/screenshots/resident-dayone.png) | **Day one vs now**: its self-description, word by word. |
+
+## Guides
+
+| For | Read |
+|---|---|
+| **What to do next (start here)** | `MORNING_REPORT.md` |
+| How it grows, and how to tell it's real | `docs/GROWTH_GUIDE.md` |
+| Keys, Discord, one-tap approvals, extras | `SETUP_FOR_HUMAN.md` |
+| Run it 24/7 on your Vultr server (and reach it from your phone) | `DEPLOY_FOR_HUMAN.md` |
+| The optional sandboxed browser on a second machine | `DEPLOY_COMPUTER_FOR_HUMAN.md` |
+| What it costs | `docs/COST.md` |
+| Money and selling | `docs/MONEY.md`, `docs/SELLING.md` |
+| Footprint on a 1 GB box | `docs/PERF.md` |
+| How it works | `docs/RESIDENT_ARCHITECTURE.md` |
+| The old multi-character Tiny Town (still runs: `TOWN_MODE=legacy`) | `docs/LEGACY_TOWN.md` |
+
+## Tests
 
 ```bash
-npm test             # vitest
-npm run test:e2e     # builds the client, starts a throwaway server on a random port, drives the UI with Playwright
+npx vitest run             # ~260 tests: memory & growth rules, survival on several seeds, safety/red-team, Discord/computer/wallet/panel fakes, deploy scripts, 5,000-tick soak
+node scripts/resident-shots.mjs   # Playwright screenshots of every tab -> docs/screenshots
+npx tsx scripts/panel-shots.mts   # the phone panel with a fake shop and approvals
+npm run test:e2e           # legacy town end-to-end
 ```
 
-## Live Claude mode
+## Safety in one paragraph
 
-```bash
-cp .env.example .env
-# set LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY=...
-npm run dev
-```
-
-Defaults: `TOWN_MODEL=claude-haiku-5-5` for everyday decisions, `TOWN_MODEL_SMART` for reflections and
-the newspaper, and a hard `DAILY_CALL_CAP`.
-
-## Running it 24/7
-
-`docker compose up -d --build`, or the systemd unit in `deploy/`; see `DEPLOY.md` (VPS and Raspberry Pi, HTTPS,
-cost controls, the `/admin` page). Set `ADMIN_TOKEN` and open `/admin` for stats and controls.
-
-See `ARCHITECTURE.md` for the design.
+Visitors can whisper, leave small gifts and put moderated items in the gallery, but cannot control it: everything they say is screened, rate-limited and shown to the model as untrusted data. It never claims to be human, never
+solves CAPTCHAs, fakes verification, evades bans, uses real people's accounts, types card details, visits adult/gambling/crypto sites or runs code from the web (checks in code, not prompts). Anything that reaches outside its world
+(an account, a sale, spending, a Discord rename) needs your one-tap approval, and one kill switch turns the whole outside off. Visitor and Discord text is never sent to a live model until you confirm a paid tier.

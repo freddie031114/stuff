@@ -75,6 +75,26 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     const g = m().growth();
     return { first: all[0] ?? null, latest: all[all.length - 1] ?? null, firstGrowth: g[0] ?? null, latestGrowth: g[g.length - 1] ?? null, firstJournal: m().journal({ kind: 'first_waking', limit: 1 })[0] ?? null, latestJournal: m().journal({ kind: 'reflection', limit: 1 })[0] ?? null, ledger: m().changes({ limit: 5000 }).length };
   });
+  /** "Things I got wrong": beliefs that were replaced or abandoned, with what changed its mind. */
+  app.get('/api/wrong', async () => m().beliefs(true).filter((b) => b.history.length || b.status === 'abandoned').map((b) => ({
+    id: b.id, statement: b.statement, status: b.status, source: b.source, confidence: Math.round(b.confidence * 100) / 100, firstDay: b.first_day,
+    changes: b.history.map((h) => ({ from: h.from, to: h.to, day: h.day, because: h.because, evidence: (h as any).evidence ?? [] })),
+  })).sort((a, b) => (b.changes[b.changes.length - 1]?.day ?? 0) - (a.changes[a.changes.length - 1]?.day ?? 0)));
+  /** The life story: milestones, chapters (weekly summaries), best and hardest moments. */
+  app.get('/api/story', async () => {
+    const db = m().db;
+    const milestones = (db.prepare("SELECT day, kind, title FROM changes WHERE kind='identity' ORDER BY id LIMIT 12").all() as any[]).map((c) => ({ day: c.day, text: c.title }));
+    const firsts = (db.prepare("SELECT day, kind, text FROM episodes WHERE kind IN ('build','discovery','collapse','sale','learned','account') AND importance >= 5 ORDER BY id LIMIT 400").all() as any[]);
+    const seen = new Set<string>(); const firstOf: Array<{ day: number; text: string }> = [];
+    for (const f of firsts) if (!seen.has(f.kind)) { seen.add(f.kind); firstOf.push({ day: f.day, text: `First ${f.kind === 'build' ? 'big build' : f.kind === 'learned' ? 'thing looked up' : f.kind}: ${String(f.text).slice(0, 160)}` }); }
+    const best = db.prepare('SELECT day, text FROM episodes ORDER BY valence DESC, importance DESC LIMIT 3').all() as any[];
+    const hardest = db.prepare('SELECT day, text FROM episodes ORDER BY valence ASC, importance DESC LIMIT 3').all() as any[];
+    return {
+      name: r.me.name, days: e().time.day + 1, chapters: m().summaries(30).reverse().map((c) => ({ start: c.start_day, end: c.end_day, text: c.text })),
+      milestones: [...milestones, ...firstOf].sort((a, b) => a.day - b.day), best: best.map((x) => ({ day: x.day, text: String(x.text).slice(0, 220) })), hardest: hardest.map((x) => ({ day: x.day, text: String(x.text).slice(0, 220) })),
+      versions: r.selfStore.all().length, creations: e().state.creations.length, pieces: e().state.structures.length,
+    };
+  });
   app.get('/api/timelapse', async () => m().snapshots().map((s) => ({ day: s.day, ...s.snap })));
   app.get('/api/knowhow', async () => ({
     known: Object.entries(e().me.known).map(([id, k]) => { const rec = RECIPES.find((x) => x.id === id)!; return { id, day: k.day, how: k.how, story: k.story, inputs: rec.inputs, out: rec.out, skill: rec.skill }; }),

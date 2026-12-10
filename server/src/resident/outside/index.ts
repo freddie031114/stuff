@@ -14,6 +14,7 @@ import { Shop } from './shop.js';
 import { Spending } from './spending.js';
 import { makeDiscord, type DiscordGateway } from './discord.js';
 import { DiscordBridge } from './discordBridge.js';
+import { makeRealWeather, type RealWeather } from './weather.js';
 
 export interface OutsideHints { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } }
 
@@ -25,6 +26,7 @@ export class Outside {
   gate: ApprovalGate; vault: Vault; wallet: Wallet; accounts: Accounts; shop: Shop; spending: Spending;
   computer: ComputerGateway | null; mail: MailGateway | null; payments: PaymentGateway | null; discord: DiscordGateway | null; bridge: DiscordBridge | null = null;
   learner: Learner | null = null;
+  weather: RealWeather | null = null;
   notes: string[] = [];
   constructor(public r: Resident, public desk: VisitorDesk, public env: NodeJS.ProcessEnv = process.env, private log: (s: string) => void = console.log) {
     this.gate = new ApprovalGate(r.mem);
@@ -40,17 +42,19 @@ export class Outside {
     this.accounts = new Accounts(r, this.gate, this.computer, this.vault, this.mail);
     this.shop = new Shop(r, this.gate, this.wallet, this.payments);
     this.spending = new Spending(r, this.gate, this.wallet);
+    this.weather = makeRealWeather(r, env, log);
     r.killed = !!r.mem.loadState<boolean>('killed');
     r.outside = this;
     r.listeners.push((ev) => { if (ev.type === 'reflected') void this.nightly(); });
   }
   async start() {
+    this.weather?.start();
     if (this.discord) {
       this.bridge = new DiscordBridge(this.r, this.desk, this.gate, this.discord, (this.env.DISCORD_ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean), this.log);
       try { await this.bridge.start(); } catch (e) { this.log(`[resident] Discord failed to start and is off: ${(e as Error).message}`); this.bridge = null; }
     }
   }
-  async stop() { await this.discord?.stop(); }
+  async stop() { this.weather?.stop(); await this.discord?.stop(); }
 
   /** The big red button. Nothing leaves the world until it is lifted from the panel. */
   kill(on: boolean, by = 'owner') {

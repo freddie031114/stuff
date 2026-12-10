@@ -119,8 +119,12 @@ export class ResidentEngine {
     this.world.syncRng();
   }
 
+  /** set by the optional real-weather mirror; null = the world's own weather */
+  forcedWeather: 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'snow' | null = null;
+
   private updateWeather(t: GameTime) {
     const w = this.state.weather;
+    if (this.forcedWeather) { if (w.kind !== this.forcedWeather) this.state.weather = { kind: this.forcedWeather, until: this.tick + 6 }; else w.until = this.tick + 6; return; }
     if (this.tick < w.until) return;
     const r = this.rng;
     const p: Record<string, Array<[typeof w.kind, number]>> = {

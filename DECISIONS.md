@@ -52,3 +52,27 @@ One line each: decision, why.
 - Needs retuned (social -0.32/tick, fun -0.23, purpose idle -0.25; conversation end gives social +12 not +16) so averages sit at 60-80 instead of ~90: moods now vary across the day instead of everyone being elated.
 - Seasonal festivals are CalDef entries with `dayOfYear` (3, 10, 17, 24 of the 28-day year); they show on the weekly calendar only when within 7 days, reuse the generic attend/log/record machinery plus a small fun/mood bonus, and add a timeline entry when they end.
 - Birthdays: day-of-year = FNV hash of the villager id mod 28 (stable across restarts, no schema change); announced at midnight, top-2 friends (affinity >= 15) transfer 6 coins, mock greets include a birthday wish 90% of the time; age +1 once day >= 28.
+
+## The Resident (phase 2)
+
+- **Resident is a parallel subsystem in `server/src/resident/`; `TOWN_MODE=legacy` runs the old town** → nothing built before is lost; old docs moved to `docs/LEGACY_*`.
+- **Tick = 10 game minutes (144/day), day 0 at 06:00, 56×56 map, 28-day year** → a month of life is cheap to simulate and a day is readable.
+- **Providers via plain REST (Anthropic, Gemini), no SDKs** → small footprint, easy to fake in tests; spend cap enforced before each call.
+- **Stable prompt prefix cached; dynamic part separate** → cheap live mode, prompt caching works.
+- **Taste hysteresis: enter ≥0.22, stay ≥0.14, min 4 experiences** → tastes settle instead of flickering.
+- **Self-model revisions change at most 4 things; temperament drifts ≤0.03/revision and ±0.25 from seed** → growth is visible but identity stays coherent.
+- **Thatch costs 5 reeds** and winter makes it go inside the shelter when cold → survival balanced on seeds 1-6.
+- **Paid-tier withholding**: visitor/Discord text is redacted from live prompts unless `RESIDENT_PAID_TIER_CONFIRMED` → free Gemini may train on prompts and Discord forbids AI training on message content.
+- **Hard no's are code, not prompt** (`hardno.ts`) → cannot be talked out of by a jailbreak.
+- **Every outside action goes through an approval gate** (24 h expiry; "always allow" rules exist but never for spending; money rules need an explicit cap).
+- **Wallet is append-only (SQLite triggers), whole AUD cents, funded only by sales** → no way for the Resident to be given an "allowance" by accident; reconcile + CSV for audit.
+- **Payments and mail are fake-only** → no real-money or real-inbox code was written without credentials to test it.
+- **Kill switch persisted in state** → survives restarts; turns the entire outside layer off.
+- **Panel: password login, HMAC cookie, `x-panel` header on writes, login rate limit, strict CSP; off if password < 8 chars; `/panel*` 404s in the SPA fallback when off.**
+- **Credentials vault AES-256-GCM, key from `RESIDENT_VAULT_KEY`** → nothing secret in git or in the DB in plain text.
+- **Installer uses a private Node 22 in `/opt/resident`, a dedicated `resident` user, systemd limits (450 MB, 60% CPU, nice 10, OOM-score 500), listens on 127.0.0.1 only** → the VPN on the same box is never disturbed; public access via Cloudflare Tunnel (no open ports).
+- **`release/` bundle is committed** → the one-line installer can download a working build with no build tools on the server.
+- **Mock mind explores only when something unexplored exists, and makes things more often** → fixed a "stuck exploring" loop; growth shows up in a free offline run.
+- **Cosmetic mock thoughts are hashed from the tick, not from the sim RNG** → varied text never changes the simulation.
+- **Real weather mirroring is opt-in** (`RESIDENT_REAL_WEATHER="lat,lon"`, open-meteo, no key).
+- **No live smoke test was run**: neither `ANTHROPIC_API_KEY` nor `GEMINI_API_KEY` was present, so nothing was spent.

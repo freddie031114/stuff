@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, connect, onState, state, connected, useStore, type RState } from './net';
 import { ResidentScene } from './scene';
-import { Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit } from './tabs';
+import { Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
+import { Ambient } from '../audio/ambient';
 
 const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
 const INNER: Array<[string, string]> = [['curiosity', 'Curiosity'], ['social', 'Company'], ['creativity', 'Creativity'], ['comfort', 'Comfort'], ['purpose', 'Purpose']];
-const TABS: Array<[string, string]> = [['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']];
+const TABS: Array<[string, string]> = [['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']];
 
 function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean }) {
   const cls = v < 20 ? 'crit' : v < 40 ? 'low' : '';
@@ -16,6 +17,7 @@ export function App() {
   const s = useStore(state); const on = useStore(connected);
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ResidentScene | null>(null);
+  const ambient = useRef<Ambient | null>(null); const [sound, setSound] = useState(false);
   const [tab, setTab] = useState<string | null>(location.hash.slice(1) || null);
   const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef('');
 
@@ -27,9 +29,10 @@ export function App() {
     api<RState>('/api/resident').then((st) => { state.value = st; sc.update(st); lastRev.current = st.rev; refresh(); }).catch(() => {});
     return () => { off(); sc.dispose(); };
   }, []);
+  useEffect(() => { if (s && ambient.current && sound) ambient.current.update({ daylight: s.time.daylight, weather: s.weather === 'cloudy' ? 'clear' : s.weather }); }, [s?.time.daylight, s?.weather, sound]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, visit: Visit }[tab ?? ''];
+  const Panel = { journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, visit: Visit }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">
@@ -48,7 +51,7 @@ export function App() {
         {s.goal && <div class="goal"><b>Goal</b> {s.goal}</div>}
       </aside>)}
       {s?.thought && <div class="thought" aria-live="polite">“{s.thought}”</div>}
-      <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.recenter()}>Follow</button></div>
+      <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.recenter()}>Follow</button><button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
       <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI</footer>
     </div>
     <nav class="tabs" aria-label="Sections">{TABS.map(([k, l]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(tab === k ? null : k)}>{l}</button>)}</nav>

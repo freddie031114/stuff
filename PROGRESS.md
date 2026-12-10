@@ -1,46 +1,36 @@
-# Progress
+# Progress: The Resident
 
-**Current stage:** 14 done → backlog (keep improving)
+**Current stage:** 15 done (growth evaluation + soak) → backlog partly done. Everything below runs offline on fakes; nothing real has been contacted.
+(The earlier Tiny Town progress log is kept in `docs/LEGACY_PROGRESS.md`.)
 
-## Done
-- Stage 0: monorepo, tooling, docs.
-- Stage 1: 40×40 map, A*, clock, SQLite persistence (restart resumes identically; tested).
-- Stage 2: six characters, agent loop, Zod-validated LLM layer, MockLLM, conversations.
-- Stage 3: memory stream + TF-IDF retrieval (unit tested), reflections, daily plans/re-plans, weekly compression.
-- Stage 4: needs, mood, directional relationships, emergent place/object/topic preferences (temperament-driven).
-- Stage 5: multi-turn conversations (2–3 people), gossip with mutation + tracing, secrets, confessions, discovery, leak consequences.
-- Stage 6: Fastify REST + WebSocket, SimRuntime (pause/speed/idle slowdown), admin endpoints, API tests.
-- Stage 7: 3D world — procedural low-poly diorama town (toon shading, soft shadows, fog), chibi characters with
-  hair/accessory variety, name tags, speech/thought bubbles, walk/idle/talk/work/eat/sleep(Zzz) animation along the
-  server-reported route, day/night cycle with lit windows + lamps + fireflies, weather (rain, fog, storm lightning),
-  orbit/pan/zoom, click-to-follow, double-click to release, cut-away interiors, chimney smoke, birds, leaves.
+## Stages
+- **0** Repo, tooling, mock/real LLM interface, offline-first rule (`TOWN_MODE=legacy` keeps the old town runnable).
+- **1** Bare world (56×56 map, day 0 at 06:00, 144 ticks/day, 4 seasons × 7 days), needs, survival actions, deterministic sim with 12 invariants. Seeds 1-6 for 30 days: all invariants hold.
+- **2** Resident mind: stable cached prompt prefix + dynamic part, Zod-validated actions (31 types), mock mind, Anthropic and Gemini REST providers with a spend cap and fallback.
+- **3** Memory with evidence links; nightly episodes and weekly summaries.
+- **4** Tastes (with hysteresis), beliefs (with sources and revisions), skills (with milestones), voice stats, temperament drift (bounded).
+- **5** Self-model as numbered versions (`self/vNNNN.md`), at most 4 changes per revision, each citing evidence.
+- **6** Building and making: recipes it discovers, its own designs, creations in the world and a gallery.
+- **7** Client: 3D scene (day/night, weather, seasons), Journal, How I've changed, Growth charts, Day one vs now, Settlement time-lapse, Know-how, Gallery, Visit, Life story, Things I got wrong, Sound toggle, phone layout.
+- **8** Visitors: whispers, gifts, exhibits, screened and rate-limited; red-team tests.
+- **9** Safety rules in code (`hardno.ts`): SSRF, adult, gambling, crypto, downloads; approval gate; no claiming to be human.
+- **10** Web learning loop (fake + HTTP + Brave search): question → search → read → notes → low-confidence beliefs sourced `web:<host>`.
+- **11** Discord gateway + bridge (fake and discord.js), paid-tier withholding of visitor/Discord text from live models.
+- **12** Computer gateway (fake / remote) with a Playwright worker for a second machine (real headless-Chromium test passes).
+- **13** Accounts, wallet (append-only AUD-cents ledger funded only by sales), fake payments, shop listings and spend requests, all through approvals; kill switch.
+- **14** Owner panel `/panel` (password, one-tap approvals, costs, money, accounts, visitors, safety, kill switch, CSV); installer, update, uninstall, status, backup, emergency-stop scripts; release bundle.
+- **15** `npm run eval:growth` (12 checks, mock passes), 5,000-tick soak, docs (guides for the human, growth guide, cost, money, perf, architecture).
 
-- Stage 8: Preact UI — live feed (colour-coded, filter by character/place/kind, click to jump camera), character panel
-  (portrait, mood, needs, plan, goals, bonds with affinity bars, memories/reflections/gossip, diary), force-directed
-  relationship graph, clock/weather/visitor HUD, villager roster, responsive layout with bottom sheets on phones.
+## Backlog done
+Holidays; dream-inspired creations; funnier mock thoughts; "Things I got wrong" page; Life story page; Sound toggle; real-weather mirroring (`RESIDENT_REAL_WEATHER`); replay scrubbing (Settlement tab).
 
-- Stage 9: visitor whispers (voice in the wind), offerings (flower/book/cake/key dropped at a place, claimed by villagers),
-  rate-limited event votes; sanitiser + injection/profanity/rate-limit tests (server/test/visitor.test.ts).
+## Measured
+- Full suite: 33 test files (~260 tests). 30-day headless sim ≈ 3.5 s. Release server steady RSS ≈ 96 MB. See `docs/PERF.md`.
 
-- Stage 10: Town Crier newspaper + per-character nightly diaries written at game-midnight (mock + LLM paths, stored in SQLite), Paper and Timeline panels (server/test/chronicle.test.ts).
-
-- Stage 11: economy ledger + dynamic prices + Fenn's scales, weekly calendar (open-mic, market day, festival with prizes), rule-tracked evolving goals, persistent creations in 3D (inventions, books, pumpkins, recipe cards, signs, murals…), joint projects, newcomers (LLM/mock generated, live-added 3D), Town panel (server/test/emergent.test.ts).
-
-- Stage 12: WebAudio ambience (muted by default; wind/rain/crickets/birds/thunder/chimes), ambient life (pond ripples, ducks, butterflies, lanterns at festivals), draw-call merge, accessibility pass (aria-live feed announcements, keyboard pan/zoom, skip link, focus rings), Playwright e2e (`npm run test:e2e`).
-
-- Stage 13: Dockerfile + compose + systemd unit + Caddyfile (`deploy/`), DEPLOY.md (VPS/RPi, cost controls), `/admin` page + `/api/admin/health`, llm_calls audit table for real calls, LLMService safety-net tests (back-off, cap, repair, fallback). Docker daemon isn't available in the build sandbox: the image steps (npm ci, build, prune --omit=dev, start) were replayed by hand and the server serves the client from a pruned install.
-
-- Stage 14: `npm run soak -- --ticks 10000` (no tick errors, heap +6 MB over 9000 ticks, DB plateaus ~6 MB after pruning), mock dialogue variety test, determinism/restart/self-healing tests, relationship + wealth long-run balance fixes, conversation deadlock fix, final gallery (`node scripts/gallery.mjs`, docs/screenshots/stage-14-*.png).
-
-- Backlog done so far: mock chat gossips about town news; moods calibrated; seasons (28-day year: blossom, summer green, autumn leaves, snow on trees/roofs + frozen pond; seasonal weather and chatter); birthdays (stable per villager, announced, friends chip in a present, wished in chat, age +1 yearly); villagers pop up umbrellas in rain/snow when caught outside; one festival per season (Blossom picnic, Midsummer pond party, Apple Day, Midwinter lantern night); time-lapse Replay of the last ~day (`/api/replay` ring buffer of 300 ticks; client folds 3 ticks per step); Tour mode (auto-director camera with captions); new Orchard location (apple trees, seasonal chatter); weather now flips rain↔snow at a season boundary; optional RSS headlines (`RSS_URL`, sanitised hearsay); visitor notice board (pin notes; villagers walk over and read them; expire after 3 days); stacked speech bubbles; real Anthropic provider code tested against a fake local API.
-
-## Next (backlog)
-- Villager animation polish, more locations (orchard added; more to come), hourly/ambient sound design, richer newcomers.
-
-## Known bugs / debt
-- Mood: needs now hover 60–80 (was ~90 saturated), so moods vary (happy 38 / content 26 / elated 10 / bored 10 / calm 8 / lonely 6 %).
-- Draw calls ~550 (was ~1850). Characters are now the main cost (~40 meshes each incl. outline hulls).
-- Dev hooks: `window.__town` exposes the scene (`hourOverride`, `weatherOverride`) for screenshots.
-
-## Blocked
-_none_
+## Blocked / not built (honest list)
+- **Install on a real Vultr box is untested** (no systemd or root VM here). Scripts pass shellcheck, dry-run and structural tests; the Docker test in `deploy/test/` was written but **not run** (no Docker daemon in the sandbox).
+- **Real payments**: only a fake provider exists. No real money can move.
+- **Real mailbox (IMAP/SMTP)**: only a fake mail gateway.
+- **Live LLM**: never exercised (no key supplied tonight). The provider code is tested against local fake APIs only.
+- Not built: richer body/home customisation, deeper tech tiers beyond the first few recipes.
+- Discord live mode untested against real Discord.

@@ -15,7 +15,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + 
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.waitForTimeout(3500);
 await page.screenshot({ path: `${out}/resident-world.png` });
-for (const [key, label] of [['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']]) {
+for (const [key, label] of [['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']]) {
   await page.getByRole('button', { name: label, exact: true }).click();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/resident-${key}.png` });

@@ -8,7 +8,8 @@
     "start": "tsx src/index.ts",
     "sim": "tsx src/resident/cli.ts",
     "sim:town": "tsx src/cli/sim.ts",
-    "soak": "node --expose-gc --import tsx src/cli/soak.ts"
+    "soak": "node --expose-gc --import tsx src/cli/soak.ts",
+    "eval:growth": "tsx src/resident/evalGrowth.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.40.0",

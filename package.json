@@ -23,7 +23,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "soak": "npm run soak -w server --",
-    "bundle": "node scripts/bundle.mjs"
+    "bundle": "node scripts/bundle.mjs",
+    "eval:growth": "npm run eval:growth -w server --"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
