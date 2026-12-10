@@ -104,6 +104,7 @@ function parsePlan(raw, base = FREE_PLAN) {
     if (Number(j2.headroom) > 0 && Number(j2.headroom) <= 1) plan.headroom = Number(j2.headroom);
     if (Number(j2.breakerFailures) > 0) plan.breakerFailures = Number(j2.breakerFailures);
     if (Number(j2.breakerMs) > 0) plan.breakerMs = Number(j2.breakerMs);
+    if (j2.timeouts && typeof j2.timeouts === "object") plan.timeouts = { ...plan.timeouts, ...j2.timeouts };
   } catch {
   }
   return plan;
@@ -118,6 +119,11 @@ function nextPacificMidnight(ts) {
   t2 -= 15 * 6e4;
   while (pacificDay(t2) === today) t2 += 6e4;
   return t2;
+}
+function splitEntry(entry2) {
+  const [model, sh] = entry2.split("@");
+  const share = sh === void 0 ? 1 : Number(sh);
+  return { model, share: Number.isFinite(share) && share > 0 && share <= 1 ? share : 1 };
 }
 function parseRetryAfter(header, body) {
   if (header) {
@@ -138,7 +144,8 @@ var init_router = __esm({
     "use strict";
     FREE_PLAN = {
       chains: {
-        routine: ["gemma-4-26b-a4b-it", "gemma-4-31b-it"],
+        // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
+        routine: ["gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.5-flash-lite@0.5"],
         // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
         plan: ["gemini-3.5-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"],
         reflect: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
@@ -154,7 +161,8 @@ var init_router = __esm({
       },
       headroom: 0.8,
       breakerFailures: 3,
-      breakerMs: 5 * 6e4
+      breakerMs: 5 * 6e4,
+      timeouts: { "gemma-4-26b-a4b-it": 15e3, "gemma-4-31b-it": 2e4 }
     };
     PACIFIC = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
     ModelRouter = class {
@@ -173,10 +181,13 @@ CREATE TABLE IF NOT EXISTS router_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, 
       plan;
       now;
       get models() {
-        return [...new Set(Object.values(this.plan.chains).flat())];
+        return [...new Set(Object.values(this.plan.chains).flat().map((e2) => splitEntry(e2).model))];
       }
       chain(name) {
-        return this.plan.chains[name] ?? [];
+        return (this.plan.chains[name] ?? []).map((e2) => splitEntry(e2).model);
+      }
+      timeoutFor(model) {
+        return this.plan.timeouts[model];
       }
       quota(model) {
         return this.plan.quotas[model] ?? { rpd: 0, rpm: 0, tpm: 0 };
@@ -198,13 +209,18 @@ CREATE TABLE IF NOT EXISTS router_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, 
         return this.db.prepare("SELECT * FROM router_state WHERE model=?").get(model) ?? { cooldown_until: 0, breaker_until: 0, failures: 0, last_error: null, last_error_at: 0 };
       }
       /** Why this model cannot be used right now for a call of about `estTokens` tokens, or null if it can. */
-      blocked(model, estTokens = 0) {
+      blocked(model, estTokens = 0, share = 1) {
         const now = this.now();
         const s2 = this.stateRow(model);
         if (s2.cooldown_until > now) return "cooldown";
         if (s2.breaker_until > now) return "breaker";
         const q2 = this.quota(model);
-        if (this.dayRow(model).calls + 1 > this.cap(q2.rpd)) return "quota-day";
+        const used = this.dayRow(model).calls;
+        if (used + 1 > this.cap(q2.rpd)) return "quota-day";
+        if (share < 1 && q2.rpd > 0) {
+          const elapsed = Math.min(1, Math.max(0.02, 1 - (nextPacificMidnight(now) - now) / 864e5));
+          if (used + 1 > Math.floor(share * this.cap(q2.rpd) * elapsed) + 3) return "paced";
+        }
         const m2 = this.minuteRow(model);
         if (m2.calls + 1 > this.cap(q2.rpm)) return "quota-minute";
         if (m2.tokens + estTokens > this.cap(q2.tpm)) return "quota-tokens";
@@ -212,7 +228,7 @@ CREATE TABLE IF NOT EXISTS router_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, 
       }
       /** The models of a chain that may be tried right now, in order. */
       pick(chain, estTokens = 0) {
-        return this.chain(chain).filter((m2) => this.blocked(m2, estTokens) === null);
+        return (this.plan.chains[chain] ?? []).map(splitEntry).filter((e2) => this.blocked(e2.model, estTokens, e2.share) === null).map((e2) => e2.model);
       }
       /** Count a finished call (successful or not-rate-limited) against the model's quotas. */
       record(model, tokensIn, tokensOut) {
@@ -443,7 +459,7 @@ ${c2.dynamic}` }] }], generationConfig: gen } : { systemInstruction: { parts: [{
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": this.cfg.geminiKey },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(6e4)
+          signal: AbortSignal.timeout(c2.timeoutMs ?? 6e4)
         });
         const txt2 = await res.text();
         if (!res.ok) {
@@ -598,7 +614,7 @@ ${c2.dynamic}` }] }], generationConfig: gen } : { systemInstruction: { parts: [{
           try {
             const r2 = await this.provider.call({ model, stable: req.stable, dynamic: attempt ? `${dynamic}
 
-Your previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking });
+Your previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking, timeoutMs: router?.timeoutFor(model) });
             const cost = this.costOf(r2.usage);
             this.account(req, r2.usage, cost, this.now() - t0);
             router?.record(model, r2.usage.tokensIn, r2.usage.tokensOut);
