@@ -2173,6 +2173,7 @@ var init_engine = __esm({
             me2.needs.social = clamp2(me2.needs.social + 2);
             return { ok: true, msg: "said" };
           case "browse":
+          case "publish":
           case "request_account":
           case "list_for_sale":
           case "request_spend":
@@ -6752,6 +6753,7 @@ var init_actions = __esm({
       external_exports.object({ type: external_exports.literal("observe") }),
       external_exports.object({ type: external_exports.literal("think"), thought: txt(600).optional() }),
       external_exports.object({ type: external_exports.literal("write_journal"), text: txt(1500) }),
+      external_exports.object({ type: external_exports.literal("publish"), title: txt(80), text: txt(1500) }),
       external_exports.object({ type: external_exports.literal("browse"), query: txt(160) }),
       external_exports.object({ type: external_exports.literal("make"), what: short, title: txt(80), text: txt(1200).optional() }),
       external_exports.object({ type: external_exports.literal("practice"), skill: short }),
@@ -6804,8 +6806,9 @@ var init_actions = __esm({
 - {"type":"move_to","x":..,"y":..} or {"place":"name"}   {"type":"wander"}   {"type":"observe"}
 - {"type":"practice","skill":"crafting"}   {"type":"make","what":"poem|drawing|song|carving|story","title":"...","text":"..."}
 - {"type":"write_journal","text":"..."}   {"type":"think","thought":"..."}   {"type":"pursue_goal","goal":"..."}   {"type":"ask_a_question","question":"..."}
-- {"type":"browse","query":"..."} (look something up, if the connection exists)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}
-- Only if the world outside is connected, and always needing a person's approval: {"type":"request_account","site":"example.org","why":"...","handle":"..."}   {"type":"list_for_sale","title":"one of your poems/songs/drawings","price_aud":3}   {"type":"request_spend","item":"...","aud":5,"why":"..."}`;
+- {"type":"publish","title":"...","text":"..."} (post on your own public blog, always shown as written by an AI; at most 3 a day; no links)
+- {"type":"browse","query":"..."} (search and read the web, if the connection exists; needs no permission)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}
+- If the world outside is connected: accounts need no permission once you ask (you are always an AI, never pretend otherwise); spending money, only money you earned, always needs a person's tap. {"type":"request_account","site":"example.org","why":"...","handle":"..."}   {"type":"list_for_sale","title":"one of your poems/songs/drawings","price_aud":3}   {"type":"request_spend","item":"...","aud":5,"why":"..."}`;
   }
 });
 
@@ -8450,6 +8453,7 @@ var init_resident = __esm({
         const e2 = this.engine, t2 = e2.time;
         switch (a2.type) {
           case "write_journal": {
+            this.outside?.tools.log("journal", a2.text.slice(0, 80), "done");
             const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "entry", title: `Day ${t2.day + 1}`, text: a2.text });
             const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Wrote in my journal: "${a2.text.slice(0, 90)}${a2.text.length > 90 ? "\u2026" : ""}"`, topics: ["writing", "journal"], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
             this.mem.practice("writing", 0.6, t2.day, e2.tick, ep.id);
@@ -8468,9 +8472,32 @@ var init_resident = __esm({
             e2.note({ kind: res.ok ? "asked" : "cannot", text: res.ok ? `I asked for ${what}. A person has to say yes first.` : `I tried to ask for ${what}, but ${res.why ?? "it did not work"}`, valence: res.ok ? 0.1 : -0.1, importance: res.ok ? 3 : 2, topics: ["outside", "asking"] });
             return;
           }
+          case "publish": {
+            e2.me.lastTurnTick = e2.tick;
+            const mode = this.outside?.tools.mode("publish") ?? "auto";
+            const today = this.mem.journal({ kind: "post", day: t2.day, limit: 10 }).length;
+            const clean3 = a2.text.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
+            if (this.killed || mode !== "auto") {
+              e2.note({ kind: "cannot", text: "I wanted to post on my blog, but that is switched off right now.", valence: -0.1, importance: 2, topics: ["publishing"] });
+              return;
+            }
+            if (today >= 3 || clean3.length < 20) {
+              e2.note({ kind: "cannot", text: today >= 3 ? "I have already posted three times today; the rest can wait for tomorrow." : "That was too short to be worth posting.", valence: -0.05, importance: 1, topics: ["publishing"] });
+              return;
+            }
+            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "post", title: a2.title.slice(0, 80), text: clean3.slice(0, 1500) });
+            this.outside?.tools.log("publish", a2.title, "done");
+            const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Posted on my blog: "${a2.title.slice(0, 60)}"`, topics: ["writing", "blog", "sharing"], valence: 0.35, arousal: 0.3, importance: 4, links: [id] });
+            this.mem.practice("writing", 0.8, t2.day, e2.tick, ep.id);
+            e2.me.needs.creativity = clamp4(e2.me.needs.creativity + 10, 0, 100);
+            e2.me.needs.purpose = clamp4(e2.me.needs.purpose + 4, 0, 100);
+            this.moments.add({ kind: "post", title: `Posted: ${a2.title.slice(0, 50)}`, text: clean3.slice(0, 200), intensity: 4 });
+            return;
+          }
           case "browse": {
             e2.me.lastTurnTick = e2.tick;
-            if (this.learner && !this.killed) {
+            this.outside?.tools.log("web_search", a2.query, this.learner && !this.killed && this.outside.tools.mode("web_search") === "auto" ? "done" : "blocked");
+            if (this.learner && !this.killed && (this.outside?.tools.mode("web_search") ?? "auto") === "auto") {
               this.learner.enqueue(a2.query);
               this.emit("browse", { query: a2.query, live: true });
               return;
@@ -79677,7 +79704,7 @@ function esc(s2) {
   return s2.replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 }
 function blogPosts(r2, limit = 40) {
-  const rows = r2.mem.journal({ limit: limit * 3 }).filter((j2) => ["reflection", "weekly", "note", "revision", "first_waking", "entry"].includes(j2.kind) && !/^(Resting)$/.test(j2.title)).slice(0, limit);
+  const rows = r2.mem.journal({ limit: limit * 3 }).filter((j2) => ["reflection", "weekly", "note", "revision", "first_waking", "entry", "post"].includes(j2.kind) && !/^(Resting)$/.test(j2.title)).slice(0, limit);
   return rows.map((j2) => ({ id: j2.id, day: j2.day, kind: j2.kind, title: j2.title, text: j2.text }));
 }
 function renderBlog(r2, opts = {}) {
@@ -80348,6 +80375,8 @@ var init_approvals = __esm({
       rules = [];
       seq = 1;
       subs = [];
+      /** the owner's tool policy: 'approve' = the owner allowed this kind to happen on its own, 'deny' = switched off, null = ask a person */
+      autoPolicy = null;
       save() {
         this.mem.saveState("approvals", { items: this.items.slice(-300), rules: this.rules, seq: this.seq }, 0);
       }
@@ -80373,10 +80402,17 @@ var init_approvals = __esm({
         const rule = this.rules.find((r2) => r2.kind === a2.kind && r2.scope === a2.scope && (a2.cents === void 0 || r2.maxCents !== void 0 && a2.cents <= r2.maxCents));
         this.items.push(a2);
         this.fire(a2, "new");
+        const pol = rule ? null : this.autoPolicy?.(a2.kind) ?? null;
         if (rule) {
           a2.status = "approved";
           a2.decidedAt = t2;
           a2.decidedBy = "always-allow rule";
+          a2.viaRule = true;
+          this.fire(a2, "decided");
+        } else if (pol) {
+          a2.status = pol === "approve" ? "approved" : "denied";
+          a2.decidedAt = t2;
+          a2.decidedBy = pol === "approve" ? "auto (owner policy)" : "switched off (owner policy)";
           a2.viaRule = true;
           this.fire(a2, "decided");
         }
@@ -80587,7 +80623,7 @@ function safePageText(p2) {
 function makeWeb(mode, env, log = console.log) {
   if (mode === "fake") return new FakeWeb();
   if (mode === "on") {
-    if (!env.BRAVE_API_KEY) log("[resident] RESIDENT_WEB=on but BRAVE_API_KEY is missing: it can read pages it is pointed at but cannot search.");
+    if (!env.BRAVE_API_KEY) log("[resident] RESIDENT_WEB=on without BRAVE_API_KEY: searching Wikipedia (no key needed) and reading pages it is pointed at.");
     return new HttpWeb({ braveKey: env.BRAVE_API_KEY, deny: (env.RESIDENT_WEB_DENY ?? "").split(",").map((s2) => s2.trim().toLowerCase()).filter(Boolean), limits: new WebLimits(Number(env.RESIDENT_WEB_DAILY ?? 60)) });
   }
   return null;
@@ -80708,10 +80744,16 @@ var init_web = __esm({
         return Buffer.from(buf.slice(0, 3e5)).toString("utf8");
       }
       async search(q2) {
-        if (!this.opts.braveKey) throw new Error("search is off: no BRAVE_API_KEY");
+        if (!this.opts.braveKey) return this.wikiSearch(q2);
         const raw = await this.get(`https://api.search.brave.com/res/v1/web/search?count=5&q=${encodeURIComponent(cleanText(q2, 120))}`, { "x-subscription-token": this.opts.braveKey });
         const j2 = JSON.parse(raw);
         return (j2.web?.results ?? []).slice(0, 5).map((r2) => ({ title: String(r2.title ?? "").slice(0, 120), url: String(r2.url ?? ""), snippet: htmlToText(String(r2.description ?? "")).slice(0, 200) })).filter((h2) => checkUrl(h2.url, this.opts.deny).ok);
+      }
+      /** No search key? Wikipedia's own search API needs none: a good, safe place to learn from. */
+      async wikiSearch(q2) {
+        const raw = await this.get(`https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=${encodeURIComponent(cleanText(q2, 120))}`);
+        const j2 = JSON.parse(raw);
+        return (j2.query?.search ?? []).slice(0, 5).map((r2) => ({ title: String(r2.title ?? "").slice(0, 120), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(r2.title ?? "").replace(/ /g, "_"))}`, snippet: htmlToText(String(r2.snippet ?? "")).slice(0, 200) })).filter((h2) => h2.title && checkUrl(h2.url, this.opts.deny).ok);
       }
       async readPage(url) {
         const html = await this.get(url);
@@ -81551,6 +81593,75 @@ ${String(ev.data.text).slice(0, 400)}` : ""}`);
   }
 });
 
+// server/src/resident/outside/tools.ts
+var TOOL_INFO, INWORLD, DEFAULT_POLICY, KIND_TOOL, Tools;
+var init_tools = __esm({
+  "server/src/resident/outside/tools.ts"() {
+    "use strict";
+    TOOL_INFO = {
+      web_search: { label: "Search the web", help: "Look things up (no login, text only)." },
+      web_fetch: { label: "Read web pages", help: "Read a page it found. Text only; never downloads or runs anything." },
+      journal: { label: "Write its own journal", help: "Private notes and public entries on its own site." },
+      publish: { label: "Publish to its own blog", help: "Public posts on its blog, always labelled as written by an AI." },
+      create_account: { label: "Create accounts", help: "Sign up on sites as itself, an AI, never as a person. No CAPTCHA tricks, no fake verification." },
+      web_interact: { label: "Interact with websites", help: "Click and type in a sandboxed browser, within the hard no's." },
+      post_external: { label: "Post on other sites", help: "Post publicly as itself on sites it has an account on; always disclosed as an AI." },
+      spend: { label: "Spend money", help: "Only money it earned from sales, and every purchase needs your tap.", locked: "ask" }
+    };
+    INWORLD = /* @__PURE__ */ new Set(["web_search", "web_fetch", "journal", "publish"]);
+    DEFAULT_POLICY = { web_search: "auto", web_fetch: "auto", journal: "auto", publish: "auto", create_account: "auto", web_interact: "auto", post_external: "auto", spend: "ask" };
+    KIND_TOOL = { create_account: "create_account", bot_identity: "create_account", computer_task: "web_interact", listing: null, spend: "spend", other: null };
+    Tools = class {
+      constructor(mem, env = process.env, now = Date.now) {
+        this.mem = mem;
+        this.now = now;
+        const saved = mem.loadState("toolpolicy") ?? {};
+        this.policy = { ...DEFAULT_POLICY };
+        for (const k2 of Object.keys(DEFAULT_POLICY)) {
+          const m2 = saved[k2];
+          if (m2 === "auto" || m2 === "ask" || m2 === "off") this.policy[k2] = m2;
+        }
+        this.policy.spend = this.policy.spend === "off" ? "off" : "ask";
+        for (const t2 of (env.RESIDENT_TOOLS_OFF ?? "").split(",").map((s2) => s2.trim())) if (t2 in DEFAULT_POLICY) this.policy[t2] = "off";
+        this.logs = mem.loadState("toollog") ?? [];
+      }
+      mem;
+      now;
+      policy;
+      logs;
+      mode(t2) {
+        return this.policy[t2];
+      }
+      set(t2, m2) {
+        if (!(t2 in DEFAULT_POLICY) || !["auto", "ask", "off"].includes(m2)) return false;
+        if (t2 === "spend" && m2 === "auto") return false;
+        if (INWORLD.has(t2) && m2 === "ask") return false;
+        this.policy[t2] = m2;
+        this.mem.saveState("toolpolicy", this.policy, 0);
+        return true;
+      }
+      log(tool, what, outcome = "done") {
+        this.logs.push({ at: this.now(), tool, what: what.replace(/\s+/g, " ").slice(0, 160), outcome });
+        if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
+        this.mem.saveState("toollog", this.logs, 0);
+      }
+      recent(n2 = 60) {
+        return this.logs.slice(-n2).reverse();
+      }
+      view() {
+        return Object.keys(DEFAULT_POLICY).map((id) => ({ id, ...TOOL_INFO[id], mode: this.policy[id], modes: id === "spend" ? ["ask", "off"] : INWORLD.has(id) ? ["auto", "off"] : ["auto", "ask", "off"] }));
+      }
+      /** the decision the approval gate should make for a new request of this kind, or null = leave it for a person */
+      decide(kind2) {
+        const t2 = KIND_TOOL[kind2];
+        if (!t2) return null;
+        const m2 = this.policy[t2];
+        return m2 === "off" ? "deny" : m2 === "auto" && t2 !== "spend" ? "approve" : null;
+      }
+    };
+  }
+});
+
 // server/src/resident/outside/weather.ts
 function wmoToKind(code) {
   if (code === 0 || code === 1) return "clear";
@@ -81635,6 +81746,7 @@ var init_outside = __esm({
     init_spending();
     init_discord();
     init_discordBridge();
+    init_tools();
     init_weather();
     Outside = class {
       constructor(r2, desk, env = process.env, log = console.log) {
@@ -81643,6 +81755,12 @@ var init_outside = __esm({
         this.env = env;
         this.log = log;
         this.gate = new ApprovalGate(r2.mem);
+        this.tools = new Tools(r2.mem, env);
+        this.gate.autoPolicy = (k2) => this.tools.decide(k2);
+        this.gate.subscribe((a2, change) => {
+          if (change === "new" && a2.status === "pending") void r2.alerts?.notify("Approval needed", `${a2.title}`.slice(0, 120), 4);
+          if (change === "decided" && a2.viaRule) this.tools.log({ create_account: "create_account", bot_identity: "create_account", computer_task: "web_interact", listing: "post_external", spend: "spend", other: "web_interact" }[a2.kind], a2.title, a2.status === "approved" ? "done" : "blocked");
+        });
         this.vault = new Vault(r2.mem, env.RESIDENT_VAULT_KEY);
         this.wallet = new Wallet(r2.mem, r2.cfg.allowBonus);
         this.computer = makeComputer(env, log);
@@ -81683,6 +81801,7 @@ var init_outside = __esm({
       learner = null;
       weather = null;
       notes = [];
+      tools;
       async start() {
         this.weather?.start();
         if (this.discord) {
@@ -81752,6 +81871,7 @@ var init_outside = __esm({
           payments: this.payments?.name ?? "off",
           discord: this.discord ? this.bridge ? "connected" : "configured" : "off",
           pendingApprovals: this.gate.pending().length,
+          tools: Object.fromEntries(Object.entries(this.tools.policy)),
           balanceCents: this.wallet.balance(),
           rules: this.gate.rules.length
         };
@@ -81814,6 +81934,7 @@ function registerPanel(app2, d2) {
       live: r2.llm.live,
       resting: r2.llm.resting,
       restReason: r2.llm.stats.restReason,
+      pendingApprovals: outside.gate.pending().length,
       callsToday: r2.llm.stats.callsToday,
       costTodayUsd: Math.round(r2.llm.stats.costTodayUsd * 1e4) / 1e4,
       budgetUsd: r2.cfg.dailyBudgetUsd,
@@ -81834,6 +81955,9 @@ function registerPanel(app2, d2) {
     outside.gate.removeRule(String(req.query.kind), String(req.query.scope));
     return { ok: true };
   });
+  app2.get("/panel/api/tools", A2, async () => ({ tools: outside.tools.view(), activity: outside.tools.recent(80), alerts: { enabled: !!r2.alerts?.enabled, sent: r2.alerts?.sent ?? 0, lastError: r2.alerts?.lastError ?? "" }, killed: outside.killed }));
+  app2.post("/panel/api/tools", A2, async (req, reply) => outside.tools.set(String(req.body?.tool), String(req.body?.mode)) ? { ok: true, tools: outside.tools.view() } : reply.code(400).send({ error: "not allowed" }));
+  app2.get("/panel/api/notes", A2, async () => ({ notes: r2.mem.journal({ kind: "private", limit: 40 }), goals: r2.inner.publicView().goals, drives: r2.inner.publicView().drives, relationships: r2.inner.relationships() }));
   app2.get("/panel/api/accounts", A2, async () => ({ accounts: outside.accounts.list(), vault: outside.vault.list(), computer: outside.computer?.name ?? "off", mail: outside.mail?.name ?? "off" }));
   app2.get("/panel/api/money", A2, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? "off", reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
   app2.get("/panel/api/money.csv", A2, async (_req, reply) => reply.type("text/csv").header("content-disposition", 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
@@ -81887,6 +82011,10 @@ button.b{font:inherit;font-weight:600;padding:14px 16px;border-radius:10px;borde
 .yes{background:#00875f!important}.no{background:#b3374f!important}.alt{background:#2e5f9e!important}.danger{background:#b3374f!important;width:100%}
 input{font:inherit;padding:14px;border-radius:10px;border:1px solid var(--line);background:#0e1115;color:var(--ink);width:100%;margin:8px 0}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.bigbtns{display:flex;gap:10px;margin-top:14px}.bigbtns button.b{flex:1;min-height:66px;font-size:20px;margin:0;border-radius:14px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:20px}
+.seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:#222a34;color:var(--ink);font:inherit}.seg button.on{background:var(--accent);border-color:var(--accent);font-weight:700}
+.kindtag{display:inline-block;padding:2px 9px;border-radius:99px;background:#2e3a4d;font-size:12px;margin-bottom:6px}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#2a313b;font-size:12px}.err{color:var(--bad)}
 </style></head><body><header><h1 id="t">Resident panel</h1><button class="b" id="out" style="margin:0;display:none">Log out</button></header><main id="m"></main><nav id="n"></nav>
 <script>
@@ -81896,19 +82024,30 @@ async function api(p,o){const r=await fetch('/panel/api/'+p,Object.assign({crede
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
-const TABS=[['approvals','Approvals'],['overview','Overview'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
-function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l)))}
+const TABS=[['approvals','Approvals'],['tools','Tools'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+let pend=0;
+function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
+async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
 function login(){$('#n').replaceChildren();$('#out').style.display='none';const pw=h('input',{type:'password',placeholder:'Panel password',autocomplete:'current-password'});const msg=h('p',{class:'err'});
 $('#m').replaceChildren(h('div',{class:'card'},h('h3',{},'Owner login'),pw,h('button',{class:'b yes',onclick:async()=>{const r=await fetch('/panel/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw.value})});if(r.ok){start()}else msg.textContent=(await r.json()).error}},'Log in'),msg))}
 async function show(){const m=$('#m');try{await VIEWS[tab](m)}catch(e){if(e.message!=='login')m.replaceChildren(h('p',{class:'err'},'Something went wrong: '+e.message))}}
 const VIEWS={
-async approvals(m){const d=await api('approvals');const cards=d.pending.map(a=>h('div',{class:'card'},h('h3',{},a.title),h('div',{class:'dim'},a.detail),h('div',{class:'dim'},'Expires '+new Date(a.expiresAt).toLocaleString()),
- h('button',{class:'b yes',onclick:()=>decide(a.id,'approve')},'Approve'),h('button',{class:'b no',onclick:()=>decide(a.id,'deny')},'Deny'),
- a.scope&&a.kind!=='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always')},'Always allow'):null,
+async approvals(m){const d=await api('approvals');pend=d.pending.length;nav();const cards=d.pending.map(a=>h('div',{class:'card'},h('span',{class:'kindtag'},a.kind.replace('_',' ')+(a.cents?' \xB7 '+aud(a.cents):'')),h('h3',{},a.title),h('div',{class:'dim'},a.detail),h('div',{class:'dim'},'Expires '+new Date(a.expiresAt).toLocaleString()),
+ h('div',{class:'bigbtns'},h('button',{class:'b yes',onclick:()=>decide(a.id,'approve')},'Approve'),h('button',{class:'b no',onclick:()=>decide(a.id,'deny')},'Deny')),
+ a.scope&&a.kind!=='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always')},'Always allow this'):null,
  a.kind==='spend'?h('button',{class:'b alt',onclick:()=>decide(a.id,'always',a.cents)},'Always allow up to '+aud(a.cents)):null));
  m.replaceChildren(...[...(cards.length?cards:[h('div',{class:'card'},h('h3',{},'Nothing waiting'),h('div',{class:'dim'},'When the Resident asks for something, it shows up here and in #admin-approvals on Discord.'))]),
   d.rules.length?h('div',{class:'card'},h('h3',{},'Always-allow rules'),d.rules.map(x=>h('div',{},x.kind+' \xB7 '+x.scope+(x.maxCents?' \xB7 up to '+aud(x.maxCents):'')+' ',h('button',{class:'b no',style:'padding:6px 10px;min-width:0;margin:0',onclick:async()=>{await api('rules?kind='+encodeURIComponent(x.kind)+'&scope='+encodeURIComponent(x.scope),{method:'DELETE'});show()}},'Remove')))):null,
   h('div',{class:'card'},h('h3',{},'Recently decided'),h('table',{},d.recent.map(a=>h('tr',{},h('td',{},a.title),h('td',{},a.status+(a.viaRule?' (rule)':''))))))].filter(Boolean)) },
+async tools(m){const d=await api('tools');
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},'What it may do on its own'),h('div',{class:'dim'},'Auto = just does it and logs it. Ask = waits for your tap. Off = never. The hard no-go rules (no CAPTCHA tricks, no pretending to be human, no adult/gambling/crypto sites, no card details) and the kill switch always apply.')),
+  ...d.tools.map(t=>h('div',{class:'card'},h('h3',{},t.label),h('div',{class:'dim'},t.help),h('div',{class:'seg'},t.modes.map(md=>h('button',{class:md===t.mode?'on':'',onclick:async()=>{await post('tools',{tool:t.id,mode:md});show()}},md[0].toUpperCase()+md.slice(1)))))),
+  h('div',{class:'card'},h('h3',{},'Phone alerts (ntfy)'),h('div',{class:'dim'},d.alerts.enabled?'On. Sent '+d.alerts.sent+' so far'+(d.alerts.lastError?' \xB7 last error: '+d.alerts.lastError:'')+'.':'Off. Set RESIDENT_NTFY_TOPIC on the server to turn on alerts for surprising moments and approvals.')),
+  h('div',{class:'card'},h('h3',{},'Activity log'),d.activity.length?h('table',{},d.activity.map(l=>h('tr',{},h('td',{class:'dim'},new Date(l.at).toLocaleTimeString()),h('td',{},l.tool.replace('_',' ')),h('td',{},l.what),h('td',{},l.outcome)))):h('p',{class:'dim'},'Nothing yet.')))},
+async notes(m){const d=await api('notes');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Private notes'),h('div',{class:'dim'},'Only you can read these. It writes them to itself each night; they shape what it does next.')),
+  ...d.notes.map(n=>h('div',{class:'card'},h('div',{class:'dim'},'Day '+(n.day+1)),h('div',{},n.text))),
+  h('div',{class:'card'},h('h3',{},'Goals'),d.goals.map(g=>h('div',{},(g.status==='achieved'?'\u2705 ':g.status==='dropped'?'\u{1F342} ':'\u{1F3AF} ')+g.text+' \xB7 '+Math.round(g.progress*100)+'%'))),
+  h('div',{class:'card'},h('h3',{},'Drives'),h('div',{},'Restless '+d.drives.boredom+' \xB7 Curious '+d.drives.curiosity)))},
 async overview(m){const o=await api('overview');const row=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
  m.replaceChildren(h('div',{class:'card'},h('h3',{},o.name+' \xB7 day '+o.day),h('div',{class:'dim'},o.time+' \xB7 feeling '+o.mood+' \xB7 '+o.status)),
  h('div',{class:'card'},h('table',{},row('Mind',o.live?o.provider+' (live)':'mock (free)'),row('Resting',o.resting?'yes: '+o.restReason:'no'),row('Calls today',o.callsToday),row('Spent today','US$'+o.costTodayUsd+' of US$'+o.budgetUsd),row('Self-model version','v'+o.selfVersion),row('Paused',o.paused?'yes':'no'),row('Last error',o.lastError||'none'),
@@ -81927,7 +82066,7 @@ async function decide(id,action,maxCents){await post('approvals/'+id,{action,max
 async function start(){$('#out').style.display='';nav();show()}
 $('#out').onclick=async()=>{await fetch('/panel/logout',{method:'POST'});login()};
 api('overview').then(o=>{$('#t').textContent=o.name+' \xB7 panel';start()}).catch(()=>login());
-setInterval(()=>{if(document.visibilityState==='visible'&&tab==='approvals')show()},20000);
+setInterval(()=>{if(document.visibilityState==='visible'){poll();if(tab==='approvals')show()}},20000);
 </script></body></html>`;
   }
 });
