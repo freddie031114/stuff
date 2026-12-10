@@ -55,7 +55,7 @@ export function createWorkstation(o: WorkerOpts) {
     return path.relative(filesDir, full);
   };
   const record = (a: WsAction, ok: boolean, note?: string) => {
-    const target = 'url' in a ? a.url : 'text' in a && (a as any).text && a.do !== 'write_file' ? String((a as any).text) : 'link' in a ? `link ${(a as any).link}` : 'field' in a ? a.field : 'name' in a ? (a as any).name : 'path' in a ? (a as any).path : '';
+    const target = a.do === 'type' ? a.field : 'url' in a ? a.url : 'text' in a && (a as any).text && a.do !== 'write_file' ? String((a as any).text) : 'link' in a ? `link ${(a as any).link}` : 'field' in a ? a.field : 'name' in a ? (a as any).name : 'path' in a ? (a as any).path : '';
     const e = { ts: now(), do: a.do, target: String(target).slice(0, 120), ok, ...(note ? { note: note.slice(0, 120) } : {}) };
     log.push(e); if (log.length > 200) log.shift();
     try { fs.appendFileSync(path.join(o.workspace, 'log', `actions-${new Date(now()).toISOString().slice(0, 10)}.jsonl`), JSON.stringify(e) + '\n'); } catch { /* the log is best effort */ }

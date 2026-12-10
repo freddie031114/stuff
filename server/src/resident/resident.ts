@@ -32,6 +32,7 @@ export function describeAction(a: Action): string {
     case 'make': return `make a ${a.what}: ${a.title}`;
     case 'write_journal': return 'write in my journal';
     case 'browse': return 'look something up';
+    case 'computer': return `use my computer (${a.do})`;
     case 'say': return 'say something';
     case 'combine': return `try combining ${a.items.join(' + ')}`;
     case 'pursue_goal': return `pursue: ${a.goal}`;
@@ -39,6 +40,20 @@ export function describeAction(a: Action): string {
     case 'name_place': return `name a place “${a.name}”`;
     case 'practice': return `practice ${a.skill}`;
     default: return a.type.replace(/_/g, ' ');
+  }
+}
+/** map the Resident's loose action onto the worker's strict one */
+export function workstationAction(a: Extract<Action, { type: 'computer' }>): import('./workstation/types.js').WsAction {
+  switch (a.do) {
+    case 'open': return { do: 'open', url: a.url ?? '' };
+    case 'click': return a.link ? { do: 'click', link: a.link } : { do: 'click', text: a.text ?? '' };
+    case 'type': return { do: 'type', field: a.field ?? '', text: a.text ?? '' };
+    case 'submit': return { do: 'submit' };
+    case 'scroll': return { do: 'scroll', dy: a.dy ?? 1 };
+    case 'back': return { do: 'back' };
+    case 'save': return { do: 'save', name: a.field ?? 'page.txt' } as any;
+    case 'download': return { do: 'download', link: a.link ?? 1 };
+    default: return { do: 'read' } as any;
   }
 }
 export const FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
@@ -70,6 +85,8 @@ export class Resident {
   learner: Learner | null = null;
   /** the outside world (accounts, selling, Discord...); null until started */
   outside: Outside | null = null;
+  /** the Resident's own sandboxed computer; null until configured */
+  workstation: import('./workstation/client.js').Workstation | null = null;
   /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
   killed = false;
   /** optional phone alerts (ntfy); set by main */
@@ -147,7 +164,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines()], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -240,6 +257,14 @@ export class Resident {
         e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query });
         return;
       }
+      case 'computer': {
+        e.me.lastTurnTick = e.tick;
+        const ws = this.workstation;
+        if (a.do === 'note') { if (ws && !this.killed) ws.note(a.text ?? ''); return; }
+        if (ws && !this.killed && ws.enqueue(workstationAction(a))) { this.emit('browse', { query: a.url ?? a.do, live: true }); return; }
+        e.note({ kind: 'cannot', text: ws ? 'My computer is busy or switched off right now.' : 'I do not have a computer to use yet.', valence: -0.1, importance: 1, topics: ['computer'] });
+        return;
+      }
       default: e.act(a);
     }
   }
@@ -285,6 +310,7 @@ export class Resident {
       if (e.me.plan && e.needsDecision(this.hbTicks)) e.cancelPlan('urgent');
       await this.decide();
       if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
+      if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
     }
     e.step();
     this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick();

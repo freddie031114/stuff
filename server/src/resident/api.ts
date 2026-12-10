@@ -153,6 +153,8 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     return res.ok ? res : reply.code(400).send(res);
   });
   // ---------------------------------------------------------------- web push for the installed app (public: highlights and the daily story only)
+  app.get('/api/computer', async () => (r.workstation ? r.workstation.publicView() : { enabled: false }));
+  app.get('/api/computer/screen.jpg', async (_req, reply) => { const b = r.workstation ? await r.workstation.screenshot() : null; return b ? reply.type('image/jpeg').header('cache-control', 'no-store').send(b) : reply.code(204).send(); });
   app.get('/api/push/key', async () => ({ enabled: !!r.push?.enabled, key: r.push?.enabled ? r.push.publicKey : '' }));
   app.post<{ Body: { subscription?: unknown } }>('/api/push/subscribe', async (req, reply) => {
     if (!pushLimit.allow(`sub:${clientKey(req)}`, 8, 3_600_000)) return reply.code(429).send({ ok: false, error: 'slow down' });

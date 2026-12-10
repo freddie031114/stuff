@@ -16,6 +16,7 @@ import { makeDiscord, type DiscordGateway } from './discord.js';
 import { DiscordBridge } from './discordBridge.js';
 import { Tools } from './tools.js';
 import { makeRealWeather, type RealWeather } from './weather.js';
+import { Workstation, RemoteWorkstation } from '../workstation/client.js';
 
 export interface OutsideHints { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } }
 
@@ -27,6 +28,8 @@ export class Outside {
   gate: ApprovalGate; vault: Vault; wallet: Wallet; accounts: Accounts; shop: Shop; spending: Spending;
   computer: ComputerGateway | null; mail: MailGateway | null; payments: PaymentGateway | null; discord: DiscordGateway | null; bridge: DiscordBridge | null = null;
   learner: Learner | null = null;
+  workstation: Workstation | null = null;
+  private wsTimer: NodeJS.Timeout | null = null;
   weather: RealWeather | null = null;
   notes: string[] = [];
   tools: Tools;
@@ -36,7 +39,7 @@ export class Outside {
     this.gate.autoPolicy = (k) => this.tools.decide(k);
     this.gate.subscribe((a, change) => {
       if (change === 'new' && a.status === 'pending') void r.alerts?.approval(a.title, a.id);
-      if (change === 'decided' && a.viaRule) this.tools.log(({ create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', listing: 'post_external', spend: 'spend', other: 'web_interact' } as const)[a.kind], a.title, a.status === 'approved' ? 'done' : 'blocked');
+      if (change === 'decided' && a.viaRule) this.tools.log(({ create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', workstation: 'computer', listing: 'post_external', spend: 'spend', other: 'web_interact' } as const)[a.kind], a.title, a.status === 'approved' ? 'done' : 'blocked');
     });
     this.vault = new Vault(r.mem, env.RESIDENT_VAULT_KEY);
     this.wallet = new Wallet(r.mem, r.cfg.allowBonus);
@@ -51,24 +54,28 @@ export class Outside {
     this.shop = new Shop(r, this.gate, this.wallet, this.payments);
     this.spending = new Spending(r, this.gate, this.wallet);
     this.weather = makeRealWeather(r, env, log);
+    const wsUrl = env.RESIDENT_WORKSTATION_URL, wsToken = env.RESIDENT_WORKSTATION_TOKEN;
+    if (wsUrl && wsToken && wsToken.length >= 16) { this.workstation = new Workstation(r, this.gate, this.tools, new RemoteWorkstation(wsUrl, wsToken)); r.workstation = this.workstation; delete env.RESIDENT_WORKSTATION_TOKEN; }
     r.killed = !!r.mem.loadState<boolean>('killed');
     r.outside = this;
     r.listeners.push((ev) => { if (ev.type === 'reflected') void this.nightly(); });
   }
   async start() {
     this.weather?.start();
+    if (this.workstation) { const ws = this.workstation; void ws.refreshState(); this.wsTimer = setInterval(() => void ws.refreshState(), 20_000); this.wsTimer.unref?.(); if (this.killed) void ws.freeze(true); }
     if (this.discord) {
       this.bridge = new DiscordBridge(this.r, this.desk, this.gate, this.discord, (this.env.DISCORD_ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean), this.log);
       try { await this.bridge.start(); } catch (e) { this.log(`[resident] Discord failed to start and is off: ${(e as Error).message}`); this.bridge = null; }
     }
   }
-  async stop() { this.weather?.stop(); await this.discord?.stop(); }
+  async stop() { if (this.wsTimer) clearInterval(this.wsTimer); this.weather?.stop(); await this.discord?.stop(); }
 
   /** The big red button. Nothing leaves the world until it is lifted from the panel. */
   kill(on: boolean, by = 'owner') {
     this.r.killed = on; this.r.mem.saveState('killed', on, this.r.engine.tick);
     this.r.mem.addJournal({ day: this.r.engine.time.day, tick: this.r.engine.tick, kind: 'note', title: on ? 'Outside switched off' : 'Outside switched back on', text: on ? `The owner (${by}) switched off everything outside the world: the web, the computer, accounts, selling and spending. I am on my own again.` : 'The owner switched the outside world back on.' });
     for (const a of this.gate.pending()) if (on) this.gate.decide(a.id, false, `kill switch (${by})`);
+    if (this.workstation) { this.workstation.queue.length = 0; void this.workstation.freeze(on); }
   }
   get killed() { return this.r.killed; }
 
@@ -101,7 +108,7 @@ export class Outside {
   }
   status() {
     return {
-      killed: this.killed, web: this.learner ? 'on' : 'off', computer: this.computer?.name ?? 'off', vault: this.vault.enabled, mail: this.mail?.name ?? 'off', payments: this.payments?.name ?? 'off', discord: this.discord ? (this.bridge ? 'connected' : 'configured') : 'off',
+      killed: this.killed, web: this.learner ? 'on' : 'off', workstation: this.workstation ? (this.workstation.last?.mode ?? 'connecting') : 'off', computer: this.computer?.name ?? 'off', vault: this.vault.enabled, mail: this.mail?.name ?? 'off', payments: this.payments?.name ?? 'off', discord: this.discord ? (this.bridge ? 'connected' : 'configured') : 'off',
       pendingApprovals: this.gate.pending().length, tools: Object.fromEntries(Object.entries(this.tools.policy)), balanceCents: this.wallet.balance(), rules: this.gate.rules.length,
     };
   }

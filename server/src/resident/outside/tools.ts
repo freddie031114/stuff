@@ -8,7 +8,7 @@ import type { ApprovalKind } from './approvals.js';
  * Each tool can be set to auto | ask | off from the owner panel. The hard no's (hardno.ts) and the kill switch apply to ALL of it, always.
  * Everything done automatically is written to an activity log so nothing happens out of sight.
  */
-export type ToolId = 'web_search' | 'web_fetch' | 'journal' | 'publish' | 'create_account' | 'web_interact' | 'post_external' | 'spend';
+export type ToolId = 'web_search' | 'web_fetch' | 'journal' | 'publish' | 'create_account' | 'web_interact' | 'post_external' | 'spend' | 'computer';
 export type ToolMode = 'auto' | 'ask' | 'off';
 export const TOOL_INFO: Record<ToolId, { label: string; help: string; locked?: ToolMode }> = {
   web_search: { label: 'Search the web', help: 'Look things up (no login, text only).' },
@@ -18,13 +18,14 @@ export const TOOL_INFO: Record<ToolId, { label: string; help: string; locked?: T
   create_account: { label: 'Create accounts', help: 'Sign up on sites as itself, an AI, never as a person. No CAPTCHA tricks, no fake verification.' },
   web_interact: { label: 'Interact with websites', help: 'Click and type in a sandboxed browser, within the hard no\'s.' },
   post_external: { label: 'Post on other sites', help: 'Post publicly as itself on sites it has an account on; always disclosed as an AI.' },
+  computer: { label: 'Its own computer', help: 'Open and read web pages on its sandboxed computer (never your accounts). Submitting, posting and buying always wait for your tap.' },
   spend: { label: 'Spend money', help: 'Only money it earned from sales, and every purchase needs your tap.', locked: 'ask' },
 };
 /** tools that happen inside the Resident's own process: they can be on or off, not 'ask' */
-export const INWORLD = new Set<ToolId>(['web_search', 'web_fetch', 'journal', 'publish']);
-export const DEFAULT_POLICY: Record<ToolId, ToolMode> = { web_search: 'auto', web_fetch: 'auto', journal: 'auto', publish: 'auto', create_account: 'auto', web_interact: 'auto', post_external: 'auto', spend: 'ask' };
+export const INWORLD = new Set<ToolId>(['web_search', 'web_fetch', 'journal', 'publish', 'computer']);
+export const DEFAULT_POLICY: Record<ToolId, ToolMode> = { web_search: 'auto', web_fetch: 'auto', journal: 'auto', publish: 'auto', create_account: 'auto', web_interact: 'auto', post_external: 'auto', spend: 'ask', computer: 'auto' };
 /** which approval kinds belong to which tool */
-export const KIND_TOOL: Record<ApprovalKind, ToolId | null> = { create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', listing: null, spend: 'spend', other: null };
+export const KIND_TOOL: Record<ApprovalKind, ToolId | null> = { create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', workstation: null, listing: null, spend: 'spend', other: null };
 
 export interface ToolLogEntry { at: number; tool: ToolId; what: string; outcome: 'done' | 'asked' | 'blocked' | 'failed'; }
 
