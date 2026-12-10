@@ -330,8 +330,8 @@ Respond with ONE JSON object only.` }]
         const p2 = this.priceFor(u2.model);
         if (!p2) return 0;
         const mult = p2.longAt && u2.tokensIn > p2.longAt ? p2.longMult ?? 1 : 1;
-        const fresh2 = Math.max(0, u2.tokensIn - u2.cachedIn);
-        return (fresh2 * p2.in + u2.cachedIn * p2.cached + u2.tokensOut * p2.out) / 1e6 * mult;
+        const fresh3 = Math.max(0, u2.tokensIn - u2.cachedIn);
+        return (fresh3 * p2.in + u2.cachedIn * p2.cached + u2.tokensOut * p2.out) / 1e6 * mult;
       }
       async call(req) {
         this.rollDay();
@@ -7032,6 +7032,10 @@ function decide(e2, ctx = {}) {
   if (ctx.bored && chance(0.35)) return explore("I have been repeating myself. I want to see something new.");
   if (ctx.goalKind === "explore" && chance(0.3) && e2.unexploredTarget()) return explore("I want to see every corner of this island.");
   if (n2.curiosity < 40 && e2.unexploredTarget()) return explore("I am curious what is out there.");
+  if (ctx.pollMake && chance(0.5)) {
+    const w2 = ctx.pollMake;
+    return say2(`The people watching voted for a ${w2}. I will make one.`, { type: "make", what: w2, title: `${titleFor(w2, e2)}`, text: `A ${w2} made because the watchers asked for one, about the ${e2.placeLabel(me2.x, me2.y)}.` });
+  }
   if (n2.creativity < 72 && chance(0.5)) {
     const options = ["drawing", "poem", "song", "carving"];
     const lik = (w2) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x2) => x2.topic === w2 || x2.topic === (w2 === "poem" ? "writing" : w2)).map((x2) => x2.affect));
@@ -7836,6 +7840,136 @@ CREATE INDEX IF NOT EXISTS idx_moments_tick ON moments(tick);`;
   }
 });
 
+// server/src/resident/interact.ts
+var NUDGES, fresh2, POLL_MS, Interact;
+var init_interact = __esm({
+  "server/src/resident/interact.ts"() {
+    "use strict";
+    init_rng();
+    init_state();
+    NUDGES = { cheer: "cheered it on", explore: "suggested exploring somewhere new", rest: "suggested taking a break", create: "suggested making something", eat: "reminded it to eat well", look_up: "suggested looking something up" };
+    fresh2 = () => ({ poll: null, decided: null, nextPollDay: 1, nextId: 1, recentNudges: [], kudos: 0, pollsRun: 0 });
+    POLL_MS = 20 * 6e4;
+    Interact = class {
+      constructor(r2, now = () => Date.now()) {
+        this.r = r2;
+        this.now = now;
+        r2.engine.state.flags.interact ??= fresh2();
+        for (const [k2, v2] of Object.entries(fresh2())) this.s[k2] ??= v2;
+      }
+      r;
+      now;
+      lastNudge = /* @__PURE__ */ new Map();
+      get s() {
+        return this.r.engine.state.flags.interact;
+      }
+      nudge(kind2, key) {
+        if (!(kind2 in NUDGES)) return { ok: false, msg: "unknown button" };
+        const t2 = this.now();
+        if (t2 - (this.lastNudge.get(key) ?? 0) < 6e4) return { ok: false, msg: "Give it a minute before the next nudge." };
+        const s2 = this.s;
+        s2.recentNudges = s2.recentNudges.filter((n3) => t2 - n3.at < 10 * 6e4);
+        if (s2.recentNudges.length >= 15) return { ok: false, msg: "It has had plenty of encouragement just now. Thank you!" };
+        this.lastNudge.set(key, t2);
+        if (this.lastNudge.size > 500) this.lastNudge.clear();
+        s2.recentNudges.push({ k: kind2, at: t2 });
+        s2.kudos++;
+        const e2 = this.r.engine, n2 = e2.me.needs, k2 = kind2;
+        if (k2 === "cheer") {
+          n2.social = Math.min(100, n2.social + 4);
+          e2.me.mood.valence = Math.min(1, e2.me.mood.valence + 0.04);
+        }
+        if (k2 === "explore") {
+          this.r.inner.s.boredom = Math.min(100, this.r.inner.s.boredom + 8);
+          n2.curiosity = Math.max(0, n2.curiosity - 6);
+        }
+        if (k2 === "create") n2.creativity = Math.max(0, n2.creativity - 6);
+        this.r.emit("nudge", { kind: kind2 });
+        return { ok: true, msg: "Sent. It may or may not take the hint; it makes its own choices." };
+      }
+      // ------------------------------------------------------------------ polls
+      open(kind2, question, labels) {
+        const s2 = this.s, t2 = this.now();
+        s2.poll = { id: s2.nextId++, kind: kind2, question, options: labels.map(([id, label]) => ({ id, label, votes: 0 })), openedAt: t2, closesAt: t2 + POLL_MS, voters: [], dayOpened: this.r.engine.time.day };
+        s2.pollsRun++;
+        this.r.emit("poll", { id: s2.poll.id, question });
+      }
+      tick() {
+        const e2 = this.r.engine, s2 = this.s, t2 = this.now();
+        if (s2.poll && t2 >= s2.poll.closesAt) this.close();
+        if (!s2.poll && e2.time.day >= s2.nextPollDay && e2.me.name && e2.tick % 12 === 0 && !this.r.llm.resting) {
+          const rng = new Rng(hashString(`poll:${e2.state.seed}:${s2.pollsRun}`));
+          const kind2 = rng.pick(["explore_dir", "make_what", "evening"]);
+          if (kind2 === "explore_dir") this.open(kind2, "Which way should I explore next?", [["n", "North"], ["e", "East"], ["s", "South"], ["w", "West"]]);
+          else if (kind2 === "make_what") this.open(kind2, "What should I make next?", [["poem", "A poem"], ["drawing", "A drawing"], ["song", "A song"], ["carving", "A carving"]]);
+          else this.open(kind2, "How should I spend this evening?", [["stars", "Watch the stars"], ["fire", "Sit by the fire"], ["write", "Write in my journal"], ["sleep", "Go to bed early"]]);
+          s2.nextPollDay = e2.time.day + 2;
+        }
+      }
+      vote(optionId, key) {
+        const p2 = this.s.poll;
+        if (!p2) return { ok: false, msg: "No poll is open right now." };
+        if (this.now() >= p2.closesAt) {
+          this.close();
+          return { ok: false, msg: "That poll just closed." };
+        }
+        const o2 = p2.options.find((x2) => x2.id === optionId);
+        if (!o2) return { ok: false, msg: "unknown option" };
+        if (p2.voters.includes(key)) return { ok: false, msg: "You already voted in this one." };
+        p2.voters.push(key);
+        o2.votes++;
+        if (p2.voters.length >= 6) this.close();
+        return { ok: true, msg: "Vote counted." };
+      }
+      close() {
+        const s2 = this.s, p2 = s2.poll;
+        if (!p2) return;
+        s2.poll = null;
+        const total = p2.options.reduce((a2, o2) => a2 + o2.votes, 0);
+        if (!total) return;
+        const win = [...p2.options].sort((a2, b2) => b2.votes - a2.votes)[0];
+        const e2 = this.r.engine;
+        s2.decided = { pollId: p2.id, question: p2.question, winner: win.label, optionId: win.id, kind: p2.kind, tick: e2.tick, day: e2.time.day, votes: total };
+        const ep = this.r.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "poll", text: `The people watching voted on "${p2.question}" and chose "${win.label}" (${win.votes} of ${total}).`, topics: ["watchers", "poll"], valence: 0.35, arousal: 0.4, importance: 4 });
+        void ep;
+        this.r.moments.add({ kind: "poll", title: "The watchers voted", text: `${p2.question} \u2192 ${win.label}`, intensity: 4 });
+      }
+      /** A destination for the scripted mind when the watchers voted for a direction (valid for one game day). */
+      lead() {
+        const d2 = this.s.decided;
+        const e2 = this.r.engine;
+        if (!d2 || d2.kind !== "explore_dir" || e2.time.day > d2.day + 1) return null;
+        const off = { n: [0, -20], e: [20, 0], s: [0, 20], w: [-20, 0] };
+        const o2 = off[d2.optionId];
+        if (!o2) return null;
+        const x2 = Math.max(3, Math.min(W - 4, Math.round(START.x + o2[0]))), y2 = Math.max(3, Math.min(H - 4, Math.round(START.y + o2[1])));
+        const spot = e2.world.walkable(x2, y2) ? { x: x2, y: y2 } : e2.world.freeSpotNear(x2, y2, 6);
+        return spot ? { ...spot, why: `The people watching voted for me to explore ${d2.winner.toLowerCase()}. I will give it a go.` } : null;
+      }
+      makeChoice() {
+        const d2 = this.s.decided;
+        return d2 && d2.kind === "make_what" && this.r.engine.time.day <= d2.day + 1 ? d2.optionId : null;
+      }
+      promptLines() {
+        const s2 = this.s, t2 = this.now(), L2 = [];
+        const recent = s2.recentNudges.filter((n2) => t2 - n2.at < 10 * 6e4);
+        if (recent.length) {
+          const by = /* @__PURE__ */ new Map();
+          for (const n2 of recent) by.set(n2.k, (by.get(n2.k) ?? 0) + 1);
+          L2.push(`PEOPLE WATCHING PRESSED BUTTONS (only gentle suggestions, you are free to ignore them): ${[...by.entries()].map(([k2, n2]) => `${NUDGES[k2]} x${n2}`).join("; ")}.`);
+        }
+        const d2 = s2.decided;
+        if (d2 && this.r.engine.time.day <= d2.day + 1) L2.push(`THE WATCHERS VOTED ("${d2.question}"): ${d2.winner} (${d2.votes} votes). A suggestion, not an order.`);
+        return L2;
+      }
+      view() {
+        const p2 = this.s.poll;
+        return { poll: p2 ? { id: p2.id, question: p2.question, options: p2.options.map((o2) => ({ id: o2.id, label: o2.label, votes: o2.votes })), closesInSec: Math.max(0, Math.round((p2.closesAt - this.now()) / 1e3)), total: p2.voters.length } : null, decided: this.s.decided, kudos: this.s.kudos, nudges: Object.entries(NUDGES).map(([id, label]) => ({ id, label })) };
+      }
+    };
+  }
+});
+
 // server/src/resident/mind.ts
 function actionHelp() {
   return ACTION_HELP.replace("{PIECES}", Object.keys(PIECES).join(", "));
@@ -8133,7 +8267,7 @@ function describeAction(a2) {
       return a2.type.replace(/_/g, " ");
   }
 }
-var FIRST_WAKING_TICKS, clamp4, Resident;
+var MOMENT_SKIP, MOMENT_TITLE, FIRST_WAKING_TICKS, clamp4, Resident;
 var init_resident = __esm({
   "server/src/resident/resident.ts"() {
     "use strict";
@@ -8147,7 +8281,10 @@ var init_resident = __esm({
     init_inner();
     init_wonders();
     init_moments();
+    init_interact();
     init_mind();
+    MOMENT_SKIP = /* @__PURE__ */ new Set(["found", "wonder", "mystery", "mystery_solved", "goal", "journal", "holiday", "identity", "asked", "cannot"]);
+    MOMENT_TITLE = { discovery: "A discovery", build: "Built something", collapse: "A hard moment", sick: "Fell ill", harvest: "A harvest", visit: "A visitor", gift: "A gift", chat: "Someone to talk to", sale: "A sale", learned: "Learned something online", design: "A new design", make: "Made something", sleep: "A night" };
     FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
     clamp4 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
     Resident = class {
@@ -8172,6 +8309,7 @@ var init_resident = __esm({
         this.moments = new Moments(this);
         this.wonders = new Wonders(this);
         this.inner = new InnerLife(this);
+        this.interact = new Interact(this);
         this.mem.journalHook = (j2) => {
           if (j2.kind !== "private") this.emit("journal", j2);
         };
@@ -8186,6 +8324,7 @@ var init_resident = __esm({
       inner;
       wonders;
       moments;
+      interact;
       pending = [];
       inbox = [];
       visitorQueue = [];
@@ -8196,6 +8335,8 @@ var init_resident = __esm({
       outside = null;
       /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
       killed = false;
+      /** optional phone alerts (ntfy); set by main */
+      alerts = null;
       hbTicks;
       secondsPerTick;
       stableCache = null;
@@ -8236,9 +8377,9 @@ var init_resident = __esm({
         const avoid = this.mem.beliefs().filter((b2) => /ill|sick|poison/i.test(b2.statement) && b2.confidence >= 0.5).flatMap((b2) => ["berries", "fruit", "nuts", "mushrooms", "herbs", "grain", "fish"].filter((f2) => b2.statement.toLowerCase().includes(f2)));
         const web = !!this.learner && !this.killed;
         const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : void 0;
-        const lead = this.wonders.lead();
+        const lead = this.interact.lead() ?? this.wonders.lead();
         const hints = this.inner.policyHints();
-        return { ...lead && !surviveOnly ? { lead } : {}, bored: hints.bored, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
+        return { ...lead && !surviveOnly ? { lead } : {}, bored: hints.bored, pollMake: this.interact.makeChoice() ?? void 0, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
       }
       // ------------------------------------------------------------------ one decision
       async decide() {
@@ -8250,7 +8391,7 @@ var init_resident = __esm({
         const retrieved = this.mem.retrieve(query, e2.tick, 4);
         const qs = this.mem.questions("open").slice(0, 2).map((q2) => q2.question);
         const stable = this.stableText();
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: this.inner.promptLines(this.withholdVisitors), questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines()], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -8276,6 +8417,10 @@ var init_resident = __esm({
         this.pending = [];
         this.orch.thoughts.push(turn.thought);
         if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
+        const log = this.orch.thoughtLog ??= [];
+        log.push({ tick: e2.tick, day: e2.time.day, label: e2.time.label, thought: turn.thought, action: describeAction(turn.action), feeling: turn.appraisal?.feeling });
+        if (log.length > 40) log.shift();
+        this.orch.thoughtSeq = (this.orch.thoughtSeq ?? 0) + 1;
         if (turn.action.type === "say" && this.visitorQueue.length) this.visitorQueue.shift();
         this.inner.observeAction(turn.action.type);
         this.perform(turn.action);
@@ -8350,6 +8495,7 @@ var init_resident = __esm({
           const topics = [...new Set([...o2.topics, ...top3 ? appraisal.topics : []].map((x2) => x2.toLowerCase().replace(/ /g, "_")))].slice(0, 8);
           const ep = this.mem.addEpisode({ tick: o2.tick, day: o2.day, place: o2.place, kind: o2.kind, text: o2.text, topics, valence, arousal: o2.arousal, importance });
           made.push(ep);
+          if (ep.importance >= 6 && !MOMENT_SKIP.has(ep.kind)) this.moments.add({ kind: ep.kind, title: MOMENT_TITLE[ep.kind] ?? "A moment", text: ep.text, intensity: ep.importance });
           if (o2.skill) {
             const g2 = this.mem.practice(o2.skill, o2.practice ?? 0.3, o2.day, o2.tick, ep.id);
             void g2;
@@ -8384,6 +8530,7 @@ var init_resident = __esm({
         this.moments.sample();
         this.wonders.tick();
         this.inner.tick();
+        this.interact.tick();
         this.pending.push(...e2.drainOutcomes());
         if (this.pending.length > 40) this.pending = this.pending.slice(-40);
         for (const ev of e2.drainEvents()) await this.onEvent(ev);
@@ -8416,11 +8563,16 @@ var init_resident = __esm({
             this.emit("made", ev.data);
             break;
           case "built":
-          case "discovery":
-          case "collapse":
           case "blueprint":
           case "named_place":
             this.noteMoment(ev);
+            this.emit(ev.type, ev.data);
+            break;
+          case "discovery":
+            this.inner.noteNovelty(30);
+            this.emit(ev.type, ev.data);
+            break;
+          case "collapse":
             this.emit(ev.type, ev.data);
             break;
           default:
@@ -8431,11 +8583,15 @@ var init_resident = __esm({
       noteMoment(ev) {
         const d2 = ev.data ?? {};
         const text = String(d2.text ?? d2.title ?? d2.name ?? d2.what ?? "").slice(0, 300);
-        const map = { built: ["build", 5, "Built something"], discovery: ["discovery", 7, "A discovery"], collapse: ["collapse", 8, "A hard moment"], blueprint: ["design", 5, "A new design"], named_place: ["place", 5, "Named a place"], made: ["creation", 5, "Made something"] };
+        const map = { built: ["build", 6, "A first"], blueprint: ["design", 5, "A new design"], named_place: ["place", 5, "Named a place"], made: ["creation", 5, "Made something"] };
         const m2 = map[ev.type];
         if (!m2) return;
+        if (ev.type === "built") {
+          if (!d2.first) return;
+          this.moments.add({ kind: "build", title: `First ${d2.first}`, text: d2.first === "fire" ? "I made fire, and the night got a little less big." : "I built a real shelter, with a roof and walls.", intensity: 7 });
+          return;
+        }
         this.moments.add({ kind: m2[0], title: ev.type === "named_place" && d2.name ? `Named a place: ${String(d2.name).slice(0, 40)}` : ev.type === "made" && d2.title ? `Made: ${String(d2.title).slice(0, 60)}` : m2[2], text: text || m2[2], intensity: m2[1] });
-        if (ev.type === "discovery") this.inner.noteNovelty(30);
       }
       dailyMaintenance(day2) {
         const e2 = this.engine;
@@ -16761,7 +16917,7 @@ var require_thread_stream = __commonJS({
     var { version } = require_package();
     var { EventEmitter } = __require("events");
     var { Worker } = __require("worker_threads");
-    var { join } = __require("path");
+    var { join: join2 } = __require("path");
     var { pathToFileURL } = __require("url");
     var { wait } = require_wait();
     var {
@@ -16813,7 +16969,7 @@ var require_thread_stream = __commonJS({
     function createWorker(stream, opts) {
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
-      const toExecute = bundlerOverrides["thread-stream-worker"] || join(__dirname, "lib", "worker.js");
+      const toExecute = bundlerOverrides["thread-stream-worker"] || join2(__dirname, "lib", "worker.js");
       const worker = new Worker(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
@@ -17326,7 +17482,7 @@ var require_transport = __commonJS({
     var { createRequire } = __require("module");
     var { existsSync } = __require("node:fs");
     var getCallers = require_caller();
-    var { join, isAbsolute, sep } = __require("node:path");
+    var { join: join2, isAbsolute, sep } = __require("node:path");
     var { fileURLToPath: fileURLToPath3 } = __require("node:url");
     var sleep2 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -17481,7 +17637,7 @@ var require_transport = __commonJS({
         throw new Error("only one of target or targets can be specified");
       }
       if (targets) {
-        target = bundlerOverrides["pino-worker"] || join(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join2(__dirname, "worker.js");
         options.targets = targets.filter((dest) => dest.target).map((dest) => {
           return {
             ...dest,
@@ -17502,7 +17658,7 @@ var require_transport = __commonJS({
         const pipelinesHaveLevel = options.pipelines.some((p2) => p2.some((t2) => t2.level != null));
         usesMultistream = options.targets.length + options.pipelines.length > 1 || targetsHaveLevel || pipelinesHaveLevel;
       } else if (pipeline) {
-        target = bundlerOverrides["pino-worker"] || join(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join2(__dirname, "worker.js");
         options.pipelines = [pipeline.map((dest) => {
           return {
             ...dest,
@@ -17529,7 +17685,7 @@ var require_transport = __commonJS({
           return origin;
         }
         if (origin === "pino/file") {
-          return join(__dirname, "..", "file.js");
+          return join2(__dirname, "..", "file.js");
         }
         let fixTarget2;
         for (const filePath of callers) {
@@ -18509,7 +18665,7 @@ var require_safe_stable_stringify = __commonJS({
               return circularValue;
             }
             let res = "";
-            let join = ",";
+            let join2 = ",";
             const originalIndentation = indentation;
             if (Array.isArray(value)) {
               if (value.length === 0) {
@@ -18523,7 +18679,7 @@ var require_safe_stable_stringify = __commonJS({
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join = `,
+                join2 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -18531,13 +18687,13 @@ ${indentation}`;
               for (; i2 < maximumValuesToStringify - 1; i2++) {
                 const tmp2 = stringifyFnReplacer(String(i2), value, stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join;
+                res += join2;
               }
               const tmp = stringifyFnReplacer(String(i2), value, stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join2}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -18558,7 +18714,7 @@ ${originalIndentation}`;
             let separator = "";
             if (spacer !== "") {
               indentation += spacer;
-              join = `,
+              join2 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -18572,13 +18728,13 @@ ${indentation}`;
               const tmp = stringifyFnReplacer(key2, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join;
+                separator = join2;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...":${whitespace}"${getItemCount(removedKeys)} not stringified"`;
-              separator = join;
+              separator = join2;
             }
             if (spacer !== "" && separator.length > 1) {
               res = `
@@ -18619,7 +18775,7 @@ ${originalIndentation}`;
             }
             const originalIndentation = indentation;
             let res = "";
-            let join = ",";
+            let join2 = ",";
             if (Array.isArray(value)) {
               if (value.length === 0) {
                 return "[]";
@@ -18632,7 +18788,7 @@ ${originalIndentation}`;
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join = `,
+                join2 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -18640,13 +18796,13 @@ ${indentation}`;
               for (; i2 < maximumValuesToStringify - 1; i2++) {
                 const tmp2 = stringifyArrayReplacer(String(i2), value[i2], stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join;
+                res += join2;
               }
               const tmp = stringifyArrayReplacer(String(i2), value[i2], stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join2}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -18659,7 +18815,7 @@ ${originalIndentation}`;
             let whitespace = "";
             if (spacer !== "") {
               indentation += spacer;
-              join = `,
+              join2 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -18668,7 +18824,7 @@ ${indentation}`;
               const tmp = stringifyArrayReplacer(key2, value[key2], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join;
+                separator = join2;
               }
             }
             if (spacer !== "" && separator.length > 1) {
@@ -18726,20 +18882,20 @@ ${originalIndentation}`;
               indentation += spacer;
               let res2 = `
 ${indentation}`;
-              const join2 = `,
+              const join3 = `,
 ${indentation}`;
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
               let i2 = 0;
               for (; i2 < maximumValuesToStringify - 1; i2++) {
                 const tmp2 = stringifyIndent(String(i2), value[i2], stack, spacer, indentation);
                 res2 += tmp2 !== void 0 ? tmp2 : "null";
-                res2 += join2;
+                res2 += join3;
               }
               const tmp = stringifyIndent(String(i2), value[i2], stack, spacer, indentation);
               res2 += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res2 += `${join2}"... ${getItemCount(removedKeys)} not stringified"`;
+                res2 += `${join3}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               res2 += `
 ${originalIndentation}`;
@@ -18755,16 +18911,16 @@ ${originalIndentation}`;
               return '"[Object]"';
             }
             indentation += spacer;
-            const join = `,
+            const join2 = `,
 ${indentation}`;
             let res = "";
             let separator = "";
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (isTypedArrayWithEntries(value)) {
-              res += stringifyTypedArray(value, join, maximumBreadth);
+              res += stringifyTypedArray(value, join2, maximumBreadth);
               keys = keys.slice(value.length);
               maximumPropertiesToStringify -= value.length;
-              separator = join;
+              separator = join2;
             }
             if (deterministic) {
               keys = sort(keys, comparator);
@@ -18775,13 +18931,13 @@ ${indentation}`;
               const tmp = stringifyIndent(key2, value[key2], stack, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}: ${tmp}`;
-                separator = join;
+                separator = join2;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...": "${getItemCount(removedKeys)} not stringified"`;
-              separator = join;
+              separator = join2;
             }
             if (separator !== "") {
               res = `
@@ -67170,7 +67326,7 @@ var require_buffer_list = __commonJS({
         }
       }, {
         key: "join",
-        value: function join(s2) {
+        value: function join2(s2) {
           if (this.length === 0) return "";
           var p2 = this.head;
           var ret = "" + p2.data;
@@ -78043,7 +78199,7 @@ var require_send = __commonJS({
     var { parseTokenList } = require_parseTokenList();
     var { createHttpError } = require_createHttpError();
     var extname = path10.extname;
-    var join = path10.join;
+    var join2 = path10.join;
     var normalize = path10.normalize;
     var resolve = path10.resolve;
     var sep = path10.sep;
@@ -78138,7 +78294,7 @@ var require_send = __commonJS({
           return { statusCode: 403 };
         }
         parts = path11.split(sep);
-        path11 = normalize(join(root, path11));
+        path11 = normalize(join2(root, path11));
       } else {
         if (UP_PATH_REGEXP.test(path11)) {
           debug2('malicious path "%s"', path11);
@@ -78424,7 +78580,7 @@ var require_send = __commonJS({
       let err;
       for (let i2 = 0; i2 < options.index.length; i2++) {
         const index = options.index[i2];
-        const p2 = join(path11, index);
+        const p2 = join2(path11, index);
         const { error, stat } = await tryStat(p2);
         if (error) {
           err = error;
@@ -79463,10 +79619,111 @@ var require_static = __commonJS({
   }
 });
 
+// server/src/resident/story.ts
+function phrases(ms) {
+  const out = [];
+  const clues = ms.filter((m2) => m2.kind === "clue"), finds = ms.filter((m2) => m2.kind === "find");
+  const solved = ms.some((m2) => m2.kind === "mystery" && m2.title.startsWith("Solved"));
+  for (const m2 of ms) {
+    if (m2.kind === "clue") {
+      if (m2 === clues[0]) out.push(clues.length > 1 ? `followed ${clues.length} clues (${join(clues.map((c2) => c2.title.replace(/^Found /, "")))})` : verb(m2));
+      continue;
+    }
+    if (m2.kind === "find") {
+      if (m2 === finds[0]) out.push(finds.length > 1 ? `found ${join(finds.map((c2) => c2.title.replace(/^Found /, "")))}` : verb(m2));
+      continue;
+    }
+    if (m2.kind === "mystery" && solved && !m2.title.startsWith("Solved")) continue;
+    out.push(verb(m2));
+  }
+  return out;
+}
+function storyFeed(r2, opts = {}) {
+  const name = r2.me.name ?? "The Resident";
+  const nowDay = r2.engine.time.day, from = Math.max(0, nowDay - (opts.days ?? 14) + 1);
+  const rows = r2.mem.db.prepare("SELECT * FROM moments WHERE day >= ? AND intensity >= 4 ORDER BY id").all(from);
+  const byDay = /* @__PURE__ */ new Map();
+  for (const x2 of rows) {
+    const m2 = { ...x2, trail: [] };
+    (byDay.get(m2.day) ?? byDay.set(m2.day, []).get(m2.day)).push(m2);
+  }
+  const moods = new Map(r2.inner.s.moodDays.map((d2) => [d2.day, d2.word]));
+  const out = [];
+  for (let d2 = nowDay; d2 >= from; d2--) {
+    const ms = (byDay.get(d2) ?? []).sort((a2, b2) => b2.intensity - a2.intensity || a2.id - b2.id);
+    const top2 = ms.slice(0, 4).sort((a2, b2) => a2.id - b2.id);
+    const mood = d2 === nowDay ? r2.me.mood.word : moods.get(d2) ?? null;
+    const text = top2.length ? `${name} ${join(phrases(top2))}.${mood ? ` Feeling ${mood}.` : ""}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ""}.`;
+    out.push({ day: d2, text: text.replace(/\.\.$/, "."), mood, items: ms.slice(0, 8).map((m2) => ({ id: m2.id, tick: m2.tick, kind: m2.kind, title: m2.title, intensity: m2.intensity, x: m2.x, y: m2.y })) });
+  }
+  return out;
+}
+function recap(r2, sinceTick) {
+  const e2 = r2.engine, name = r2.me.name ?? "The Resident";
+  const ms = r2.moments.list({ sinceTick, minIntensity: 4, limit: 200 }).reverse();
+  const hours = Math.max(0, Math.round((e2.tick - sinceTick) * 10 / 60));
+  const days = Math.floor((e2.tick - sinceTick) * 10 / 1440);
+  const top2 = [...ms].sort((a2, b2) => b2.intensity - a2.intensity).slice(0, 5).sort((a2, b2) => a2.id - b2.id);
+  const gone = days >= 1 ? `${days} day${days > 1 ? "s" : ""}` : `${hours} hour${hours === 1 ? "" : "s"}`;
+  return {
+    gone,
+    ticks: e2.tick - sinceTick,
+    count: ms.length,
+    summary: top2.length ? `While you were away (${gone} of ${name}'s life): ${name} ${join(top2.map(verb))}.` : `While you were away (${gone}), ${name} had a quiet time.`,
+    highlights: top2.map((m2) => ({ id: m2.id, kind: m2.kind, title: m2.title, text: m2.text, day: m2.day, label: m2.label, intensity: m2.intensity, x: m2.x, y: m2.y }))
+  };
+}
+function esc(s2) {
+  return s2.replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+}
+function blogPosts(r2, limit = 40) {
+  const rows = r2.mem.journal({ limit: limit * 3 }).filter((j2) => ["reflection", "weekly", "note", "revision", "first_waking", "entry"].includes(j2.kind) && !/^(Resting)$/.test(j2.title)).slice(0, limit);
+  return rows.map((j2) => ({ id: j2.id, day: j2.day, kind: j2.kind, title: j2.title, text: j2.text }));
+}
+function renderBlog(r2, opts = {}) {
+  const name = r2.me.name ?? "The Resident";
+  const posts = blogPosts(r2, 60);
+  const sel = opts.post ? posts.filter((p2) => p2.id === opts.post) : posts;
+  const css = "body{font:17px/1.6 Georgia,serif;max-width:40rem;margin:0 auto;padding:1rem 1rem 4rem;background:#fbf7ef;color:#2b2420}h1{font-size:1.6rem;margin:.4rem 0}article{border-top:1px solid #d9cdb8;padding:1rem 0}h2{font-size:1.15rem;margin:.2rem 0}small,.ai{color:#6b5d4f;font:14px system-ui}.ai{background:#efe4cf;padding:.5rem .75rem;border-radius:8px;display:block;margin:.6rem 0 1rem}a{color:#8a4a1c}p{white-space:pre-wrap}";
+  const body = sel.map((p2) => `<article id="p${p2.id}"><small>Day ${p2.day + 1} \xB7 ${esc(p2.kind.replace("_", " "))}</small><h2><a href="/blog/${p2.id}">${esc(p2.title)}</a></h2><p>${esc(p2.text)}</p></article>`).join("") || "<p>Nothing written yet. Check back after the first night.</p>";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)}: a journal written by an AI</title><link rel="alternate" type="application/rss+xml" href="/blog.rss"><style>${css}</style></head><body><h1>${esc(name)}'s journal</h1><span class="ai">Written by ${esc(name)}, an <b>AI</b> living in a small simulated world. It is not a human, and none of this happened to a person. <a href="/">Watch it live</a> \xB7 <a href="/blog.rss">RSS</a></span>${body}</body></html>`;
+}
+function renderRss(r2, base) {
+  const name = r2.me.name ?? "The Resident";
+  const posts = blogPosts(r2, 30);
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(name)}'s journal (an AI)</title><link>${esc(base)}/blog</link><description>A journal written by an AI living in a small simulated world.</description>${posts.map((p2) => `<item><title>${esc(p2.title)}</title><link>${esc(base)}/blog/${p2.id}</link><guid>${esc(base)}/blog/${p2.id}</guid><description>${esc(p2.text)}</description></item>`).join("")}</channel></rss>`;
+}
+var VERB, verb, join;
+var init_story = __esm({
+  "server/src/resident/story.ts"() {
+    "use strict";
+    VERB = {
+      discovery: (m2) => m2.text.replace(/^Discovered /, "worked out ").replace(/!.*$/, "").toLowerCase(),
+      build: (m2) => /^First/.test(m2.title) ? m2.title.toLowerCase().replace(/^first /, "built the first ") : "built something new",
+      collapse: () => "had a hard moment and had to recover",
+      sick: () => "felt ill after something it ate",
+      find: (m2) => m2.title.replace(/^Found /, "found "),
+      clue: (m2) => m2.title.replace(/^Found /, "found a clue: "),
+      mystery: (m2) => m2.title.startsWith("Solved") ? m2.title.replace("Solved:", "solved the mystery of").replace("of the", "of the") : m2.title.replace("A mystery:", "noticed a mystery:"),
+      sky: (m2) => `watched ${m2.title.replace(/^First /, "its first ").toLowerCase()}`,
+      goal: (m2) => m2.title === "Goal reached" ? `reached a goal: ${m2.text.toLowerCase()}` : `chose a new goal: ${m2.text.toLowerCase()}`,
+      creation: (m2) => m2.title.replace(/^Made: (.)/, (_x, c2) => `made ${c2.toLowerCase()}`),
+      place: (m2) => m2.title.replace(/^Named a place: /, "named a place ").replace("Named a place", "named a place"),
+      design: () => "drew up a new design",
+      harvest: () => "brought in a harvest",
+      visit: () => "had a visitor",
+      gift: () => "was given a gift",
+      chat: () => "had a chat"
+    };
+    verb = (m2) => VERB[m2.kind] ? VERB[m2.kind](m2) : m2.title.toLowerCase();
+    join = (a2) => a2.length <= 1 ? a2[0] ?? "" : `${a2.slice(0, -1).join(", ")} and ${a2[a2.length - 1]}`;
+  }
+});
+
 // server/src/resident/api.ts
 import fs5 from "node:fs";
 import path6 from "node:path";
-function publicState(r2, paused = false) {
+function publicState(r2, paused = false, ff = false) {
   const e2 = r2.engine, me2 = e2.me, t2 = e2.time;
   const self2 = r2.selfStore.latest();
   return {
@@ -79487,6 +79744,9 @@ function publicState(r2, paused = false) {
     tone: r2.inner.moodTone(),
     sky: r2.wonders.s.sky ? { kind: r2.wonders.s.sky.kind, label: r2.wonders.s.sky.label } : null,
     thought: r2.orch.thoughts[r2.orch.thoughts.length - 1] ?? "",
+    thoughtSeq: r2.orch.thoughtSeq ?? 0,
+    intent: r2.orch.thoughtLog?.[r2.orch.thoughtLog.length - 1]?.action ?? null,
+    goals: r2.inner.active.map((g2) => ({ text: g2.text, progress: g2.progress })),
     goal: e2.state.flags.goal?.text ?? null,
     selfVersion: self2?.version ?? 0,
     resting: r2.llm.resting,
@@ -79494,6 +79754,7 @@ function publicState(r2, paused = false) {
     provider: r2.llm.name,
     live: r2.llm.live,
     paused,
+    ff,
     rev: `${e2.state.structures.length}.${e2.state.crops.reduce((a2, c2) => a2 + c2.stage, 0)}.${e2.state.ground.length}.${e2.state.nextId}.${t2.day}`,
     counts: { structures: e2.state.structures.length, crops: e2.state.crops.length, recipes: Object.keys(me2.known).length, blueprints: Object.keys(me2.blueprints).length, creations: e2.state.creations.length, collapses: e2.state.stats.collapses ?? 0 },
     lifeSpeed: r2.cfg.lifeSpeed
@@ -79508,7 +79769,7 @@ async function buildResidentApp(d2) {
   const m2 = () => r2.mem;
   const clientKey = (req) => String(req.ip);
   app2.get("/api/health", async () => ({ ok: true, app: "The Resident", mode: "resident", tick: e2().tick, provider: r2.llm.name, resting: r2.llm.resting }));
-  app2.get("/api/resident", async () => publicState(r2, runner.paused));
+  app2.get("/api/resident", async () => publicState(r2, runner.paused, runner.ff));
   app2.get("/api/world", async () => {
     const eng = e2();
     const nodes = eng.world.allNodes().filter((n2) => !n2.dead).map((n2) => ({ id: n2.id, k: n2.kind, x: n2.x, y: n2.y, a: Math.round(n2.amount * 10) / 10, m: n2.max, l: n2.logs }));
@@ -79531,6 +79792,32 @@ async function buildResidentApp(d2) {
     return m2().journal({ kind: q2.kind || void 0, q: q2.q ? String(q2.q).slice(0, 60) : void 0, day: q2.day !== void 0 ? Number(q2.day) : void 0, limit: Math.min(300, Number(q2.limit ?? 100) || 100) + 40 }).filter((j2) => j2.kind !== "private").slice(0, Math.min(300, Number(q2.limit ?? 100) || 100));
   });
   app2.get("/api/life", async () => r2.inner.publicView());
+  app2.get("/api/feed", async (req) => storyFeed(r2, { days: Math.min(60, Number(req.query.days ?? 14) || 14) }));
+  app2.get("/api/recap", async (req) => recap(r2, Math.max(0, Number(req.query.since ?? 0) || 0)));
+  app2.get("/api/moments", async (req) => {
+    const q2 = req.query;
+    return r2.moments.list({ sinceTick: Number(q2.since ?? -1), minIntensity: Number(q2.min ?? 1) || 1, limit: Number(q2.limit ?? 100) || 100, kind: q2.kind || void 0 });
+  });
+  app2.get("/api/moment/:id", async (req, reply) => r2.moments.get(Number(req.params.id)) ?? reply.code(404).send({ error: "unknown moment" }));
+  app2.get("/api/mind", async () => {
+    const w2 = r2.wonders.promptLines();
+    return { name: r2.me.name, thoughts: (r2.orch.thoughtLog ?? []).slice(-30).reverse(), goals: r2.inner.publicView().goals.filter((g2) => g2.status === "active"), mood: r2.inner.publicView().mood, drives: r2.inner.publicView().drives, beliefs: m2().beliefs().slice(0, 6).map((b2) => ({ statement: b2.statement, confidence: Math.round(b2.confidence * 100) / 100, source: b2.source })), tastes: m2().presentTastes().slice(0, 6).map((t2) => ({ label: m2().tasteLabel(t2), affect: Math.round(t2.affect * 100) / 100 })), needs: e2().me.needs, sensing: w2, live: r2.llm.live, provider: r2.llm.name, plan: e2().me.plan ? e2().me.plan.label : null };
+  });
+  app2.get("/api/poll", async () => r2.interact.view());
+  app2.post("/api/poll/vote", async (req, reply) => {
+    const b2 = req.body ?? {};
+    const res = r2.interact.vote(String(b2.option ?? ""), `${clientKey(req)}|${String(b2.visitorId ?? "").slice(0, 24)}`);
+    return res.ok ? res : reply.code(400).send(res);
+  });
+  app2.post("/api/nudge", async (req, reply) => {
+    const b2 = req.body ?? {};
+    const res = r2.interact.nudge(String(b2.kind ?? ""), `${clientKey(req)}|${String(b2.visitorId ?? "").slice(0, 24)}`);
+    return res.ok ? res : reply.code(429).send(res);
+  });
+  app2.get("/api/blog", async () => blogPosts(r2));
+  app2.get("/blog", async (_req, reply) => reply.type("text/html; charset=utf-8").send(renderBlog(r2)));
+  app2.get("/blog/:id", async (req, reply) => reply.type("text/html; charset=utf-8").send(renderBlog(r2, { post: Number(req.params.id) || -1 })));
+  app2.get("/blog.rss", async (req, reply) => reply.type("application/rss+xml; charset=utf-8").send(renderRss(r2, `${req.protocol}://${req.headers.host ?? "localhost"}`)));
   app2.get("/api/world2", async () => r2.wonders.publicView());
   app2.get("/api/changes", async (req) => {
     const q2 = req.query;
@@ -79656,7 +79943,7 @@ async function buildResidentApp(d2) {
     const send = (msg) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
     };
-    send({ type: "hello", state: publicState(r2, runner.paused) });
+    send({ type: "hello", state: publicState(r2, runner.paused, runner.ff) });
     const off = runner.subscribe((msg) => send(msg));
     socket.on("message", (raw) => {
       try {
@@ -79670,7 +79957,7 @@ async function buildResidentApp(d2) {
   const dist2 = path6.join(ROOT, "client/dist");
   if (fs5.existsSync(path6.join(dist2, "index.html"))) {
     await app2.register(import_static.default, { root: dist2, wildcard: false });
-    app2.setNotFoundHandler((req, reply) => req.url.startsWith("/api") || req.url.startsWith("/panel") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html"));
+    app2.setNotFoundHandler((req, reply) => req.url.startsWith("/api") || req.url.startsWith("/panel") || req.url.startsWith("/blog") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html"));
   }
   void NODE_ITEM;
   return app2;
@@ -79688,6 +79975,7 @@ var init_api = __esm({
     init_state();
     init_self();
     init_world();
+    init_story();
   }
 });
 
@@ -79706,6 +79994,9 @@ var init_runner = __esm({
       r;
       opts;
       paused = false;
+      /** while the Resident sleeps nothing needs deciding, so the night is fast-forwarded for anyone watching (RESIDENT_SLEEP_FF, default 4, 1 = off) */
+      ff = false;
+      sleepFf = Math.max(1, Math.min(12, Number(process.env.RESIDENT_SLEEP_FF ?? 4) || 4));
       lastError = null;
       timer = null;
       stopped = true;
@@ -79745,9 +80036,10 @@ var init_runner = __esm({
               this.lastError = String(e2?.stack ?? e2).slice(0, 600);
               console.error("[resident] step failed (continuing):", e2?.message ?? e2);
             }
-            if (this.subs.size) this.broadcast({ type: "state", state: publicState(this.r, this.paused) });
+            this.ff = this.sleepFf > 1 && this.r.me.status === "sleeping";
+            if (this.subs.size) this.broadcast({ type: "state", state: publicState(this.r, this.paused, this.ff) });
           }
-          const target = Math.max(this.opts.minDelayMs ?? 40, this.r.secondsPerTick * 1e3);
+          const target = Math.max(this.opts.minDelayMs ?? 40, this.r.secondsPerTick * 1e3 / (this.ff ? this.sleepFf : 1));
           this.timer = setTimeout(loop, Math.max(10, target - (Date.now() - t0)));
         };
         this.timer = setTimeout(loop, 50);
@@ -81640,6 +81932,55 @@ setInterval(()=>{if(document.visibilityState==='visible'&&tab==='approvals')show
   }
 });
 
+// server/src/resident/alerts.ts
+var Alerts;
+var init_alerts = __esm({
+  "server/src/resident/alerts.ts"() {
+    "use strict";
+    Alerts = class _Alerts {
+      constructor(r2, o2) {
+        this.r = r2;
+        this.o = o2;
+        this.enabled = !!o2.topic;
+        if (this.enabled) r2.moments.onAdd.push((m2) => {
+          void this.onMoment(m2);
+        });
+      }
+      r;
+      o;
+      enabled;
+      sent = 0;
+      last = 0;
+      lastError = "";
+      static fromEnv(r2, env = process.env) {
+        return new _Alerts(r2, { topic: env.RESIDENT_NTFY_TOPIC?.trim() || void 0, url: env.RESIDENT_NTFY_URL?.trim() || "https://ntfy.sh", minIntensity: Number(env.RESIDENT_NTFY_MIN) || 8, publicUrl: env.RESIDENT_PUBLIC_URL?.trim() || void 0 });
+      }
+      async onMoment(m2) {
+        if (!this.enabled || m2.intensity < (this.o.minIntensity ?? 8)) return;
+        const now = (this.o.now ?? Date.now)();
+        const gap = m2.intensity >= 10 ? 5 * 6e4 : 20 * 6e4;
+        if (now - this.last < gap) return;
+        this.last = now;
+        await this.send(`${this.r.me.name ?? "The Resident"}: ${m2.title}`, m2.text.slice(0, 200), m2.intensity >= 9 ? 4 : 3);
+      }
+      /** Owner-only alert (e.g. something waits for approval). */
+      async notify(title, message, priority = 4) {
+        if (this.enabled) await this.send(title, message, priority);
+      }
+      async send(title, message, priority) {
+        try {
+          const res = await (this.o.fetchImpl ?? fetch)(this.o.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topic: this.o.topic, title, message, priority, tags: ["sparkles"], ...this.o.publicUrl ? { click: this.o.publicUrl } : {} }), signal: AbortSignal.timeout(8e3) });
+          if (!res.ok) throw new Error(`ntfy ${res.status}`);
+          this.sent++;
+          this.lastError = "";
+        } catch (e2) {
+          this.lastError = String(e2?.message ?? e2).slice(0, 120);
+        }
+      }
+    };
+  }
+});
+
 // server/src/resident/main.ts
 var main_exports = {};
 __export(main_exports, {
@@ -81659,6 +82000,8 @@ async function startResident(env = process.env) {
   const r2 = new Resident(cfg2);
   for (const l2 of banner(cfg2, r2.llm.live)) console.log(l2);
   if (cfg2.provider !== "mock" && !r2.llm.live) console.warn(`[resident] RESIDENT_PROVIDER=${cfg2.provider} but the API key is missing: running in mock mode (features that need the key are off).`);
+  r2.alerts = Alerts.fromEnv(r2, env);
+  if (r2.alerts.enabled) console.log("[resident] phone alerts (ntfy) are ON for moments of intensity >= " + (Number(env.RESIDENT_NTFY_MIN) || 8));
   const runner = new ResidentRunner(r2);
   const desk = new VisitorDesk(r2);
   const outside = new Outside(r2, desk, env);
@@ -81695,6 +82038,7 @@ var init_main = __esm({
     init_api();
     init_outside();
     init_panel();
+    init_alerts();
   }
 });
 
@@ -81980,17 +82324,17 @@ function say(id, s2, rng, vars = {}, opts = {}) {
     const c2 = compose(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
-  const fresh2 = pool.map((t2) => fill(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
-  if (fresh2.length && !(fresh2.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh2);
+  const fresh3 = pool.map((t2) => fill(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
+  if (fresh3.length && !(fresh3.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh3);
   for (let i2 = 0; i2 < 4; i2++) {
     const c2 = compose(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
-  return fresh2.length ? rng.pick(fresh2) : fill(rng.pick(pool), vars);
+  return fresh3.length ? rng.pick(fresh3) : fill(rng.pick(pool), vars);
 }
 function pickFresh(list2, avoid, rng) {
-  const fresh2 = avoid ? list2.filter((t2) => !avoid.has(lineKey(t2))) : list2;
-  return rng.pick(fresh2.length ? fresh2 : list2);
+  const fresh3 = avoid ? list2.filter((t2) => !avoid.has(lineKey(t2))) : list2;
+  return rng.pick(fresh3.length ? fresh3 : list2);
 }
 function fill(t2, vars) {
   return t2.replace(/\{(\w+)\}/g, (_2, k2) => vars[k2] ?? "");
@@ -82316,9 +82660,9 @@ function mockDecide(ctx, rng) {
       const objs = ctx.nearbyObjects;
       const want = /(read|book|browse)/.test(a2) ? ["bookshelf", "catalog", "armchair"] : /(tinker|invent|build|craft)/.test(a2) ? ["workbench", "anvil", "forge"] : /(sit|rest|relax|watch|nap)/.test(a2) ? ["bench", "chair", "armchair", "picnic"] : /(fish|pond|ripple)/.test(a2) ? ["dock", "pond", "bench"] : /(garden|flower|water)/.test(a2) ? ["flowerbed"] : /(wish|well)/.test(a2) ? ["well"] : [];
       const cands = objs.filter((x2) => want.includes(x2.kind));
-      const fresh2 = cands.filter((x2) => !ctx.recentTargets.includes(x2.id));
-      const o2 = fresh2.length ? rng.pick(fresh2) : cands[0];
-      if (o2 && rng.chance(fresh2.length ? 0.7 : 0.2)) return { action: "use_object", target: o2.id, reason: step.activity };
+      const fresh3 = cands.filter((x2) => !ctx.recentTargets.includes(x2.id));
+      const o2 = fresh3.length ? rng.pick(fresh3) : cands[0];
+      if (o2 && rng.chance(fresh3.length ? 0.7 : 0.2)) return { action: "use_object", target: o2.id, reason: step.activity };
       if (/(chat|social|visit|talk|gossip|meet)/.test(a2)) {
         const avail = ctx.nearby.filter((n2) => !n2.talking && n2.status !== "sleeping");
         if (avail.length) return { action: "start_conversation", target: rng.pick(avail).id, reason: step.activity };
@@ -82515,7 +82859,7 @@ function mockConverse(ctx, rng) {
     avoid.get(p2.id).add(lineKey(t2, vars.name));
     return t2;
   };
-  const fresh2 = (p2, list2) => {
+  const fresh3 = (p2, list2) => {
     const t2 = pickFresh(list2, avoid.get(p2.id), rng);
     avoid.get(p2.id).add(lineKey(t2));
     return t2;
@@ -82524,9 +82868,9 @@ function mockConverse(ctx, rng) {
   const affBA = b2.rel[a2.id]?.affinity ?? 0;
   const greetS = affAB >= 30 ? "greetClose" : affAB <= -15 ? "greetCold" : "greet";
   const wish = !!b2.birthdayToday && affAB > -15 && !ctx.openerText && rng.chance(0.9);
-  lines.push({ speaker: a2.id, text: wish ? fresh2(a2, BIRTHDAY_WISHES).split("{name}").join(b2.name) : ctx.openerText?.trim() || sayFor(a2, greetS, { name: b2.name }) });
+  lines.push({ speaker: a2.id, text: wish ? fresh3(a2, BIRTHDAY_WISHES).split("{name}").join(b2.name) : ctx.openerText?.trim() || sayFor(a2, greetS, { name: b2.name }) });
   const replyS = affBA >= 30 ? "greetClose" : affBA <= -15 ? "greetCold" : "greet";
-  lines.push({ speaker: b2.id, text: wish ? fresh2(b2, BIRTHDAY_THANKS).split("{name}").join(a2.name) : sayFor(b2, replyS, { name: a2.name }) });
+  lines.push({ speaker: b2.id, text: wish ? fresh3(b2, BIRTHDAY_THANKS).split("{name}").join(a2.name) : sayFor(b2, replyS, { name: a2.name }) });
   if (P2[2]) lines.push({ speaker: P2[2].id, text: sayFor(P2[2], "greet", { name: a2.name }) });
   const exchanges = rng.int(1, 2);
   for (let i2 = 0; i2 < exchanges && lines.length < 7; i2++) {
@@ -82539,7 +82883,7 @@ function mockConverse(ctx, rng) {
       const aff = speaker.rel[listener.id]?.affinity ?? 0;
       if (trust >= 50 && fam >= 25 && aff >= 20 && rng.chance(0.22)) {
         lines.push({ speaker: speaker.id, text: `Can I tell you something, ${listener.name}? Promise it stays between us. ${speaker.secret.confession}` });
-        lines.push({ speaker: listener.id, text: fresh2(listener, ["I won't breathe a word. Thank you for trusting me.", "Oh. Oh, that's... I'm glad you told me.", "Your secret is safe with me. Mostly."]) });
+        lines.push({ speaker: listener.id, text: fresh3(listener, ["I won't breathe a word. Thank you for trusting me.", "Oh. Oh, that's... I'm glad you told me.", "Your secret is safe with me. Mostly."]) });
         revealed.push({ owner: speaker.id, to: [listener.id] });
         topics.push("a confided secret");
         confessed++;
@@ -82554,7 +82898,7 @@ function mockConverse(ctx, rng) {
         const retold = rng.chance(0.45) ? mutateFact(f2.text, rng) : void 0;
         const body = retold ?? f2.text;
         lines.push({ speaker: speaker.id, text: `${sayFor(speaker, "gossipLead")} ${body}` });
-        lines.push({ speaker: listener.id, text: fresh2(listener, REACTIONS) });
+        lines.push({ speaker: listener.id, text: fresh3(listener, REACTIONS) });
         shared.push({ from: speaker.id, factId: f2.id, ...retold ? { retold } : {} });
         topics.push(f2.aboutName ? `gossip about ${f2.aboutName}` : "gossip");
         gossiped++;
@@ -82579,8 +82923,8 @@ function mockConverse(ctx, rng) {
     lines.splice(
       Math.min(lines.length - 1, 3),
       0,
-      { speaker: b2.id, text: fresh2(b2, ["I don't think that's fair, and I'm not going to pretend otherwise.", "Is that really how you see it? Honestly.", "Perhaps you should mind your own business.", "That was uncalled for.", "You always do this.", "I expected better of you, " + a2.name + ".", "Say that again, I dare you.", "Funny. I thought we were past this."]) },
-      { speaker: a2.id, text: fresh2(a2, ["Well! There's no need to take that tone.", "I was only being honest.", "Fine. Have it your way.", "I didn't mean it like that. Not entirely.", "Let's just leave it, shall we?", "You're twisting my words.", "Hmph. Think what you like."]) }
+      { speaker: b2.id, text: fresh3(b2, ["I don't think that's fair, and I'm not going to pretend otherwise.", "Is that really how you see it? Honestly.", "Perhaps you should mind your own business.", "That was uncalled for.", "You always do this.", "I expected better of you, " + a2.name + ".", "Say that again, I dare you.", "Funny. I thought we were past this."]) },
+      { speaker: a2.id, text: fresh3(a2, ["Well! There's no need to take that tone.", "I was only being honest.", "Fine. Have it your way.", "I didn't mean it like that. Not entirely.", "Let's just leave it, shall we?", "You're twisting my words.", "Hmph. Think what you like."]) }
     );
   const participants = P2.map((p2) => {
     const others = P2.filter((o2) => o2.id !== p2.id);
@@ -82886,12 +83230,12 @@ var init_newcomer = __esm({
 // server/src/llm/mock/goals.ts
 function mockGoal(ctx, rng) {
   const used = new Set([...ctx.current, ...ctx.history].map((s2) => s2.toLowerCase()));
-  const fresh2 = (xs) => xs.filter((g2) => !used.has(g2.toLowerCase()));
-  const own = fresh2(POOL[ctx.id]?.[ctx.term] ?? []);
+  const fresh3 = (xs) => xs.filter((g2) => !used.has(g2.toLowerCase()));
+  const own = fresh3(POOL[ctx.id]?.[ctx.term] ?? []);
   if (own.length) return { text: rng.pick(own) };
-  const gen = fresh2(GENERIC2[ctx.term]);
-  const themed = ctx.term === "short" ? fresh2(Object.values(THEME).flat()) : [];
-  const social = ctx.others?.length ? fresh2((ctx.term === "short" ? SOCIAL_SHORT : SOCIAL_LONG).map((f2) => f2(rng.pick(ctx.others)))) : [];
+  const gen = fresh3(GENERIC2[ctx.term]);
+  const themed = ctx.term === "short" ? fresh3(Object.values(THEME).flat()) : [];
+  const social = ctx.others?.length ? fresh3((ctx.term === "short" ? SOCIAL_SHORT : SOCIAL_LONG).map((f2) => f2(rng.pick(ctx.others)))) : [];
   const pool = [...gen, ...themed, ...social];
   if (pool.length) return { text: rng.pick(pool) };
   const old = ctx.history.length ? rng.pick(ctx.history).replace(/^(Try again|Once more): /, "") : "be kind";
@@ -94232,9 +94576,9 @@ var init_world2 = __esm({
         const saved = db2?.loadState("world") ?? null;
         let state;
         if (saved && saved.version === STATE_VERSION) {
-          const fresh2 = _World.freshState(cfg2, map, _World.loadProfiles());
-          state = { ...fresh2, ...saved };
-          state.stats = { ...fresh2.stats, ...saved.stats };
+          const fresh3 = _World.freshState(cfg2, map, _World.loadProfiles());
+          state = { ...fresh3, ...saved };
+          state.stats = { ...fresh3.stats, ...saved.stats };
           for (const id of Object.keys(state.chars)) {
             const dflt = newCharacterState(state.chars[id].profile, { x: 0, y: 0 });
             state.chars[id] = { ...dflt, ...state.chars[id] };
@@ -95423,10 +95767,10 @@ function makeThing(w2, c2, m2) {
   const it2 = addItem(w2, { kind: "creation", name, desc, locId: m2.place, x: spot.x, y: spot.y, creator: c2.id, sub: m2.sub });
   if (!it2) return;
   const place = w2.locName(m2.place);
-  const verb = m2.sub === "book" ? "finished writing" : m2.sub === "pumpkin" ? "harvested" : m2.sub === "recipe" ? "wrote down" : "finished building";
-  w2.log("craft", `${c2.profile.name} ${verb} \u201C${name}\u201D at the ${place}. ${desc}`, { actors: [c2.id], place: m2.place, importance: 6 });
-  w2.addTimeline("craft", `${c2.profile.name} made something`, `${verb} \u201C${name}\u201D`, [c2.id]);
-  w2.remember(c2.id, `I ${verb} \u201C${name}\u201D. ${desc}`, { importance: 8, place: m2.place });
+  const verb2 = m2.sub === "book" ? "finished writing" : m2.sub === "pumpkin" ? "harvested" : m2.sub === "recipe" ? "wrote down" : "finished building";
+  w2.log("craft", `${c2.profile.name} ${verb2} \u201C${name}\u201D at the ${place}. ${desc}`, { actors: [c2.id], place: m2.place, importance: 6 });
+  w2.addTimeline("craft", `${c2.profile.name} made something`, `${verb2} \u201C${name}\u201D`, [c2.id]);
+  w2.remember(c2.id, `I ${verb2} \u201C${name}\u201D. ${desc}`, { importance: 8, place: m2.place });
   c2.needs.purpose = Math.min(100, c2.needs.purpose + 20);
   c2.moodResidue = Math.min(1, c2.moodResidue + 0.3);
   recordGoalEvent(w2, "created", { who: c2.id, sub: m2.sub, name });
@@ -95974,9 +96318,9 @@ function drawToNoticeboard(w2) {
   if (h2 < 8 || h2 >= 21) return;
   for (const c2 of w2.chars) {
     if (c2.status !== "idle" || c2.busyUntil > w2.state.tick || c2.convoId != null) continue;
-    const fresh2 = list2.filter((n2) => !n2.readBy.includes(c2.id));
-    if (!fresh2.length) continue;
-    const young = fresh2.some((n2) => w2.state.tick - n2.tick < 288);
+    const fresh3 = list2.filter((n2) => !n2.readBy.includes(c2.id));
+    if (!fresh3.length) continue;
+    const young = fresh3.some((n2) => w2.state.tick - n2.tick < 288);
     if (dist(c2, obj) > 16 || w2.rng.next() > (young ? 0.3 : 0.1)) continue;
     const spot = objectUseSpot(w2.map, obj, c2);
     if (!spot) continue;
