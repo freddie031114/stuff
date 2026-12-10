@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs one headless Claude Code work session on the ops box, then exits.
+# Cron calls this every hour. If usage is used up, the run ends fast and the
+# next hour tries again, so work resumes by itself after the usage limit resets.
+#   Stop everything:  touch ~/autopilot/STOP     Resume:  rm ~/autopilot/STOP
+set -u
+HOME_DIR="${HOME:-/home/ops}"
+STATE="$HOME_DIR/autopilot"
+REPO="$HOME_DIR/work/stuff"
+BRANCH="claude/new-session-gpxl57"
+MAX_REAL_RUNS_PER_DAY="${MAX_REAL_RUNS_PER_DAY:-8}"
+export PATH="$HOME_DIR/.local/bin:/usr/local/bin:/usr/bin:/bin"
+
+mkdir -p "$STATE/logs"
+[ -e "$STATE/STOP" ] && exit 0
+exec 9>"$STATE/lock"
+flock -n 9 || exit 0 # a run is already going
+
+day="$(date +%F)"
+count_file="$STATE/runs-$day"
+count="$(cat "$count_file" 2>/dev/null || echo 0)"
+[ "$count" -ge "$MAX_REAL_RUNS_PER_DAY" ] && exit 0
+
+cd "$REPO" || exit 1
+git pull --ff-only origin "$BRANCH" >/dev/null 2>&1 || true
+[ -f deploy/autopilot-prompt.md ] || exit 1
+
+log="$STATE/logs/run-$(date +%Y%m%d-%H%M%S).log"
+start="$(date +%s)"
+timeout 5h claude -p "$(cat deploy/autopilot-prompt.md)" \
+  --dangerously-skip-permissions >"$log" 2>&1
+end="$(date +%s)"
+
+# A run shorter than 3 minutes almost certainly hit the usage limit: don't count it.
+if [ $((end - start)) -ge 180 ]; then
+  echo $((count + 1)) >"$count_file"
+fi
+find "$STATE/logs" -name 'run-*.log' -mtime +7 -delete 2>/dev/null
+exit 0
