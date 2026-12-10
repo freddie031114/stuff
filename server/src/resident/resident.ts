@@ -313,6 +313,28 @@ export class Resident {
   }
 
   // ------------------------------------------------------------------ one tick of life
+  private lastTrip = -1_000_000; private lastHeadlineDay = -1;
+  /**
+   * A habit of curiosity, so the wider world actually reaches the Resident even when its thinking is congested: every so often, when it is
+   * fed and curious, it looks up what it has been wondering about (through its computer), and once a day it reads a science headline.
+   * No model call is needed for the headline; the question lookup uses the normal learning loop and its budget.
+   */
+  private curiousTrip() {
+    const e = this.engine, n = e.me.needs;
+    if (!this.learner || !this.workstation || this.killed || this.learner.queue.length || (this.outside?.tools.mode('computer') ?? 'auto') !== 'auto') return;
+    if (n.hunger < 35 || n.thirst < 35 || n.energy < 30 || n.health < 50) return;
+    if (this.lastHeadlineDay !== e.time.day && n.curiosity > 40) {
+      this.lastHeadlineDay = e.time.day;
+      this.workstation.enqueue({ do: 'api', name: 'news', arg: 'science' });
+      return;
+    }
+    if (e.tick - this.lastTrip < 180 || n.curiosity < 55) return;
+    const q = this.mem.questions('open')[0]?.question;
+    const taste = this.mem.presentTastes().filter((t: any) => t.affect > 0.3 && t.count >= 3)[0]?.topic;
+    const query = q ?? (taste ? `what is interesting about ${String(taste).replace(/_/g, ' ')}` : '');
+    if (!query) return;
+    this.lastTrip = e.tick; this.learner.enqueue(query);
+  }
   async step(): Promise<void> {
     const e = this.engine;
     if (!this.me.name && e.tick >= FIRST_WAKING_TICKS && !e.me.plan && e.me.status === 'idle') await this.firstWaking();
@@ -320,6 +342,7 @@ export class Resident {
     if (!asleep && (!e.me.plan || e.needsDecision(this.hbTicks))) {
       if (e.me.plan && e.needsDecision(this.hbTicks)) e.cancelPlan('urgent');
       await this.decide();
+      this.curiousTrip();
       if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
       if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
     }

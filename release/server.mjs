@@ -2746,13 +2746,13 @@ var init_engine = __esm({
         const norm2 = items.map((i2) => i2.toLowerCase().replace(/ /g, "_"));
         const need = {};
         for (const i2 of norm2) need[i2] = (need[i2] ?? 0) + 1;
-        for (const [k2, v2] of Object.entries(need)) if ((me2.inventory[k2] ?? 0) < 1) {
-          this.out({ kind: "cannot", text: `I do not have ${k2.replace(/_/g, " ")} to try that with.`, valence: -0.1, importance: 1 });
+        for (const [k3, v2] of Object.entries(need)) if ((me2.inventory[k3] ?? 0) < 1) {
+          this.out({ kind: "cannot", text: `I do not have ${k3.replace(/_/g, " ")} to try that with.`, valence: -0.1, importance: 1 });
           return { ok: false, msg: "missing" };
         } else void v2;
         const { r: r2, near } = this.findRecipeByItems(norm2);
         if (r2) {
-          const missing = Object.entries(r2.inputs).filter(([k2, v2]) => (me2.inventory[k2] ?? 0) < v2).map(([k2, v2]) => `${v2} ${k2.replace(/_/g, " ")}`);
+          const missing = Object.entries(r2.inputs).filter(([k3, v2]) => (me2.inventory[k3] ?? 0) < v2).map(([k3, v2]) => `${v2} ${k3.replace(/_/g, " ")}`);
           if (missing.length) {
             me2.hints[r2.id] = `These seem to fit together, but I would need more: ${missing.join(", ")}.`;
             this.out({ kind: "experiment", text: `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}. They seem to fit together, but I need ${missing.join(", ")}.`, topics: ["experimenting"], valence: 0.2, arousal: 0.5, importance: 3 });
@@ -2767,8 +2767,12 @@ var init_engine = __esm({
           this.setPlan("craft", `experimenting with ${norm2.join(" and ").replace(/_/g, " ")}`, [{ t: "work", n: r2.ticks, fx: "craft", a: { recipe: r2.id, how: "experiment" } }]);
           return { ok: true, msg: "experimenting" };
         }
-        if (near && Object.keys(near.inputs).every((k2) => norm2.includes(k2)) && norm2.length < Object.values(near.inputs).reduce((a2, b2) => a2 + b2, 0)) me2.hints[near.id] ??= `Putting ${Object.keys(near.inputs).join(" and ").replace(/_/g, " ")} together seemed to almost work; maybe it needs more of them.`;
+        if (near && Object.keys(near.inputs).every((k3) => norm2.includes(k3)) && norm2.length < Object.values(near.inputs).reduce((a2, b2) => a2 + b2, 0)) me2.hints[near.id] ??= `Putting ${Object.keys(near.inputs).join(" and ").replace(/_/g, " ")} together seemed to almost work; maybe it needs more of them.`;
         this.out({ kind: "experiment", text: near ? `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}. Nothing happened, though it felt close to something.` : `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}. Nothing happened.`, topics: ["experimenting"], valence: -0.05, arousal: 0.3, importance: 2, skill: "crafting", practice: 0.1 });
+        const flags = this.state.flags;
+        const tried = flags.tried ??= {};
+        const k2 = [...norm2].sort().join("+");
+        tried[k2] = (tried[k2] ?? 0) + 1;
         me2.needs.curiosity = clamp2(me2.needs.curiosity + 2);
         return { ok: true, msg: "nothing happened" };
       }
@@ -8377,6 +8381,8 @@ function dynamicTurn(e2, mem, pending, retrieved, extra = {}) {
   L2.push(`HOME BUILT: ${e2.state.structures.length} pieces, ${e2.state.crops.length} crops${e2.state.crops.some((c2) => c2.stage >= 3) ? " (some ripe)" : ""}.`);
   const know = v2.known.map((k2) => k2.replace(/_/g, " "));
   L2.push(`THINGS YOU KNOW HOW TO MAKE: ${know.join(", ") || "nothing yet (try combining things you carry to see what happens)"}.`);
+  const tried = Object.entries(e2.state.flags.tried ?? {}).filter(([, n3]) => n3 >= 2).sort((a2, b2) => b2[1] - a2[1]).slice(0, 4);
+  if (tried.length) L2.push(`DEAD ENDS (you already tried these and nothing happened; do something else unless you have a NEW idea): ${tried.map(([k2, n3]) => `${k2.replace(/_/g, " ")} x${n3}`).join("; ")}.`);
   if (v2.hints.length) L2.push(`HINTS/IDEAS: ${v2.hints.slice(-4).join(" ")}`);
   if (v2.blueprints.length) L2.push(`YOUR DESIGNS: ${v2.blueprints.join(", ")}.`);
   if (Object.keys(v2.places).length) L2.push(`PLACES YOU NAMED: ${Object.keys(v2.places).join(", ")}.`);
@@ -8999,6 +9005,30 @@ var init_resident = __esm({
         return made;
       }
       // ------------------------------------------------------------------ one tick of life
+      lastTrip = -1e6;
+      lastHeadlineDay = -1;
+      /**
+       * A habit of curiosity, so the wider world actually reaches the Resident even when its thinking is congested: every so often, when it is
+       * fed and curious, it looks up what it has been wondering about (through its computer), and once a day it reads a science headline.
+       * No model call is needed for the headline; the question lookup uses the normal learning loop and its budget.
+       */
+      curiousTrip() {
+        const e2 = this.engine, n2 = e2.me.needs;
+        if (!this.learner || !this.workstation || this.killed || this.learner.queue.length || (this.outside?.tools.mode("computer") ?? "auto") !== "auto") return;
+        if (n2.hunger < 35 || n2.thirst < 35 || n2.energy < 30 || n2.health < 50) return;
+        if (this.lastHeadlineDay !== e2.time.day && n2.curiosity > 40) {
+          this.lastHeadlineDay = e2.time.day;
+          this.workstation.enqueue({ do: "api", name: "news", arg: "science" });
+          return;
+        }
+        if (e2.tick - this.lastTrip < 180 || n2.curiosity < 55) return;
+        const q2 = this.mem.questions("open")[0]?.question;
+        const taste = this.mem.presentTastes().filter((t2) => t2.affect > 0.3 && t2.count >= 3)[0]?.topic;
+        const query = q2 ?? (taste ? `what is interesting about ${String(taste).replace(/_/g, " ")}` : "");
+        if (!query) return;
+        this.lastTrip = e2.tick;
+        this.learner.enqueue(query);
+      }
       async step() {
         const e2 = this.engine;
         if (!this.me.name && e2.tick >= FIRST_WAKING_TICKS && !e2.me.plan && e2.me.status === "idle") await this.firstWaking();
@@ -9006,6 +9036,7 @@ var init_resident = __esm({
         if (!asleep && (!e2.me.plan || e2.needsDecision(this.hbTicks))) {
           if (e2.me.plan && e2.needsDecision(this.hbTicks)) e2.cancelPlan("urgent");
           await this.decide();
+          this.curiousTrip();
           if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
           if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
         }

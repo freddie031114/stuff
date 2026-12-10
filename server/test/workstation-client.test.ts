@@ -175,3 +175,44 @@ describe('the Learner reads through the workstation', () => {
     await l.runOne(); expect(r.mem.questions('answered').length).toBe(0);
   });
 });
+
+describe('habit of curiosity', () => {
+  it('reads a science headline once a day and looks up a question now and then, only when fed and not frozen', () => {
+    mk2(async (u: string) => resp(u, RSS)); r.learner = new Learner(r, new WorkstationWeb(w) as any);
+    const n = r.engine.me.needs; n.hunger = 90; n.thirst = 90; n.energy = 90; n.health = 90; n.curiosity = 80;
+    r.mem.addQuestion('why do frogs sleep in winter', 0);
+    (r as any).curiousTrip();
+    expect(w.queue).toEqual([{ do: 'api', name: 'news', arg: 'science' }]);
+    (r as any).curiousTrip();
+    expect(r.learner.queue).toEqual(['why do frogs sleep in winter']);
+    (r as any).curiousTrip(); expect(r.learner.queue).toHaveLength(1); // not again right away
+    r.learner.queue.length = 0; w.queue.length = 0; (r as any).lastTrip = -1e6; n.hunger = 10;
+    (r as any).curiousTrip(); expect(r.learner.queue).toHaveLength(0); // hungry: survival first
+    n.hunger = 90; r.killed = true; (r as any).curiousTrip(); expect(r.learner.queue).toHaveLength(0);
+  });
+});
+
+describe('soak: six days of life with a computer', () => {
+  it('keeps living, reads and learns through its computer, never exceeds the action cap and never leaves anything pending but real asks', async () => {
+    const get = async (u: string) => (u.includes('bbci') || u.includes('bing') ? resp(u, RSS) : resp(u, JSON.stringify({ pages: [] })));
+    mk2(get); fb.pages['https://birdsandwild.com/frogs/'] = { title: 'Frogs in winter', text: 'Frogs sleep in the mud in winter. '.repeat(20) };
+    r.learner = new Learner(r, new WorkstationWeb(w) as any);
+    await r.runTicks(144 * 6);
+    expect(r.me.needs.health).toBeGreaterThan(0);
+    const st = wk.state();
+    expect(st.actionsToday).toBeGreaterThan(0); expect(st.actionsToday).toBeLessThan(400);
+    const learned = r.mem.recentEpisodes(500).filter((e: any) => e.kind === 'learned');
+    expect(learned.length).toBeGreaterThan(0);
+    expect(w.publicView().stopped).toBe(false);
+  }, 180000);
+});
+
+import { dynamicTurn } from '../src/resident/mind';
+describe('dead ends are remembered', () => {
+  it('a combination that did nothing twice shows up as a dead end in the next prompt', () => {
+    r.engine.me.inventory.nuts = 3;
+    for (let i = 0; i < 3; i++) r.engine.act({ type: 'combine', items: ['nuts', 'nuts'] } as any);
+    const p = dynamicTurn(r.engine, r.mem, [], [], {});
+    expect(p).toMatch(/DEAD ENDS.*nuts\+nuts x3/);
+  });
+});

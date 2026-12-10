@@ -687,6 +687,8 @@ export class ResidentEngine {
     }
     if (near && Object.keys(near.inputs).every((k) => norm.includes(k)) && norm.length < Object.values(near.inputs).reduce((a, b) => a + b, 0)) me.hints[near.id] ??= `Putting ${Object.keys(near.inputs).join(' and ').replace(/_/g, ' ')} together seemed to almost work; maybe it needs more of them.`;
     this.out({ kind: 'experiment', text: near ? `Tried combining ${norm.join(' + ').replace(/_/g, ' ')}. Nothing happened, though it felt close to something.` : `Tried combining ${norm.join(' + ').replace(/_/g, ' ')}. Nothing happened.`, topics: ['experimenting'], valence: -0.05, arousal: 0.3, importance: 2, skill: 'crafting', practice: 0.1 });
+    // remember dead ends, so the Resident is told what it has already tried instead of repeating it
+    const flags = this.state.flags as Record<string, any>; const tried: Record<string, number> = (flags.tried ??= {}); const k = [...norm].sort().join('+'); tried[k] = (tried[k] ?? 0) + 1;
     me.needs.curiosity = clamp(me.needs.curiosity + 2);
     return { ok: true, msg: 'nothing happened' };
   }

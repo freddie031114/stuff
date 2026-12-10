@@ -88,6 +88,8 @@ export function dynamicTurn(e: ResidentEngine, mem: Memory, pending: string[], r
   L.push(`HOME BUILT: ${e.state.structures.length} pieces, ${e.state.crops.length} crops${e.state.crops.some((c) => c.stage >= 3) ? ' (some ripe)' : ''}.`);
   const know = v.known.map((k) => k.replace(/_/g, ' '));
   L.push(`THINGS YOU KNOW HOW TO MAKE: ${know.join(', ') || 'nothing yet (try combining things you carry to see what happens)'}.`);
+  const tried = Object.entries(((e.state.flags as any).tried ?? {}) as Record<string, number>).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  if (tried.length) L.push(`DEAD ENDS (you already tried these and nothing happened; do something else unless you have a NEW idea): ${tried.map(([k, n]) => `${k.replace(/_/g, ' ')} x${n}`).join('; ')}.`);
   if (v.hints.length) L.push(`HINTS/IDEAS: ${v.hints.slice(-4).join(' ')}`);
   if (v.blueprints.length) L.push(`YOUR DESIGNS: ${v.blueprints.join(', ')}.`);
   if (Object.keys(v.places).length) L.push(`PLACES YOU NAMED: ${Object.keys(v.places).join(', ')}.`);
