@@ -7208,6 +7208,7 @@ ${changes.map((c2) => `- **${SECTION_TITLE[c2.section] ?? c2.section}**: ${c2.be
 });
 
 // server/src/resident/inner.ts
+import { createHash } from "node:crypto";
 function stageOf(familiarity, warmth, trust) {
   if (familiarity < 2) return "a stranger";
   if (familiarity < 8) return warmth > 15 ? "a friendly acquaintance" : "an acquaintance";
@@ -7475,7 +7476,7 @@ var init_inner = __esm({
         return L2;
       }
       relationships() {
-        return this.r.mem.visitors().map((v2) => ({ id: v2.id, name: v2.name, stage: stageOf(v2.familiarity, v2.warmth, v2.trust), familiarity: Math.round(v2.familiarity), warmth: Math.round(v2.warmth), trust: Math.round(v2.trust), firstDay: v2.first_day, lastDay: v2.last_day, messages: v2.messages }));
+        return this.r.mem.visitors().map((v2) => ({ id: createHash("sha1").update(String(v2.id)).digest("hex").slice(0, 8), name: v2.name, stage: stageOf(v2.familiarity, v2.warmth, v2.trust), familiarity: Math.round(v2.familiarity), warmth: Math.round(v2.warmth), trust: Math.round(v2.trust), firstDay: v2.first_day, lastDay: v2.last_day, messages: v2.messages }));
       }
       publicView() {
         const s2 = this.s;
@@ -8234,7 +8235,7 @@ The "appraisal" is how you feel about what just happened (the "Since your last t
 });
 
 // server/src/resident/resident.ts
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 function describeAction(a2) {
   switch (a2.type) {
     case "move_to":
@@ -8307,7 +8308,7 @@ var init_resident = __esm({
         this.secondsPerTick = 86400 / (cfg2.lifeSpeed * TICKS_PER_DAY);
         this.hbTicks = Math.max(1, Math.round(cfg2.heartbeatSeconds / this.secondsPerTick));
         const f2 = this.engine.state.flags;
-        f2.orch ??= { lastReflectTick: 0, lastReflectDay: -1, lastWeeklyDay: -1, lastRevisionDay: 0, plan: [], planDay: -1, restNote: "", temp0: null, named: false, thoughts: [], outbox: [], residentId: "resident-" + createHash("sha1").update(String(cfg2.worldSeed)).digest("hex").slice(0, 8) };
+        f2.orch ??= { lastReflectTick: 0, lastReflectDay: -1, lastWeeklyDay: -1, lastRevisionDay: 0, plan: [], planDay: -1, restNote: "", temp0: null, named: false, thoughts: [], outbox: [], residentId: "resident-" + createHash2("sha1").update(String(cfg2.worldSeed)).digest("hex").slice(0, 8) };
         this.orch.temp0 ??= { ...this.engine.me.temperament };
         this.moments = new Moments(this);
         this.wonders = new Wonders(this);
@@ -40864,7 +40865,7 @@ var require_standalone2 = __commonJS({
 var require_ajv_compiler = __commonJS({
   "node_modules/@fastify/ajv-compiler/index.js"(exports, module) {
     "use strict";
-    var { createHash: createHash2 } = __require("node:crypto");
+    var { createHash: createHash3 } = __require("node:crypto");
     var AjvReference = /* @__PURE__ */ Symbol.for("fastify.ajv-compiler.reference");
     var MAX_POOL_KEY_LENGTH = 1024;
     var ValidatorCompiler = require_validator_compiler();
@@ -40939,7 +40940,7 @@ var require_ajv_compiler = __commonJS({
           const externals = JSON.stringify(externalSchemas);
           const ajvConfig = JSON.stringify(options, replacer);
           const key = `${externals}${ajvConfig}`;
-          return key.length > MAX_POOL_KEY_LENGTH ? createHash2("sha256").update(key).digest("base64") : key;
+          return key.length > MAX_POOL_KEY_LENGTH ? createHash3("sha256").update(key).digest("base64") : key;
         } catch {
           return void 0;
         }
@@ -65718,7 +65719,7 @@ var require_websocket = __commonJS({
     var net = __require("net");
     var querystring = __require("querystring");
     var tls = __require("tls");
-    var { randomBytes: randomBytes4, createHash: createHash2 } = __require("crypto");
+    var { randomBytes: randomBytes4, createHash: createHash3 } = __require("crypto");
     var { Duplex, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate = require_permessage_deflate();
@@ -66415,7 +66416,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket3, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash2("sha1").update(key + GUID).digest("base64");
+        const digest = createHash3("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket3, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -66800,7 +66801,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash2 } = __require("crypto");
+    var { createHash: createHash3 } = __require("crypto");
     var extension = require_extension();
     var PerMessageDeflate = require_permessage_deflate();
     var subprotocol = require_subprotocol();
@@ -67110,7 +67111,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash2("sha1").update(key + GUID).digest("base64");
+        const digest = createHash3("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
