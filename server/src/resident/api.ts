@@ -24,6 +24,7 @@ export function publicState(r: Resident, paused = false) {
     time: { label: t.label, day: t.day, hour: t.hour, minute: t.minute, season: t.season, daylight: Math.round(t.daylight * 100) / 100, dayOfYear: t.dayOfYear },
     weather: e.state.weather.kind, x: me.x, y: me.y, facing: me.facing, status: me.status, plan: me.plan ? { kind: me.plan.kind, label: me.plan.label, progress: Math.min(1, me.plan.ticks / me.plan.total) } : null,
     needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
+    tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
     thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
     resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused,
     rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
@@ -55,8 +56,11 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   });
   app.get('/api/journal', async (req) => {
     const q = req.query as any;
-    return m().journal({ kind: q.kind || undefined, q: q.q ? String(q.q).slice(0, 60) : undefined, day: q.day !== undefined ? Number(q.day) : undefined, limit: Math.min(300, Number(q.limit ?? 100) || 100) });
+    if (q.kind === 'private') return [];
+    return m().journal({ kind: q.kind || undefined, q: q.q ? String(q.q).slice(0, 60) : undefined, day: q.day !== undefined ? Number(q.day) : undefined, limit: Math.min(300, Number(q.limit ?? 100) || 100) + 40 }).filter((j) => j.kind !== 'private').slice(0, Math.min(300, Number(q.limit ?? 100) || 100));
   });
+  app.get('/api/life', async () => r.inner.publicView());
+  app.get('/api/world2', async () => r.wonders.publicView());
   app.get('/api/changes', async (req) => { const q = req.query as any; return m().changes({ kind: q.kind || undefined, sinceDay: Number(q.since ?? 0) || 0, limit: Math.min(1000, Number(q.limit ?? 200) || 200) }); });
   app.get<{ Params: { id: string } }>('/api/episode/:id', async (req, reply) => { const ep = m().episode(Number(req.params.id)); return ep ?? reply.code(404).send({ error: 'unknown or forgotten' }); });
   app.get('/api/self', async () => {

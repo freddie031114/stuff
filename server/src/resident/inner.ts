@@ -1,0 +1,237 @@
+import type { Resident } from './resident.js';
+import { Rng, hashString } from '../util/rng.js';
+import { W, H } from './state.js';
+
+/**
+ * The Resident's inner life: long-term goals it chooses itself, a mood that carries over from day to day,
+ * a private journal that shapes later behaviour, boredom and curiosity drives, and how it feels about the people it has met.
+ * All state lives in engine.state.flags.life (so it persists with the world). Nothing here is ever sent to a model
+ * unless it is the Resident's own words or a number.
+ */
+export type GoalKind = 'explore' | 'build' | 'garden' | 'create' | 'learn' | 'friend' | 'write' | 'mystery' | 'custom';
+export interface Goal { id: number; text: string; why: string; kind: GoalKind; born: number; status: 'active' | 'achieved' | 'dropped'; progress: number; lastDay: number; endedDay?: number; notes: string[] }
+export interface MoodDay { day: number; word: string; valence: number }
+export interface PrivateNote { day: number; text: string }
+export interface LifeState {
+  goals: Goal[]; nextGoal: number;
+  moodDays: MoodDay[]; moodBase: number;
+  boredom: number; curiosity: number; novelty: number;
+  recent: string[]; privateNotes: PrivateNote[];
+}
+const fresh = (): LifeState => ({ goals: [], nextGoal: 1, moodDays: [], moodBase: 0.1, boredom: 10, curiosity: 60, novelty: 0, recent: [], privateNotes: [] });
+const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
+
+export const MAX_ACTIVE_GOALS = 3;
+export function stageOf(familiarity: number, warmth: number, trust: number): string {
+  if (familiarity < 2) return 'a stranger';
+  if (familiarity < 8) return warmth > 15 ? 'a friendly acquaintance' : 'an acquaintance';
+  if (warmth > 40 && trust > 45) return 'a close friend';
+  if (warmth > 20) return 'a friend';
+  return 'someone I know';
+}
+
+export class InnerLife {
+  constructor(private r: Resident) { (r.engine.state.flags.life ??= fresh()); const s = this.s; for (const k of Object.keys(fresh())) (s as any)[k] ??= (fresh() as any)[k]; }
+  get s(): LifeState { return this.r.engine.state.flags.life as LifeState; }
+  get active(): Goal[] { return this.s.goals.filter((g) => g.status === 'active'); }
+
+  // ------------------------------------------------------------------ drives (cheap, every few ticks)
+  observeAction(type: string) {
+    const s = this.s; s.recent.push(type); if (s.recent.length > 30) s.recent.shift();
+  }
+  /** Something new happened (a discovery, a wonder, a new place): boredom eases. */
+  noteNovelty(amount = 25) { const s = this.s; s.boredom = clamp(s.boredom - amount); s.novelty += 1; }
+  tick() {
+    const e = this.r.engine; if (e.tick % 6 !== 0) return;
+    const s = this.s;
+    const variety = new Set(s.recent.slice(-20)).size;
+    const quietRoutine = s.recent.length >= 10 && variety <= 4;
+    s.boredom = clamp(s.boredom + (quietRoutine ? 0.9 : -0.4) - (e.me.status === 'sleeping' ? 0.8 : 0));
+    const cells = ((e.state.flags.cells ?? []) as number[]).length;
+    const unexplored = 1 - cells / Math.max(1, (W / 7) * (H / 7));
+    s.curiosity = clamp(0.5 * (100 - e.me.needs.curiosity) + 40 * unexplored + 0.15 * s.boredom + 10 * Math.min(2, this.mysteriesOpen()));
+  }
+  mysteriesOpen(): number { return this.r.wonders?.openMysteries() ?? 0; }
+  /** Hints for the scripted (mock) mind: where to go when restless or following a goal. */
+  policyHints(): { bored: boolean; goalKind?: GoalKind } {
+    const g = this.active[0];
+    return { bored: this.s.boredom > 62, goalKind: g?.kind };
+  }
+
+  // ------------------------------------------------------------------ mood that lasts
+  onNewDay(day: number) {
+    const e = this.r.engine, s = this.s;
+    const v = e.me.mood.valence;
+    s.moodDays.push({ day: day - 1, word: e.me.mood.word, valence: Math.round(v * 100) / 100 }); if (s.moodDays.length > 90) s.moodDays.shift();
+    s.moodBase = clamp(s.moodBase * 0.8 + v * 0.2, -1, 1);
+    // yesterday's mood leaks into today: a good stretch makes the morning brighter, a bad one lingers
+    e.me.mood.valence = clamp(e.me.mood.valence * 0.55 + s.moodBase * 0.45, -1, 1);
+    this.updateProgress(day);
+  }
+  /** "You have felt content for 3 days" — a sentence about the last few days' mood, or '' when nothing stands out. */
+  moodStreak(): string {
+    const d = this.s.moodDays.slice(-6); if (d.length < 2) return '';
+    const last = d[d.length - 1].word; let n = 0;
+    for (let i = d.length - 1; i >= 0 && d[i].word === last; i--) n++;
+    if (n >= 2) return `You have felt ${last} for ${n} days now.`;
+    const avg = d.reduce((a, x) => a + x.valence, 0) / d.length;
+    return avg > 0.25 ? 'The last few days have mostly felt good.' : avg < -0.15 ? 'The last few days have been heavy.' : '';
+  }
+  /** The visible mood label for the client ('low' | 'calm' | 'bright' ...), with a gentle hysteresis-free mapping from valence + needs. */
+  moodTone(): 'low' | 'tense' | 'calm' | 'bright' {
+    const m = this.r.engine.me, n = m.needs;
+    if (n.health < 35 || n.hunger < 22 || n.thirst < 22 || n.warmth < 22) return 'tense';
+    if (m.mood.valence < -0.2) return 'low';
+    return m.mood.valence > 0.35 && n.comfort > 45 ? 'bright' : 'calm';
+  }
+
+  // ------------------------------------------------------------------ goals
+  measure(g: Goal): number {
+    const r = this.r, e = r.engine, m = r.mem;
+    switch (g.kind) {
+      case 'explore': { const cells = ((e.state.flags.cells ?? []) as number[]).length; return cells / ((W / 7) * (H / 7)) / 0.8; }
+      case 'build': return e.state.structures.length / 25;
+      case 'garden': return (e.state.stats.harvests ?? 0) / 12;
+      case 'create': return e.state.creations.length / 8;
+      case 'learn': return Object.keys(e.me.known).length / 10;
+      case 'friend': return Math.max(0, ...m.visitors().map((v: any) => v.warmth ?? 0)) / 35;
+      case 'write': return m.journal({ kind: 'entry', limit: 200 }).length / 15;
+      case 'mystery': return r.wonders ? r.wonders.mysteryProgress() : 0;
+      default: return g.progress;
+    }
+  }
+  updateProgress(day: number) {
+    for (const g of this.active) {
+      if (g.kind === 'custom') continue;
+      const p = clamp(this.measure(g), 0, 1) * 1;
+      g.progress = Math.max(g.progress, Math.round(p * 100) / 100); g.lastDay = day;
+      if (g.progress >= 1) this.finish(g, 'achieved', day);
+    }
+  }
+  finish(g: Goal, status: 'achieved' | 'dropped', day: number, note?: string) {
+    const r = this.r, e = r.engine;
+    g.status = status; g.endedDay = day; if (note) g.notes.push(note);
+    if (status === 'achieved') {
+      const ep = r.mem.addEpisode({ tick: e.tick, day, kind: 'goal', text: `I reached a goal I set myself: ${g.text}`, topics: ['goals', g.kind, 'pride'], valence: 0.8, arousal: 0.6, importance: 8 });
+      r.mem.addChange({ day, tick: e.tick, kind: 'goal', subject: `goal:${g.id}`, title: `Reached a goal: ${g.text}`, before: 'in progress', after: 'done', because: g.why || 'I worked toward it for days.', episodes: [ep.id] });
+      r.mem.addJournal({ day, tick: e.tick, kind: 'note', title: 'A goal reached', text: `I set out to ${g.text.charAt(0).toLowerCase()}${g.text.slice(1)} on day ${g.born + 1}, and today I did it.` });
+      e.me.needs.purpose = clamp(e.me.needs.purpose + 25); e.me.mood.valence = clamp(e.me.mood.valence + 0.25, -1, 1);
+      r.moments?.add({ kind: 'goal', title: 'Goal reached', text: g.text, intensity: 8 });
+      this.noteNovelty(15);
+    } else {
+      r.mem.addChange({ day, tick: e.tick, kind: 'goal', subject: `goal:${g.id}`, title: `Let go of a goal: ${g.text}`, before: 'in progress', after: 'dropped', because: note || 'It no longer felt like mine.', episodes: [] });
+    }
+  }
+  addGoal(text: string, why: string, kind: GoalKind, day: number): Goal | null {
+    const s = this.s; text = text.trim().slice(0, 140);
+    if (!text || s.goals.some((g) => g.status === 'active' && g.text.toLowerCase() === text.toLowerCase())) return null;
+    if (this.active.length >= MAX_ACTIVE_GOALS) return null;
+    const g: Goal = { id: s.nextGoal++, text, why: why.trim().slice(0, 240), kind, born: day, status: 'active', progress: 0, lastDay: day, notes: [] };
+    s.goals.push(g);
+    const e = this.r.engine;
+    const ep = this.r.mem.addEpisode({ tick: e.tick, day, kind: 'goal', text: `I decided on a goal: ${g.text}`, topics: ['goals', kind], valence: 0.4, arousal: 0.4, importance: 6 });
+    this.r.mem.addChange({ day, tick: e.tick, kind: 'goal', subject: `goal:${g.id}`, title: `Chose a goal: ${g.text}`, before: null, after: g.text, because: g.why || 'It felt like something worth working toward.', episodes: [ep.id] });
+    this.r.moments?.add({ kind: 'goal', title: 'A new goal', text: g.text, intensity: 5 });
+    return g;
+  }
+  /** What the scripted mind picks when it has no active goal: shaped by temperament, tastes and what exists already. Deterministic per day, never touches the sim RNG. */
+  mockGoal(day: number): { text: string; why: string; kind: GoalKind } | null {
+    const e = this.r.engine, t = e.me.temperament;
+    const rng = new Rng(hashString(`goal:${e.state.seed}:${day}`));
+    const open = this.r.wonders?.openMysteryTitles() ?? [];
+    const opts: Array<{ w: number; text: string; why: string; kind: GoalKind }> = [
+      { kind: 'explore', w: 1 + 3 * t.curiosity, text: 'See every corner of this island', why: 'I keep wondering what is beyond the next ridge.' },
+      { kind: 'build', w: 1 + 2 * t.caution + (e.state.structures.length < 20 ? 1.5 : 0), text: 'Grow my home into a proper settlement of 25 pieces', why: 'A bigger home would make the winters easier.' },
+      { kind: 'garden', w: 1 + 1.5 * t.caution + (e.hasFn('garden') ? 1.5 : 0), text: 'Bring in twelve harvests from my garden', why: 'Growing my own food feels like freedom.' },
+      { kind: 'create', w: 1 + 3 * t.sensitivity, text: 'Make eight things that are only for beauty', why: 'Making things is when I feel most like myself.' },
+      { kind: 'learn', w: 1 + 2 * t.curiosity, text: 'Work out ten things I can make from what I find', why: 'Every new recipe changes what is possible.' },
+      { kind: 'write', w: 0.5 + 2 * t.sensitivity, text: 'Fill fifteen pages of my journal', why: 'Writing helps me see what I actually think.' },
+      { kind: 'friend', w: 0.4 + 2.5 * t.sociability, text: 'Make a real friend among the visitors', why: 'It is quiet here; I would like someone to remember me.' },
+    ];
+    if (open.length) opts.push({ kind: 'mystery', w: 3 + 2 * t.curiosity, text: `Solve the mystery of ${open[0]}`, why: 'I cannot stop thinking about it.' });
+    const avail = opts.filter((o) => !this.s.goals.some((g) => g.kind === o.kind && g.status !== 'dropped'));
+    if (!avail.length) return null;
+    const pick = rng.weighted(avail, avail.map((o) => o.w));
+    return { text: pick.text, why: pick.why, kind: pick.kind };
+  }
+
+  // ------------------------------------------------------------------ the night: goals, private note, belief review
+  /** Apply what the night's reflection said (or the scripted equivalents). */
+  onNight(day: number, ex: { goal?: { text: string; why?: string; kind?: GoalKind }; goal_updates?: Array<{ id: number; progress?: number; status?: 'achieved' | 'dropped'; note?: string }>; private_note?: string; belief_checks?: Array<{ statement: string; confidence: number; reason: string }> } | undefined, live: boolean) {
+    const s = this.s, e = this.r.engine;
+    this.updateProgress(day);
+    for (const u of ex?.goal_updates ?? []) {
+      const g = s.goals.find((x) => x.id === u.id && x.status === 'active'); if (!g) continue;
+      if (typeof u.progress === 'number' && g.kind === 'custom') g.progress = Math.max(g.progress, clamp(u.progress, 0, 1));
+      if (u.status === 'achieved' || (g.kind === 'custom' && g.progress >= 1)) this.finish(g, 'achieved', day, u.note);
+      else if (u.status === 'dropped') this.finish(g, 'dropped', day, u.note);
+      else if (u.note) g.notes.push(u.note.slice(0, 160));
+    }
+    // stale goals are let go (honestly) after 30 days without progress
+    for (const g of this.active) if (day - g.born > 30 && g.progress < 0.15) this.finish(g, 'dropped', day, 'I never really got started, and that is fine.');
+    let goal = ex?.goal;
+    if (!goal && !live && this.active.length < 2) { const m = this.mockGoal(day); if (m) goal = m; }
+    if (!goal && live && this.active.length === 0) { const m = this.mockGoal(day); if (m) goal = m; }
+    if (goal) { const g = this.addGoal(goal.text, goal.why ?? '', (goal.kind ?? 'custom') as GoalKind, day); if (g) e.state.flags.goal = { text: g.text, day }; }
+    const note = ex?.private_note ?? (live ? undefined : this.mockPrivateNote(day));
+    if (note) this.addPrivateNote(day, note);
+    for (const b of ex?.belief_checks ?? []) this.checkBelief(b, day);
+    if (!live) this.mockBeliefReview(day);
+  }
+  addPrivateNote(day: number, text: string) {
+    const s = this.s, e = this.r.engine; text = text.trim().slice(0, 600); if (!text) return;
+    s.privateNotes.push({ day, text }); if (s.privateNotes.length > 40) s.privateNotes.shift();
+    this.r.mem.addJournal({ day, tick: e.tick, kind: 'private', title: `Private note (day ${day + 1})`, text });
+  }
+  mockPrivateNote(day: number): string {
+    const e = this.r.engine, s = this.s, m = this.r.mem;
+    const g = this.active[0]; const rng = new Rng(hashString(`pn:${e.state.seed}:${day}`));
+    const bits: string[] = [];
+    if (s.boredom > 60) bits.push('I have been doing the same few things lately. I should try something I have never done.');
+    else if (s.moodBase < -0.1) bits.push('I am not as light as I was. I will be gentle with myself and look after the basics.');
+    else if (s.moodBase > 0.35) bits.push('Things feel good right now. I want to remember what this is like.');
+    if (g) bits.push(`Quietly: ${g.text.charAt(0).toLowerCase()}${g.text.slice(1)} — I am ${Math.round(g.progress * 100)}% of the way.`);
+    const vis = m.visitors()[0] as any; if (vis) bits.push(`${vis.name} came by; I hope they come again.`);
+    if (!bits.length) bits.push(rng.pick(['Nothing to confess tonight. The world is simply large and I am small in it.', 'I wonder what I will care about next year.', 'Some days are just for staying alive well.']));
+    return bits.join(' ');
+  }
+  /** The model (or the scripted review) re-weighs a belief overnight. Needs evidence, like every belief change. */
+  checkBelief(b: { statement: string; confidence: number; reason: string }, day: number) {
+    const r = this.r, e = r.engine; const ex = r.mem.findBelief(b.statement); if (!ex) return;
+    const ev = ex.evidence.slice(-2); if (!ev.length) return;
+    const target = clamp(b.confidence, 0, 1, ); const delta = target - ex.confidence;
+    if (Math.abs(delta) < 0.08) return;
+    r.mem.upsertBelief({ statement: ex.statement, evidence: ev, delta: delta > 0 ? Math.min(0.6, delta) : Math.max(-0.6, delta), day, tick: e.tick, because: `Thinking it over at night: ${b.reason}`.slice(0, 300) });
+  }
+  mockBeliefReview(day: number) {
+    const r = this.r, e = r.engine;
+    // beliefs nothing has touched for a fortnight fade a little; ones refreshed in the last days are firmed up
+    for (const b of r.mem.beliefs().slice(0, 12)) {
+      if (!b.evidence.length) continue;
+      const idle = day - b.last_day;
+      if (b.source !== 'experience' && b.source !== 'reflection' && idle > 6 && b.confidence > 0.3) r.mem.upsertBelief({ statement: b.statement, evidence: b.evidence.slice(-1), delta: -0.15, day, tick: e.tick, because: `I have not heard anything to back this up in ${idle} days, so I trust it a little less.` });
+      else if (idle > 14 && b.confidence > 0.45 && b.confidence < 0.7) r.mem.upsertBelief({ statement: b.statement, evidence: b.evidence.slice(-1), delta: -0.1, day, tick: e.tick, because: `It has been ${idle} days since this came up; I am less sure it still holds.` });
+    }
+  }
+
+  // ------------------------------------------------------------------ for the prompt and the public pages
+  promptLines(withhold: boolean): string[] {
+    const s = this.s, L: string[] = [];
+    const goals = this.active;
+    if (goals.length) L.push(`YOUR LONG-TERM GOALS (you chose them): ${goals.map((g) => `${g.text} (${Math.round(g.progress * 100)}% done)`).join('; ')}.`);
+    const streak = this.moodStreak(); if (streak) L.push(`MOOD OVER DAYS: ${streak}`);
+    if (s.boredom > 60) L.push('You feel restless and a little bored: you have been repeating yourself. Try something new — somewhere unvisited, something unmade, someone unseen.');
+    else if (s.curiosity > 70) L.push('You feel strongly curious right now.');
+    const notes = s.privateNotes.slice(-2); if (notes.length) L.push(`YOUR PRIVATE NOTES TO SELF (nobody else reads these): ${notes.map((n) => `day ${n.day + 1}: ${n.text.slice(0, 220)}`).join(' | ')}`);
+    const people = this.relationships().slice(0, 4); if (people.length) L.push(`PEOPLE YOU KNOW: ${people.map((p) => `${withhold ? p.name.slice(0, 12) : p.name} (${p.stage})`).join(', ')}.`);
+    const w = this.r.wonders?.promptLines(); if (w?.length) L.push(...w);
+    return L;
+  }
+  relationships() {
+    return (this.r.mem.visitors() as any[]).map((v) => ({ id: v.id, name: v.name, stage: stageOf(v.familiarity, v.warmth, v.trust), familiarity: Math.round(v.familiarity), warmth: Math.round(v.warmth), trust: Math.round(v.trust), firstDay: v.first_day, lastDay: v.last_day, messages: v.messages }));
+  }
+  publicView() {
+    const s = this.s;
+    return { goals: s.goals.map((g) => ({ id: g.id, text: g.text, why: g.why, kind: g.kind, born: g.born, status: g.status, progress: g.progress, endedDay: g.endedDay ?? null, notes: g.notes.slice(-2) })), moodDays: s.moodDays.slice(-30), mood: { tone: this.moodTone(), base: Math.round(s.moodBase * 100) / 100, streak: this.moodStreak() }, drives: { boredom: Math.round(s.boredom), curiosity: Math.round(s.curiosity) }, relationships: this.relationships() };
+  }
+}

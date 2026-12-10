@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
+export interface PolicyCtx { lead?: { x: number; y: number; why: string }; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -223,6 +223,10 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const chance = (p: number) => rng.chance(p);
   const sk = ctx.skills ?? {};
   if (night && n.energy >= 85) return say('It is dark and I am not sleepy; I will sit by the fire and think.', { type: 'rest' });
+  if (ctx.web && ctx.question && n.curiosity < 85 && chance(0.4)) return say('I want to look this up: ' + ctx.question, { type: 'browse', query: ctx.question });
+  if (ctx.lead && chance(0.4)) return say(ctx.lead.why, { type: 'move_to', x: ctx.lead.x, y: ctx.lead.y });
+  if (ctx.bored && chance(0.35)) return explore('I have been repeating myself. I want to see something new.');
+  if (ctx.goalKind === 'explore' && chance(0.3) && e.unexploredTarget()) return explore('I want to see every corner of this island.');
   if (n.curiosity < 40 && e.unexploredTarget()) return explore('I am curious what is out there.');
   if (n.creativity < 72 && chance(0.5)) {
     const options = ['drawing', 'poem', 'song', 'carving'];

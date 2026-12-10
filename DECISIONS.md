@@ -76,3 +76,8 @@ One line each: decision, why.
 - **Cosmetic mock thoughts are hashed from the tick, not from the sim RNG** → varied text never changes the simulation.
 - **Real weather mirroring is opt-in** (`RESIDENT_REAL_WEATHER="lat,lon"`, open-meteo, no key).
 - **No live smoke test was run**: neither `ANTHROPIC_API_KEY` nor `GEMINI_API_KEY` was present, so nothing was spent.
+- **Night session (owner asleep): inner life lives in `inner.ts`, state in `engine.state.flags.life`** → persists with the world, no schema change; goals are the Resident's own (model-chosen when live, temperament-weighted when scripted).
+- **Private notes are a journal kind `private`, filtered out of every public API and websocket event; only the owner panel may show them** → "private" really is private, but they still feed the next prompts.
+- **Wonders (rare sky events, hidden finds, mysteries, slow world change) use their own seeded RNG stream, never the simulation's** → they can add things to notice but cannot change how survival plays out; all bonuses are positive.
+- **Highlights are a `moments` table (position, intensity, short trail), written only by Resident code from engine events** → feeds the story feed, recap, replay and alerts without ever containing visitor text.
+- **Scripted mind now follows "leads" (a faint pull toward the next hidden thing) and restlessness, but web lookups keep priority** → keeps the learning-loop test meaningful while making the world worth walking around.
