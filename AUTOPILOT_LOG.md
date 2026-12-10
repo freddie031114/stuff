@@ -23,3 +23,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - STATE: Resident lives on the ops box (resident-app/resident-tunnel user services), healthy, flash-lite carrying, Gemma on breaker. vpn2 stopped.
 - NEXT: watch whether it uses its computer unprompted; question quality (concrete questions); "what it learned" in the story feed.
 - 2026-12-10 18:15 UTC DONE: after the move, found alerts failing from this box ("fetch failed" to ntfy.sh): Node gives each address only 250 ms to connect, too short from OVH. Server now allows 3 s (`server/src/index.ts`); the panel test notification succeeds; redeployed (version 78ab020). Public site re-walked on a phone-sized screen from this box: 17 tabs, blog, manifest, service worker, API all fine, no console errors. Suite 370 passed, typecheck clean.
+
+## 2026-12-10 (round 5, autopilot run 19:05 UTC)
+- DONE: story feed now has a per-day "It wrote down what it learned: ..." line (journal `learning` entries; page junk such as menus, sign-in text and bot checks is filtered by `looksRaw`). The life-story milestone "First thing looked up" no longer shows raw page text. Curious trips ask about a concrete thing it holds (`concreteQuery`) instead of abstract words like "discovery" that only return dictionary pages. Stale "migration did NOT happen" section removed from MORNING_REPORT. Tests 374 pass, typecheck clean.
+- DEPLOYED locally (b6560b3 via `ops/resident/deploy.sh`): app active, public URL 200, no error lines, flash-lite carrying, Gemma on breaker as before. Computer: 42 actions today, so it does use it unprompted.
+- NEXT: instinct thoughts naming the nearest remembered object/person; downloads polish in the Computer tab; keep watching free-tier 503s.
+- BROKEN: nothing new.
