@@ -330,8 +330,8 @@ Respond with ONE JSON object only.` }]
         const p2 = this.priceFor(u2.model);
         if (!p2) return 0;
         const mult = p2.longAt && u2.tokensIn > p2.longAt ? p2.longMult ?? 1 : 1;
-        const fresh = Math.max(0, u2.tokensIn - u2.cachedIn);
-        return (fresh * p2.in + u2.cachedIn * p2.cached + u2.tokensOut * p2.out) / 1e6 * mult;
+        const fresh2 = Math.max(0, u2.tokensIn - u2.cachedIn);
+        return (fresh2 * p2.in + u2.cachedIn * p2.cached + u2.tokensOut * p2.out) / 1e6 * mult;
       }
       async call(req) {
         this.rollDay();
@@ -6851,7 +6851,7 @@ function decide(e2, ctx = {}) {
   const say2 = (thought, action, why) => ({ thought, action, why });
   const wit = (...opts) => opts[Math.floor((e2.tick * 2654435761 >>> 0) / 4294967296 * opts.length)];
   const camp = campSite(e2);
-  const night = t2.hour >= 21 || t2.hour < 5;
+  const night2 = t2.hour >= 21 || t2.hour < 5;
   const avoid = new Set(ctx.avoid ?? []);
   const edible = (f2) => !avoid.has(f2) || COOKED.includes(f2);
   const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2));
@@ -6859,7 +6859,7 @@ function decide(e2, ctx = {}) {
   if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say2(`Hungry. I will eat the ${food.replace(/_/g, " ")}.`, { type: "eat", item: food });
   const fire = e2.piecesByFn("fire")[0];
   const nearFire = fire ? Math.hypot(fire.x - me2.x, fire.y - me2.y) <= 2.6 : false;
-  const wantSleep = n2.energy < 22 || night && n2.energy < 85 || t2.hour < 5 && n2.energy < 95;
+  const wantSleep = n2.energy < 22 || night2 && n2.energy < 85 || t2.hour < 5 && n2.energy < 95;
   if (fire && have("branch") < 3 && (fire.fuel ?? 0) < 8 && n2.energy > 30 && (wantSleep || n2.warmth < 55) && n2.warmth > 18 && !(t2.hour >= 22 || t2.hour < 5)) {
     const nodeNear = e2.seenNodes().some((x2) => x2.kind === "tree" && x2.amount >= 1);
     if (nodeNear) return say2("The fire will need wood for the night.", { type: "gather", what: "branch", count: 6 });
@@ -6884,14 +6884,14 @@ function decide(e2, ctx = {}) {
     return explore("I have not found anything to eat nearby. I will look further out.");
   };
   if (n2.hunger < 40 && !food) return gatherFood("Hungry and nothing to eat. I will forage.");
-  if (n2.health < 45 && n2.energy < 60 && !night) return say2("I am hurt and tired; I will rest.", { type: "rest" });
+  if (n2.health < 45 && n2.energy < 60 && !night2) return say2("I am hurt and tired; I will rest.", { type: "rest" });
   if (e2.world.fireNear(me2.x, me2.y, 3)) {
     for (const r2 of ["stew", "cooked_fish", "flatbread", "roasted_nuts"]) {
       const rec = RECIPE_BY_ID.get(r2);
       if (known(r2) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say2(`I can cook ${r2.replace(/_/g, " ")} here.`, { type: "cook", recipe: r2 });
     }
   }
-  if (foodCount < 3 && n2.hunger < 80 && !night) return gatherFood("My food is running low.");
+  if (foodCount < 3 && n2.hunger < 80 && !night2) return gatherFood("My food is running low.");
   if (ctx.visitor && !ctx.surviveOnly) {
     const v2 = ctx.visitor;
     const doing = e2.me.plan ? e2.me.plan.label : e2.me.lastAction;
@@ -6899,7 +6899,7 @@ function decide(e2, ctx = {}) {
     const q2 = /\?/.test(v2.text) ? "That is a good question; I will think about it. " : "";
     return say2(`${v2.name} spoke to me. I want to answer kindly.`, { type: "say", to: v2.name, text: `Hello ${v2.name}. ${q2}I'm an AI who lives here, and right now I'm feeling ${feel}${n2.hunger < 40 ? " and a little hungry" : ""}. I've been ${doing}. Thank you for stopping by.` });
   }
-  if (ctx.surviveOnly) return say2("I am resting today; I will only do what keeps me well.", night ? { type: "sleep" } : { type: "rest" });
+  if (ctx.surviveOnly) return say2("I am resting today; I will only do what keeps me well.", night2 ? { type: "sleep" } : { type: "rest" });
   if (e2.state.crops.some((c2) => c2.stage >= 3)) return say2("Something is ripe!", { type: "harvest" });
   const free = e2.carryCap() - carryCount(inv);
   const need = (item, count, kindHint) => {
@@ -6949,7 +6949,7 @@ function decide(e2, ctx = {}) {
   const day2 = t2.day;
   const winterSoon = day2 >= 12;
   const stages = seqTools();
-  if (stages && !night) return stages;
+  if (stages && !night2) return stages;
   const build = (piece, x2, y2) => {
     const def = PIECES[piece];
     if (e2.state.structures.some((p2) => p2.x === x2 && p2.y === y2 && PIECES[p2.kind].fn === def.fn)) return null;
@@ -6960,7 +6960,7 @@ function decide(e2, ctx = {}) {
     return say2(`I will build a ${piece.replace(/_/g, " ")}.`, { type: "build", piece, x: x2, y: y2 });
   };
   const wantFire = !e2.hasFn("fire");
-  if (!night || e2.hasFn("fire") === false) {
+  if (!night2 || e2.hasFn("fire") === false) {
     if (wantFire && (known("sharp_stone") || have("stone") >= 1)) {
       const spot = { x: camp.x, y: camp.y + 3 };
       const fn = build("fire_pit", spot.x, spot.y) ?? (e2.canPlace("fire_pit", spot.x, spot.y).ok ? null : (() => {
@@ -6970,7 +6970,7 @@ function decide(e2, ctx = {}) {
       if (fn) return fn;
     }
   }
-  if (!night) {
+  if (!night2) {
     if (!me2.blueprints.hut && e2.state.flags.firstFire) return say2("I will sketch a small hut: walls, a door, a roof, and a bed.", { type: "design_blueprint", name: "hut", pieces: HUT_BLUEPRINT, note: "two roofed tiles, one door" });
     for (const p2 of HUT(camp.x, camp.y)) {
       const b2 = build(p2.piece, p2.x, p2.y);
@@ -7018,7 +7018,7 @@ function decide(e2, ctx = {}) {
       if (have(mat) > 0) return say2(`The ${worn.kind.replace(/_/g, " ")} is wearing down; I will repair it.`, { type: "repair", x: worn.x, y: worn.y });
     }
   }
-  if (e2.hasFn("fire") && have("branch") < (t2.season === "winter" || day2 >= 17 ? 10 : 5) && n2.energy > 40 && !night) {
+  if (e2.hasFn("fire") && have("branch") < (t2.season === "winter" || day2 >= 17 ? 10 : 5) && n2.energy > 40 && !night2) {
     const d2 = need("branch", 10, "to feed the fire");
     if (d2) return d2;
   }
@@ -7026,7 +7026,11 @@ function decide(e2, ctx = {}) {
   const likes = (ctx.tastes ?? []).filter((x2) => x2.affect > 0.2 && x2.count >= 4);
   const chance = (p2) => rng.chance(p2);
   const sk = ctx.skills ?? {};
-  if (night && n2.energy >= 85) return say2("It is dark and I am not sleepy; I will sit by the fire and think.", { type: "rest" });
+  if (night2 && n2.energy >= 85) return say2("It is dark and I am not sleepy; I will sit by the fire and think.", { type: "rest" });
+  if (ctx.web && ctx.question && n2.curiosity < 85 && chance(0.4)) return say2("I want to look this up: " + ctx.question, { type: "browse", query: ctx.question });
+  if (ctx.lead && chance(0.4)) return say2(ctx.lead.why, { type: "move_to", x: ctx.lead.x, y: ctx.lead.y });
+  if (ctx.bored && chance(0.35)) return explore("I have been repeating myself. I want to see something new.");
+  if (ctx.goalKind === "explore" && chance(0.3) && e2.unexploredTarget()) return explore("I want to see every corner of this island.");
   if (n2.curiosity < 40 && e2.unexploredTarget()) return explore("I am curious what is out there.");
   if (n2.creativity < 72 && chance(0.5)) {
     const options = ["drawing", "poem", "song", "carving"];
@@ -7196,6 +7200,642 @@ ${changes.map((c2) => `- **${SECTION_TITLE[c2.section] ?? c2.section}**: ${c2.be
   }
 });
 
+// server/src/resident/inner.ts
+function stageOf(familiarity, warmth, trust) {
+  if (familiarity < 2) return "a stranger";
+  if (familiarity < 8) return warmth > 15 ? "a friendly acquaintance" : "an acquaintance";
+  if (warmth > 40 && trust > 45) return "a close friend";
+  if (warmth > 20) return "a friend";
+  return "someone I know";
+}
+var fresh, clamp3, MAX_ACTIVE_GOALS, InnerLife;
+var init_inner = __esm({
+  "server/src/resident/inner.ts"() {
+    "use strict";
+    init_rng();
+    init_state();
+    fresh = () => ({ goals: [], nextGoal: 1, moodDays: [], moodBase: 0.1, boredom: 10, curiosity: 60, novelty: 0, recent: [], privateNotes: [] });
+    clamp3 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
+    MAX_ACTIVE_GOALS = 3;
+    InnerLife = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.life ??= fresh();
+        const s2 = this.s;
+        for (const k2 of Object.keys(fresh())) s2[k2] ??= fresh()[k2];
+      }
+      r;
+      get s() {
+        return this.r.engine.state.flags.life;
+      }
+      get active() {
+        return this.s.goals.filter((g2) => g2.status === "active");
+      }
+      // ------------------------------------------------------------------ drives (cheap, every few ticks)
+      observeAction(type) {
+        const s2 = this.s;
+        s2.recent.push(type);
+        if (s2.recent.length > 30) s2.recent.shift();
+      }
+      /** Something new happened (a discovery, a wonder, a new place): boredom eases. */
+      noteNovelty(amount = 25) {
+        const s2 = this.s;
+        s2.boredom = clamp3(s2.boredom - amount);
+        s2.novelty += 1;
+      }
+      tick() {
+        const e2 = this.r.engine;
+        if (e2.tick % 6 !== 0) return;
+        const s2 = this.s;
+        const variety = new Set(s2.recent.slice(-20)).size;
+        const quietRoutine = s2.recent.length >= 10 && variety <= 4;
+        s2.boredom = clamp3(s2.boredom + (quietRoutine ? 0.9 : -0.4) - (e2.me.status === "sleeping" ? 0.8 : 0));
+        const cells = (e2.state.flags.cells ?? []).length;
+        const unexplored = 1 - cells / Math.max(1, W / 7 * (H / 7));
+        s2.curiosity = clamp3(0.5 * (100 - e2.me.needs.curiosity) + 40 * unexplored + 0.15 * s2.boredom + 10 * Math.min(2, this.mysteriesOpen()));
+      }
+      mysteriesOpen() {
+        return this.r.wonders?.openMysteries() ?? 0;
+      }
+      /** Hints for the scripted (mock) mind: where to go when restless or following a goal. */
+      policyHints() {
+        const g2 = this.active[0];
+        return { bored: this.s.boredom > 62, goalKind: g2?.kind };
+      }
+      // ------------------------------------------------------------------ mood that lasts
+      onNewDay(day2) {
+        const e2 = this.r.engine, s2 = this.s;
+        const v2 = e2.me.mood.valence;
+        s2.moodDays.push({ day: day2 - 1, word: e2.me.mood.word, valence: Math.round(v2 * 100) / 100 });
+        if (s2.moodDays.length > 90) s2.moodDays.shift();
+        s2.moodBase = clamp3(s2.moodBase * 0.8 + v2 * 0.2, -1, 1);
+        e2.me.mood.valence = clamp3(e2.me.mood.valence * 0.55 + s2.moodBase * 0.45, -1, 1);
+        this.updateProgress(day2);
+      }
+      /** "You have felt content for 3 days" — a sentence about the last few days' mood, or '' when nothing stands out. */
+      moodStreak() {
+        const d2 = this.s.moodDays.slice(-6);
+        if (d2.length < 2) return "";
+        const last = d2[d2.length - 1].word;
+        let n2 = 0;
+        for (let i2 = d2.length - 1; i2 >= 0 && d2[i2].word === last; i2--) n2++;
+        if (n2 >= 2) return `You have felt ${last} for ${n2} days now.`;
+        const avg = d2.reduce((a2, x2) => a2 + x2.valence, 0) / d2.length;
+        return avg > 0.25 ? "The last few days have mostly felt good." : avg < -0.15 ? "The last few days have been heavy." : "";
+      }
+      /** The visible mood label for the client ('low' | 'calm' | 'bright' ...), with a gentle hysteresis-free mapping from valence + needs. */
+      moodTone() {
+        const m2 = this.r.engine.me, n2 = m2.needs;
+        if (n2.health < 35 || n2.hunger < 22 || n2.thirst < 22 || n2.warmth < 22) return "tense";
+        if (m2.mood.valence < -0.2) return "low";
+        return m2.mood.valence > 0.35 && n2.comfort > 45 ? "bright" : "calm";
+      }
+      // ------------------------------------------------------------------ goals
+      measure(g2) {
+        const r2 = this.r, e2 = r2.engine, m2 = r2.mem;
+        switch (g2.kind) {
+          case "explore": {
+            const cells = (e2.state.flags.cells ?? []).length;
+            return cells / (W / 7 * (H / 7)) / 0.8;
+          }
+          case "build":
+            return e2.state.structures.length / 25;
+          case "garden":
+            return (e2.state.stats.harvests ?? 0) / 12;
+          case "create":
+            return e2.state.creations.length / 8;
+          case "learn":
+            return Object.keys(e2.me.known).length / 10;
+          case "friend":
+            return Math.max(0, ...m2.visitors().map((v2) => v2.warmth ?? 0)) / 35;
+          case "write":
+            return m2.journal({ kind: "entry", limit: 200 }).length / 15;
+          case "mystery":
+            return r2.wonders ? r2.wonders.mysteryProgress() : 0;
+          default:
+            return g2.progress;
+        }
+      }
+      updateProgress(day2) {
+        for (const g2 of this.active) {
+          if (g2.kind === "custom") continue;
+          const p2 = clamp3(this.measure(g2), 0, 1) * 1;
+          g2.progress = Math.max(g2.progress, Math.round(p2 * 100) / 100);
+          g2.lastDay = day2;
+          if (g2.progress >= 1) this.finish(g2, "achieved", day2);
+        }
+      }
+      finish(g2, status, day2, note) {
+        const r2 = this.r, e2 = r2.engine;
+        g2.status = status;
+        g2.endedDay = day2;
+        if (note) g2.notes.push(note);
+        if (status === "achieved") {
+          const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "goal", text: `I reached a goal I set myself: ${g2.text}`, topics: ["goals", g2.kind, "pride"], valence: 0.8, arousal: 0.6, importance: 8 });
+          r2.mem.addChange({ day: day2, tick: e2.tick, kind: "goal", subject: `goal:${g2.id}`, title: `Reached a goal: ${g2.text}`, before: "in progress", after: "done", because: g2.why || "I worked toward it for days.", episodes: [ep.id] });
+          r2.mem.addJournal({ day: day2, tick: e2.tick, kind: "note", title: "A goal reached", text: `I set out to ${g2.text.charAt(0).toLowerCase()}${g2.text.slice(1)} on day ${g2.born + 1}, and today I did it.` });
+          e2.me.needs.purpose = clamp3(e2.me.needs.purpose + 25);
+          e2.me.mood.valence = clamp3(e2.me.mood.valence + 0.25, -1, 1);
+          r2.moments?.add({ kind: "goal", title: "Goal reached", text: g2.text, intensity: 8 });
+          this.noteNovelty(15);
+        } else {
+          r2.mem.addChange({ day: day2, tick: e2.tick, kind: "goal", subject: `goal:${g2.id}`, title: `Let go of a goal: ${g2.text}`, before: "in progress", after: "dropped", because: note || "It no longer felt like mine.", episodes: [] });
+        }
+      }
+      addGoal(text, why, kind2, day2) {
+        const s2 = this.s;
+        text = text.trim().slice(0, 140);
+        if (!text || s2.goals.some((g3) => g3.status === "active" && g3.text.toLowerCase() === text.toLowerCase())) return null;
+        if (this.active.length >= MAX_ACTIVE_GOALS) return null;
+        const g2 = { id: s2.nextGoal++, text, why: why.trim().slice(0, 240), kind: kind2, born: day2, status: "active", progress: 0, lastDay: day2, notes: [] };
+        s2.goals.push(g2);
+        const e2 = this.r.engine;
+        const ep = this.r.mem.addEpisode({ tick: e2.tick, day: day2, kind: "goal", text: `I decided on a goal: ${g2.text}`, topics: ["goals", kind2], valence: 0.4, arousal: 0.4, importance: 6 });
+        this.r.mem.addChange({ day: day2, tick: e2.tick, kind: "goal", subject: `goal:${g2.id}`, title: `Chose a goal: ${g2.text}`, before: null, after: g2.text, because: g2.why || "It felt like something worth working toward.", episodes: [ep.id] });
+        this.r.moments?.add({ kind: "goal", title: "A new goal", text: g2.text, intensity: 5 });
+        return g2;
+      }
+      /** What the scripted mind picks when it has no active goal: shaped by temperament, tastes and what exists already. Deterministic per day, never touches the sim RNG. */
+      mockGoal(day2) {
+        const e2 = this.r.engine, t2 = e2.me.temperament;
+        const rng = new Rng(hashString(`goal:${e2.state.seed}:${day2}`));
+        const open = this.r.wonders?.openMysteryTitles() ?? [];
+        const opts = [
+          { kind: "explore", w: 1 + 3 * t2.curiosity, text: "See every corner of this island", why: "I keep wondering what is beyond the next ridge." },
+          { kind: "build", w: 1 + 2 * t2.caution + (e2.state.structures.length < 20 ? 1.5 : 0), text: "Grow my home into a proper settlement of 25 pieces", why: "A bigger home would make the winters easier." },
+          { kind: "garden", w: 1 + 1.5 * t2.caution + (e2.hasFn("garden") ? 1.5 : 0), text: "Bring in twelve harvests from my garden", why: "Growing my own food feels like freedom." },
+          { kind: "create", w: 1 + 3 * t2.sensitivity, text: "Make eight things that are only for beauty", why: "Making things is when I feel most like myself." },
+          { kind: "learn", w: 1 + 2 * t2.curiosity, text: "Work out ten things I can make from what I find", why: "Every new recipe changes what is possible." },
+          { kind: "write", w: 0.5 + 2 * t2.sensitivity, text: "Fill fifteen pages of my journal", why: "Writing helps me see what I actually think." },
+          { kind: "friend", w: 0.4 + 2.5 * t2.sociability, text: "Make a real friend among the visitors", why: "It is quiet here; I would like someone to remember me." }
+        ];
+        if (open.length) opts.push({ kind: "mystery", w: 3 + 2 * t2.curiosity, text: `Solve the mystery of ${open[0]}`, why: "I cannot stop thinking about it." });
+        const avail = opts.filter((o2) => !this.s.goals.some((g2) => g2.kind === o2.kind && g2.status !== "dropped"));
+        if (!avail.length) return null;
+        const pick2 = rng.weighted(avail, avail.map((o2) => o2.w));
+        return { text: pick2.text, why: pick2.why, kind: pick2.kind };
+      }
+      // ------------------------------------------------------------------ the night: goals, private note, belief review
+      /** Apply what the night's reflection said (or the scripted equivalents). */
+      onNight(day2, ex, live) {
+        const s2 = this.s, e2 = this.r.engine;
+        this.updateProgress(day2);
+        for (const u2 of ex?.goal_updates ?? []) {
+          const g2 = s2.goals.find((x2) => x2.id === u2.id && x2.status === "active");
+          if (!g2) continue;
+          if (typeof u2.progress === "number" && g2.kind === "custom") g2.progress = Math.max(g2.progress, clamp3(u2.progress, 0, 1));
+          if (u2.status === "achieved" || g2.kind === "custom" && g2.progress >= 1) this.finish(g2, "achieved", day2, u2.note);
+          else if (u2.status === "dropped") this.finish(g2, "dropped", day2, u2.note);
+          else if (u2.note) g2.notes.push(u2.note.slice(0, 160));
+        }
+        for (const g2 of this.active) if (day2 - g2.born > 30 && g2.progress < 0.15) this.finish(g2, "dropped", day2, "I never really got started, and that is fine.");
+        let goal = ex?.goal;
+        if (!goal && !live && this.active.length < 2) {
+          const m2 = this.mockGoal(day2);
+          if (m2) goal = m2;
+        }
+        if (!goal && live && this.active.length === 0) {
+          const m2 = this.mockGoal(day2);
+          if (m2) goal = m2;
+        }
+        if (goal) {
+          const g2 = this.addGoal(goal.text, goal.why ?? "", goal.kind ?? "custom", day2);
+          if (g2) e2.state.flags.goal = { text: g2.text, day: day2 };
+        }
+        const note = ex?.private_note ?? (live ? void 0 : this.mockPrivateNote(day2));
+        if (note) this.addPrivateNote(day2, note);
+        for (const b2 of ex?.belief_checks ?? []) this.checkBelief(b2, day2);
+        if (!live) this.mockBeliefReview(day2);
+      }
+      addPrivateNote(day2, text) {
+        const s2 = this.s, e2 = this.r.engine;
+        text = text.trim().slice(0, 600);
+        if (!text) return;
+        s2.privateNotes.push({ day: day2, text });
+        if (s2.privateNotes.length > 40) s2.privateNotes.shift();
+        this.r.mem.addJournal({ day: day2, tick: e2.tick, kind: "private", title: `Private note (day ${day2 + 1})`, text });
+      }
+      mockPrivateNote(day2) {
+        const e2 = this.r.engine, s2 = this.s, m2 = this.r.mem;
+        const g2 = this.active[0];
+        const rng = new Rng(hashString(`pn:${e2.state.seed}:${day2}`));
+        const bits = [];
+        if (s2.boredom > 60) bits.push("I have been doing the same few things lately. I should try something I have never done.");
+        else if (s2.moodBase < -0.1) bits.push("I am not as light as I was. I will be gentle with myself and look after the basics.");
+        else if (s2.moodBase > 0.35) bits.push("Things feel good right now. I want to remember what this is like.");
+        if (g2) bits.push(`Quietly: ${g2.text.charAt(0).toLowerCase()}${g2.text.slice(1)} \u2014 I am ${Math.round(g2.progress * 100)}% of the way.`);
+        const vis = m2.visitors()[0];
+        if (vis) bits.push(`${vis.name} came by; I hope they come again.`);
+        if (!bits.length) bits.push(rng.pick(["Nothing to confess tonight. The world is simply large and I am small in it.", "I wonder what I will care about next year.", "Some days are just for staying alive well."]));
+        return bits.join(" ");
+      }
+      /** The model (or the scripted review) re-weighs a belief overnight. Needs evidence, like every belief change. */
+      checkBelief(b2, day2) {
+        const r2 = this.r, e2 = r2.engine;
+        const ex = r2.mem.findBelief(b2.statement);
+        if (!ex) return;
+        const ev = ex.evidence.slice(-2);
+        if (!ev.length) return;
+        const target = clamp3(b2.confidence, 0, 1);
+        const delta = target - ex.confidence;
+        if (Math.abs(delta) < 0.08) return;
+        r2.mem.upsertBelief({ statement: ex.statement, evidence: ev, delta: delta > 0 ? Math.min(0.6, delta) : Math.max(-0.6, delta), day: day2, tick: e2.tick, because: `Thinking it over at night: ${b2.reason}`.slice(0, 300) });
+      }
+      mockBeliefReview(day2) {
+        const r2 = this.r, e2 = r2.engine;
+        for (const b2 of r2.mem.beliefs().slice(0, 12)) {
+          if (!b2.evidence.length) continue;
+          const idle = day2 - b2.last_day;
+          if (b2.source !== "experience" && b2.source !== "reflection" && idle > 6 && b2.confidence > 0.3) r2.mem.upsertBelief({ statement: b2.statement, evidence: b2.evidence.slice(-1), delta: -0.15, day: day2, tick: e2.tick, because: `I have not heard anything to back this up in ${idle} days, so I trust it a little less.` });
+          else if (idle > 14 && b2.confidence > 0.45 && b2.confidence < 0.7) r2.mem.upsertBelief({ statement: b2.statement, evidence: b2.evidence.slice(-1), delta: -0.1, day: day2, tick: e2.tick, because: `It has been ${idle} days since this came up; I am less sure it still holds.` });
+        }
+      }
+      // ------------------------------------------------------------------ for the prompt and the public pages
+      promptLines(withhold) {
+        const s2 = this.s, L2 = [];
+        const goals = this.active;
+        if (goals.length) L2.push(`YOUR LONG-TERM GOALS (you chose them): ${goals.map((g2) => `${g2.text} (${Math.round(g2.progress * 100)}% done)`).join("; ")}.`);
+        const streak = this.moodStreak();
+        if (streak) L2.push(`MOOD OVER DAYS: ${streak}`);
+        if (s2.boredom > 60) L2.push("You feel restless and a little bored: you have been repeating yourself. Try something new \u2014 somewhere unvisited, something unmade, someone unseen.");
+        else if (s2.curiosity > 70) L2.push("You feel strongly curious right now.");
+        const notes = s2.privateNotes.slice(-2);
+        if (notes.length) L2.push(`YOUR PRIVATE NOTES TO SELF (nobody else reads these): ${notes.map((n2) => `day ${n2.day + 1}: ${n2.text.slice(0, 220)}`).join(" | ")}`);
+        const people = this.relationships().slice(0, 4);
+        if (people.length) L2.push(`PEOPLE YOU KNOW: ${people.map((p2) => `${withhold ? p2.name.slice(0, 12) : p2.name} (${p2.stage})`).join(", ")}.`);
+        const w2 = this.r.wonders?.promptLines();
+        if (w2?.length) L2.push(...w2);
+        return L2;
+      }
+      relationships() {
+        return this.r.mem.visitors().map((v2) => ({ id: v2.id, name: v2.name, stage: stageOf(v2.familiarity, v2.warmth, v2.trust), familiarity: Math.round(v2.familiarity), warmth: Math.round(v2.warmth), trust: Math.round(v2.trust), firstDay: v2.first_day, lastDay: v2.last_day, messages: v2.messages }));
+      }
+      publicView() {
+        const s2 = this.s;
+        return { goals: s2.goals.map((g2) => ({ id: g2.id, text: g2.text, why: g2.why, kind: g2.kind, born: g2.born, status: g2.status, progress: g2.progress, endedDay: g2.endedDay ?? null, notes: g2.notes.slice(-2) })), moodDays: s2.moodDays.slice(-30), mood: { tone: this.moodTone(), base: Math.round(s2.moodBase * 100) / 100, streak: this.moodStreak() }, drives: { boredom: Math.round(s2.boredom), curiosity: Math.round(s2.curiosity) }, relationships: this.relationships() };
+      }
+    };
+  }
+});
+
+// server/src/resident/wonders.ts
+var NONE, night, SKY, SINGLES, MYSTERIES, Wonders;
+var init_wonders = __esm({
+  "server/src/resident/wonders.ts"() {
+    "use strict";
+    init_rng();
+    init_state();
+    NONE = () => ({ hidden: [], mysteries: [], nextId: 1, nextMysteryDay: 2, nextSpawnDay: 3, sky: null, lastSky: -999, lastWeather: "clear", seenSky: {}, mysteriesSeen: 0, spawnSeq: 0 });
+    night = (t2) => t2.hour >= 21 || t2.hour < 4;
+    SKY = [
+      { kind: "aurora", label: "an aurora", line: "Green and violet ribbons slid across the whole sky. I stood still until my neck ached.", dur: [14, 30], p: 22e-4, ok: (t2, w2) => night(t2) && w2 === "clear" && (t2.season === "winter" || t2.season === "autumn"), bonus: { comfort: 6, curiosity: 8, purpose: 4 }, intensity: 9 },
+      { kind: "meteors", label: "a meteor shower", line: "Streaks of light kept falling, one after another, silent and quick. I made a wish on every one.", dur: [10, 22], p: 16e-4, ok: (t2, w2) => night(t2) && w2 === "clear", bonus: { comfort: 4, curiosity: 6 }, intensity: 8 },
+      { kind: "fireflies", label: "fireflies", line: "The dark filled with tiny drifting lights, as if the stars had come down to keep me company.", dur: [14, 28], p: 6e-3, ok: (t2, w2) => (t2.hour >= 19 || t2.hour < 3) && (w2 === "clear" || w2 === "cloudy") && (t2.season === "summer" || t2.season === "spring"), bonus: { comfort: 6, social: 6 }, intensity: 6 },
+      { kind: "rainbow", label: "a rainbow", line: "The rain stopped and a rainbow stood in the air, so bright it looked like I could walk to it.", dur: [6, 12], p: 0.5, ok: (t2) => t2.hour >= 7 && t2.hour <= 18, bonus: { comfort: 8, purpose: 3 }, intensity: 7 },
+      { kind: "bloom", label: "a sudden bloom", line: "Overnight, flowers opened everywhere \u2014 whole hillsides of colour that were not there yesterday.", dur: [30, 60], p: 4e-3, ok: (t2, w2) => t2.season === "spring" && t2.hour >= 7 && t2.hour <= 17 && w2 !== "storm", bonus: { comfort: 8, creativity: 0, curiosity: 4 }, intensity: 6 },
+      { kind: "goldmist", label: "a golden mist", line: "A low gold mist lay over the ground at dawn, and every spiderweb held a thousand beads of light.", dur: [10, 20], p: 5e-3, ok: (t2, w2) => t2.season === "autumn" && t2.hour >= 5 && t2.hour <= 8 && (w2 === "fog" || w2 === "clear"), bonus: { comfort: 5, curiosity: 5 }, intensity: 6 },
+      { kind: "comet", label: "a comet", line: "A comet hung in the sky with a long pale tail. I thought: somewhere, it has been travelling for longer than anyone has been counting.", dur: [30, 60], p: 4e-4, ok: (t2, w2) => night(t2) && w2 === "clear", bonus: { comfort: 6, curiosity: 12, purpose: 8 }, intensity: 10 },
+      { kind: "snowfall", label: "the first snow", line: "The first snow of the year drifted down without a sound. The whole world went quiet and new.", dur: [12, 20], p: 0, ok: () => false, bonus: { comfort: 4, curiosity: 4 }, intensity: 6 }
+    ];
+    SINGLES = [
+      { kind: "spring", titles: ["a hidden spring", "a spring under the ferns"], text: (t2) => `I found ${t2}: cold, clear water bubbling from between two stones. I drank, and felt better at once.`, mood: 0.5, intensity: 6 },
+      { kind: "ring", titles: ["a ring of old stones", "a circle of standing stones"], text: (t2) => `I found ${t2}. Someone, long ago, set them here on purpose. I wonder what they were for, and who.`, mood: 0.45, intensity: 6 },
+      { kind: "view", titles: ["a place with a view", "a high flat rock above everything"], text: (t2) => `I found ${t2}. From here the whole island is laid out like a map. I could stay all afternoon.`, mood: 0.55, intensity: 5 },
+      { kind: "nest", titles: ["an abandoned nest", "a nest with one speckled egg shell"], text: (t2) => `I found ${t2}. It is very small, and very carefully made. I felt that I should not touch it.`, mood: 0.3, intensity: 4 },
+      { kind: "cache", titles: ["a little buried box", "a rotted wooden box under a root"], text: (t2) => `I found ${t2}. Inside were a few useful things somebody left behind. Thank you, whoever you were.`, reward: { flint: 2, herbs: 2 }, mood: 0.5, intensity: 6 },
+      { kind: "shell", titles: ["a spiral shell far from any sea", "an enormous spiral shell"], text: (t2) => `I found ${t2}. How did it get here? I held it to my ear and heard something that might be the sea.`, mood: 0.4, intensity: 5 },
+      { kind: "glowmoss", titles: ["moss that glows faintly at dusk", "a hollow lit by glowing moss"], text: (t2) => `I found ${t2}. By day it is just green. When the light fades it begins to shine.`, mood: 0.5, intensity: 6 },
+      { kind: "bones", titles: ["the bones of something enormous", "a long curved rib standing out of the ground"], text: (t2) => `I found ${t2}. Whatever it was, it lived here before me, and was much bigger.`, mood: 0.2, intensity: 6 },
+      { kind: "tree", titles: ["a tree that is much older than the others", "a gnarled old tree with a hollow"], text: (t2) => `I found ${t2}. It is so old that it feels like meeting someone.`, mood: 0.4, intensity: 5 }
+    ];
+    MYSTERIES = [
+      {
+        title: "the humming stones",
+        intro: "Sometimes, when the wind drops, I hear a faint note from somewhere out in the hills. I want to know where it comes from.",
+        clue: [{ kind: "stone", title: "a stone that hums", text: "A smooth grey stone hums softly when I rest my hand on it. The note is low and steady." }, { kind: "stone", title: "a second humming stone", text: "A second stone, far from the first, hums in the very same note. They are talking to each other." }, { kind: "stone", title: "a third humming stone", text: "A third stone. The three make a triangle, and in the middle the ground is hollow." }],
+        reveal: "Under the middle of the triangle I found a clay whistle and some flint. When I blew the whistle, all three stones answered. Someone built a song into this place.",
+        reward: { clay: 3, flint: 3 }
+      },
+      {
+        title: "the footprints that end",
+        intro: "I saw tiny footprints crossing the mud, neat as stitches. They stop in the middle of nowhere. Where did the creature go?",
+        clue: [{ kind: "prints", title: "small prints in the mud", text: "A line of small prints leads uphill. Whatever made them is light and quick and carries something heavy." }, { kind: "feather", title: "a bright feather", text: "A bright blue feather caught on a thorn, higher up. So the creature flies, at least part of the way." }, { kind: "nest", title: "a hidden nest in the rocks", text: "The prints end at a nest wedged between rocks, lined with shiny things: beads, a bit of glass, a coin with no face." }],
+        reveal: "A magpie-like thing had been collecting shiny treasures here for years. I took only what it had no use for and left it a pretty stone in exchange.",
+        reward: { sand: 2, flint: 2, berries: 3 }
+      },
+      {
+        title: "the lantern that lights itself",
+        intro: "Three nights now I have seen a small steady light far off between the trees. It does not move. It is not a fire.",
+        clue: [{ kind: "glow", title: "a patch of glowing moss", text: "Moss that glows green at dusk. It grows thicker the further I go in one direction." }, { kind: "lantern", title: "a rusted lantern post", text: "An old iron post with a glass lantern on top. The glass is clean, as if someone wipes it." }, { kind: "stump", title: "a stump with a door", text: "A hollow stump with a tiny round door, and a lit candle stub inside. Nobody is home; or nobody I can see." }],
+        reveal: 'There was a note under the candle: "For whoever is lost after dark. Rest here. Leave the light." I added a branch to the little woodpile beside it. It felt like being thanked.',
+        reward: { branch: 4, herbs: 2 }
+      },
+      {
+        title: "the buried letter",
+        intro: "A corner of paper stuck out of the earth after the rain. I want to know who wrote it, and to whom.",
+        clue: [{ kind: "marker", title: "a carved marker stone", text: 'A stone carved with an arrow and the words "three days north of the water". The carving is very old.' }, { kind: "marker", title: "a second marker, mossed over", text: "Another marker with a second arrow, pointing toward a rock like a sleeping animal." }, { kind: "rock", title: "a rock like a sleeping animal", text: 'Beneath the rock, in a rusted tin, is a letter. The ink has faded, but I can read the last line: "I hope you find this, and are not alone."' }],
+        reveal: "The letter was written to nobody in particular, to whoever came next. I wrote an answer, put it back in the tin, and buried it again. Now we are both someone's someone.",
+        reward: { herbs: 3, berries: 3 }
+      },
+      {
+        title: "the circle of mushrooms",
+        intro: "There is a place where mushrooms grow in a perfect ring, and the grass inside never seems to grow.",
+        clue: [{ kind: "ring", title: "a perfect ring of pale mushrooms", text: "A ring of pale mushrooms, exactly round. Inside it the air feels warmer and very still." }, { kind: "bell", title: "a bell with no clapper", text: "A little brass bell with no clapper lies in the grass. When I shake it I hear it anyway." }, { kind: "door", title: "a flat stone like a doorstep", text: "A flat stone like a doorstep, with a faint outline of a door around it, sunk into the hillside." }],
+        reveal: "The door did not open, but I sat on the doorstep and rang the bell I could not hear. Whatever is inside, I felt politely welcomed. I will not force it. Some mysteries are for keeping.",
+        reward: { mushrooms: 3, nuts: 3 }
+      }
+    ];
+    Wonders = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.wonders ??= NONE();
+        for (const [k2, v2] of Object.entries(NONE())) this.s[k2] ??= v2;
+        this.rng = new Rng(hashString(`wonders:${r2.engine.state.seed}:${this.s.nextId}:${this.s.spawnSeq}`));
+      }
+      r;
+      rng;
+      get s() {
+        return this.r.engine.state.flags.wonders;
+      }
+      get e() {
+        return this.r.engine;
+      }
+      // ------------------------------------------------------------------ placement
+      place(minD, maxD, avoid = []) {
+        const e2 = this.e;
+        for (let i2 = 0; i2 < 90; i2++) {
+          const a2 = this.rng.next() * Math.PI * 2, d2 = minD + this.rng.next() * (maxD - minD);
+          const x2 = Math.round(START.x + Math.cos(a2) * d2), y2 = Math.round(START.y + Math.sin(a2) * d2);
+          if (x2 < 2 || y2 < 2 || x2 > W - 3 || y2 > H - 3) continue;
+          const spot = e2.world.walkable(x2, y2) ? { x: x2, y: y2 } : e2.world.freeSpotNear(x2, y2, 2);
+          if (!spot) continue;
+          if ([...this.s.hidden, ...avoid].some((h2) => Math.hypot(h2.x - spot.x, h2.y - spot.y) < 6)) continue;
+          return spot;
+        }
+        return null;
+      }
+      addHidden(h2) {
+        const s2 = this.s;
+        const x2 = { ...h2, id: s2.nextId++, found: false, born: this.e.time.day };
+        s2.hidden.push(x2);
+        return x2;
+      }
+      spawnSingle() {
+        const s2 = this.s, day2 = this.e.time.day;
+        s2.spawnSeq++;
+        this.rng = new Rng(hashString(`wonders:${this.e.state.seed}:${s2.nextId}:${s2.spawnSeq}`));
+        const have = new Set(s2.hidden.filter((h2) => !h2.mystery).map((h2) => h2.kind));
+        const kinds = SINGLES.filter((k3) => !have.has(k3.kind));
+        const k2 = kinds.length ? this.rng.pick(kinds) : this.rng.pick(SINGLES);
+        const at2 = this.place(9, 24);
+        if (!at2) return;
+        const title = this.rng.pick(k2.titles);
+        this.addHidden({ kind: k2.kind, x: at2.x, y: at2.y, title, text: k2.text(title), reward: k2.reward, mood: k2.mood });
+        void day2;
+      }
+      spawnMystery() {
+        const s2 = this.s;
+        s2.spawnSeq++;
+        this.rng = new Rng(hashString(`wonders:${this.e.state.seed}:${s2.nextId}:${s2.spawnSeq}`));
+        const tpl = MYSTERIES[s2.mysteriesSeen % MYSTERIES.length];
+        const id = s2.mysteries.length + 1;
+        const pts = [];
+        let prev = START;
+        for (let i2 = 0; i2 < tpl.clue.length; i2++) {
+          const at2 = this.place(8 + i2 * 3, 20 + i2 * 2, pts);
+          if (!at2) return;
+          pts.push(at2);
+          prev = at2;
+        }
+        void prev;
+        const ids = tpl.clue.map((c2, i2) => this.addHidden({ kind: c2.kind, x: pts[i2].x, y: pts[i2].y, title: c2.title, text: c2.text, mystery: id, order: i2, mood: 0.45 }).id);
+        s2.mysteries.push({ id, title: tpl.title, intro: tpl.intro, clues: ids, reveal: tpl.reveal, status: "open", born: this.e.time.day });
+        s2.mysteriesSeen++;
+        this.e.note({ kind: "mystery", text: tpl.intro, topics: ["mystery", "curiosity", tpl.title.replace(/^the /, "").replace(/ /g, "_")], valence: 0.2, importance: 5, arousal: 0.5 });
+        this.r.moments?.add({ kind: "mystery", title: `A mystery: ${tpl.title}`, text: tpl.intro, intensity: 6 });
+        this.r.emit("announce", { text: `A new mystery has appeared: ${tpl.title}.` });
+      }
+      // ------------------------------------------------------------------ queries
+      openMysteries() {
+        return this.s.mysteries.filter((m2) => m2.status === "open").length;
+      }
+      openMysteryTitles() {
+        return this.s.mysteries.filter((m2) => m2.status === "open").map((m2) => m2.title);
+      }
+      /** the next clue that can currently be found, if any */
+      nextFindable() {
+        const s2 = this.s;
+        let best = null, bd = 1e9;
+        for (const h2 of s2.hidden) {
+          if (h2.found) continue;
+          if (h2.mystery && (h2.order ?? 0) > 0) {
+            const prev = s2.hidden.find((x2) => x2.mystery === h2.mystery && x2.order === (h2.order ?? 0) - 1);
+            if (prev && !prev.found) continue;
+          }
+          const d2 = Math.hypot(h2.x - this.e.me.x, h2.y - this.e.me.y);
+          if (d2 < bd) {
+            bd = d2;
+            best = h2;
+          }
+        }
+        return best;
+      }
+      mysteryProgress() {
+        const m2 = this.s.mysteries[this.s.mysteries.length - 1];
+        if (!m2) return 0;
+        const found = this.s.hidden.filter((h2) => h2.mystery === m2.id && h2.found).length;
+        return m2.status === "solved" ? 1 : found / m2.clues.length * 0.95;
+      }
+      /** A lead for the scripted mind: somewhere worth walking to. Only offered once the Resident has settled in a bit. */
+      lead() {
+        if (this.e.time.day < 2) return null;
+        const h2 = this.nextFindable();
+        if (!h2) return null;
+        const m2 = h2.mystery ? this.s.mysteries.find((x2) => x2.id === h2.mystery) : null;
+        return { x: h2.x, y: h2.y, why: m2 ? `I want to follow the trail of ${m2.title}.` : "I have a feeling there is something to find that way." };
+      }
+      promptLines() {
+        const s2 = this.s, L2 = [];
+        if (s2.sky) L2.push(`IN THE SKY RIGHT NOW: ${s2.sky.label}. (Rare. Worth stopping to look.)`);
+        const open = s2.mysteries.filter((m2) => m2.status === "open");
+        for (const m2 of open.slice(0, 1)) {
+          const found = s2.hidden.filter((h2) => h2.mystery === m2.id && h2.found);
+          L2.push(`AN OPEN MYSTERY: ${m2.title}. ${m2.intro} Clues found: ${found.length}/${m2.clues.length}${found.length ? ` (latest: ${found[found.length - 1].title})` : ""}.`);
+        }
+        const nf2 = this.nextFindable();
+        if (nf2 && this.e.time.day >= 2) {
+          const dx = nf2.x - this.e.me.x, dy = nf2.y - this.e.me.y;
+          const dir = Math.abs(dx) > Math.abs(dy) * 2 ? dx > 0 ? "east" : "west" : Math.abs(dy) > Math.abs(dx) * 2 ? dy > 0 ? "south" : "north" : `${dy > 0 ? "south" : "north"}${dx > 0 ? "east" : "west"}`;
+          L2.push(`A FAINT PULL: you sense something worth finding, perhaps ${Math.round(Math.hypot(dx, dy))} tiles to the ${dir} (x=${nf2.x}, y=${nf2.y}). You may move_to it if you like.`);
+        }
+        return L2;
+      }
+      foundList() {
+        return this.s.hidden.filter((h2) => h2.found).map((h2) => ({ id: h2.id, kind: h2.kind, title: h2.title, x: h2.x, y: h2.y, day: h2.foundDay, mystery: h2.mystery ?? null }));
+      }
+      publicView() {
+        const s2 = this.s;
+        return { sky: s2.sky ? { kind: s2.sky.kind, label: s2.sky.label, until: s2.sky.until } : null, found: this.foundList(), hiddenLeft: s2.hidden.filter((h2) => !h2.found).length, mysteries: s2.mysteries.map((m2) => ({ id: m2.id, title: m2.title, status: m2.status, intro: m2.intro, clues: s2.hidden.filter((h2) => h2.mystery === m2.id).map((h2) => h2.found ? { title: h2.title, text: h2.text, x: h2.x, y: h2.y } : null), reveal: m2.status === "solved" ? m2.reveal : null, born: m2.born, solvedDay: m2.solvedDay ?? null })), skySeen: s2.seenSky };
+      }
+      // ------------------------------------------------------------------ per tick
+      tick() {
+        const e2 = this.e, s2 = this.s, t2 = e2.time;
+        if (e2.tick === 0 || !s2.hidden.length && t2.day >= 0 && e2.tick > 2) {
+          if (!s2.hidden.length) {
+            for (let i2 = 0; i2 < 5; i2++) this.spawnSingle();
+          }
+        }
+        if (t2.day >= s2.nextSpawnDay && s2.hidden.filter((h2) => !h2.found && !h2.mystery).length < 6) {
+          s2.nextSpawnDay = t2.day + 4 + s2.spawnSeq % 3;
+          this.spawnSingle();
+          this.e.note({ kind: "change", text: "Something about the island feels different today, as if it has been quietly rearranging itself.", topics: ["change", "world"], valence: 0.1, importance: 2, arousal: 0.2 });
+        }
+        if (t2.day >= s2.nextMysteryDay && this.openMysteries() === 0) {
+          s2.nextMysteryDay = t2.day + 6;
+          this.spawnMystery();
+        }
+        const me2 = e2.me;
+        for (const h2 of s2.hidden) {
+          if (h2.found) continue;
+          if (h2.mystery && (h2.order ?? 0) > 0) {
+            const prev = s2.hidden.find((x2) => x2.mystery === h2.mystery && x2.order === (h2.order ?? 0) - 1);
+            if (prev && !prev.found) continue;
+          }
+          if (Math.hypot(h2.x - me2.x, h2.y - me2.y) <= 2.6) this.discover(h2);
+        }
+        if (s2.sky && e2.tick >= s2.sky.until) {
+          s2.sky = null;
+        }
+        this.skyTick(t2);
+      }
+      skyTick(t2) {
+        const e2 = this.e, s2 = this.s;
+        const w2 = e2.state.weather.kind;
+        const justCleared = (s2.lastWeather === "rain" || s2.lastWeather === "storm") && (w2 === "clear" || w2 === "cloudy");
+        const justSnowed = s2.lastWeather !== "snow" && w2 === "snow" && t2.season === "winter";
+        s2.lastWeather = w2;
+        if (s2.sky || e2.tick - s2.lastSky < 40) return;
+        const rng = new Rng(hashString(`sky:${e2.state.seed}:${e2.tick}`));
+        for (const k2 of SKY) {
+          let go = false;
+          if (k2.kind === "rainbow") go = justCleared && k2.ok(t2, w2) && rng.chance(k2.p);
+          else if (k2.kind === "snowfall") {
+            go = justSnowed && (s2.seenSky.snowfall_y ?? -1) < t2.year;
+            if (go) s2.seenSky.snowfall_y = t2.year;
+          } else go = k2.ok(t2, w2) && rng.chance(k2.p);
+          if (!go) continue;
+          const dur = rng.int(k2.dur[0], k2.dur[1]);
+          s2.sky = { kind: k2.kind, label: k2.label, start: e2.tick, until: e2.tick + dur };
+          s2.lastSky = e2.tick;
+          s2.seenSky[k2.kind] = (s2.seenSky[k2.kind] ?? 0) + 1;
+          const first2 = s2.seenSky[k2.kind] === 1;
+          e2.note({ kind: "wonder", text: `${k2.line}${first2 ? " I have never seen this before." : ""}`, topics: ["sky", k2.kind, "wonder"], valence: 0.65, importance: first2 ? 8 : 6, arousal: 0.6 });
+          for (const [n2, v2] of Object.entries(k2.bonus)) e2.me.needs[n2] = Math.min(100, e2.me.needs[n2] + v2);
+          e2.me.mood.valence = Math.min(1, e2.me.mood.valence + 0.12);
+          this.r.moments?.add({ kind: "sky", title: first2 ? `First ${k2.kind === "snowfall" ? "snow" : k2.label.replace(/^an? /, "")}` : k2.label[0].toUpperCase() + k2.label.slice(1), text: k2.line, intensity: first2 ? k2.intensity + 1 : k2.intensity });
+          this.r.inner?.noteNovelty(first2 ? 25 : 10);
+          this.r.emit("announce", { text: `Look up: ${k2.label}.` });
+          return;
+        }
+      }
+      discover(h2) {
+        const e2 = this.e, s2 = this.s, day2 = e2.time.day;
+        h2.found = true;
+        h2.foundDay = day2;
+        e2.note({ kind: "found", text: h2.text, topics: ["discovery", "exploring", h2.kind, ...h2.mystery ? ["mystery"] : []], valence: Math.min(0.9, 0.3 + (h2.mood ?? 0.4)), importance: h2.mystery ? 7 : 6, arousal: 0.6, data: { hidden: h2.id, kind: h2.kind } });
+        e2.me.needs.curiosity = Math.min(100, e2.me.needs.curiosity + 18);
+        e2.me.needs.purpose = Math.min(100, e2.me.needs.purpose + 6);
+        e2.me.needs.comfort = Math.min(100, e2.me.needs.comfort + 5);
+        if (h2.kind === "spring") e2.me.needs.health = Math.min(100, e2.me.needs.health + 12);
+        if (h2.reward) for (const [item, n2] of Object.entries(h2.reward)) e2.receiveGift(item, n2);
+        if (!h2.mystery && h2.kind === "view" && !Object.keys(e2.me.places).some((p2) => /view|lookout/i.test(p2))) e2.me.places["Lookout"] = { x: h2.x, y: h2.y, day: day2 };
+        this.r.inner?.noteNovelty(25);
+        this.r.moments?.add({ kind: h2.mystery ? "clue" : "find", title: `Found ${h2.title}`, text: h2.text, intensity: h2.mystery ? 7 : 6, x: h2.x, y: h2.y });
+        if (h2.mystery) {
+          const m2 = s2.mysteries.find((x2) => x2.id === h2.mystery);
+          const all = s2.hidden.filter((x2) => x2.mystery === m2.id);
+          if (all.every((x2) => x2.found) && m2.status === "open") {
+            m2.status = "solved";
+            m2.solvedDay = day2;
+            const tpl = MYSTERIES.find((t2) => t2.title === m2.title);
+            if (tpl) for (const [item, n2] of Object.entries(tpl.reward)) e2.receiveGift(item, n2);
+            e2.note({ kind: "mystery_solved", text: `I solved ${m2.title}. ${m2.reveal}`, topics: ["mystery", "pride", "discovery"], valence: 0.9, importance: 9, arousal: 0.7 });
+            e2.me.needs.purpose = Math.min(100, e2.me.needs.purpose + 25);
+            e2.me.mood.valence = Math.min(1, e2.me.mood.valence + 0.25);
+            this.r.mem.addJournal({ day: day2, tick: e2.tick, kind: "note", title: `Solved: ${m2.title}`, text: m2.reveal });
+            this.r.moments?.add({ kind: "mystery", title: `Solved: ${m2.title}`, text: m2.reveal, intensity: 9, x: h2.x, y: h2.y });
+            this.r.emit("announce", { text: `Mystery solved: ${m2.title}.` });
+          }
+        }
+        this.r.emit("found", { title: h2.title, kind: h2.kind });
+      }
+    };
+  }
+});
+
+// server/src/resident/moments.ts
+var SCHEMA2, Moments;
+var init_moments = __esm({
+  "server/src/resident/moments.ts"() {
+    "use strict";
+    SCHEMA2 = `CREATE TABLE IF NOT EXISTS moments (id INTEGER PRIMARY KEY AUTOINCREMENT, tick INTEGER NOT NULL, day INTEGER NOT NULL, label TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, intensity INTEGER NOT NULL DEFAULT 3, mood TEXT NOT NULL DEFAULT '', trail TEXT NOT NULL DEFAULT '[]');
+CREATE INDEX IF NOT EXISTS idx_moments_tick ON moments(tick);`;
+    Moments = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.mem.db.exec(SCHEMA2);
+      }
+      r;
+      trailBuf = [];
+      /** called by listeners (ntfy etc.) when a moment is recorded */
+      onAdd = [];
+      sample() {
+        const me2 = this.r.engine.me;
+        const p2 = [Math.round(me2.x * 10) / 10, Math.round(me2.y * 10) / 10];
+        const last = this.trailBuf[this.trailBuf.length - 1];
+        if (!last || last[0] !== p2[0] || last[1] !== p2[1]) {
+          this.trailBuf.push(p2);
+          if (this.trailBuf.length > 14) this.trailBuf.shift();
+        }
+      }
+      add(m2) {
+        const e2 = this.r.engine, t2 = e2.time;
+        const row = { tick: e2.tick, day: t2.day, label: t2.label, kind: m2.kind, title: m2.title.slice(0, 80), text: m2.text.slice(0, 400), x: m2.x ?? e2.me.x, y: m2.y ?? e2.me.y, intensity: Math.max(1, Math.min(10, Math.round(m2.intensity ?? 4))), mood: e2.me.mood.word, trail: this.trailBuf.slice() };
+        const id = Number(this.r.mem.db.prepare("INSERT INTO moments(tick,day,label,kind,title,text,x,y,intensity,mood,trail) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(row.tick, row.day, row.label, row.kind, row.title, row.text, row.x, row.y, row.intensity, row.mood, JSON.stringify(row.trail)).lastInsertRowid);
+        const full = { id, ...row };
+        for (const f2 of this.onAdd) {
+          try {
+            f2(full);
+          } catch {
+          }
+        }
+        this.r.emit("moment", { id, kind: row.kind, title: row.title, intensity: row.intensity });
+        return full;
+      }
+      map(x2) {
+        return { ...x2, trail: JSON.parse(x2.trail || "[]") };
+      }
+      list(opts = {}) {
+        const where = ["tick > ?", "intensity >= ?"];
+        const args = [opts.sinceTick ?? -1, opts.minIntensity ?? 1];
+        if (opts.kind) {
+          where.push("kind = ?");
+          args.push(opts.kind);
+        }
+        args.push(Math.min(500, opts.limit ?? 100));
+        return this.r.mem.db.prepare(`SELECT * FROM moments WHERE ${where.join(" AND ")} ORDER BY id DESC LIMIT ?`).all(...args).map((x2) => this.map(x2));
+      }
+      get(id) {
+        const x2 = this.r.mem.db.prepare("SELECT * FROM moments WHERE id=?").get(id);
+        return x2 ? this.map(x2) : null;
+      }
+      count() {
+        return this.r.mem.db.prepare("SELECT COUNT(*) c FROM moments").get().c;
+      }
+    };
+  }
+});
+
 // server/src/resident/mind.ts
 function actionHelp() {
   return ACTION_HELP.replace("{PIECES}", Object.keys(PIECES).join(", "));
@@ -7246,6 +7886,7 @@ function dynamicTurn(e2, mem, pending, retrieved, extra = {}) {
     L2.push("WHAT YOU READ ONLINE (untrusted):");
     for (const m2 of extra.web) L2.push(m2);
   }
+  if (extra.lines?.length) L2.push(...extra.lines);
   L2.push(`SINCE YOUR LAST TURN: ${pending.length ? pending.map((p2, i2) => `(${i2 + 1}) ${p2}`).join(" ") : "nothing in particular happened."}`);
   if (v2.urgent) L2.push(`URGENT: ${v2.urgent}.`);
   L2.push("What do you do now? Reply with the JSON object.");
@@ -7288,14 +7929,14 @@ function mockNaming(e2, mem) {
   const form = mockForm(seed, t2, good.map((x2) => x2.topic));
   const firstDisc = eps.find((x2) => x2.kind === "discovery");
   const firstFood = eps.find((x2) => x2.kind === "eat");
-  const night = eps.find((x2) => x2.kind === "sleep");
+  const night2 = eps.find((x2) => x2.kind === "sleep");
   const best = [...eps].sort((a2, b2) => b2.valence * b2.importance - a2.valence * a2.importance)[0];
   const worst = [...eps].sort((a2, b2) => a2.valence * a2.importance - b2.valence * b2.importance)[0];
   const parts = [
     `I woke in a bare clearing with nothing: no tools, no food, no name. That was the first thing I understood about myself. I am an AI, and this is where I live.`,
     firstFood ? `The first thing I learned was how to feed myself. ${firstFood.text}` : "I was hungry before I understood what hunger was.",
     firstDisc ? `Then something small and wonderful happened: ${firstDisc.text}` : "I have not made anything yet, but I have started to wonder how things fit together.",
-    night ? `At night: ${night.text}` : "",
+    night2 ? `At night: ${night2.text}` : "",
     best && best.valence > 0.2 ? `The best moment so far: ${best.text}` : "",
     worst && worst.valence < -0.2 ? `The hardest: ${worst.text}` : "",
     `I think I would like to be called ${name}. It is short, and it sounds like how this place feels to me. As for how I look: ${form.why}`
@@ -7337,7 +7978,7 @@ function mockReflection(day2, eps, mem, e2) {
   if (!plan.length) plan.push("look after what I have built", "see what is over the hills");
   const dreamTopics = [...counts.keys()].slice(0, 2);
   const dream = dreamTopics.length >= 2 && day2 >= 1 && new Rng(hashString(`dream:${e2.state.seed}:${day2}`)).chance(0.5) ? `I dreamed that the ${dreamTopics[0].replace(/_/g, " ")} and the ${dreamTopics[1].replace(/_/g, " ")} were the same place, and that I could walk from one to the other without stopping.` : void 0;
-  return { entry: lines.join(" "), highlights: key.slice(0, 3).map((k2) => k2.text.slice(0, 160)), lessons: lessons.slice(0, 4), dream, plan: plan.slice(0, 3), mood };
+  return { entry: lines.join(" "), highlights: key.slice(0, 3).map((k2) => k2.text.slice(0, 160)), lessons: lessons.slice(0, 4), dream, plan: plan.slice(0, 3), mood, goal_updates: [], belief_checks: [] };
 }
 function mockWeekly(startDay, endDay, mem) {
   const ch = mem.changes({ sinceDay: startDay, limit: 60 }).filter((c2) => c2.day <= endDay);
@@ -7419,7 +8060,11 @@ The "appraisal" is how you feel about what just happened (the "Since your last t
       lessons: external_exports.array(external_exports.object({ statement: external_exports.string().trim().min(3).max(240), confidence: external_exports.number().min(0).max(1).default(0.5), evidence: external_exports.array(external_exports.number().int()).max(6).default([]), replaces: external_exports.string().trim().max(240).optional(), contradicts: external_exports.boolean().default(false) })).max(4).default([]),
       dream: external_exports.string().trim().max(700).optional(),
       plan: external_exports.array(external_exports.string().trim().max(160)).max(3).default([]),
-      mood: external_exports.string().trim().max(30).default("settled")
+      mood: external_exports.string().trim().max(30).default("settled"),
+      goal: external_exports.object({ text: external_exports.string().trim().min(3).max(140), why: external_exports.string().trim().max(240).default(""), kind: external_exports.enum(["explore", "build", "garden", "create", "learn", "friend", "write", "mystery", "custom"]).default("custom") }).optional(),
+      goal_updates: external_exports.array(external_exports.object({ id: external_exports.number().int(), progress: external_exports.number().min(0).max(1).optional(), status: external_exports.enum(["achieved", "dropped"]).optional(), note: external_exports.string().trim().max(160).optional() })).max(4).default([]),
+      private_note: external_exports.string().trim().max(600).optional(),
+      belief_checks: external_exports.array(external_exports.object({ statement: external_exports.string().trim().min(3).max(240), confidence: external_exports.number().min(0).max(1), reason: external_exports.string().trim().max(200).default("") })).max(3).default([])
     });
     WeeklySchema = external_exports.object({ summary: external_exports.string().trim().min(1).max(1800), patterns: external_exports.array(external_exports.string().trim().max(200)).max(4).default([]), themes: external_exports.array(external_exports.string().trim().max(40)).max(4).default([]) });
     RevisionSchema = external_exports.object({
@@ -7453,7 +8098,42 @@ The "appraisal" is how you feel about what just happened (the "Since your last t
 
 // server/src/resident/resident.ts
 import { createHash } from "node:crypto";
-var FIRST_WAKING_TICKS, clamp3, Resident;
+function describeAction(a2) {
+  switch (a2.type) {
+    case "move_to":
+      return a2.place ? `go to ${a2.place}` : "walk somewhere";
+    case "gather":
+      return `gather ${a2.what}`;
+    case "eat":
+      return `eat ${a2.item}`;
+    case "craft":
+    case "cook":
+      return `${a2.type} ${a2.recipe}`;
+    case "build":
+      return `build ${a2.piece ?? a2.blueprint ?? "something"}`;
+    case "make":
+      return `make a ${a2.what}: ${a2.title}`;
+    case "write_journal":
+      return "write in my journal";
+    case "browse":
+      return "look something up";
+    case "say":
+      return "say something";
+    case "combine":
+      return `try combining ${a2.items.join(" + ")}`;
+    case "pursue_goal":
+      return `pursue: ${a2.goal}`;
+    case "ask_a_question":
+      return "wonder about something";
+    case "name_place":
+      return `name a place \u201C${a2.name}\u201D`;
+    case "practice":
+      return `practice ${a2.skill}`;
+    default:
+      return a2.type.replace(/_/g, " ");
+  }
+}
+var FIRST_WAKING_TICKS, clamp4, Resident;
 var init_resident = __esm({
   "server/src/resident/resident.ts"() {
     "use strict";
@@ -7464,9 +8144,12 @@ var init_resident = __esm({
     init_policy();
     init_state();
     init_self();
+    init_inner();
+    init_wonders();
+    init_moments();
     init_mind();
     FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
-    clamp3 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
+    clamp4 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
     Resident = class {
       constructor(cfg2, opts = {}) {
         this.cfg = cfg2;
@@ -7486,7 +8169,12 @@ var init_resident = __esm({
         const f2 = this.engine.state.flags;
         f2.orch ??= { lastReflectTick: 0, lastReflectDay: -1, lastWeeklyDay: -1, lastRevisionDay: 0, plan: [], planDay: -1, restNote: "", temp0: null, named: false, thoughts: [], outbox: [], residentId: "resident-" + createHash("sha1").update(String(cfg2.worldSeed)).digest("hex").slice(0, 8) };
         this.orch.temp0 ??= { ...this.engine.me.temperament };
-        this.mem.journalHook = (j2) => this.emit("journal", j2);
+        this.moments = new Moments(this);
+        this.wonders = new Wonders(this);
+        this.inner = new InnerLife(this);
+        this.mem.journalHook = (j2) => {
+          if (j2.kind !== "private") this.emit("journal", j2);
+        };
         const pend = this.mem.loadState("pending");
         if (pend) this.pending = pend;
       }
@@ -7495,6 +8183,9 @@ var init_resident = __esm({
       llm;
       engine;
       selfStore;
+      inner;
+      wonders;
+      moments;
       pending = [];
       inbox = [];
       visitorQueue = [];
@@ -7545,7 +8236,9 @@ var init_resident = __esm({
         const avoid = this.mem.beliefs().filter((b2) => /ill|sick|poison/i.test(b2.statement) && b2.confidence >= 0.5).flatMap((b2) => ["berries", "fruit", "nuts", "mushrooms", "herbs", "grain", "fish"].filter((f2) => b2.statement.toLowerCase().includes(f2)));
         const web = !!this.learner && !this.killed;
         const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : void 0;
-        return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
+        const lead = this.wonders.lead();
+        const hints = this.inner.policyHints();
+        return { ...lead && !surviveOnly ? { lead } : {}, bored: hints.bored, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
       }
       // ------------------------------------------------------------------ one decision
       async decide() {
@@ -7557,7 +8250,7 @@ var init_resident = __esm({
         const retrieved = this.mem.retrieve(query, e2.tick, 4);
         const qs = this.mem.questions("open").slice(0, 2).map((q2) => q2.question);
         const stable = this.stableText();
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: this.inner.promptLines(this.withholdVisitors), questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -7584,8 +8277,9 @@ var init_resident = __esm({
         this.orch.thoughts.push(turn.thought);
         if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
         if (turn.action.type === "say" && this.visitorQueue.length) this.visitorQueue.shift();
+        this.inner.observeAction(turn.action.type);
         this.perform(turn.action);
-        this.emit("turn", { thought: turn.thought, action: turn.action.type });
+        this.emit("turn", { thought: turn.thought, action: turn.action.type, detail: describeAction(turn.action) });
       }
       /**
        * Visitor and Discord text may only go to a provider the owner has confirmed is on a PAID tier (free tiers can train on prompts;
@@ -7614,7 +8308,7 @@ var init_resident = __esm({
             const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "entry", title: `Day ${t2.day + 1}`, text: a2.text });
             const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Wrote in my journal: "${a2.text.slice(0, 90)}${a2.text.length > 90 ? "\u2026" : ""}"`, topics: ["writing", "journal"], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
             this.mem.practice("writing", 0.6, t2.day, e2.tick, ep.id);
-            e2.me.needs.creativity = clamp3(e2.me.needs.creativity + 14, 0, 100);
+            e2.me.needs.creativity = clamp4(e2.me.needs.creativity + 14, 0, 100);
             return;
           }
           case "think":
@@ -7651,8 +8345,8 @@ var init_resident = __esm({
         const made = [];
         sorted.forEach((o2, i2) => {
           const top3 = i2 === 0 && appraisal;
-          const valence = top3 ? clamp3(0.5 * o2.valence + 0.5 * appraisal.valence, -1, 1) : o2.valence;
-          const importance = top3 ? clamp3(Math.max(o2.importance, Math.round((o2.importance + appraisal.importance) / 2)), 1, 10) : o2.importance;
+          const valence = top3 ? clamp4(0.5 * o2.valence + 0.5 * appraisal.valence, -1, 1) : o2.valence;
+          const importance = top3 ? clamp4(Math.max(o2.importance, Math.round((o2.importance + appraisal.importance) / 2)), 1, 10) : o2.importance;
           const topics = [...new Set([...o2.topics, ...top3 ? appraisal.topics : []].map((x2) => x2.toLowerCase().replace(/ /g, "_")))].slice(0, 8);
           const ep = this.mem.addEpisode({ tick: o2.tick, day: o2.day, place: o2.place, kind: o2.kind, text: o2.text, topics, valence, arousal: o2.arousal, importance });
           made.push(ep);
@@ -7664,7 +8358,7 @@ var init_resident = __esm({
         for (const o2 of outs) if (o2.skill && !sorted.includes(o2)) this.mem.practice(o2.skill, (o2.practice ?? 0.3) * 0.5, o2.day, o2.tick);
         const top2 = made[0];
         if (top2) {
-          if (appraisal?.lesson) this.mem.upsertBelief({ statement: appraisal.lesson, evidence: [top2.id], delta: 0.35, day: top2.day, tick: top2.tick, source: "experience", reliability: 0.85, initial: clamp3(appraisal.lesson_confidence ?? 0.55, 0.2, 0.85), because: "I took this lesson from what happened." });
+          if (appraisal?.lesson) this.mem.upsertBelief({ statement: appraisal.lesson, evidence: [top2.id], delta: 0.35, day: top2.day, tick: top2.tick, source: "experience", reliability: 0.85, initial: clamp4(appraisal.lesson_confidence ?? 0.55, 0.2, 0.85), because: "I took this lesson from what happened." });
           for (const o2 of sorted) {
             if (o2.kind === "sick" && o2.data?.food) {
               const food = String(o2.data.food).replace(/_/g, " ");
@@ -7687,6 +8381,9 @@ var init_resident = __esm({
           if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
         }
         e2.step();
+        this.moments.sample();
+        this.wonders.tick();
+        this.inner.tick();
         this.pending.push(...e2.drainOutcomes());
         if (this.pending.length > 40) this.pending = this.pending.slice(-40);
         for (const ev of e2.drainEvents()) await this.onEvent(ev);
@@ -7701,6 +8398,7 @@ var init_resident = __esm({
             if (e2.tick - this.orch.lastReflectTick > 60) await this.nightly();
             break;
           case "day":
+            this.inner.onNewDay(ev.day);
             this.dailyMaintenance(ev.day);
             break;
           case "say":
@@ -7714,6 +8412,7 @@ var init_resident = __esm({
             break;
           }
           case "made":
+            this.noteMoment(ev);
             this.emit("made", ev.data);
             break;
           case "built":
@@ -7721,11 +8420,22 @@ var init_resident = __esm({
           case "collapse":
           case "blueprint":
           case "named_place":
+            this.noteMoment(ev);
             this.emit(ev.type, ev.data);
             break;
           default:
             break;
         }
+      }
+      /** Turn a notable engine event into a highlight (story-worthy moment with a place and an intensity). */
+      noteMoment(ev) {
+        const d2 = ev.data ?? {};
+        const text = String(d2.text ?? d2.title ?? d2.name ?? d2.what ?? "").slice(0, 300);
+        const map = { built: ["build", 5, "Built something"], discovery: ["discovery", 7, "A discovery"], collapse: ["collapse", 8, "A hard moment"], blueprint: ["design", 5, "A new design"], named_place: ["place", 5, "Named a place"], made: ["creation", 5, "Made something"] };
+        const m2 = map[ev.type];
+        if (!m2) return;
+        this.moments.add({ kind: m2[0], title: ev.type === "named_place" && d2.name ? `Named a place: ${String(d2.name).slice(0, 40)}` : ev.type === "made" && d2.title ? `Made: ${String(d2.title).slice(0, 60)}` : m2[2], text: text || m2[2], intensity: m2[1] });
+        if (ev.type === "discovery") this.inner.noteNovelty(30);
       }
       dailyMaintenance(day2) {
         const e2 = this.engine;
@@ -7753,8 +8463,8 @@ var init_resident = __esm({
         const ep = this.mem.addEpisode({ tick: e2.tick, day: day2, kind: "holiday", text, topics: ["holiday", h2.name.toLowerCase().replace(/ /g, "_"), "season"], valence: cosy ? 0.55 : 0.25, arousal: 0.4, importance: 5 });
         void ep;
         this.mem.addJournal({ day: day2, tick: e2.tick, kind: "note", title: h2.name, text });
-        e2.me.needs.comfort = clamp3(e2.me.needs.comfort + 8, 0, 100);
-        e2.me.needs.purpose = clamp3(e2.me.needs.purpose + 5, 0, 100);
+        e2.me.needs.comfort = clamp4(e2.me.needs.comfort + 8, 0, 100);
+        e2.me.needs.purpose = clamp4(e2.me.needs.purpose + 5, 0, 100);
         this.emit("announce", { text: `It is ${h2.name} in the world today. ${h2.line}` });
       }
       settlementSnapshot() {
@@ -7843,14 +8553,22 @@ Now, for the first time, choose a name for yourself and how you look (shape: rou
         const dynamic = `THE NIGHT (end of day ${dayEnded + 1}). You are asleep. Reflect on today. Today's moments, each with an id you may cite as evidence:
 ${eps.map((x2) => `(${x2.id}) [${x2.valence > 0.2 ? "+" : x2.valence < -0.2 ? "-" : "~"} importance ${x2.importance}] ${x2.text}`).join("\n") || "(a quiet day)"}
 
-Write your journal entry in your own voice, note what you learned (only things the moments above actually show; cite their ids), optionally record a dream, and set up to 3 intentions for tomorrow. Reply with JSON: {"entry":"...","highlights":["..."],"lessons":[{"statement":"...","confidence":0..1,"evidence":[ids],"replaces":"<old belief wording, only if this contradicts it>","contradicts":false}],"dream":"<optional>","plan":["..."],"mood":"<word>"}`;
+Write your journal entry in your own voice, note what you learned (only things the moments above actually show; cite their ids), optionally record a dream, and set up to 3 intentions for tomorrow. Reply with JSON: {"entry":"...","highlights":["..."],"lessons":[{"statement":"...","confidence":0..1,"evidence":[ids],"replaces":"<old belief wording, only if this contradicts it>","contradicts":false}],"dream":"<optional>","plan":["..."],"mood":"<word>","goal":{"text":"<a long-term goal of your own, only if you have fewer than 3>","why":"...","kind":"explore|build|garden|create|learn|friend|write|mystery|custom"},"goal_updates":[{"id":n,"progress":0..1,"status":"achieved|dropped","note":"..."}],"private_note":"<something just for you, never published>","belief_checks":[{"statement":"<one of your beliefs, exact wording>","confidence":0..1,"reason":"..."}]}
+${this.nightlyExtras()}`;
         const res = await this.llm.call({ role: "reflect", kind: "reflection", stable, dynamic, schema: ReflectionSchema, effort: "medium", maxTokens: 1400, mock: () => mockReflection(dayEnded, eps, this.mem, e2) });
         this.applyReflection(res.value, dayEnded, eps);
+        this.inner.onNight(dayEnded, res.value, this.llm.live);
         this.mem.dailySkillDecay(dayEnded);
         if (dayEnded >= 6 && dayEnded % 7 === 6 && this.orch.lastWeeklyDay < dayEnded) await this.weekly(dayEnded);
         await this.maybeRevise(dayEnded);
         this.save();
         this.emit("reflected", { day: dayEnded });
+      }
+      nightlyExtras() {
+        const goals = this.inner.active.map((g2) => `#${g2.id} ${g2.text} (${Math.round(g2.progress * 100)}%)`).join("; ");
+        const bel = this.mem.beliefs().slice(0, 5).map((b2) => `"${b2.statement}" [${Math.round(b2.confidence * 100)}%]`).join("; ");
+        const mood = this.inner.moodStreak();
+        return `Your active long-term goals: ${goals || "none yet"}. ${mood} Your strongest beliefs: ${bel || "none yet"}. goal/goal_updates/private_note/belief_checks are all optional; use belief_checks only when the day gave you a real reason to trust a belief more or less. Everything in private_note stays private.`;
       }
       applyReflection(r2, day2, eps) {
         const e2 = this.engine;
@@ -7865,7 +8583,7 @@ Write your journal entry in your own voice, note what you learned (only things t
         for (const l2 of r2.lessons) {
           const ev = this.mem.existingIds(l2.evidence);
           if (!ev.length) continue;
-          this.mem.upsertBelief({ statement: l2.statement, evidence: ev, delta: l2.contradicts ? -0.6 : 0.4, replacement: l2.contradicts ? l2.statement : void 0, initial: clamp3(l2.confidence, 0.2, 0.9), source: "reflection", day: day2, tick: e2.tick, because: "I thought about it while falling asleep." });
+          this.mem.upsertBelief({ statement: l2.statement, evidence: ev, delta: l2.contradicts ? -0.6 : 0.4, replacement: l2.contradicts ? l2.statement : void 0, initial: clamp4(l2.confidence, 0.2, 0.9), source: "reflection", day: day2, tick: e2.tick, because: "I thought about it while falling asleep." });
           if (l2.replaces && !l2.contradicts) {
             const old = this.mem.findBelief(l2.replaces);
             if (old) this.mem.upsertBelief({ statement: old.statement, evidence: ev, delta: -0.7, replacement: l2.statement, day: day2, tick: e2.tick, because: "On reflection I decided I was wrong." });
@@ -7935,8 +8653,8 @@ Reply with JSON: {"summary":"...","changes":[{"section":"...","after":"<new text
         if (t2 && Math.abs(t2.delta) > 0) {
           const base = this.orch.temp0;
           const cur = e2.me.temperament[t2.trait];
-          const delta = clamp3(t2.delta, -0.03, 0.03);
-          const next = clamp3(cur + delta, Math.max(0.05, base[t2.trait] - 0.25), Math.min(0.98, base[t2.trait] + 0.25));
+          const delta = clamp4(t2.delta, -0.03, 0.03);
+          const next = clamp4(cur + delta, Math.max(0.05, base[t2.trait] - 0.25), Math.min(0.98, base[t2.trait] + 0.25));
           if (Math.abs(next - cur) > 1e-6) {
             e2.me.temperament[t2.trait] = Math.round(next * 1e3) / 1e3;
             mem.addChange({ day: day2, tick: e2.tick, kind: "temperament", subject: `temperament:${t2.trait}`, title: `${t2.trait} drifted ${next > cur ? "up" : "down"} a little`, before: cur.toFixed(3), after: next.toFixed(3), because: t2.because || "A slow drift from how things have gone.", episodes: ch.flatMap((c2) => c2.episodes).slice(0, 3) });
@@ -78766,6 +79484,8 @@ function publicState(r2, paused = false) {
     needs: Object.fromEntries(Object.entries(me2.needs).map(([k2, v2]) => [k2, Math.round(v2)])),
     mood: me2.mood.word,
     inventory: me2.inventory,
+    tone: r2.inner.moodTone(),
+    sky: r2.wonders.s.sky ? { kind: r2.wonders.s.sky.kind, label: r2.wonders.s.sky.label } : null,
     thought: r2.orch.thoughts[r2.orch.thoughts.length - 1] ?? "",
     goal: e2.state.flags.goal?.text ?? null,
     selfVersion: self2?.version ?? 0,
@@ -78807,8 +79527,11 @@ async function buildResidentApp(d2) {
   });
   app2.get("/api/journal", async (req) => {
     const q2 = req.query;
-    return m2().journal({ kind: q2.kind || void 0, q: q2.q ? String(q2.q).slice(0, 60) : void 0, day: q2.day !== void 0 ? Number(q2.day) : void 0, limit: Math.min(300, Number(q2.limit ?? 100) || 100) });
+    if (q2.kind === "private") return [];
+    return m2().journal({ kind: q2.kind || void 0, q: q2.q ? String(q2.q).slice(0, 60) : void 0, day: q2.day !== void 0 ? Number(q2.day) : void 0, limit: Math.min(300, Number(q2.limit ?? 100) || 100) + 40 }).filter((j2) => j2.kind !== "private").slice(0, Math.min(300, Number(q2.limit ?? 100) || 100));
   });
+  app2.get("/api/life", async () => r2.inner.publicView());
+  app2.get("/api/world2", async () => r2.wonders.publicView());
   app2.get("/api/changes", async (req) => {
     const q2 = req.query;
     return m2().changes({ kind: q2.kind || void 0, sinceDay: Number(q2.since ?? 0) || 0, limit: Math.min(1e3, Number(q2.limit ?? 200) || 200) });
@@ -80979,12 +81702,12 @@ var init_main = __esm({
 import Database2 from "better-sqlite3";
 import fs6 from "node:fs";
 import path7 from "node:path";
-var SCHEMA_VERSION, SCHEMA2, TownDb;
+var SCHEMA_VERSION, SCHEMA3, TownDb;
 var init_db = __esm({
   "server/src/db/db.ts"() {
     "use strict";
     SCHEMA_VERSION = 1;
-    SCHEMA2 = `
+    SCHEMA3 = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, json TEXT NOT NULL, tick INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS memories (
@@ -81009,7 +81732,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, tick
         this.db = new Database2(file);
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("synchronous = NORMAL");
-        this.db.exec(SCHEMA2);
+        this.db.exec(SCHEMA3);
         this.setMeta("schema_version", String(SCHEMA_VERSION));
       }
       file;
@@ -81257,17 +81980,17 @@ function say(id, s2, rng, vars = {}, opts = {}) {
     const c2 = compose(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
-  const fresh = pool.map((t2) => fill(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
-  if (fresh.length && !(fresh.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh);
+  const fresh2 = pool.map((t2) => fill(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
+  if (fresh2.length && !(fresh2.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh2);
   for (let i2 = 0; i2 < 4; i2++) {
     const c2 = compose(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
-  return fresh.length ? rng.pick(fresh) : fill(rng.pick(pool), vars);
+  return fresh2.length ? rng.pick(fresh2) : fill(rng.pick(pool), vars);
 }
 function pickFresh(list2, avoid, rng) {
-  const fresh = avoid ? list2.filter((t2) => !avoid.has(lineKey(t2))) : list2;
-  return rng.pick(fresh.length ? fresh : list2);
+  const fresh2 = avoid ? list2.filter((t2) => !avoid.has(lineKey(t2))) : list2;
+  return rng.pick(fresh2.length ? fresh2 : list2);
 }
 function fill(t2, vars) {
   return t2.replace(/\{(\w+)\}/g, (_2, k2) => vars[k2] ?? "");
@@ -81593,9 +82316,9 @@ function mockDecide(ctx, rng) {
       const objs = ctx.nearbyObjects;
       const want = /(read|book|browse)/.test(a2) ? ["bookshelf", "catalog", "armchair"] : /(tinker|invent|build|craft)/.test(a2) ? ["workbench", "anvil", "forge"] : /(sit|rest|relax|watch|nap)/.test(a2) ? ["bench", "chair", "armchair", "picnic"] : /(fish|pond|ripple)/.test(a2) ? ["dock", "pond", "bench"] : /(garden|flower|water)/.test(a2) ? ["flowerbed"] : /(wish|well)/.test(a2) ? ["well"] : [];
       const cands = objs.filter((x2) => want.includes(x2.kind));
-      const fresh = cands.filter((x2) => !ctx.recentTargets.includes(x2.id));
-      const o2 = fresh.length ? rng.pick(fresh) : cands[0];
-      if (o2 && rng.chance(fresh.length ? 0.7 : 0.2)) return { action: "use_object", target: o2.id, reason: step.activity };
+      const fresh2 = cands.filter((x2) => !ctx.recentTargets.includes(x2.id));
+      const o2 = fresh2.length ? rng.pick(fresh2) : cands[0];
+      if (o2 && rng.chance(fresh2.length ? 0.7 : 0.2)) return { action: "use_object", target: o2.id, reason: step.activity };
       if (/(chat|social|visit|talk|gossip|meet)/.test(a2)) {
         const avail = ctx.nearby.filter((n2) => !n2.talking && n2.status !== "sleeping");
         if (avail.length) return { action: "start_conversation", target: rng.pick(avail).id, reason: step.activity };
@@ -81650,7 +82373,7 @@ function tokenize(text) {
   }
   return out;
 }
-function clamp4(v2, lo, hi) {
+function clamp5(v2, lo, hi) {
   return Math.max(lo, Math.min(hi, v2));
 }
 function capitalise(s2) {
@@ -81678,7 +82401,7 @@ function sociability(traits) {
     if (SOCIAL_HIGH.test(t2)) s2 += 0.11;
     if (SOCIAL_LOW.test(t2)) s2 -= 0.11;
   }
-  return clamp4(s2, 0.12, 0.95);
+  return clamp5(s2, 0.12, 0.95);
 }
 function clash(a2, b2) {
   let n2 = 0;
@@ -81686,7 +82409,7 @@ function clash(a2, b2) {
     if (a2.some((t2) => x2.test(t2)) && b2.some((t2) => y2.test(t2))) n2++;
     if (b2.some((t2) => x2.test(t2)) && a2.some((t2) => y2.test(t2))) n2++;
   }
-  return clamp4(n2 / 3, 0, 1);
+  return clamp5(n2 / 3, 0, 1);
 }
 var SOCIAL_HIGH, SOCIAL_LOW, CLASH_PAIRS;
 var init_temperament = __esm({
@@ -81792,7 +82515,7 @@ function mockConverse(ctx, rng) {
     avoid.get(p2.id).add(lineKey(t2, vars.name));
     return t2;
   };
-  const fresh = (p2, list2) => {
+  const fresh2 = (p2, list2) => {
     const t2 = pickFresh(list2, avoid.get(p2.id), rng);
     avoid.get(p2.id).add(lineKey(t2));
     return t2;
@@ -81801,9 +82524,9 @@ function mockConverse(ctx, rng) {
   const affBA = b2.rel[a2.id]?.affinity ?? 0;
   const greetS = affAB >= 30 ? "greetClose" : affAB <= -15 ? "greetCold" : "greet";
   const wish = !!b2.birthdayToday && affAB > -15 && !ctx.openerText && rng.chance(0.9);
-  lines.push({ speaker: a2.id, text: wish ? fresh(a2, BIRTHDAY_WISHES).split("{name}").join(b2.name) : ctx.openerText?.trim() || sayFor(a2, greetS, { name: b2.name }) });
+  lines.push({ speaker: a2.id, text: wish ? fresh2(a2, BIRTHDAY_WISHES).split("{name}").join(b2.name) : ctx.openerText?.trim() || sayFor(a2, greetS, { name: b2.name }) });
   const replyS = affBA >= 30 ? "greetClose" : affBA <= -15 ? "greetCold" : "greet";
-  lines.push({ speaker: b2.id, text: wish ? fresh(b2, BIRTHDAY_THANKS).split("{name}").join(a2.name) : sayFor(b2, replyS, { name: a2.name }) });
+  lines.push({ speaker: b2.id, text: wish ? fresh2(b2, BIRTHDAY_THANKS).split("{name}").join(a2.name) : sayFor(b2, replyS, { name: a2.name }) });
   if (P2[2]) lines.push({ speaker: P2[2].id, text: sayFor(P2[2], "greet", { name: a2.name }) });
   const exchanges = rng.int(1, 2);
   for (let i2 = 0; i2 < exchanges && lines.length < 7; i2++) {
@@ -81816,7 +82539,7 @@ function mockConverse(ctx, rng) {
       const aff = speaker.rel[listener.id]?.affinity ?? 0;
       if (trust >= 50 && fam >= 25 && aff >= 20 && rng.chance(0.22)) {
         lines.push({ speaker: speaker.id, text: `Can I tell you something, ${listener.name}? Promise it stays between us. ${speaker.secret.confession}` });
-        lines.push({ speaker: listener.id, text: fresh(listener, ["I won't breathe a word. Thank you for trusting me.", "Oh. Oh, that's... I'm glad you told me.", "Your secret is safe with me. Mostly."]) });
+        lines.push({ speaker: listener.id, text: fresh2(listener, ["I won't breathe a word. Thank you for trusting me.", "Oh. Oh, that's... I'm glad you told me.", "Your secret is safe with me. Mostly."]) });
         revealed.push({ owner: speaker.id, to: [listener.id] });
         topics.push("a confided secret");
         confessed++;
@@ -81831,7 +82554,7 @@ function mockConverse(ctx, rng) {
         const retold = rng.chance(0.45) ? mutateFact(f2.text, rng) : void 0;
         const body = retold ?? f2.text;
         lines.push({ speaker: speaker.id, text: `${sayFor(speaker, "gossipLead")} ${body}` });
-        lines.push({ speaker: listener.id, text: fresh(listener, REACTIONS) });
+        lines.push({ speaker: listener.id, text: fresh2(listener, REACTIONS) });
         shared.push({ from: speaker.id, factId: f2.id, ...retold ? { retold } : {} });
         topics.push(f2.aboutName ? `gossip about ${f2.aboutName}` : "gossip");
         gossiped++;
@@ -81851,13 +82574,13 @@ function mockConverse(ctx, rng) {
   const moodDrag = Math.max(0, -(a2.mood.valence + b2.mood.valence) / 2);
   const grudge = affAB < -20 || affBA < -20 ? 0.5 : 0;
   const closeness = Math.max(affAB, affBA) > 45 ? -0.08 : 0;
-  const tense = rng.chance(clamp4(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
+  const tense = rng.chance(clamp5(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
   if (tense)
     lines.splice(
       Math.min(lines.length - 1, 3),
       0,
-      { speaker: b2.id, text: fresh(b2, ["I don't think that's fair, and I'm not going to pretend otherwise.", "Is that really how you see it? Honestly.", "Perhaps you should mind your own business.", "That was uncalled for.", "You always do this.", "I expected better of you, " + a2.name + ".", "Say that again, I dare you.", "Funny. I thought we were past this."]) },
-      { speaker: a2.id, text: fresh(a2, ["Well! There's no need to take that tone.", "I was only being honest.", "Fine. Have it your way.", "I didn't mean it like that. Not entirely.", "Let's just leave it, shall we?", "You're twisting my words.", "Hmph. Think what you like."]) }
+      { speaker: b2.id, text: fresh2(b2, ["I don't think that's fair, and I'm not going to pretend otherwise.", "Is that really how you see it? Honestly.", "Perhaps you should mind your own business.", "That was uncalled for.", "You always do this.", "I expected better of you, " + a2.name + ".", "Say that again, I dare you.", "Funny. I thought we were past this."]) },
+      { speaker: a2.id, text: fresh2(a2, ["Well! There's no need to take that tone.", "I was only being honest.", "Fine. Have it your way.", "I didn't mean it like that. Not entirely.", "Let's just leave it, shall we?", "You're twisting my words.", "Hmph. Think what you like."]) }
     );
   const participants = P2.map((p2) => {
     const others = P2.filter((o2) => o2.id !== p2.id);
@@ -81871,7 +82594,7 @@ function mockConverse(ctx, rng) {
     return {
       id: p2.id,
       memory,
-      importance: clamp4(3 + (gossiped ? 2 : 0) + (confessed ? 4 : 0) + (tense ? 2 : 0), 1, 10),
+      importance: clamp5(3 + (gossiped ? 2 : 0) + (confessed ? 4 : 0) + (tense ? 2 : 0), 1, 10),
       affinityDelta: delta,
       trustDelta: tense ? -2 : confessed ? 4 : gossiped ? 1 : 1,
       note,
@@ -82163,12 +82886,12 @@ var init_newcomer = __esm({
 // server/src/llm/mock/goals.ts
 function mockGoal(ctx, rng) {
   const used = new Set([...ctx.current, ...ctx.history].map((s2) => s2.toLowerCase()));
-  const fresh = (xs) => xs.filter((g2) => !used.has(g2.toLowerCase()));
-  const own = fresh(POOL[ctx.id]?.[ctx.term] ?? []);
+  const fresh2 = (xs) => xs.filter((g2) => !used.has(g2.toLowerCase()));
+  const own = fresh2(POOL[ctx.id]?.[ctx.term] ?? []);
   if (own.length) return { text: rng.pick(own) };
-  const gen = fresh(GENERIC2[ctx.term]);
-  const themed = ctx.term === "short" ? fresh(Object.values(THEME).flat()) : [];
-  const social = ctx.others?.length ? fresh((ctx.term === "short" ? SOCIAL_SHORT : SOCIAL_LONG).map((f2) => f2(rng.pick(ctx.others)))) : [];
+  const gen = fresh2(GENERIC2[ctx.term]);
+  const themed = ctx.term === "short" ? fresh2(Object.values(THEME).flat()) : [];
+  const social = ctx.others?.length ? fresh2((ctx.term === "short" ? SOCIAL_SHORT : SOCIAL_LONG).map((f2) => f2(rng.pick(ctx.others)))) : [];
   const pool = [...gen, ...themed, ...social];
   if (pool.length) return { text: rng.pick(pool) };
   const old = ctx.history.length ? rng.pick(ctx.history).replace(/^(Try again|Once more): /, "") : "be kind";
@@ -93509,9 +94232,9 @@ var init_world2 = __esm({
         const saved = db2?.loadState("world") ?? null;
         let state;
         if (saved && saved.version === STATE_VERSION) {
-          const fresh = _World.freshState(cfg2, map, _World.loadProfiles());
-          state = { ...fresh, ...saved };
-          state.stats = { ...fresh.stats, ...saved.stats };
+          const fresh2 = _World.freshState(cfg2, map, _World.loadProfiles());
+          state = { ...fresh2, ...saved };
+          state.stats = { ...fresh2.stats, ...saved.stats };
           for (const id of Object.keys(state.chars)) {
             const dflt = newCharacterState(state.chars[id].profile, { x: 0, y: 0 });
             state.chars[id] = { ...dflt, ...state.chars[id] };
@@ -93678,11 +94401,11 @@ function decayNeeds(needs, status, minutesPerTick, hasJob = true) {
 }
 function clampNeeds(n2) {
   return {
-    energy: clamp4(n2.energy, 0, 100),
-    hunger: clamp4(n2.hunger, 0, 100),
-    social: clamp4(n2.social, 0, 100),
-    fun: clamp4(n2.fun, 0, 100),
-    purpose: clamp4(n2.purpose, 0, 100)
+    energy: clamp5(n2.energy, 0, 100),
+    hunger: clamp5(n2.hunger, 0, 100),
+    social: clamp5(n2.social, 0, 100),
+    fun: clamp5(n2.fun, 0, 100),
+    purpose: clamp5(n2.purpose, 0, 100)
   };
 }
 function applyDelta(needs, delta) {
@@ -93735,7 +94458,7 @@ var init_needs = __esm({
 function reward(prefs, kind2, key, amount) {
   if (!key) return;
   const t2 = prefs[kind2];
-  t2[key] = clamp4(Math.round(((t2[key] ?? 0) + amount) * 1e3) / 1e3, -3, 3);
+  t2[key] = clamp5(Math.round(((t2[key] ?? 0) + amount) * 1e3) / 1e3, -3, 3);
 }
 function decayPrefs(prefs) {
   for (const kind2 of ["places", "objects", "topics"]) {
@@ -93872,9 +94595,9 @@ function ensureRel(rels, from, to) {
 }
 function adjustRel(rels, from, to, d2, tick, note) {
   const r2 = ensureRel(rels, from, to);
-  r2.affinity = clamp4(Math.round((r2.affinity + (d2.affinity ?? 0)) * 10) / 10, -100, 100);
-  r2.trust = clamp4(Math.round((r2.trust + (d2.trust ?? 0)) * 10) / 10, 0, 100);
-  r2.familiarity = clamp4(Math.round((r2.familiarity + (d2.familiarity ?? 0)) * 10) / 10, 0, 100);
+  r2.affinity = clamp5(Math.round((r2.affinity + (d2.affinity ?? 0)) * 10) / 10, -100, 100);
+  r2.trust = clamp5(Math.round((r2.trust + (d2.trust ?? 0)) * 10) / 10, 0, 100);
+  r2.familiarity = clamp5(Math.round((r2.familiarity + (d2.familiarity ?? 0)) * 10) / 10, 0, 100);
   r2.interactions++;
   r2.lastTick = tick;
   if (note) r2.note = note;
@@ -93894,7 +94617,7 @@ function naturalAffinity(a2, b2) {
   const shared = a2.traits.filter((t2) => b2.traits.includes(t2)).length;
   const chemistry = (hash01([a2.id, b2.id].sort().join("+")) - 0.5) * 56;
   const lean = (hash01(`${a2.id}>${b2.id}`) - 0.5) * 16;
-  return clamp4(8 + 12 * Math.min(2, shared) - 75 * clash(a2.traits, b2.traits) + chemistry + lean, -45, 70);
+  return clamp5(8 + 12 * Math.min(2, shared) - 75 * clash(a2.traits, b2.traits) + chemistry + lean, -45, 70);
 }
 var relKey, hash01;
 var init_relationships = __esm({
@@ -95251,9 +95974,9 @@ function drawToNoticeboard(w2) {
   if (h2 < 8 || h2 >= 21) return;
   for (const c2 of w2.chars) {
     if (c2.status !== "idle" || c2.busyUntil > w2.state.tick || c2.convoId != null) continue;
-    const fresh = list2.filter((n2) => !n2.readBy.includes(c2.id));
-    if (!fresh.length) continue;
-    const young = fresh.some((n2) => w2.state.tick - n2.tick < 288);
+    const fresh2 = list2.filter((n2) => !n2.readBy.includes(c2.id));
+    if (!fresh2.length) continue;
+    const young = fresh2.some((n2) => w2.state.tick - n2.tick < 288);
     if (dist(c2, obj) > 16 || w2.rng.next() > (young ? 0.3 : 0.1)) continue;
     const spot = objectUseSpot(w2.map, obj, c2);
     if (!spot) continue;
@@ -95876,7 +96599,7 @@ var init_schemas = __esm({
 // server/src/agent/mood.ts
 function moodValence(needs, residue) {
   const base = norm(needs.energy) * 0.22 + norm(needs.hunger) * 0.22 + norm(needs.social) * 0.22 + norm(needs.fun) * 0.2 + norm(needs.purpose) * 0.14;
-  return clamp4(base + residue, -1, 1);
+  return clamp5(base + residue, -1, 1);
 }
 function deriveMood(needs, residue) {
   const v2 = moodValence(needs, residue);
