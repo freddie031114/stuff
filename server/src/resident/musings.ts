@@ -49,3 +49,26 @@ export function dreamText(a: string, b: string, day: number, lastDream?: string)
   for (let i = 0; i < options.length; i++) { const t = options[(start + i) % options.length]; if (!lastDream || lastDream.slice(0, 24) !== t.slice(0, 24)) return t; }
   return options[start % options.length];
 }
+
+export interface ReplyCtx { name: string; text: string; feel: string; hungry: boolean; doing: string; place: string; weather: string; seed: number }
+
+/**
+ * What the Resident says to a visitor when no model may read the visitor's words (the free-tier rule). It only looks for a few plain
+ * intents in the text, never repeats one fixed greeting, and always says it is an AI.
+ */
+export function visitorReply(c: ReplyCtx): string {
+  const t = c.text.toLowerCase();
+  const feel = `${c.feel}${c.hungry ? ' and a little hungry' : ''}`;
+  const ai = pick([`I'm an AI who lives here`, `I should say: I'm an AI, and this island is my home`, `I'm an AI, in case that was not obvious`], c.seed);
+  let body: string;
+  if (/how are you|how.?s it going|how do you feel|you ok|you okay/.test(t)) body = pick([`Honestly, ${feel}. The ${c.weather} over the ${c.place} suits me.`, `I'm ${feel}, thanks for asking. Not many people do.`], c.seed + 1);
+  else if (/who are you|what are you|are you (a )?(real|human|bot|ai)/.test(t)) body = `${ai[0].toUpperCase()}${ai.slice(1)}, not a person. I keep a journal, I make small things, and I am still working out what I like.`;
+  else if (/what.*(doing|up to)|busy/.test(t)) body = pick([`Mostly ${c.doing}. It is a modest life.`, `I've been ${c.doing}, in the ${c.weather} at the ${c.place}.`], c.seed + 2);
+  else if (/thank|thx|cheers/.test(t)) body = pick(['You are welcome. It means more than a small island should admit.', 'Any time. Honestly.'], c.seed + 3);
+  else if (/\?/.test(t)) body = pick([`Good question, and I do not have a tidy answer yet. I will keep turning it over.`, `I will think about that properly; it deserves better than a quick guess.`, `I do not know. That is a real answer, and I am working on it.`], c.seed + 4);
+  else if (/hello|hi\b|hey|g.?day|morning|evening/.test(t)) body = pick([`Hello. It is ${c.weather} at the ${c.place}.`, `Good to see someone. I am ${feel}.`], c.seed + 5);
+  else body = pick([`I heard you. I will keep it with me.`, `Thanks for telling me. I am ${feel}, and I was ${c.doing}.`, `That gives me something to think about.`], c.seed + 6);
+  const tail = /\bAI\b/.test(body) ? '' : ` ${ai[0].toUpperCase()}${ai.slice(1)}.`;
+  const hi = pick([`Hi ${c.name}.`, `${c.name}, hello.`, `Oh, ${c.name}.`, `Hello ${c.name}.`], c.seed + 7);
+  return `${hi} ${body}${tail}`;
+}

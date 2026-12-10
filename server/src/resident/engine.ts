@@ -389,9 +389,13 @@ export class ResidentEngine {
       case 'make': {
         const q = clamp(a.quality ?? 40);
         const id = this.state.nextId++;
-        this.state.creations.push({ id, kind: a.what, title: a.title, text: a.text ?? '', day: t.day, skill: a.skill, quality: q });
-        this.out({ kind: 'make', text: `Made a ${a.what}: "${a.title}".`, topics: [a.what, 'creating', a.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a.skill, practice: 1.2, data: { creation: id } });
-        this.ev('made', { id, title: a.title });
+        // two works never share a title: a second "Autumn Fog" becomes "Autumn Fog II"
+        const taken = new Set(this.state.creations.map((c) => c.title));
+        const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+        let title = a.title; for (let k = 0; taken.has(title) && k < ROMAN.length; k++) title = `${a.title} ${ROMAN[k]}`;
+        this.state.creations.push({ id, kind: a.what, title: title, text: a.text ?? '', day: t.day, skill: a.skill, quality: q });
+        this.out({ kind: 'make', text: `Made a ${a.what}: "${title}".`, topics: [a.what, 'creating', a.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a.skill, practice: 1.2, data: { creation: id } });
+        this.ev('made', { id, title });
         n.purpose = clamp(n.purpose + 4); n.creativity = clamp(n.creativity + 28);
         break;
       }

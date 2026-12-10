@@ -4,6 +4,7 @@ import { PIECES, RECIPE_BY_ID, RECIPES, BASE_ITEMS } from './data.js';
 import { NODE_ITEM } from './world.js';
 import { START, T, W, H } from './state.js';
 import { FOODS } from './data.js';
+import { visitorReply } from './musings.js';
 
 /**
  * A sensible, deterministic survivor. It is the scripted agent for balance tests and the brain of the Mock provider:
@@ -116,8 +117,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     const v = ctx.visitor;
     const doing = e.me.plan ? e.me.plan.label : e.me.lastAction;
     const feel = me.mood.word;
-    const q = /\?/.test(v.text) ? 'That is a good question; I will think about it. ' : '';
-    return say(`${v.name} spoke to me. I want to answer kindly.`, { type: 'say', to: v.name, text: `Hello ${v.name}. ${q}I'm an AI who lives here, and right now I'm feeling ${feel}${n.hunger < 40 ? ' and a little hungry' : ''}. I've been ${doing}. Thank you for stopping by.` });
+    return say(`${v.name} spoke to me. I want to answer kindly.`, { type: 'say', to: v.name, text: visitorReply({ name: v.name, text: v.text, feel, hungry: n.hunger < 40, doing: String(doing), place: e.placeLabel(me.x, me.y), weather: e.state.weather.kind, seed: Math.floor(e.rng.next() * 1e6) }) });
   }
   if (ctx.surviveOnly) return say('I am resting today; I will only do what keeps me well.', night ? { type: 'sleep' } : { type: 'rest' });
 
