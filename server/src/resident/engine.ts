@@ -530,7 +530,7 @@ export class ResidentEngine {
       case 'think': return { ok: true, msg: 'thought' };
       case 'write_journal': return { ok: true, msg: 'wrote' };
       case 'say': this.ev('say', { text: a.text, to: a.to }); me.needs.social = clamp(me.needs.social + 2); return { ok: true, msg: 'said' };
-      case 'browse': case 'request_account': case 'list_for_sale': case 'request_spend': return { ok: true, msg: 'outside' }; // handled by the orchestrator
+      case 'browse': case 'publish': case 'request_account': case 'list_for_sale': case 'request_spend': return { ok: true, msg: 'outside' }; // handled by the orchestrator
       case 'pursue_goal': this.state.flags.goal = { text: a.goal, day: t.day }; this.ev('goal', { goal: a.goal }); me.needs.purpose = clamp(me.needs.purpose + 3); return { ok: true, msg: 'goal set' };
       case 'ask_a_question': this.ev('question', { question: a.question }); me.needs.curiosity = clamp(me.needs.curiosity + 3); return { ok: true, msg: 'question noted' };
       case 'observe': this.setPlan('observe', 'looking around', [{ t: 'work', n: 2, fx: 'observe' }]); return { ok: true, msg: 'observing' };

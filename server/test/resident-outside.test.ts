@@ -111,7 +111,14 @@ describe('web gateway', () => {
     await expect(mapped.readPage('http://pages.example.org/redir')).rejects.toThrow(/private/);
     srv.close();
   });
-  it('search is off without a key (graceful)', async () => { await expect(new HttpWeb().search('x')).rejects.toThrow(/BRAVE_API_KEY/); });
+  it('without a Brave key it searches Wikipedia (no key needed) and stays inside the safety checks', async () => {
+    const seen: string[] = [];
+    const web = new HttpWeb({ fetchImpl: (async (u: any) => { seen.push(String(u)); return new Response(JSON.stringify({ query: { search: [{ title: 'Clay', snippet: 'a <span>fine-grained</span> soil' }] } }), { headers: { 'content-type': 'application/json' } }); }) as any });
+    const hits = await web.search('how is clay used');
+    expect(seen[0]).toMatch(/^https:\/\/en\.wikipedia\.org\/w\/api\.php/);
+    expect(hits[0]).toMatchObject({ title: 'Clay', url: 'https://en.wikipedia.org/wiki/Clay' });
+    expect(hits[0].snippet).toBe('a fine-grained soil');
+  });
 });
 
 describe('learning loop', () => {

@@ -23,6 +23,8 @@ export class ApprovalGate {
   rules: Rule[] = [];
   private seq = 1;
   private subs: Array<(a: Approval, change: 'new' | 'decided') => void> = [];
+  /** the owner's tool policy: 'approve' = the owner allowed this kind to happen on its own, 'deny' = switched off, null = ask a person */
+  autoPolicy: ((kind: ApprovalKind) => 'approve' | 'deny' | null) | null = null;
   constructor(private mem: Memory, private now: () => number = Date.now, private ttl = APPROVAL_TTL_MS) {
     const j = mem.loadState<{ items: Approval[]; rules: Rule[]; seq: number }>('approvals');
     if (j) { this.items = j.items ?? []; this.rules = j.rules ?? []; this.seq = j.seq ?? 1; }
@@ -42,7 +44,9 @@ export class ApprovalGate {
     const rule = this.rules.find((r) => r.kind === a.kind && r.scope === a.scope && (a.cents === undefined || (r.maxCents !== undefined && a.cents <= r.maxCents)));
     this.items.push(a);
     this.fire(a, 'new');
+    const pol = rule ? null : this.autoPolicy?.(a.kind) ?? null;
     if (rule) { a.status = 'approved'; a.decidedAt = t; a.decidedBy = 'always-allow rule'; a.viaRule = true; this.fire(a, 'decided'); }
+    else if (pol) { a.status = pol === 'approve' ? 'approved' : 'denied'; a.decidedAt = t; a.decidedBy = pol === 'approve' ? 'auto (owner policy)' : 'switched off (owner policy)'; a.viaRule = true; this.fire(a, 'decided'); }
     this.save();
     return a;
   }

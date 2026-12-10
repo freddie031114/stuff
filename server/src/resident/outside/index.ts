@@ -14,6 +14,7 @@ import { Shop } from './shop.js';
 import { Spending } from './spending.js';
 import { makeDiscord, type DiscordGateway } from './discord.js';
 import { DiscordBridge } from './discordBridge.js';
+import { Tools } from './tools.js';
 import { makeRealWeather, type RealWeather } from './weather.js';
 
 export interface OutsideHints { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } }
@@ -28,8 +29,15 @@ export class Outside {
   learner: Learner | null = null;
   weather: RealWeather | null = null;
   notes: string[] = [];
+  tools: Tools;
   constructor(public r: Resident, public desk: VisitorDesk, public env: NodeJS.ProcessEnv = process.env, private log: (s: string) => void = console.log) {
     this.gate = new ApprovalGate(r.mem);
+    this.tools = new Tools(r.mem, env);
+    this.gate.autoPolicy = (k) => this.tools.decide(k);
+    this.gate.subscribe((a, change) => {
+      if (change === 'new' && a.status === 'pending') void r.alerts?.notify('Approval needed', `${a.title}`.slice(0, 120), 4);
+      if (change === 'decided' && a.viaRule) this.tools.log(({ create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', listing: 'post_external', spend: 'spend', other: 'web_interact' } as const)[a.kind], a.title, a.status === 'approved' ? 'done' : 'blocked');
+    });
     this.vault = new Vault(r.mem, env.RESIDENT_VAULT_KEY);
     this.wallet = new Wallet(r.mem, r.cfg.allowBonus);
     this.computer = makeComputer(env, log);
@@ -94,7 +102,7 @@ export class Outside {
   status() {
     return {
       killed: this.killed, web: this.learner ? 'on' : 'off', computer: this.computer?.name ?? 'off', vault: this.vault.enabled, mail: this.mail?.name ?? 'off', payments: this.payments?.name ?? 'off', discord: this.discord ? (this.bridge ? 'connected' : 'configured') : 'off',
-      pendingApprovals: this.gate.pending().length, balanceCents: this.wallet.balance(), rules: this.gate.rules.length,
+      pendingApprovals: this.gate.pending().length, tools: Object.fromEntries(Object.entries(this.tools.policy)), balanceCents: this.wallet.balance(), rules: this.gate.rules.length,
     };
   }
 }

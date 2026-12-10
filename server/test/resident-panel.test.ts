@@ -10,7 +10,7 @@ import { registerPanel } from '../src/resident/panel';
 async function mk(pw = 'correct-horse') {
   const env: any = { RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_PANEL_PASSWORD: pw, RESIDENT_PAYMENTS: 'fake' };
   const r = new Resident(loadResidentConfig(env)); const runner = new ResidentRunner(r); const desk = new VisitorDesk(r);
-  const outside = new Outside(r, desk, env, () => {});
+  const outside = new Outside(r, desk, env, () => {}); outside.tools.set('create_account', 'ask');
   const logs: string[] = [];
   const app = await buildResidentApp({ r, runner, desk, extra: (a) => { registerPanel(a, { r, runner, desk, outside, log: (s) => logs.push(s) }); } });
   return { app, r, outside, logs };

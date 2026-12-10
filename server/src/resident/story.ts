@@ -75,7 +75,7 @@ export function esc(s: string): string { return s.replace(/[&<>"']/g, (c) => ({ 
 
 /** Public blog: nightly reflections, goal notes, weekly reviews and solved mysteries (never the private journal). */
 export function blogPosts(r: Resident, limit = 40) {
-  const rows = r.mem.journal({ limit: limit * 3 }).filter((j) => ['reflection', 'weekly', 'note', 'revision', 'first_waking', 'entry'].includes(j.kind) && !/^(Resting)$/.test(j.title)).slice(0, limit);
+  const rows = r.mem.journal({ limit: limit * 3 }).filter((j) => ['reflection', 'weekly', 'note', 'revision', 'first_waking', 'entry', 'post'].includes(j.kind) && !/^(Resting)$/.test(j.title)).slice(0, limit);
   return rows.map((j) => ({ id: j.id, day: j.day, kind: j.kind, title: j.title, text: j.text }));
 }
 export function renderBlog(r: Resident, opts: { post?: number } = {}): string {

@@ -181,6 +181,7 @@ export class Resident {
     const e = this.engine, t = e.time;
     switch (a.type) {
       case 'write_journal': {
+        this.outside?.tools.log('journal', a.text.slice(0, 80), 'done');
         const id = this.mem.addJournal({ day: t.day, tick: e.tick, kind: 'entry', title: `Day ${t.day + 1}`, text: a.text });
         const ep = this.mem.addEpisode({ tick: e.tick, day: t.day, place: e.placeLabel(e.me.x, e.me.y), kind: 'journal', text: `Wrote in my journal: "${a.text.slice(0, 90)}${a.text.length > 90 ? '…' : ''}"`, topics: ['writing', 'journal'], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
         this.mem.practice('writing', 0.6, t.day, e.tick, ep.id);
@@ -195,9 +196,23 @@ export class Resident {
         e.note({ kind: res.ok ? 'asked' : 'cannot', text: res.ok ? `I asked for ${what}. A person has to say yes first.` : `I tried to ask for ${what}, but ${res.why ?? 'it did not work'}`, valence: res.ok ? 0.1 : -0.1, importance: res.ok ? 3 : 2, topics: ['outside', 'asking'] });
         return;
       }
-      case 'browse': {
+      case 'publish': {
         e.me.lastTurnTick = e.tick;
-        if (this.learner && !this.killed) { this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
+        const mode = this.outside?.tools.mode('publish') ?? 'auto';
+        const today = this.mem.journal({ kind: 'post', day: t.day, limit: 10 }).length;
+        const clean = a.text.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim();
+        if (this.killed || mode !== 'auto') { e.note({ kind: 'cannot', text: 'I wanted to post on my blog, but that is switched off right now.', valence: -0.1, importance: 2, topics: ['publishing'] }); return; }
+        if (today >= 3 || clean.length < 20) { e.note({ kind: 'cannot', text: today >= 3 ? 'I have already posted three times today; the rest can wait for tomorrow.' : 'That was too short to be worth posting.', valence: -0.05, importance: 1, topics: ['publishing'] }); return; }
+        const id = this.mem.addJournal({ day: t.day, tick: e.tick, kind: 'post', title: a.title.slice(0, 80), text: clean.slice(0, 1500) });
+        this.outside?.tools.log('publish', a.title, 'done');
+        const ep = this.mem.addEpisode({ tick: e.tick, day: t.day, place: e.placeLabel(e.me.x, e.me.y), kind: 'journal', text: `Posted on my blog: "${a.title.slice(0, 60)}"`, topics: ['writing', 'blog', 'sharing'], valence: 0.35, arousal: 0.3, importance: 4, links: [id] });
+        this.mem.practice('writing', 0.8, t.day, e.tick, ep.id); e.me.needs.creativity = clamp(e.me.needs.creativity + 10, 0, 100); e.me.needs.purpose = clamp(e.me.needs.purpose + 4, 0, 100);
+        this.moments.add({ kind: 'post', title: `Posted: ${a.title.slice(0, 50)}`, text: clean.slice(0, 200), intensity: 4 });
+        return;
+      }
+      case 'browse': {
+        e.me.lastTurnTick = e.tick; this.outside?.tools.log('web_search', a.query, this.learner && !this.killed && this.outside.tools.mode('web_search') === 'auto' ? 'done' : 'blocked');
+        if (this.learner && !this.killed && (this.outside?.tools.mode('web_search') ?? 'auto') === 'auto') { this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
         e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query });
         return;
       }

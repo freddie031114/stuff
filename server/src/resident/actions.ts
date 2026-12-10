@@ -10,6 +10,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('observe') }),
   z.object({ type: z.literal('think'), thought: txt(600).optional() }),
   z.object({ type: z.literal('write_journal'), text: txt(1500) }),
+  z.object({ type: z.literal('publish'), title: txt(80), text: txt(1500) }),
   z.object({ type: z.literal('browse'), query: txt(160) }),
   z.object({ type: z.literal('make'), what: short, title: txt(80), text: txt(1200).optional() }),
   z.object({ type: z.literal('practice'), skill: short }),
@@ -70,5 +71,6 @@ export const ACTION_HELP = `Actions (one per turn, JSON in "action"):
 - {"type":"move_to","x":..,"y":..} or {"place":"name"}   {"type":"wander"}   {"type":"observe"}
 - {"type":"practice","skill":"crafting"}   {"type":"make","what":"poem|drawing|song|carving|story","title":"...","text":"..."}
 - {"type":"write_journal","text":"..."}   {"type":"think","thought":"..."}   {"type":"pursue_goal","goal":"..."}   {"type":"ask_a_question","question":"..."}
-- {"type":"browse","query":"..."} (look something up, if the connection exists)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}
-- Only if the world outside is connected, and always needing a person's approval: {"type":"request_account","site":"example.org","why":"...","handle":"..."}   {"type":"list_for_sale","title":"one of your poems/songs/drawings","price_aud":3}   {"type":"request_spend","item":"...","aud":5,"why":"..."}`;
+- {"type":"publish","title":"...","text":"..."} (post on your own public blog, always shown as written by an AI; at most 3 a day; no links)
+- {"type":"browse","query":"..."} (search and read the web, if the connection exists; needs no permission)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}
+- If the world outside is connected: accounts need no permission once you ask (you are always an AI, never pretend otherwise); spending money, only money you earned, always needs a person's tap. {"type":"request_account","site":"example.org","why":"...","handle":"..."}   {"type":"list_for_sale","title":"one of your poems/songs/drawings","price_aud":3}   {"type":"request_spend","item":"...","aud":5,"why":"..."}`;

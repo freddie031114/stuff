@@ -102,10 +102,16 @@ export class HttpWeb implements WebGateway {
     return Buffer.from(buf.slice(0, 300_000)).toString('utf8');
   }
   async search(q: string): Promise<WebHit[]> {
-    if (!this.opts.braveKey) throw new Error('search is off: no BRAVE_API_KEY');
+    if (!this.opts.braveKey) return this.wikiSearch(q);
     const raw = await this.get(`https://api.search.brave.com/res/v1/web/search?count=5&q=${encodeURIComponent(cleanText(q, 120))}`, { 'x-subscription-token': this.opts.braveKey });
     const j = JSON.parse(raw);
     return (j.web?.results ?? []).slice(0, 5).map((r: any) => ({ title: String(r.title ?? '').slice(0, 120), url: String(r.url ?? ''), snippet: htmlToText(String(r.description ?? '')).slice(0, 200) })).filter((h: WebHit) => checkUrl(h.url, this.opts.deny).ok);
+  }
+  /** No search key? Wikipedia's own search API needs none: a good, safe place to learn from. */
+  async wikiSearch(q: string): Promise<WebHit[]> {
+    const raw = await this.get(`https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=${encodeURIComponent(cleanText(q, 120))}`);
+    const j = JSON.parse(raw);
+    return (j.query?.search ?? []).slice(0, 5).map((r: any) => ({ title: String(r.title ?? '').slice(0, 120), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(r.title ?? '').replace(/ /g, '_'))}`, snippet: htmlToText(String(r.snippet ?? '')).slice(0, 200) })).filter((h: WebHit) => h.title && checkUrl(h.url, this.opts.deny).ok);
   }
   async readPage(url: string): Promise<WebPage> {
     const html = await this.get(url);
@@ -123,7 +129,7 @@ export class HttpWeb implements WebGateway {
 export function makeWeb(mode: string, env: NodeJS.ProcessEnv, log: (s: string) => void = console.log): WebGateway | null {
   if (mode === 'fake') return new FakeWeb();
   if (mode === 'on') {
-    if (!env.BRAVE_API_KEY) log('[resident] RESIDENT_WEB=on but BRAVE_API_KEY is missing: it can read pages it is pointed at but cannot search.');
+    if (!env.BRAVE_API_KEY) log('[resident] RESIDENT_WEB=on without BRAVE_API_KEY: searching Wikipedia (no key needed) and reading pages it is pointed at.');
     return new HttpWeb({ braveKey: env.BRAVE_API_KEY, deny: (env.RESIDENT_WEB_DENY ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean), limits: new WebLimits(Number(env.RESIDENT_WEB_DAILY ?? 60)) });
   }
   return null;

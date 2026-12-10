@@ -10,6 +10,7 @@ import { Memory } from '../src/resident/memory';
 const mk = (env: Record<string, string> = {}) => {
   const e = { RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_PAYMENTS: 'fake', ...env } as any;
   const r = new Resident(loadResidentConfig(e)); const o = new Outside(r, new VisitorDesk(r), e, () => {});
+  o.tools.set('create_account', 'ask'); o.tools.set('web_interact', 'ask'); // these tests exercise the approval flow
   return { r, o, pay: o.payments as FakePayments };
 };
 const withPoem = (r: Resident, title = 'Lines from the pond') => { r.engine.state.creations.push({ id: 90, kind: 'poem', title, text: 'water, water, light', day: 3, skill: 'writing', quality: 55 }); return title; };
