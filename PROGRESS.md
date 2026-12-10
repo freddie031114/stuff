@@ -52,3 +52,4 @@ Holidays; dream-inspired creations; funnier mock thoughts; "Things I got wrong" 
 - **24 Voice**: human-like way of talking, still honest that it is an AI.
 - Fix: visitor-derived beliefs no longer reach the nightly prompt on a free key.
 - Blocked: migration to the OVH box (no root). Measured: 38 test files, 322 passing.
+- **25 Workstation** (`server/src/resident/workstation/`, `ops/workstation/`): the Resident's own sandboxed computer. Policy + safe GET + egress proxy + reader and Chromium browsers + worker with approval tokens, STOP file, limits; Resident-side client, `workstation` approval kind, `computer` action, panel Computer tab, public Its-computer tab. Live in reader mode on vpn2 via reverse tunnel. 354 tests passing.
