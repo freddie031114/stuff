@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string }
+export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -221,8 +221,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const chance = (p: number) => rng.chance(p);
   const sk = ctx.skills ?? {};
   if (night && n.energy >= 85) return say('It is dark and I am not sleepy; I will sit by the fire and think.', { type: 'rest' });
-  if (n.curiosity < 40) return explore('I am curious what is out there.');
-  if (n.creativity < 45 && chance(0.7)) {
+  if (n.curiosity < 40 && e.unexploredTarget()) return explore('I am curious what is out there.');
+  if (n.creativity < 72 && chance(0.5)) {
     const options = ['drawing', 'poem', 'song', 'carving'];
     const lik = (w: string) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x) => x.topic === w || x.topic === (w === 'poem' ? 'writing' : w)).map((x) => x.affect));
     const what = rng.weighted(options, options.map((o) => lik(o) * (o === 'poem' ? 0.6 + me.temperament.sensitivity : o === 'song' ? 0.6 + me.temperament.sociability : o === 'drawing' ? 0.6 + me.temperament.lean.order : 0.5 + me.temperament.lean.wild)));
@@ -238,6 +238,9 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (n.purpose < 45) return say('I should get better at something.', { type: 'practice', skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? 'crafting' : 'building' });
   if (chance(0.25)) return say('I will stop and notice the world for a moment.', { type: 'observe' });
   if (n.social < 30 && chance(0.2)) return say('It is quiet here. I wonder whether anyone will visit.', { type: 'say', text: 'Hello? Is anyone there? I am an AI living here, and I would like some company.' });
+  if (ctx.outside?.sell && chance(0.5)) return say(`I would like to see whether someone would buy “${ctx.outside.sell}”.`, { type: 'list_for_sale', title: ctx.outside.sell, price_aud: 3 });
+  if (ctx.outside?.account && chance(0.4)) return say('I would like to read and learn from other people online.', { type: 'request_account', site: ctx.outside.account, why: 'to read about gardening and building, and learn from others' });
+  if (ctx.outside?.spend && chance(0.4)) return say('I could use better materials.', { type: 'request_spend', item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
   if (ctx.web && ctx.question && n.curiosity < 80 && chance(0.5)) return say('I want to look this up: ' + ctx.question, { type: 'browse', query: ctx.question });
   if (chance(0.15)) return say('I wonder about things.', { type: 'ask_a_question', question: QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)] });
   if (e.state.crops.length && t.season !== 'winter' && chance(0.3)) return say('I will check on the garden.', { type: 'move_to', x: e.state.crops[0].x, y: e.state.crops[0].y + 1 });

@@ -1,0 +1,96 @@
+import type { Resident } from '../resident.js';
+import type { VisitorDesk } from '../visitors.js';
+import type { Action } from '../actions.js';
+import { ApprovalGate } from './approvals.js';
+import { Vault } from './vault.js';
+import { makeWeb } from './web.js';
+import { Learner } from './learn.js';
+import { makeComputer, type ComputerGateway } from './computer.js';
+import { makeMail, type MailGateway } from './mail.js';
+import { Accounts } from './accounts.js';
+import { Wallet } from './wallet.js';
+import { makePayments, type PaymentGateway } from './payments.js';
+import { Shop } from './shop.js';
+import { Spending } from './spending.js';
+import { makeDiscord, type DiscordGateway } from './discord.js';
+import { DiscordBridge } from './discordBridge.js';
+
+export interface OutsideHints { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } }
+
+/**
+ * Everything outside the world, behind interfaces, each one OFF unless its configuration exists and each one gated by a
+ * person's approval where it matters. One kill switch turns the whole thing off at once.
+ */
+export class Outside {
+  gate: ApprovalGate; vault: Vault; wallet: Wallet; accounts: Accounts; shop: Shop; spending: Spending;
+  computer: ComputerGateway | null; mail: MailGateway | null; payments: PaymentGateway | null; discord: DiscordGateway | null; bridge: DiscordBridge | null = null;
+  learner: Learner | null = null;
+  notes: string[] = [];
+  constructor(public r: Resident, public desk: VisitorDesk, public env: NodeJS.ProcessEnv = process.env, private log: (s: string) => void = console.log) {
+    this.gate = new ApprovalGate(r.mem);
+    this.vault = new Vault(r.mem, env.RESIDENT_VAULT_KEY);
+    this.wallet = new Wallet(r.mem, r.cfg.allowBonus);
+    this.computer = makeComputer(env, log);
+    this.mail = makeMail(env);
+    this.payments = makePayments(env, log);
+    this.discord = makeDiscord(env, log);
+    const web = makeWeb(r.cfg.webMode, env, log);
+    if (web) { this.learner = new Learner(r, web, (s) => this.notes.push(s)); r.learner = this.learner; }
+    if (this.computer && !this.vault.enabled) log('[resident] the computer is on but RESIDENT_VAULT_KEY (12+ characters) is missing: it cannot make accounts.');
+    this.accounts = new Accounts(r, this.gate, this.computer, this.vault, this.mail);
+    this.shop = new Shop(r, this.gate, this.wallet, this.payments);
+    this.spending = new Spending(r, this.gate, this.wallet);
+    r.killed = !!r.mem.loadState<boolean>('killed');
+    r.outside = this;
+    r.listeners.push((ev) => { if (ev.type === 'reflected') void this.nightly(); });
+  }
+  async start() {
+    if (this.discord) {
+      this.bridge = new DiscordBridge(this.r, this.desk, this.gate, this.discord, (this.env.DISCORD_ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean), this.log);
+      try { await this.bridge.start(); } catch (e) { this.log(`[resident] Discord failed to start and is off: ${(e as Error).message}`); this.bridge = null; }
+    }
+  }
+  async stop() { await this.discord?.stop(); }
+
+  /** The big red button. Nothing leaves the world until it is lifted from the panel. */
+  kill(on: boolean, by = 'owner') {
+    this.r.killed = on; this.r.mem.saveState('killed', on, this.r.engine.tick);
+    this.r.mem.addJournal({ day: this.r.engine.time.day, tick: this.r.engine.tick, kind: 'note', title: on ? 'Outside switched off' : 'Outside switched back on', text: on ? `The owner (${by}) switched off everything outside the world: the web, the computer, accounts, selling and spending. I am on my own again.` : 'The owner switched the outside world back on.' });
+    for (const a of this.gate.pending()) if (on) this.gate.decide(a.id, false, `kill switch (${by})`);
+  }
+  get killed() { return this.r.killed; }
+
+  hints(): OutsideHints {
+    const h: OutsideHints = {}; const e = this.r.engine;
+    if (this.killed) return h;
+    if (this.shop.available && !this.shop.listings.some((l) => l.status === 'pending')) {
+      const c = [...e.state.creations].reverse().find((x) => ['poem', 'song', 'drawing', 'story'].includes(x.kind) && x.quality >= 25 && !this.shop.listings.some((l) => l.creationId === x.id));
+      if (c && e.time.day >= 6) h.sell = c.title;
+    }
+    if (this.accounts.available && this.computer?.name === 'fake' && e.time.day >= 5 && !this.accounts.items.length) h.account = 'forum.example.org';
+    if (this.wallet.balance() >= 500 && !this.gate.pending().some((a) => a.kind === 'spend')) h.spend = { item: 'a set of better drawing inks', aud: 5, why: 'my drawings sell, and better materials would help me make better ones' };
+    return h;
+  }
+  /** Handle the three outside actions. Always answers in plain words the Resident can learn from. */
+  act(a: Action): { ok: boolean; why?: string } {
+    if (this.killed) return { ok: false, why: 'everything outside is switched off right now.' };
+    if (a.type === 'request_account') return this.accounts.request(a.site, a.why, a.handle ?? (this.r.me.name ?? 'resident').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20));
+    if (a.type === 'list_for_sale') return this.shop.propose(a.title, a.price_aud);
+    if (a.type === 'request_spend') return this.spending.request(a.item, a.aud, a.why);
+    return { ok: false, why: 'unknown' };
+  }
+  async nightly() {
+    try {
+      await this.shop.poll();
+      const rec = this.wallet.reconcile(this.payments ? await this.payments.sales() : null);
+      if (!rec.ok) { this.r.mem.addJournal({ day: this.r.engine.time.day, tick: this.r.engine.tick, kind: 'admin', title: 'Wallet reconciliation FAILED', text: rec.problems.join('\n') }); this.log(`[resident] WALLET RECONCILIATION FAILED: ${rec.problems.join('; ')}`); }
+      this.gate.expire();
+    } catch (e) { this.log(`[resident] nightly outside tasks failed: ${(e as Error).message}`); }
+  }
+  status() {
+    return {
+      killed: this.killed, web: this.learner ? 'on' : 'off', computer: this.computer?.name ?? 'off', vault: this.vault.enabled, mail: this.mail?.name ?? 'off', payments: this.payments?.name ?? 'off', discord: this.discord ? (this.bridge ? 'connected' : 'configured') : 'off',
+      pendingApprovals: this.gate.pending().length, balanceCents: this.wallet.balance(), rules: this.gate.rules.length,
+    };
+  }
+}

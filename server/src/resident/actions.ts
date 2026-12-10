@@ -33,6 +33,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('store'), item: short, n: z.number().int().min(1).max(40).optional() }),
   z.object({ type: z.literal('take'), item: short, n: z.number().int().min(1).max(40).optional() }),
   z.object({ type: z.literal('name_place'), name: short }),
+  // the outside world (each needs a connection and a person's approval; otherwise it fails politely)
+  z.object({ type: z.literal('request_account'), site: short, why: txt(160), handle: short.optional() }),
+  z.object({ type: z.literal('list_for_sale'), title: txt(80), price_aud: z.number().min(1).max(100) }),
+  z.object({ type: z.literal('request_spend'), item: txt(80), aud: z.number().min(1).max(200), why: txt(200) }),
 ]);
 export type Action = z.infer<typeof ActionSchema>;
 export type ActionType = Action['type'];
@@ -66,4 +70,5 @@ export const ACTION_HELP = `Actions (one per turn, JSON in "action"):
 - {"type":"move_to","x":..,"y":..} or {"place":"name"}   {"type":"wander"}   {"type":"observe"}
 - {"type":"practice","skill":"crafting"}   {"type":"make","what":"poem|drawing|song|carving|story","title":"...","text":"..."}
 - {"type":"write_journal","text":"..."}   {"type":"think","thought":"..."}   {"type":"pursue_goal","goal":"..."}   {"type":"ask_a_question","question":"..."}
-- {"type":"browse","query":"..."} (look something up, if the connection exists)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}`;
+- {"type":"browse","query":"..."} (look something up, if the connection exists)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}
+- Only if the world outside is connected, and always needing a person's approval: {"type":"request_account","site":"example.org","why":"...","handle":"..."}   {"type":"list_for_sale","title":"one of your poems/songs/drawings","price_aud":3}   {"type":"request_spend","item":"...","aud":5,"why":"..."}`;

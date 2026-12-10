@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { Learner } from './outside/learn.js';
+import type { Outside } from './outside/index.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
 import { MindLLM } from './llm.js';
@@ -31,6 +32,8 @@ export class Resident {
   webNotes: string[] = [];
   /** the read-only window on the wider world; null = off */
   learner: Learner | null = null;
+  /** the outside world (accounts, selling, Discord...); null until started */
+  outside: Outside | null = null;
   /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
   killed = false;
   hbTicks: number;
@@ -81,7 +84,7 @@ export class Resident {
     this.engine.skillHint = skills;
     const avoid = this.mem.beliefs().filter((b) => /ill|sick|poison/i.test(b.statement) && b.confidence >= 0.5).flatMap((b) => ['berries', 'fruit', 'nuts', 'mushrooms', 'herbs', 'grain', 'fish'].filter((f) => b.statement.toLowerCase().includes(f)));
     const web = !!this.learner && !this.killed;
-    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}) };
+    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
   }
 
   // ------------------------------------------------------------------ one decision
@@ -144,6 +147,13 @@ export class Resident {
         return;
       }
       case 'think': e.me.lastTurnTick = e.tick; return;
+      case 'request_account': case 'list_for_sale': case 'request_spend': {
+        e.me.lastTurnTick = e.tick;
+        const res = this.outside ? this.outside.act(a) : { ok: false, why: 'I have no connection to the world outside.' };
+        const what = a.type === 'request_account' ? `an account on ${a.site}` : a.type === 'list_for_sale' ? `to sell “${a.title}”` : `to spend money on ${a.item}`;
+        e.note({ kind: res.ok ? 'asked' : 'cannot', text: res.ok ? `I asked for ${what}. A person has to say yes first.` : `I tried to ask for ${what}, but ${res.why ?? 'it did not work'}`, valence: res.ok ? 0.1 : -0.1, importance: res.ok ? 3 : 2, topics: ['outside', 'asking'] });
+        return;
+      }
       case 'browse': {
         e.me.lastTurnTick = e.tick;
         if (this.learner && !this.killed) { this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
