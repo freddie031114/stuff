@@ -8,22 +8,26 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 **Panel:** the same address plus `/panel`. The password is `RESIDENT_PANEL_PASSWORD` in `/etc/resident/resident.env` on vpn2 (I do not put passwords in git).
 
 ## NEEDS OWNER
-1. **Confirm your phone buzzed.** A test notification was accepted by ntfy; I cannot see your phone.
-2. **For the Resident's real browser (optional):** run `sudo bash ops/workstation/root-setup.sh` once on the OVH box (it creates an empty-handed `resident-ws` account). Until then its computer is a safe "reader" (no JavaScript). I have no root, so I cannot do this.
-3. **A paid Gemini key** (then set `RESIDENT_PAID_TIER_CONFIRMED=true`) is the real fix for slow or congested thinking and the only way visitor chat reaches a model.
-4. ~~GitHub token~~ Done: pushing from the ops box works now and everything is on `claude/new-session-gpxl57`.
-5. **Rotate the vpn2 root password.** It was typed in chat earlier. I never stored it and key login is in place.
-6. **Migration to the OVH box** needs root there (see below). Say the word when you can give it.
+1. **Confirm your phone buzzed** from the ntfy test (I cannot see your phone). You also got one "new address" message from the link watcher.
+2. **A paid Gemini key** (then set `RESIDENT_PAID_TIER_CONFIRMED=true`) is the real fix for congested free-tier thinking, and the only way visitor chat can reach a model. About a third of flash-lite calls get "503 high demand" on the free key; the router falls back and the Resident keeps living, but it thinks less often.
+3. **A stable address (optional):** the free Cloudflare quick tunnel gets a new random address every time it restarts. I added a watcher that tells you the new one by ntfy and updates this page, so it is painless. A permanent address needs a Cloudflare account, a domain on it and a *named tunnel* (`cloudflared tunnel login` and `tunnel create`, then point it at port 8088). Only you can do that; nothing is blocked on it.
+4. **Rotate the vpn2 root password.** It was typed in chat earlier. I never stored it and key login is in place.
+5. **Migration to the OVH box** still needs root there (see below). Say the word when you can give it.
+6. ~~Root setup for Chromium~~ **No longer needed.** Real Chromium runs on the OVH box without root (see below). `ops/workstation/root-setup.sh` is only a stronger optional extra.
 
-### The Resident now has its own computer (reader mode)
-- **What it is:** a small program on the OVH box (not on vpn2) that opens public web pages for it. It listens only on loopback; vpn2 reaches it through an ssh tunnel opened from the OVH box (nothing was changed on vpn2's sshd, firewall or VPN, and the listening ports were identical before and after).
-- **What it can do on its own:** open a page, read it page by page, follow numbered links, go back, keep short notes and text files in its own folder (50 MB cap), and write what it learned into its journal.
-- **What waits for you:** pressing a submit/sign-up/buy-style button, submitting a form, or saving a download. Each shows up in **Approvals** with a screenshot and the exact action; one tap, once, no "always allow" for this. Logins, money, impersonation and anything illegal are never allowed. It never holds a password or your accounts.
-- **Safety:** every address is checked after DNS lookup and refused if private, local, this box, or vpn2 (including after each redirect); only ports 80/443; rate limits (20 a minute, 1500 a day); page text is scrubbed of orders and shown to the model only as untrusted data; CAPTCHAs, adult, gambling and crypto sites are refused.
-- **Switches:** the panel's new **Computer** tab (FREEZE / Resume, hide the public screen, what it did, its files), the Tools tab (`Its own computer` auto/off), the global kill switch, or `touch ~/workstation/STOP` on this box. It runs under limits of 2 GB memory, 150% CPU, 300 tasks.
-- **Watch it:** the **Its computer** tab on the public page shows what it is reading, what it learned and what it did.
-- **What it has done so far:** it is connected and healthy; as of this report it had not yet chosen to use it (that is up to its curiosity).
-- **Honest limit:** real Chromium is built and tested against a local fixture, but it is switched off here until the root setup above, because the only account on this box (`ops`) holds the key to vpn2.
+### The public link (what changed)
+- **Address right now:** https://workplace-ace-provider-controller.trycloudflare.com (also always in `~/resident-public-url` on the ops box, and `/opt/resident/bin/tunnel-url.sh` on vpn2).
+- A watcher on the OVH box (`ops/tunnel-watch.sh`) checks every minute that the site answers. If the address changes it writes it down, updates the address lines in this report, and sends you one ntfy message with the link. If the site stops answering for three checks in a row it restarts only the Resident's tunnel service (at most once per ten minutes) and tells you. The tunnel service itself already restarts on failure.
+- I walked the whole public site on a phone-sized screen: all 17 tabs, the blog, the manifest, the service worker and the API all work with no console errors. One fix: the first-visit intro card used to sit on top of every tab you opened; it now goes away as soon as you open one.
+
+### The Resident's computer: now with a real browser and the real internet
+- **It runs real Chromium now, without root.** The kernel's Landlock feature lets a process lock *itself* into a small set of folders and web ports. The worker and its browser can see only the system libraries, the browser files and their own folder. Your ssh keys, ntfy topic, git token and the repo are invisible to them (tested: reading them fails with "Permission denied"), and they can only connect out on web ports and to the local policy proxy. The secret token reaches the worker through stdin, so it is in no file the browser can read.
+- **What it can do on its own (Tier 0):** search the web (no key; results are filtered for relevance and merged with Wikipedia), read Wikipedia, read any RSS/Atom feed, call a few public read-only APIs (weather for any place, where the ISS is, space news, headlines, Hacker News), open any public page, scroll, follow links, keep notes. All of it from the OVH box through the egress policy, never from vpn2.
+- **Learning:** a question it is curious about is now searched through its computer, read, turned into notes and low-confidence beliefs that name their source. When it writes `note` the lesson goes into its journal, its files *and* its memory with topic tags, so it comes up again in later thinking and conversation.
+- **What waits for your tap (Tier 1):** pressing submit/sign-up/buy style buttons, submitting forms, risky downloads. Each shows the exact action and a screenshot. New: **drafts**. It can write an email, post or message *for you*; you see the exact text on a phone-sized card, Approve it, and it lands in an **Outbox** with Copy and Open-in-mail buttons. It never sends anything itself. Three waiting at most, six a day.
+- **Never (Tier 2):** unchanged. No typing passwords or card details, no CAPTCHAs, no impersonation, no money, no adult/gambling/crypto sites, and it never claims to be human.
+- **Your controls:** Panel > **Computer** has Freeze, hide the public screen, and a new **Show it something** box where you give it a page or a search yourself. The public **Its computer** tab shows the live screen.
+- **Honest limits:** Landlock does not cover UDP (the browser holds nothing secret to send, and cannot read anything secret). Search quality is modest: the big search engines block bots with CAPTCHAs and I do not work around those; Bing's free feed plus Wikipedia is what works.
 
 ### The migration to the OVH box did NOT happen
 The `ops` user on this box has no root or sudo, and `deploy/install.sh` needs root to create the `resident` user and the systemd service. I stopped before touching anything. **vpn2 is still running the Resident exactly as before** (nothing to roll back). To do it later: give me root on the OVH box (or run `deploy/install.sh` there yourself), and the rest (backup, restore, compare `/api/stats`, 30 minutes healthy, stop vpn2's copy) is in the autopilot work order. Rollback if you ever move it: `systemctl start resident resident-tunnel` on vpn2.

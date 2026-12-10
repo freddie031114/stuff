@@ -113,3 +113,7 @@ One line each: decision, why.
 - 2026-12-10 Ops-box-only scripts (workstation run/tunnel/provision/root-setup) live in ops/workstation/, not deploy/, because deploy/*.sh are copied to vpn2 and must never mention firewalls or sshd (a test enforces it).
 - 2026-12-10 Typed text is never logged or shown publicly by the workstation (only the field name).
 - 2026-12-10 No cron entry for the workstation (editing the crontab was not allowed); the hourly autopilot run calls ops/workstation/run.sh ensure and tunnel.sh ensure first instead, so a reboot is healed within the hour.
+- 2026-12-10 Chromium without root via Landlock (kernel 7.0, ABI 8): `ops/workstation/landlock-exec.py` confines the worker and its browser to an allow-list of folders and TCP ports; the credentials preflight then passes honestly. UDP is not covered (documented). root-setup.sh is now optional.
+- 2026-12-10 Search: DuckDuckGo/Brave/Startpage/Yahoo etc. answer bots with CAPTCHAs or blocks (never circumvented); Bing's RSS feed (keywords, relevance-filtered) plus Wikipedia's search is the no-key combination that works from the OVH box.
+- 2026-12-10 All of the Resident's web reading goes through the workstation (Learner uses WorkstationWeb), so vpn2 makes no outbound page fetches for it and the egress policy applies to everything.
+- 2026-12-10 Every LLM call has an overall deadline (18 s routine/visitor, 30 s plan, 60 s others) so a congested model chain cannot freeze the world loop.
