@@ -108,7 +108,7 @@ if [ "$DRY" = 1 ]; then echo "   [dry-run] fetch ${REPO}@${REF} release/ into $B
   rm -rf "$BASE/app.prev"; [ -d "$BASE/app" ] && mv "$BASE/app" "$BASE/app.prev"; mv "$BASE/app.new" "$BASE/app"
   chown -R resident:resident "$BASE/app"
   say "Installing the few native packages (this can take a minute)"
-  ( cd "$BASE/app" && PATH="$BASE/node/bin:$PATH" NODE_OPTIONS=--max-old-space-size=256 su -s /bin/sh resident -c "$BASE/node/bin/npm install --omit=dev --no-audit --no-fund --loglevel=error" ) \
+  ( cd "$BASE/app" && su -s /bin/sh resident -c "export PATH=$BASE/node/bin:/usr/local/bin:/usr/bin:/bin NODE_OPTIONS=--max-old-space-size=256; $BASE/node/bin/npm install --omit=dev --no-audit --no-fund --loglevel=error" ) \
     || die "npm install failed. On a very small box, add swap and retry; the old version (if any) is in $BASE/app.prev."
   install -m 0755 "$BASE"/app/deploy/{update,uninstall,status,backup,emergency-stop}.sh "$BASE/bin/" 2>/dev/null || warn "Helper scripts were not in the download."
 fi

@@ -12,7 +12,7 @@ if [ -n "${RESIDENT_BUNDLE_URL:-}" ]; then curl -fsSL "$RESIDENT_BUNDLE_URL" -o 
 else curl -fsSL "https://codeload.github.com/${REPO}/tar.gz/${REF}" -o "$TMP/b.tgz"; mkdir -p "$TMP/src"; tar -xzf "$TMP/b.tgz" -C "$TMP/src" --strip-components=1; REL="$TMP/src/release"; mkdir -p "$REL/deploy"; cp -r "$TMP/src/deploy/." "$REL/deploy/"; fi
 [ -f "$REL/server.mjs" ] || { echo "No built release in that download; nothing changed."; exit 1; }
 rm -rf "$BASE/app.new"; cp -r "$REL" "$BASE/app.new"; chown -R resident:resident "$BASE/app.new"
-( cd "$BASE/app.new" && PATH="$BASE/node/bin:$PATH" NODE_OPTIONS=--max-old-space-size=256 su -s /bin/sh resident -c "$BASE/node/bin/npm install --omit=dev --no-audit --no-fund --loglevel=error" )
+( cd "$BASE/app.new" && su -s /bin/sh resident -c "export PATH=$BASE/node/bin:/usr/local/bin:/usr/bin:/bin NODE_OPTIONS=--max-old-space-size=256; $BASE/node/bin/npm install --omit=dev --no-audit --no-fund --loglevel=error" )
 systemctl stop resident
 rm -rf "$BASE/app.prev"; mv "$BASE/app" "$BASE/app.prev"; mv "$BASE/app.new" "$BASE/app"
 install -m 0755 "$BASE"/app/deploy/{update,uninstall,status,backup,emergency-stop}.sh "$BASE/bin/" 2>/dev/null || true
