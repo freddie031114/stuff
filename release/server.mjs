@@ -112154,6 +112154,8 @@ var init_legacyTown = __esm({
 });
 
 // server/src/index.ts
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+setDefaultAutoSelectFamilyAttemptTimeout(3e3);
 if (process.env.TOWN_MODE !== "legacy") {
   const { startResident: startResident2 } = await Promise.resolve().then(() => (init_main(), main_exports));
   await startResident2();
