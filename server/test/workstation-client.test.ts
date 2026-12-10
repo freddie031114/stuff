@@ -155,3 +155,23 @@ describe('information tools', () => {
   });
 });
 function mk2(get: any) { fb = new FakeBrowser(); wk = createWorkstation({ token: 't'.repeat(30), browser: fb, workspace: dir, get }); w = new Workstation(r, gate, tools, { act: (a) => wk.act(a), state: async () => wk.state() as any, screen: async () => null, setStopped: async () => true }); r.workstation = w; }
+
+import { WorkstationWeb } from '../src/resident/workstation/client';
+import { Learner } from '../src/resident/outside/learn';
+describe('the Learner reads through the workstation', () => {
+  it('a question becomes a search and a page read on the sandbox machine, then notes and a sourced belief', async () => {
+    mk2(async (u: string) => resp(u, RSS)); fb.pages['https://birdsandwild.com/frogs/'] = { title: 'Frogs in winter', text: 'Frogs sleep in the mud in winter and breathe through their skin. '.repeat(3) };
+    const q = r.mem.addQuestion('do frogs hibernate', 0);
+    const l = new Learner(r, new WorkstationWeb(w) as any); l.enqueue('do frogs hibernate');
+    expect(await l.runOne()).toBe(true);
+    expect(fb.calls.some((c) => c.includes('birdsandwild.com'))).toBe(true); // the page was opened by the worker, not by the Resident's own network code
+    expect(r.mem.recentEpisodes(10).map((e: any) => e.text).join(' ')).toMatch(/I looked up "do frogs hibernate"/);
+    expect(r.mem.beliefs().some((b: any) => /web:birdsandwild\.com/.test(b.source ?? JSON.stringify(b)))).toBe(true);
+    expect(r.mem.questions('answered').length).toBe(1); void q;
+  });
+  it('a frozen computer means the Learner simply fails politely', async () => {
+    mk2(async (u: string) => resp(u, RSS)); r.killed = true;
+    const l = new Learner(r, new WorkstationWeb(w) as any); l.enqueue('anything');
+    await l.runOne(); expect(r.mem.questions('answered').length).toBe(0);
+  });
+});

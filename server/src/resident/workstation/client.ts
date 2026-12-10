@@ -28,9 +28,28 @@ export class RemoteWorkstation implements WsGateway {
   async setStopped(on: boolean) { try { return (await this.call(on ? '/stop' : '/resume', { method: 'POST', body: '{}' }, 8000)).ok; } catch { return false; } }
 }
 
+/** The Learner's window on the web, but through the workstation: every search and page read goes out from the sandbox machine, never from the Resident's own server. */
+export class WorkstationWeb {
+  readonly name = 'workstation'; readonly enabled = true;
+  constructor(private ws: Workstation) {}
+  private async run(a: WsAction) { const r = await this.ws.perform(a, { quiet: true }); if (!r.ok || !r.view) throw new Error(r.text || 'the computer did not answer'); return r.view; }
+  async search(query: string): Promise<Array<{ title: string; url: string; snippet: string }>> {
+    const v = await this.run({ do: 'search', query });
+    const lines = new Map<number, string>(); for (const l of v.text.split('\n')) { const m = /^\[(\d+)\] (.*)$/.exec(l); if (m) lines.set(Number(m[1]), m[2]); }
+    return v.links.map((l) => ({ title: l.text, url: l.href, snippet: (lines.get(l.n) ?? '').split(' — ').slice(1).join(' — ').slice(0, 200) }));
+  }
+  async readPage(url: string): Promise<{ url: string; title: string; text: string }> {
+    const v = await this.run({ do: 'open', url }); let text = v.text;
+    if (v.pages > 1) { try { const v2 = await this.run({ do: 'scroll', dy: 1 }); text += ' ' + v2.text; } catch { /* one page is enough */ } }
+    return { url: v.url, title: v.title, text };
+  }
+  async news(topic = 'world') { const v = await this.run({ do: 'api', name: 'news', arg: topic }); return v.links.map((l) => ({ title: l.text, url: l.href, snippet: '' })); }
+  async rss(url: string) { const v = await this.run({ do: 'feed', url }); return v.links.map((l) => ({ title: l.text, url: l.href, snippet: '' })); }
+}
+
 export interface PublicWs { enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
 
-const hostPath = (u: string) => { try { const x = new URL(u); return x.hostname + (x.pathname.length > 1 ? x.pathname.slice(0, 40) : ''); } catch { return u.slice(0, 40); } };
+const hostPath = (u: string) => { try { const x = new URL(u); if (!/^https?:$/.test(x.protocol)) return u.slice(0, 60); return x.hostname + (x.pathname.length > 1 ? x.pathname.slice(0, 40) : ''); } catch { return u.slice(0, 60); } };
 const MAX_QUEUE = 4;
 const STOP = new Set('about after again also because before being between could does doing during each from have having into more most much only other over really same should some such than that their them then there these they this those through under until very were what when where which while will with would your the and for are but not you was has had its can how who why our out use used using page pages click link links'.split(' '));
 /** the few most telling words of a text, so a memory is found again when the Resident later thinks about the same thing */
@@ -68,21 +87,21 @@ export class Workstation {
     return true;
   }
 
-  async perform(a: WsAction): Promise<{ ok: boolean; text: string }> {
+  async perform(a: WsAction, opts: { quiet?: boolean } = {}): Promise<{ ok: boolean; text: string; view?: WsView }> {
     const r = this.r, e = r.engine, day = e.time.day;
-    const say = (text: string, valence = 0, importance = 2, kind = 'computer') => { r.mem.addEpisode({ tick: e.tick, day, kind, text: text.slice(0, 480), topics: ['computer', 'browsing'], valence, arousal: 0.2, importance }); return { ok: valence >= 0, text }; };
+    const say = (text: string, valence = 0, importance = 2, kind = 'computer') => { if (opts.quiet) return { ok: valence >= 0, text }; r.mem.addEpisode({ tick: e.tick, day, kind, text: text.slice(0, 480), topics: ['computer', 'browsing'], valence, arousal: 0.2, importance }); return { ok: valence >= 0, text }; };
     if (r.killed || this.tools.mode('computer') === 'off') { this.tools.log('computer', a.do, 'blocked'); return say('My computer is switched off right now, so I could not use it.', -0.1, 1, 'cannot'); }
     if ('url' in a) { const v = checkUrl(a.url); if (!v.ok) { this.tools.log('computer', `${a.do} ${a.url}`.slice(0, 100), 'blocked'); return say(`I may not open that address (${v.reason}).`, -0.1, 2, 'boundary'); } }
     const res = await this.gw.act(a);
     this.reachable = !(res.error ?? '').startsWith('could not reach');
     this.tools.log('computer', `${a.do} ${'url' in a ? hostPath(a.url) : ''}`.trim().slice(0, 100), res.ok || res.needsApproval ? 'done' : 'failed');
     if (res.stopped) { this.last = { ...(this.last ?? ({} as WsState)), stopped: true }; return say('My computer is frozen: the owner paused it. I will try again later.', -0.05, 1, 'cannot'); }
-    if (res.needsApproval) return this.askOwner(a, res);
+    if (res.needsApproval) return opts.quiet ? { ok: false, text: 'that needs the owner' } : this.askOwner(a, res);
     if (!res.ok) return say(`I tried to use my computer (${a.do}) but ${res.error ?? 'it did not work'}.`, -0.1, 2, 'cannot');
     if (res.view) {
       const clean = this.screen(res.view);
       this.view = clean.view; this.viewAt = this.now();
-      if (['open', 'click', 'back', 'search', 'feed', 'wiki', 'api'].includes(a.do)) {
+      if (!opts.quiet && ['open', 'click', 'back', 'search', 'feed', 'wiki', 'api'].includes(a.do)) {
         const host = hostPath(clean.view.url);
         const verb = a.do === 'search' ? 'searched and read' : 'read';
         const ep = r.mem.addEpisode({ tick: e.tick, day, kind: 'learned', text: `On my computer I ${verb} “${clean.view.title || host}” (${host}). ${clean.view.text.slice(0, 220)}`.slice(0, 480), topics: ['learning', 'reading', 'computer', ...topicsOf(clean.view.title + ' ' + clean.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
@@ -90,7 +109,7 @@ export class Workstation {
         e.me.needs.curiosity = Math.min(100, e.me.needs.curiosity + 12);
         if (clean.flagged.length || res.flagged?.length) r.mem.addEpisode({ tick: e.tick, day, kind: 'boundary', text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ['safety', 'browsing'], valence: 0.1, arousal: 0.3, importance: 3 });
       }
-      return { ok: true, text: `${clean.view.title} (${hostPath(clean.view.url)})` };
+      return { ok: true, text: `${clean.view.title} (${hostPath(clean.view.url)})`, view: clean.view };
     }
     if (res.text) return say(`On my computer: ${res.text}`, 0.1, 1);
     return { ok: true, text: 'done' };

@@ -598,15 +598,23 @@ ${c2.dynamic}` }] }], generationConfig: gen } : { systemInstruction: { parts: [{
         const models = router ? router.pick(chain, estTokens) : this.cfg.models[req.role] ? [this.cfg.models[req.role]] : [];
         if (!models.length) return mock(router ? "router-busy" : "no-model");
         const effort = req.effort ?? "off";
+        const budget = { routine: 18e3, visitor: 18e3, plan: 3e4 }[chain] ?? 6e4;
+        const deadline = this.now() + budget;
+        let tried = 0;
         for (const model of models) {
-          const r2 = await this.tryModel(req, model, dynamic, effort, maxTokens);
+          if (tried && this.now() >= deadline - 2e3) {
+            this.stats.deadlineHits = (this.stats.deadlineHits ?? 0) + 1;
+            break;
+          }
+          tried++;
+          const r2 = await this.tryModel(req, model, dynamic, effort, maxTokens, Math.max(3e3, deadline - this.now()));
           if (r2.ok) return { value: r2.value, mocked: false, model };
           if (r2.stop) return mock(r2.why);
         }
         return mock("exhausted");
       }
       /** One model, up to two attempts (the second asks again for valid JSON). Never throws. */
-      async tryModel(req, model, dynamic, effort, maxTokens) {
+      async tryModel(req, model, dynamic, effort, maxTokens, capMs = 6e4) {
         const router = this.router;
         const t0 = this.now();
         let thinking = this.cfg.thinking && effort !== "off" && effort !== "low";
@@ -614,7 +622,7 @@ ${c2.dynamic}` }] }], generationConfig: gen } : { systemInstruction: { parts: [{
           try {
             const r2 = await this.provider.call({ model, stable: req.stable, dynamic: attempt ? `${dynamic}
 
-Your previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking, timeoutMs: router?.timeoutFor(model) });
+Your previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking, timeoutMs: Math.min(router?.timeoutFor(model) ?? 6e4, capMs) });
             const cost = this.costOf(r2.usage);
             this.account(req, r2.usage, cost, this.now() - t0);
             router?.record(model, r2.usage.tokensIn, r2.usage.tokensOut);
@@ -82121,7 +82129,7 @@ function topicsOf(text, n2 = 4) {
   for (const w2 of text.toLowerCase().match(/[a-z]{5,14}/g) ?? []) if (!STOP2.has(w2)) c2.set(w2, (c2.get(w2) ?? 0) + 1);
   return [...c2.entries()].sort((a2, b2) => b2[1] - a2[1] || b2[0].length - a2[0].length).slice(0, n2).map(([w2]) => w2);
 }
-var RemoteWorkstation, hostPath, MAX_QUEUE, STOP2, Workstation;
+var RemoteWorkstation, WorkstationWeb, hostPath, MAX_QUEUE, STOP2, Workstation;
 var init_client = __esm({
   "server/src/resident/workstation/client.ts"() {
     "use strict";
@@ -82171,12 +82179,55 @@ var init_client = __esm({
         }
       }
     };
+    WorkstationWeb = class {
+      constructor(ws) {
+        this.ws = ws;
+      }
+      ws;
+      name = "workstation";
+      enabled = true;
+      async run(a2) {
+        const r2 = await this.ws.perform(a2, { quiet: true });
+        if (!r2.ok || !r2.view) throw new Error(r2.text || "the computer did not answer");
+        return r2.view;
+      }
+      async search(query) {
+        const v2 = await this.run({ do: "search", query });
+        const lines = /* @__PURE__ */ new Map();
+        for (const l2 of v2.text.split("\n")) {
+          const m2 = /^\[(\d+)\] (.*)$/.exec(l2);
+          if (m2) lines.set(Number(m2[1]), m2[2]);
+        }
+        return v2.links.map((l2) => ({ title: l2.text, url: l2.href, snippet: (lines.get(l2.n) ?? "").split(" \u2014 ").slice(1).join(" \u2014 ").slice(0, 200) }));
+      }
+      async readPage(url) {
+        const v2 = await this.run({ do: "open", url });
+        let text = v2.text;
+        if (v2.pages > 1) {
+          try {
+            const v22 = await this.run({ do: "scroll", dy: 1 });
+            text += " " + v22.text;
+          } catch {
+          }
+        }
+        return { url: v2.url, title: v2.title, text };
+      }
+      async news(topic = "world") {
+        const v2 = await this.run({ do: "api", name: "news", arg: topic });
+        return v2.links.map((l2) => ({ title: l2.text, url: l2.href, snippet: "" }));
+      }
+      async rss(url) {
+        const v2 = await this.run({ do: "feed", url });
+        return v2.links.map((l2) => ({ title: l2.text, url: l2.href, snippet: "" }));
+      }
+    };
     hostPath = (u2) => {
       try {
         const x2 = new URL(u2);
+        if (!/^https?:$/.test(x2.protocol)) return u2.slice(0, 60);
         return x2.hostname + (x2.pathname.length > 1 ? x2.pathname.slice(0, 40) : "");
       } catch {
-        return u2.slice(0, 40);
+        return u2.slice(0, 60);
       }
     };
     MAX_QUEUE = 4;
@@ -82225,9 +82276,10 @@ var init_client = __esm({
         await this.perform(a2);
         return true;
       }
-      async perform(a2) {
+      async perform(a2, opts = {}) {
         const r2 = this.r, e2 = r2.engine, day2 = e2.time.day;
         const say2 = (text, valence = 0, importance = 2, kind2 = "computer") => {
+          if (opts.quiet) return { ok: valence >= 0, text };
           r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: kind2, text: text.slice(0, 480), topics: ["computer", "browsing"], valence, arousal: 0.2, importance });
           return { ok: valence >= 0, text };
         };
@@ -82249,13 +82301,13 @@ var init_client = __esm({
           this.last = { ...this.last ?? {}, stopped: true };
           return say2("My computer is frozen: the owner paused it. I will try again later.", -0.05, 1, "cannot");
         }
-        if (res.needsApproval) return this.askOwner(a2, res);
+        if (res.needsApproval) return opts.quiet ? { ok: false, text: "that needs the owner" } : this.askOwner(a2, res);
         if (!res.ok) return say2(`I tried to use my computer (${a2.do}) but ${res.error ?? "it did not work"}.`, -0.1, 2, "cannot");
         if (res.view) {
           const clean3 = this.screen(res.view);
           this.view = clean3.view;
           this.viewAt = this.now();
-          if (["open", "click", "back", "search", "feed", "wiki", "api"].includes(a2.do)) {
+          if (!opts.quiet && ["open", "click", "back", "search", "feed", "wiki", "api"].includes(a2.do)) {
             const host = hostPath(clean3.view.url);
             const verb2 = a2.do === "search" ? "searched and read" : "read";
             const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `On my computer I ${verb2} \u201C${clean3.view.title || host}\u201D (${host}). ${clean3.view.text.slice(0, 220)}`.slice(0, 480), topics: ["learning", "reading", "computer", ...topicsOf(clean3.view.title + " " + clean3.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
@@ -82263,7 +82315,7 @@ var init_client = __esm({
             e2.me.needs.curiosity = Math.min(100, e2.me.needs.curiosity + 12);
             if (clean3.flagged.length || res.flagged?.length) r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "boundary", text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ["safety", "browsing"], valence: 0.1, arousal: 0.3, importance: 3 });
           }
-          return { ok: true, text: `${clean3.view.title} (${hostPath(clean3.view.url)})` };
+          return { ok: true, text: `${clean3.view.title} (${hostPath(clean3.view.url)})`, view: clean3.view };
         }
         if (res.text) return say2(`On my computer: ${res.text}`, 0.1, 1);
         return { ok: true, text: "done" };
@@ -82455,6 +82507,8 @@ var init_outside = __esm({
           this.workstation = new Workstation(r2, this.gate, this.tools, new RemoteWorkstation(wsUrl, wsToken));
           r2.workstation = this.workstation;
           delete env.RESIDENT_WORKSTATION_TOKEN;
+          this.learner = new Learner(r2, new WorkstationWeb(this.workstation), (s2) => this.notes.push(s2));
+          r2.learner = this.learner;
         }
         r2.killed = !!r2.mem.loadState("killed");
         r2.outside = this;
@@ -87373,7 +87427,10 @@ function registerPanel(app2, d2) {
   app2.get("/panel/api/accounts", A2, async () => ({ accounts: outside.accounts.list(), vault: outside.vault.list(), computer: outside.computer?.name ?? "off", mail: outside.mail?.name ?? "off" }));
   app2.get("/panel/api/money", A2, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? "off", reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
   app2.get("/panel/api/money.csv", A2, async (_req, reply) => reply.type("text/csv").header("content-disposition", 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
-  app2.get("/panel/api/ws/shot/:id", A2, async (req) => ({ img: r2.mem.loadState(`wsshot:${Number(req.params.id)}`) }));
+  app2.get("/panel/api/ws/shot/:id", A2, async (req) => {
+    const b2 = r2.mem.loadState(`wsshot:${Number(req.params.id)}`);
+    return { img: b2 ? b2.startsWith("data:") ? b2 : `data:image/jpeg;base64,${b2}` : null };
+  });
   app2.get("/panel/api/outbox", A2, async () => ({ items: outside.workstation?.outbox() ?? [] }));
   app2.post("/panel/api/outbox/:id/done", A2, async (req) => {
     const w2 = outside.workstation;
@@ -87493,7 +87550,7 @@ var init_panel = __esm({
 header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg)}
 h1{font-size:18px;margin:0}main{padding:12px 14px;max-width:720px;margin:auto}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1115;border-top:1px solid var(--line);overflow-x:auto}
-nav button{flex:1;min-width:76px;padding:14px 8px;background:none;border:0;color:var(--dim);font:inherit;font-size:14px}nav button.on{color:var(--ink);border-top:2px solid var(--accent)}
+nav button{flex:0 0 auto;white-space:nowrap;min-width:76px;padding:14px 12px;background:none;border:0;color:var(--dim);font:inherit;font-size:14px}nav button.on{color:var(--ink);border-top:2px solid var(--accent)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.card h3{margin:0 0 4px;font-size:16px}.dim{color:var(--dim);font-size:14px}
 button.b{font:inherit;font-weight:600;padding:14px 16px;border-radius:10px;border:0;margin:8px 8px 0 0;min-width:96px;color:#fff;background:#3a4452}
 .yes{background:#00875f!important}.no{background:#b3374f!important}.alt{background:#2e5f9e!important}.danger{background:#b3374f!important;width:100%}
@@ -87502,7 +87559,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;b
 .bigbtns{display:flex;gap:10px;margin-top:14px}.bigbtns button.b{flex:1;min-height:66px;font-size:20px;margin:0;border-radius:14px}
 .badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:20px}
 .seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:#222a34;color:var(--ink);font:inherit}.seg button.on{background:var(--accent);border-color:var(--accent);font-weight:700}
-.draftbox{white-space:pre-wrap;word-break:break-word;background:#0f1218;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px/1.45 inherit;margin:8px 0;max-height:260px;overflow:auto}.outitem{border-top:1px solid var(--line);padding:10px 0}a.b{display:inline-block;flex:1;min-height:66px;line-height:66px;font-size:20px;font-weight:600;border-radius:14px;color:#fff;background:#3a4452;text-decoration:none;text-align:center;box-sizing:border-box}.bigbtns{flex-wrap:wrap}.kindtag{display:inline-block;padding:2px 9px;border-radius:99px;background:#2e3a4d;font-size:12px;margin-bottom:6px}
+.draftbox{white-space:pre-wrap;word-break:break-word;background:#0f1218;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px/1.45 inherit;margin:8px 0;max-height:260px;overflow:auto}.outitem{border-top:1px solid var(--line);padding:10px 0}a.b{display:flex;align-items:center;justify-content:center;flex:1;min-height:66px;line-height:1.2;font-size:20px;font-weight:600;border-radius:14px;color:#fff;background:#3a4452;text-decoration:none;text-align:center;box-sizing:border-box}.bigbtns{flex-wrap:wrap}.kindtag{display:inline-block;padding:2px 9px;border-radius:99px;background:#2e3a4d;font-size:12px;margin-bottom:6px}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#2a313b;font-size:12px}.err{color:var(--bad)}
 </style></head><body><header><h1 id="t">Resident panel</h1><button class="b" id="out" style="margin:0;display:none">Log out</button></header><main id="m"></main><nav id="n"></nav>
 <script>
@@ -87531,7 +87588,7 @@ async approvals(m){const d=await api('approvals');const ob=await api('outbox');p
   h('div',{class:'card'},h('h3',{},'Recently decided'),h('table',{},d.recent.map(a=>h('tr',{},h('td',{},a.title),h('td',{},a.status+(a.viaRule?' (rule)':''))))))].filter(Boolean)) },
 async computer(m){const d=await api('computer');if(!d.enabled){m.replaceChildren(h('div',{class:'card'},h('h3',{},'Computer'),h('div',{class:'dim'},'Not connected. Set RESIDENT_WORKSTATION_URL and RESIDENT_WORKSTATION_TOKEN to give the Resident its sandboxed computer.')));return}
  const v=d.view;
- m.replaceChildren(h('div',{class:'card'},h('h3',{},'Its own computer: '+(d.frozen?'FROZEN':d.reachable?'running ('+d.mode+')':'not reachable')),h('div',{class:'dim'},d.mode==='fetch'?'Reader mode: it can open and read pages (no scripts). Real Chromium stays off until the root setup is done.':'Chromium mode behind a policy proxy.'),h('div',{class:'dim'},'Setting: '+d.toolMode+' (change it in Tools). Queued: '+d.queued+(d.proxy?' \xB7 proxy allowed '+d.proxy.allowed+' denied '+d.proxy.denied:'')),
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},'Its own computer: '+(d.frozen?'FROZEN':d.reachable?'running ('+d.mode+')':'not reachable')),h('div',{class:'dim'},d.mode==='fetch'?'Reader mode: it can open and read pages (no scripts, no clicking or typing).':d.mode==='chromium'?'Real Chromium, locked in a Landlock sandbox (it cannot see any keys or files outside its own folder) and behind the policy proxy.':'Test mode.'),h('div',{class:'dim'},'Setting: '+d.toolMode+' (change it in Tools). Queued: '+d.queued+(d.proxy?' \xB7 proxy allowed '+d.proxy.allowed+' denied '+d.proxy.denied:'')),
   h('div',{class:'bigbtns'},d.frozen?h('button',{class:'b yes',onclick:async()=>{await post('computer',{frozen:false});show()}},'Resume'):h('button',{class:'b no',onclick:async()=>{await post('computer',{frozen:true});show()}},'FREEZE NOW')),
   h('button',{class:'b alt',onclick:async()=>{await post('computer',{showScreen:!v.showScreen});show()}},v.showScreen?'Hide the public screen':'Show the public screen')),
  h('div',{class:'card'},h('h3',{},'Show it something'),h('div',{class:'dim'},'Give it a page to open or something to search. It reads it like anything else (you will see it in the log below).'),h('input',{id:'tryq',placeholder:'https://... or words to search',style:'width:100%;box-sizing:border-box;padding:12px;margin:8px 0;border-radius:10px;border:1px solid var(--line);background:#0f1218;color:inherit;font:inherit'}),h('div',{class:'bigbtns'},h('button',{class:'b yes',onclick:async()=>{const q=$('#tryq').value.trim();if(!q)return;const isurl=/^https?:/.test(q);const x=await post('computer/try',isurl?{do:'open',url:q}:{do:'search',query:q});alert(x.ok?'Done: '+x.text:'It could not: '+(x.text||'try another'));show()}},'Go'))),

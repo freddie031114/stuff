@@ -366,3 +366,19 @@ describe('brains view', () => {
     await app.close();
   });
 });
+
+describe('router: a call has an overall deadline', () => {
+  it('stops walking down a slow chain once the time budget for the call is used up, and falls to instinct', async () => {
+    const t = rig(plan({ chains: { ...plan().chains, routine: ['a1', 'a2', 'b1'] } }));
+    // each failure "takes" 12 s of the fake clock, so after two the 18 s routine budget is spent
+    const orig = (t.llm as any).provider.call.bind((t.llm as any).provider);
+    (t.llm as any).provider.call = async (c: any) => { t.clock.t += 12_000; return orig(c); };
+    const script = { a1: () => new ApiError(503, 'boom'), a2: () => new ApiError(503, 'boom'), b1: () => ({ ok: true }) } as any;
+    const t2 = rig(plan({ chains: { ...plan().chains, routine: ['a1', 'a2', 'b1'] } }), script);
+    const p2 = (t2.llm as any).provider; const o2 = p2.call.bind(p2); p2.call = async (c: any) => { t2.clock.t += 12_000; return o2(c); };
+    const r = await t2.llm.call(req());
+    expect(r.mocked).toBe(true);
+    expect(used(t2.seen)).toEqual(['a1', 'a2']); // b1 was never asked: the deadline was already spent
+    void t;
+  });
+});

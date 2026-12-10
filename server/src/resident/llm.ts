@@ -140,7 +140,7 @@ export interface LLMStats {
   unpricedCalls: number;
   resting: boolean;
   restReason: string | null;
-  backoffUntil: number;
+  backoffUntil: number; deadlineHits?: number;
   lastError: string | null;
   budgetUsd: number;
   lastModel: string | null;
@@ -257,8 +257,14 @@ export class MindLLM {
     const models = router ? router.pick(chain, estTokens) : this.cfg.models[req.role] ? [this.cfg.models[req.role]] : [];
     if (!models.length) return mock(router ? 'router-busy' : 'no-model');
     const effort = req.effort ?? 'off';
+    // the whole call has a deadline, so a slow or congested model never freezes the world for long: when it is used up, instinct takes over
+    const budget = ({ routine: 18_000, visitor: 18_000, plan: 30_000 } as Record<string, number>)[chain] ?? 60_000;
+    const deadline = this.now() + budget;
+    let tried = 0;
     for (const model of models) {
-      const r = await this.tryModel(req, model, dynamic, effort, maxTokens);
+      if (tried && this.now() >= deadline - 2000) { this.stats.deadlineHits = (this.stats.deadlineHits ?? 0) + 1; break; }
+      tried++;
+      const r = await this.tryModel(req, model, dynamic, effort, maxTokens, Math.max(3000, deadline - this.now()));
       if (r.ok) return { value: r.value, mocked: false, model };
       if (r.stop) return mock(r.why);
     }
@@ -266,13 +272,13 @@ export class MindLLM {
   }
 
   /** One model, up to two attempts (the second asks again for valid JSON). Never throws. */
-  private async tryModel<T>(req: MindRequest<T>, model: string, dynamic: string, effort: Effort, maxTokens: number): Promise<{ ok: true; value: T } | { ok: false; stop: boolean; why: string }> {
+  private async tryModel<T>(req: MindRequest<T>, model: string, dynamic: string, effort: Effort, maxTokens: number, capMs = 60_000): Promise<{ ok: true; value: T } | { ok: false; stop: boolean; why: string }> {
     const router = this.router;
     const t0 = this.now();
     let thinking = this.cfg.thinking && effort !== 'off' && effort !== 'low';
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await this.provider!.call({ model, stable: req.stable, dynamic: attempt ? `${dynamic}\n\nYour previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking, timeoutMs: router?.timeoutFor(model) });
+        const r = await this.provider!.call({ model, stable: req.stable, dynamic: attempt ? `${dynamic}\n\nYour previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking, timeoutMs: Math.min(router?.timeoutFor(model) ?? 60_000, capMs) });
         const cost = this.costOf(r.usage);
         this.account(req, r.usage, cost, this.now() - t0);
         router?.record(model, r.usage.tokensIn, r.usage.tokensOut);

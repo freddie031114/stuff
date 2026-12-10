@@ -16,7 +16,7 @@ import { makeDiscord, type DiscordGateway } from './discord.js';
 import { DiscordBridge } from './discordBridge.js';
 import { Tools } from './tools.js';
 import { makeRealWeather, type RealWeather } from './weather.js';
-import { Workstation, RemoteWorkstation } from '../workstation/client.js';
+import { Workstation, RemoteWorkstation, WorkstationWeb } from '../workstation/client.js';
 
 export interface OutsideHints { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } }
 
@@ -55,7 +55,7 @@ export class Outside {
     this.spending = new Spending(r, this.gate, this.wallet);
     this.weather = makeRealWeather(r, env, log);
     const wsUrl = env.RESIDENT_WORKSTATION_URL, wsToken = env.RESIDENT_WORKSTATION_TOKEN;
-    if (wsUrl && wsToken && wsToken.length >= 16) { this.workstation = new Workstation(r, this.gate, this.tools, new RemoteWorkstation(wsUrl, wsToken)); r.workstation = this.workstation; delete env.RESIDENT_WORKSTATION_TOKEN; }
+    if (wsUrl && wsToken && wsToken.length >= 16) { this.workstation = new Workstation(r, this.gate, this.tools, new RemoteWorkstation(wsUrl, wsToken)); r.workstation = this.workstation; delete env.RESIDENT_WORKSTATION_TOKEN; this.learner = new Learner(r, new WorkstationWeb(this.workstation) as any, (s) => this.notes.push(s)); r.learner = this.learner; }
     r.killed = !!r.mem.loadState<boolean>('killed');
     r.outside = this;
     r.listeners.push((ev) => { if (ev.type === 'reflected') void this.nightly(); });
