@@ -112,3 +112,4 @@ One line each: decision, why.
 - 2026-12-10 Workstation approvals use their own kind `workstation`: always asked, tokens single-use and bound to action+page+30 min, no 'always allow' rule can be created for it (computer_task maps to the auto tool web_interact and would have auto-approved).
 - 2026-12-10 Ops-box-only scripts (workstation run/tunnel/provision/root-setup) live in ops/workstation/, not deploy/, because deploy/*.sh are copied to vpn2 and must never mention firewalls or sshd (a test enforces it).
 - 2026-12-10 Typed text is never logged or shown publicly by the workstation (only the field name).
+- 2026-12-10 No cron entry for the workstation (editing the crontab was not allowed); the hourly autopilot run calls ops/workstation/run.sh ensure and tunnel.sh ensure first instead, so a reboot is healed within the hour.

@@ -25,6 +25,8 @@ STATE OF THE WORK (updated 2026-12-10, read before touching anything):
 - Tools to remember: panel Brains tab, /api/stats "brains", deploy/gen-vapid.sh, DECISIONS.md has the maths.
 - Remaining ideas: BACKLOG.md. When all items are done or blocked, improve the Resident's aliveness (new world content, better stories), keep the report fresh.
 
+FIRST THING EVERY RUN: bring up the Resident's computer if the ops box rebooted: `PATH=$HOME/node/bin:$PATH ops/workstation/run.sh ensure; ops/workstation/tunnel.sh ensure` (both are no-ops when already running). Do not edit the crontab.
+
 RULES:
 - Small steps. Typecheck and Vitest must pass before every commit. Commit and push to branch claude/new-session-gpxl57 after each step.
 - Never claim the Resident is human. Be kind and honest. No secrets in git (.env.example lists names only). One-line decisions in DECISIONS.md. Retire, don't delete, history.
