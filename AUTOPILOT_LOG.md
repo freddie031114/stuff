@@ -41,3 +41,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (9c859fc via `ops/resident/deploy.sh`): app active, public URL 200, no error lines; router unchanged.
 - NEXT: instinct thoughts naming the nearest remembered object/person; downloads polish; thin journal.
 - BROKEN: nothing new.
+
+## 2026-12-10 (round 8, autopilot run 22:05 UTC)
+- DONE: reviewed live state (healthy, flash-lite carrying, computer used 134 times today). Found dull/odd behaviour: lookups opened a retailer product page and windy.com; thoughts said "A afternoon" / "A evening" and "never in snow winter afternoon"; "My food is running low." was repeated word for word. Now `pickHit` prefers reference sources and rejects shops/maps/video/social; grammar fixed; hunger and cold thoughts have variants. 4 new tests; suite 385 pass, typecheck clean.
+- DEPLOYED locally (5121533 via `ops/resident/deploy.sh`): app active, public URL 200, no error lines; router unchanged.
+- NEXT: Resident-invented concrete questions (the fixed pool of 19 is nearly used up); cache page text across foggy retries; thin journal.
+- BROKEN: nothing new.

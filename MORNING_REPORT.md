@@ -10,7 +10,7 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 **Roll back to vpn2 if anything looks wrong:** `systemctl --user stop resident-app resident-tunnel; rm ~/resident/ACTIVE; ssh root@198.13.43.133 'systemctl enable --now resident resident-tunnel'; ops/workstation/tunnel.sh start`. (Its memory moves with it only through a backup: take one first with `ops/resident/backup.sh`.)
 **Backups:** daily 04:17 UTC here (kept 7) plus a second copy pushed to `/root/resident-offsite/` on vpn2. `ops/status.sh` shows the newest.
 
-**Latest (21:15 UTC):** the Resident kept announcing the same unanswered question five times in a row; it now moves on to a different question and rephrases. When visitors talk to it (and no model may read their words) it now answers according to what they said (how are you, who are you, thanks, a question) instead of one fixed greeting, and it still always says it is an AI. Live on the ops box.
+**Latest (22:15 UTC):** when the Resident looks something up it now reads real reference pages (Wikipedia, schools, government, BBC) and no longer wanders onto shop pages or map apps; a few clumsy sentences in its thoughts ("A afternoon") are fixed and its hunger/cold thoughts vary. Earlier (21:15): it no longer announces the same unanswered question over and over, and visitor replies follow what was said and always say it is an AI. Live on the ops box.
 
 ## NEEDS OWNER
 1. **Confirm your phone buzzed** from the ntfy test (I cannot see your phone). You also got one "new address" message from the link watcher.

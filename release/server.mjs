@@ -382,9 +382,9 @@ function observations(c2) {
     `Feeling ${c2.mood}, for what that is worth.`,
     `The light is different at the ${c2.place} in the ${part}.`,
     `Something small moved near the ${c2.place}. Probably nothing.`,
-    `I have been in the ${c2.place} before, but never in ${c2.weather} ${c2.season} ${part}.`,
+    `I have been in the ${c2.place} before, but never in ${/^[aeiou]/.test(c2.season) ? "an" : "a"} ${c2.season} ${part} quite like this one.`,
     `My feet know the ${c2.place} better than I do.`,
-    `A ${part} thought: ${c2.season} has its own sort of silence.`
+    `${/^[aeiou]/.test(part) ? "An" : "A"} ${part} thought: ${c2.season} has its own sort of silence.`
   ];
   if (c2.carrying.length) out.push(`I am carrying ${c2.carrying.slice(0, 2).join(" and ")}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c2.carrying, c2.seed)}.`);
   return out;
@@ -4919,6 +4919,28 @@ function sourceReliability(host) {
   if (/example\.org$/.test(host)) return 0.5;
   return 0.4;
 }
+function pickHit(hits) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (const h2 of hits) {
+    if (!checkUrl(h2.url).ok) continue;
+    let host = "", path10 = "";
+    try {
+      const u2 = new URL(h2.url);
+      host = u2.hostname.toLowerCase();
+      path10 = u2.pathname.toLowerCase();
+    } catch {
+      continue;
+    }
+    if (NOT_READING.test(host) || NOT_READING.test(path10)) continue;
+    const score = REFERENCE.test(host) ? 3 : 0;
+    if (score > bestScore) {
+      best = h2;
+      bestScore = score;
+    }
+  }
+  return best;
+}
 function concreteQuery(topic, things) {
   const clean3 = (x2) => x2.replace(/_/g, " ").trim();
   const t2 = topic ? clean3(topic) : "";
@@ -4926,7 +4948,7 @@ function concreteQuery(topic, things) {
   const thing = things.map(clean3).find((x2) => x2.length >= 3 && !ABSTRACT.has(x2.toLowerCase()));
   return thing ? `what is ${/^[aeiou]/i.test(thing) ? "an" : "a"} ${thing} and what is it used for` : null;
 }
-var NotesSchema, ABSTRACT, Learner;
+var NotesSchema, REFERENCE, NOT_READING, ABSTRACT, Learner;
 var init_learn = __esm({
   "server/src/resident/outside/learn.ts"() {
     "use strict";
@@ -4938,6 +4960,8 @@ var init_learn = __esm({
       claims: external_exports.array(external_exports.object({ statement: external_exports.string().trim().min(8).max(200), confidence: external_exports.number().min(0).max(1).default(0.5) })).max(3).default([]),
       follow_up: external_exports.string().trim().max(200).optional()
     });
+    REFERENCE = /(wikipedia\.org|wikimedia\.org|britannica\.com|\.edu(\.[a-z]{2})?$|\.gov(\.[a-z]{2})?$|nasa\.gov|bbc\.(co\.uk|com)|nationalgeographic\.com|kids\.|howstuffworks\.com|sciencefocus\.com|smithsonianmag\.com|khanacademy\.org|abc\.net\.au)/;
+    NOT_READING = /(shop|store|cart|checkout|collections?|products?|buy|pricing|login|sign-?in|signup|windy\.com|pinterest|facebook|instagram|tiktok|youtube|youtu\.be|amazon|ebay|aliexpress|temu|booking\.com|\.(jbhifi|bunnings|kmart|target|walmart)\.)/;
     ABSTRACT = /* @__PURE__ */ new Set(["discovery", "discover", "observing", "observe", "exploring", "exploration", "building", "resting", "rest", "sleeping", "sleep", "learning", "walking", "foraging", "thinking", "curiosity", "making", "crafting", "carrying", "drinking", "eating", "waiting", "planning", "wandering", "comfort", "survival", "creation", "creating", "music", "singing", "looking", "reading", "research", "writing"]);
     Learner = class {
       constructor(r2, web, log = () => {
@@ -4972,7 +4996,7 @@ var init_learn = __esm({
         let page;
         try {
           const hits = await this.web.search(query);
-          hit = hits.find((h2) => checkUrl(h2.url).ok);
+          hit = pickHit(hits) ?? void 0;
           if (!hit) {
             this.fail(query, "I could not find anything useful.");
             return true;
@@ -7833,7 +7857,7 @@ function decide(e2, ctx = {}) {
     if (nodeNear) return say2("The fire will need wood for the night.", { type: "gather", what: "branch", count: 6 });
   }
   const inHut = e2.world.sheltered(Math.round(me2.x), Math.round(me2.y));
-  if (e2.state.flags.firstShelter && n2.warmth < 48 && !inHut && Math.hypot(camp.x - me2.x, camp.y - me2.y) > 0.6) return say2("It is cold; I will go inside the shelter.", { type: "move_to", x: camp.x, y: camp.y });
+  if (e2.state.flags.firstShelter && n2.warmth < 48 && !inHut && Math.hypot(camp.x - me2.x, camp.y - me2.y) > 0.6) return say2(wit("It is cold; I will go inside the shelter.", "My fingers are cold. Inside, then.", "The shelter will be warmer than out here."), { type: "move_to", x: camp.x, y: camp.y });
   if (fire && n2.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have("branch") * 6 > 2) {
     const s2 = slot(e2, "chair", fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
     return say2("I am freezing; I will go to the fire.", { type: "move_to", x: (s2 ?? fire).x, y: (s2 ?? fire).y });
@@ -7859,7 +7883,7 @@ function decide(e2, ctx = {}) {
       if (known(r2) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say2(`I can cook ${r2.replace(/_/g, " ")} here.`, { type: "cook", recipe: r2 });
     }
   }
-  if (foodCount < 3 && n2.hunger < 80 && !night2) return gatherFood("My food is running low.");
+  if (foodCount < 3 && n2.hunger < 80 && !night2) return gatherFood(wit("My food is running low.", "The food basket looks thin. Time to forage.", "I should find something to eat before I need it.", "Not much left to eat. I will go and look."));
   if (ctx.visitor && !ctx.surviveOnly) {
     const v2 = ctx.visitor;
     const doing = e2.me.plan ? e2.me.plan.label : e2.me.lastAction;

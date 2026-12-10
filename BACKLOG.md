@@ -25,3 +25,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Journal is thin (47 entries in 16 days): consider a short daily 'small thing I noticed' entry from the best episode even when the model is congested.
 - [x] Instinct replies to visitors now follow plain intent (how are you / who are you / thanks / question), vary, and always say it is an AI (musings.ts `visitorReply`, 2026-12-10 21:00).
 - [x] One unanswered question is no longer announced over and over: per-question lookup cooldown (~70 min); two works never share a title ("Autumn Fog II").
+- [x] Lookups open reference pages (Wikipedia, .edu/.gov, BBC etc.) and never shops, maps, video or social pages (`pickHit` in outside/learn.ts; 2026-12-10 22:05). Saw it open a retailer's product page and windy.com before.
+- [x] "A afternoon" grammar and "never in snow winter afternoon" wording fixed; hunger/cold thoughts now vary.
+- [ ] The open-question pool is 19 fixed philosophical questions; once answered or tried 3 times they are gone. Let the Resident invent new concrete questions from what it has touched/seen (needs a model turn; keep naive).
+- [ ] Foggy-model retries re-search the same question up to 3 times; cache the page text so the retry does not re-open it.
