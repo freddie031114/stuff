@@ -48,7 +48,7 @@ export type PlanKind = 'move' | 'gather' | 'build' | 'craft' | 'cook' | 'rest' |
 export interface Plan { kind: PlanKind; ticks: number; total: number; label: string; target?: { x: number; y: number }; data?: any }
 
 export interface Blueprint { name: string; version: number; pieces: Array<{ kind: string; dx: number; dy: number }>; note?: string; day: number }
-export interface Piece { id: number; kind: string; x: number; y: number; hp: number; maxHp: number; day: number; fuel?: number; label?: string }
+export interface Piece { id: number; kind: string; x: number; y: number; hp: number; maxHp: number; day: number; fuel?: number; label?: string; store?: Record<string, number> }
 export interface Crop { id: number; x: number; y: number; seed: string; planted: number; stage: number; watered: number; weeds: number }
 export interface GroundItem { x: number; y: number; item: string; n: number }
 export interface Creation { id: number; kind: string; title: string; text: string; day: number; skill: string; quality: number; placedAt?: number }

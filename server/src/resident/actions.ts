@@ -1,0 +1,69 @@
+import { z } from 'zod';
+
+const txt = (n = 400) => z.string().trim().min(1).max(n);
+const short = z.string().trim().min(1).max(60);
+const coord = z.number().int().min(0).max(80);
+
+/** Every action the Resident can choose. Validated; anything unknown is rejected and the turn falls back to a safe default. */
+export const ActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('move_to'), x: coord.optional(), y: coord.optional(), place: short.optional() }),
+  z.object({ type: z.literal('observe') }),
+  z.object({ type: z.literal('think'), thought: txt(600).optional() }),
+  z.object({ type: z.literal('write_journal'), text: txt(1500) }),
+  z.object({ type: z.literal('browse'), query: txt(160) }),
+  z.object({ type: z.literal('make'), what: short, title: txt(80), text: txt(1200).optional() }),
+  z.object({ type: z.literal('practice'), skill: short }),
+  z.object({ type: z.literal('say'), text: txt(500), to: short.optional() }),
+  z.object({ type: z.literal('rest') }),
+  z.object({ type: z.literal('sleep') }),
+  z.object({ type: z.literal('wander') }),
+  z.object({ type: z.literal('pursue_goal'), goal: txt(200) }),
+  z.object({ type: z.literal('ask_a_question'), question: txt(240) }),
+  z.object({ type: z.literal('gather'), what: short, count: z.number().int().min(1).max(12).optional() }),
+  z.object({ type: z.literal('eat'), item: short }),
+  z.object({ type: z.literal('drink') }),
+  z.object({ type: z.literal('combine'), items: z.array(short).min(2).max(5) }),
+  z.object({ type: z.literal('craft'), recipe: short }),
+  z.object({ type: z.literal('build'), piece: short.optional(), blueprint: short.optional(), x: coord, y: coord }),
+  z.object({ type: z.literal('repair'), x: coord.optional(), y: coord.optional() }),
+  z.object({ type: z.literal('design_blueprint'), name: short, pieces: z.array(z.object({ kind: short, dx: z.number().int().min(-10).max(10), dy: z.number().int().min(-10).max(10) })).min(1).max(80), note: txt(200).optional() }),
+  z.object({ type: z.literal('plant'), seed: short.optional(), x: coord.optional(), y: coord.optional() }),
+  z.object({ type: z.literal('harvest') }),
+  z.object({ type: z.literal('cook'), recipe: short }),
+  z.object({ type: z.literal('store'), item: short, n: z.number().int().min(1).max(40).optional() }),
+  z.object({ type: z.literal('take'), item: short, n: z.number().int().min(1).max(40).optional() }),
+  z.object({ type: z.literal('name_place'), name: short }),
+]);
+export type Action = z.infer<typeof ActionSchema>;
+export type ActionType = Action['type'];
+
+/** What a turn returns. `appraisal` is how the Resident felt about what just happened (used for memory and tastes). */
+export const AppraisalSchema = z.object({
+  feeling: z.string().trim().max(40).default('neutral'),
+  valence: z.number().min(-1).max(1).default(0),
+  importance: z.number().min(1).max(10).default(3),
+  topics: z.array(z.string().trim().max(40)).max(6).default([]),
+  lesson: z.string().trim().max(240).optional(),
+  lesson_confidence: z.number().min(0).max(1).optional(),
+});
+export type Appraisal = z.infer<typeof AppraisalSchema>;
+
+export const TurnSchema = z.object({
+  thought: z.string().trim().max(700).default(''),
+  action: ActionSchema,
+  appraisal: AppraisalSchema.optional(),
+});
+export type Turn = z.infer<typeof TurnSchema>;
+
+export const ACTION_HELP = `Actions (one per turn, JSON in "action"):
+- {"type":"gather","what":"berries|nuts|fruit|mushrooms|herbs|grain|reeds|fish|branch|log|stone|flint|clay|sand","count":n}  walk to the nearest known one and collect (a log needs an axe, fish is easier with a spear)
+- {"type":"eat","item":"berries"}   {"type":"drink"} (stand by water)   {"type":"rest"}   {"type":"sleep"}
+- {"type":"combine","items":["stone","flint"]} try putting things together to see what happens (this is how you discover things)
+- {"type":"craft","recipe":"<something you know>"}   {"type":"cook","recipe":"<something you know>"} (needs fire)
+- {"type":"build","piece":"wall","x":30,"y":28} or {"type":"build","blueprint":"my hut","x":30,"y":28}   {"type":"repair","x":..,"y":..}
+- {"type":"design_blueprint","name":"hut","pieces":[{"kind":"wall","dx":0,"dy":0}, ...]}   (pieces: ${'{PIECES}'})
+- {"type":"plant","seed":"seeds"} (next to a garden bed)   {"type":"harvest"}   {"type":"store","item":"x","n":1} / {"type":"take",...} (near a chest)
+- {"type":"move_to","x":..,"y":..} or {"place":"name"}   {"type":"wander"}   {"type":"observe"}
+- {"type":"practice","skill":"crafting"}   {"type":"make","what":"poem|drawing|song|carving|story","title":"...","text":"..."}
+- {"type":"write_journal","text":"..."}   {"type":"think","thought":"..."}   {"type":"pursue_goal","goal":"..."}   {"type":"ask_a_question","question":"..."}
+- {"type":"browse","query":"..."} (look something up, if the connection exists)   {"type":"say","text":"..."} (to a visitor)   {"type":"name_place","name":"..."}`;

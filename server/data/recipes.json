@@ -8,7 +8,7 @@
     { "id": "spear", "inputs": { "branch": 1, "sharp_stone": 1, "cordage": 1, "reeds": 1 }, "out": { "spear": 1 }, "skill": "crafting", "ticks": 3, "tier": 1, "hint": "A pointed, bound branch makes a fishing spear." },
     { "id": "hoe", "inputs": { "branch": 1, "stone": 1, "cordage": 1 }, "out": { "hoe": 1 }, "skill": "crafting", "ticks": 3, "tier": 2, "hint": "Bind a flat stone to a branch to scrape soil." },
     { "id": "basket", "inputs": { "reeds": 4 }, "out": { "basket": 1 }, "skill": "crafting", "ticks": 3, "tier": 1, "hint": "Weave reeds into a basket to carry more." },
-    { "id": "thatch", "inputs": { "reeds": 4 }, "out": { "thatch": 1 }, "skill": "crafting", "ticks": 2, "tier": 1, "hint": "Bundle reeds tightly into thatch for roofs." },
+    { "id": "thatch", "inputs": { "reeds": 5 }, "out": { "thatch": 1 }, "skill": "crafting", "ticks": 2, "tier": 1, "hint": "Bundle reeds tightly into thatch for roofs." },
     { "id": "torch", "inputs": { "branch": 1, "reeds": 1, "flint": 1, "stone": 1 }, "out": { "torch": 1 }, "skill": "crafting", "ticks": 2, "tier": 1, "hint": "Strike flint on stone to light dry reeds on a branch." },
     { "id": "plank", "inputs": { "log": 1 }, "requires": { "tool": "stone_axe" }, "out": { "plank": 2 }, "skill": "crafting", "ticks": 3, "tier": 2, "hint": "Split a log along the grain with an axe." },
     { "id": "seeds", "inputs": { "grain": 2 }, "out": { "seeds": 3 }, "skill": "farming", "ticks": 1, "tier": 1, "hint": "Save plump grains to sow." },
