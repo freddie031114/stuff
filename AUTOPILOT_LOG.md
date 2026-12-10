@@ -29,3 +29,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (b6560b3 via `ops/resident/deploy.sh`): app active, public URL 200, no error lines, flash-lite carrying, Gemma on breaker as before. Computer: 42 actions today, so it does use it unprompted.
 - NEXT: instinct thoughts naming the nearest remembered object/person; downloads polish in the Computer tab; keep watching free-tier 503s.
 - BROKEN: nothing new.
+
+## 2026-12-10 (round 6, autopilot run 20:05 UTC)
+- DONE: found the live thoughts repeating (same quip twice, same dream wording on two nights). New `server/src/resident/musings.ts`: a repeated instinct thought gets a fresh observation about the real place/weather/season/hour/mood/inventory in front of it (action untouched); mock dreams have six shapes and never repeat the last one. 5 new tests; suite 379 pass, typecheck clean.
+- DEPLOYED locally (2041bdc via `ops/resident/deploy.sh`): app active, public URL 200, no error lines. Router unchanged (flash-lite carrying, Gemma/3.8/hydrogen on breaker).
+- NEXT: thin journal (47 entries in 16 days), fixed visitor-greeting strings, downloads polish.
+- BROKEN: nothing new.

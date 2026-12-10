@@ -10,6 +10,8 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 **Roll back to vpn2 if anything looks wrong:** `systemctl --user stop resident-app resident-tunnel; rm ~/resident/ACTIVE; ssh root@198.13.43.133 'systemctl enable --now resident resident-tunnel'; ops/workstation/tunnel.sh start`. (Its memory moves with it only through a backup: take one first with `ops/resident/backup.sh`.)
 **Backups:** daily 04:17 UTC here (kept 7) plus a second copy pushed to `/root/resident-offsite/` on vpn2. `ops/status.sh` shows the newest.
 
+**Latest (20:10 UTC):** the Resident repeated itself a lot when no real model answered (the same quip twice, the same dream two nights running). Fixed: repeats now get a fresh observation about where it is and what the weather is doing, and dreams vary. Live on the ops box.
+
 ## NEEDS OWNER
 1. **Confirm your phone buzzed** from the ntfy test (I cannot see your phone). You also got one "new address" message from the link watcher.
 2. **A paid Gemini key** (then set `RESIDENT_PAID_TIER_CONFIRMED=true`) is the real fix for congested free-tier thinking, and the only way visitor chat can reach a model. About a third of flash-lite calls get "503 high demand" on the free key; the router falls back and the Resident keeps living, but it thinks less often.

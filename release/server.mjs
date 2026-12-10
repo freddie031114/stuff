@@ -369,6 +369,58 @@ var init_config2 = __esm({
   }
 });
 
+// server/src/resident/musings.ts
+function pick(xs, seed) {
+  return xs[Math.abs(Math.floor(seed)) % xs.length];
+}
+function observations(c2) {
+  const part = c2.hour < 5 ? "night" : c2.hour < 9 ? "early morning" : c2.hour < 12 ? "morning" : c2.hour < 17 ? "afternoon" : c2.hour < 21 ? "evening" : "night";
+  const out = [
+    `The ${c2.place} is quiet in the ${part}.`,
+    `${c2.weather[0].toUpperCase()}${c2.weather.slice(1)} again over the ${c2.place}.`,
+    `It smells like ${c2.season} out here.`,
+    `Feeling ${c2.mood}, for what that is worth.`,
+    `The light is different at the ${c2.place} in the ${part}.`,
+    `Something small moved near the ${c2.place}. Probably nothing.`,
+    `I have been in the ${c2.place} before, but never in ${c2.weather} ${c2.season} ${part}.`,
+    `My feet know the ${c2.place} better than I do.`,
+    `A ${part} thought: ${c2.season} has its own sort of silence.`
+  ];
+  if (c2.carrying.length) out.push(`I am carrying ${c2.carrying.slice(0, 2).join(" and ")}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c2.carrying, c2.seed)}.`);
+  return out;
+}
+function freshen(thought, recent, c2) {
+  const norm2 = (s2) => s2.toLowerCase();
+  const seen = new Set(recent.map(norm2));
+  if (!seen.has(norm2(thought))) return thought;
+  const fresh3 = observations(c2).filter((o2) => !seen.has(norm2(o2)) && !recent.some((r2) => norm2(r2).includes(norm2(o2))));
+  if (!fresh3.length) return thought;
+  return `${pick(fresh3, c2.seed)} ${thought}`;
+}
+function dreamText(a2, b2, day2, lastDream) {
+  const options = DREAMS.map((f2) => f2(a2, b2));
+  const start = Math.abs(day2 * 7 + a2.length);
+  for (let i2 = 0; i2 < options.length; i2++) {
+    const t2 = options[(start + i2) % options.length];
+    if (!lastDream || lastDream.slice(0, 24) !== t2.slice(0, 24)) return t2;
+  }
+  return options[start % options.length];
+}
+var DREAMS;
+var init_musings = __esm({
+  "server/src/resident/musings.ts"() {
+    "use strict";
+    DREAMS = [
+      (a2, b2) => `I dreamed that the ${a2} and the ${b2} were the same place, and that I could walk from one to the other without stopping.`,
+      (a2, b2) => `In the dream the ${a2} was very small and the ${b2} was enormous, and nobody thought that was strange.`,
+      (a2, b2) => `I dreamed the ${a2} spoke to me, but it only talked about the ${b2}.`,
+      (a2, b2) => `There was a door at the bottom of the ${a2}. Behind it was the ${b2}, and it was raining indoors.`,
+      (a2, b2) => `I was carrying the ${a2} up a hill to give it to the ${b2}. I never found out why.`,
+      (a2, b2) => `I dreamed I was counting the ${a2} and the ${b2} and kept losing count, which made me laugh in my sleep.`
+    ];
+  }
+});
+
 // node_modules/zod/v3/helpers/util.js
 var util, objectUtil, ZodParsedType, getParsedType;
 var init_util = __esm({
@@ -7775,8 +7827,8 @@ function decide(e2, ctx = {}) {
   };
   const gatherFood = (why) => {
     const cands = e2.seenNodes().filter((x2) => FOOD_NODES.includes(x2.kind) && x2.amount >= 1 && !avoid.has(NODE_ITEM[x2.kind])).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
-    const pick2 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
-    if (pick2) return say2(why, { type: "gather", what: NODE_ITEM[pick2.kind], count: 4 });
+    const pick3 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
+    if (pick3) return say2(why, { type: "gather", what: NODE_ITEM[pick3.kind], count: 4 });
     return explore("I have not found anything to eat nearby. I will look further out.");
   };
   if (n2.hunger < 40 && !food) return gatherFood("Hungry and nothing to eat. I will forage.");
@@ -8276,8 +8328,8 @@ var init_inner = __esm({
         if (open.length) opts.push({ kind: "mystery", w: 3 + 2 * t2.curiosity, text: `Solve the mystery of ${open[0]}`, why: "I cannot stop thinking about it." });
         const avail = opts.filter((o2) => !this.s.goals.some((g2) => g2.kind === o2.kind && g2.status !== "dropped"));
         if (!avail.length) return null;
-        const pick2 = rng.weighted(avail, avail.map((o2) => o2.w));
-        return { text: pick2.text, why: pick2.why, kind: pick2.kind };
+        const pick3 = rng.weighted(avail, avail.map((o2) => o2.w));
+        return { text: pick3.text, why: pick3.why, kind: pick3.kind };
       }
       // ------------------------------------------------------------------ the night: goals, private note, belief review
       /** Apply what the night's reflection said (or the scripted equivalents). */
@@ -9013,7 +9065,7 @@ function mockReflection(day2, eps, mem, e2) {
   if (n2.creativity < 50) plan.push("make something");
   if (!plan.length) plan.push("look after what I have built", "see what is over the hills");
   const dreamTopics = [...counts.keys()].slice(0, 2);
-  const dream = dreamTopics.length >= 2 && day2 >= 1 && new Rng(hashString(`dream:${e2.state.seed}:${day2}`)).chance(0.5) ? `I dreamed that the ${dreamTopics[0].replace(/_/g, " ")} and the ${dreamTopics[1].replace(/_/g, " ")} were the same place, and that I could walk from one to the other without stopping.` : void 0;
+  const dream = dreamTopics.length >= 2 && day2 >= 1 && new Rng(hashString(`dream:${e2.state.seed}:${day2}`)).chance(0.5) ? dreamText(dreamTopics[0].replace(/_/g, " "), dreamTopics[1].replace(/_/g, " "), day2, mem.journal({ kind: "dream", limit: 1 })[0]?.text) : void 0;
   return { entry: lines.join(" "), highlights: key.slice(0, 3).map((k2) => k2.text.slice(0, 160)), lessons: lessons.slice(0, 4), dream, plan: plan.slice(0, 3), mood, goal_updates: [], belief_checks: [] };
 }
 function mockWeekly(startDay, endDay, mem) {
@@ -9073,6 +9125,7 @@ var init_mind = __esm({
   "server/src/resident/mind.ts"() {
     "use strict";
     init_zod();
+    init_musings();
     init_actions();
     init_data();
     init_rng();
@@ -9210,6 +9263,7 @@ var MOMENT_SKIP, MOMENT_TITLE, FIRST_WAKING_TICKS, clamp4, DELIBERATE_EVERY, Res
 var init_resident = __esm({
   "server/src/resident/resident.ts"() {
     "use strict";
+    init_musings();
     init_learn();
     init_llm();
     init_router();
@@ -9361,7 +9415,7 @@ var init_resident = __esm({
           ...heardVisitor ? { chain: "visitor" } : e2.tick > 0 && e2.tick % DELIBERATE_EVERY === 0 ? { chain: "plan" } : {},
           mock: () => {
             const d2 = decide(e2, ctx);
-            return { thought: d2.thought, action: d2.action, appraisal: mockAppraise(pending, e2) };
+            return { thought: freshen(d2.thought, this.orch.thoughts, { place: e2.placeLabel(e2.me.x, e2.me.y), weather: e2.state.weather.kind, season: e2.time.season, hour: e2.time.hour, mood: e2.me.mood.word, carrying: Object.entries(e2.me.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " ")), seed: e2.tick }), action: d2.action, appraisal: mockAppraise(pending, e2) };
           }
         });
         const turn = res.value;
@@ -108664,10 +108718,10 @@ function sell(w2, c2, shop) {
   const affordable = priced.filter((x2) => owner || x2.p <= c2.coins);
   if (!affordable.length) return null;
   const hungry = c2.needs.hunger < 55;
-  const pick2 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
-  let paid = owner ? 0 : pick2.p;
+  const pick3 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
+  let paid = owner ? 0 : pick3.p;
   let cheated = 0;
-  if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick2.p);
+  if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick3.p);
   paid += cheated;
   if (paid > c2.coins) paid = c2.coins;
   if (seller && !owner) {
@@ -108677,7 +108731,7 @@ function sell(w2, c2, shop) {
     spendCoins(w2, seller, Math.round(paid * 0.4), "supplies");
   } else if (!owner) spendCoins(w2, c2, paid, shop);
   if (cheated && paid) afterCheat(w2, seller, c2, cheated);
-  return { ...pick2.m, paid };
+  return { ...pick3.m, paid };
 }
 function maybeCheat(w2, seller, buyer, price) {
   if (!seller.profile.traits.includes("sly")) return 0;
@@ -108820,7 +108874,7 @@ function onCraftEvent(w2, c2, kind2, place, objKind) {
     catchFish(w2, c2);
   }
 }
-function pick(w2, xs) {
+function pick2(w2, xs) {
   return w2.rng.pick(xs);
 }
 function freshName(w2, gen) {
@@ -108836,13 +108890,13 @@ function describe(w2, c2, m2) {
   switch (m2.sub) {
     case "invention":
       if (c2.id === "odd" && have === 0) return ODD_FIRST;
-      return { name: freshName(w2, () => `The ${pick(w2, INV_ADJ)} ${pick(w2, INV_NOUN)}`), desc: pick(w2, INV_DESC) };
+      return { name: freshName(w2, () => `The ${pick2(w2, INV_ADJ)} ${pick2(w2, INV_NOUN)}`), desc: pick2(w2, INV_DESC) };
     case "book":
-      return { name: freshName(w2, () => `The ${pick(w2, BOOK_A)} ${pick(w2, BOOK_N)}`), desc: pick(w2, BOOK_DESC) };
+      return { name: freshName(w2, () => `The ${pick2(w2, BOOK_A)} ${pick2(w2, BOOK_N)}`), desc: pick2(w2, BOOK_DESC) };
     case "pumpkin":
-      return { name: freshName(w2, () => `${pick(w2, PUMP_NAMES)} the giant pumpkin`), desc: "Pip talks to it every morning. It has not replied yet." };
+      return { name: freshName(w2, () => `${pick2(w2, PUMP_NAMES)} the giant pumpkin`), desc: "Pip talks to it every morning. It has not replied yet." };
     case "recipe":
-      return { name: freshName(w2, () => `${c2.profile.name}'s ${pick(w2, ["gingerbread", "plum cake", "barley soup", "honey scones", "cardamom buns", "rhubarb crumble"])} recipe card`), desc: "Written out neatly, with a coffee ring on the corner." };
+      return { name: freshName(w2, () => `${c2.profile.name}'s ${pick2(w2, ["gingerbread", "plum cake", "barley soup", "honey scones", "cardamom buns", "rhubarb crumble"])} recipe card`), desc: "Written out neatly, with a coffee ring on the corner." };
     default:
       return { name: `A ${m2.sub} by ${c2.profile.name}`, desc: "Handmade." };
   }
