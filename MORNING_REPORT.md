@@ -18,6 +18,7 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 ### The public link (what changed)
 - **Address right now:** https://workplace-ace-provider-controller.trycloudflare.com (also always in `~/resident-public-url` on the ops box, and `/opt/resident/bin/tunnel-url.sh` on vpn2).
 - A watcher on the OVH box (`ops/tunnel-watch.sh`) checks every minute that the site answers. If the address changes it writes it down, updates the address lines in this report, and sends you one ntfy message with the link. If the site stops answering for three checks in a row it restarts only the Resident's tunnel service (at most once per ten minutes) and tells you. The tunnel service itself already restarts on failure.
+- **One-screen health check:** `ops/status.sh` on the OVH box shows where the Resident lives, the public address and whether it answers, the mind (provider, calls and cost today), memory counts, each brain's state, the computer, the user services, the last backup and the other server. It reads only, prints no secrets.
 - I walked the whole public site on a phone-sized screen: all 17 tabs, the blog, the manifest, the service worker and the API all work with no console errors. One fix: the first-visit intro card used to sit on top of every tab you opened; it now goes away as soon as you open one.
 
 ### The Resident's computer: now with a real browser and the real internet
