@@ -15,7 +15,7 @@ const req = (role: any = 'routine', extra: any = {}) => ({ role, kind: 'turn', s
 const plan = (over: Partial<RouterPlan> = {}): RouterPlan => ({
   chains: { routine: ['a1', 'a2'], plan: ['b1', 'a2'], reflect: ['b1', 'c1'], hard: ['c1', 'b1'], visitor: ['b1', 'c1'] },
   quotas: { a1: { rpd: 5, rpm: 3, tpm: 0 }, a2: { rpd: 100, rpm: 0, tpm: 0 }, b1: { rpd: 10, rpm: 0, tpm: 0 }, c1: { rpd: 10, rpm: 0, tpm: 0 } },
-  headroom: 1, breakerFailures: 3, breakerMs: 60_000, ...over,
+  headroom: 1, breakerFailures: 3, breakerMs: 60_000, timeouts: { a1: 1234 }, ...over,
 });
 const gemini = () => loadResidentConfig({ RESIDENT_PROVIDER: 'gemini', GEMINI_API_KEY: 'k', RESIDENT_DB_PATH: ':memory:' } as any);
 
@@ -104,6 +104,28 @@ describe('router: quota counting and fallback order', () => {
     const llm = new MindLLM(cfg, { provider: p });
     expect((await llm.call(req())).mocked).toBe(false);
     expect(seen[0].model).toBe('only-model');
+  });
+});
+
+describe('router: shares, pacing and timeouts', () => {
+  it('a chain entry with @share may only use that fraction of the model, paced through the Pacific day', async () => {
+    // noon Pacific = half of the day elapsed; share 0.5 of 100/day, headroom 1 => 25 + burst 3 = 28 allowed
+    const t = rig(plan({ chains: { ...plan().chains, routine: ['a1@0.5'] }, quotas: { ...plan().quotas, a1: { rpd: 100, rpm: 0, tpm: 0 } } }), {}, Date.UTC(2026, 11, 10, 20, 0));
+    let real = 0;
+    for (let i = 0; i < 40; i++) { if (!(await t.llm.call(req())).mocked) real++; }
+    expect(real).toBe(28);
+    expect(t.router.statusFor('a1').callsToday).toBe(28);
+    // other chains can still use the rest of the model (no share limit)
+    expect(t.router.pick('reflect')).toContain('b1');
+  });
+  it('passes the per-model timeout to the provider', async () => {
+    const t = rig(plan());
+    await t.llm.call(req());
+    expect(t.seen[0].timeoutMs).toBe(1234);
+  });
+  it('the built-in plan lets the world loop spill onto tier 2 only in a limited, paced way', () => {
+    expect(FREE_PLAN.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite@0.5']);
+    expect(FREE_PLAN.timeouts['gemma-4-31b-it']).toBeLessThan(60_000);
   });
 });
 
@@ -220,7 +242,7 @@ describe('router: config and helpers', () => {
   it('is off by default and on with RESIDENT_ROUTER=free or a tiers JSON (gemini only)', () => {
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'gemini' } as any).router).toBeNull();
     const on = loadResidentConfig({ RESIDENT_PROVIDER: 'gemini', RESIDENT_ROUTER: 'free' } as any).router!;
-    expect(on.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
+    expect(on.chains.routine.slice(0, 2)).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
     expect(on.headroom).toBe(0.8);
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'anthropic', RESIDENT_ROUTER: 'free' } as any).router).toBeNull();
   });

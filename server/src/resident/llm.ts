@@ -28,7 +28,7 @@ export interface MindRequest<T> {
 }
 
 export interface Usage { model: string; tokensIn: number; tokensOut: number; cachedIn: number }
-export interface RawCall { model: string; stable: string; dynamic: string; maxTokens: number; effort: Effort; thinking: boolean }
+export interface RawCall { model: string; stable: string; dynamic: string; maxTokens: number; effort: Effort; thinking: boolean; timeoutMs?: number }
 export interface RawProvider { readonly name: string; call(c: RawCall): Promise<{ text: string; usage: Usage }> }
 
 export class ApiError extends Error {
@@ -100,7 +100,7 @@ export class GeminiProvider implements RawProvider {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': this.cfg.geminiKey },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(c.timeoutMs ?? 60_000),
     });
     const txt = await res.text();
     if (!res.ok) {
@@ -272,7 +272,7 @@ export class MindLLM {
     let thinking = this.cfg.thinking && effort !== 'off' && effort !== 'low';
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await this.provider!.call({ model, stable: req.stable, dynamic: attempt ? `${dynamic}\n\nYour previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking });
+        const r = await this.provider!.call({ model, stable: req.stable, dynamic: attempt ? `${dynamic}\n\nYour previous reply was not valid JSON for the required shape. Reply with ONLY the JSON object.` : dynamic, maxTokens, effort, thinking, timeoutMs: router?.timeoutFor(model) });
         const cost = this.costOf(r.usage);
         this.account(req, r.usage, cost, this.now() - t0);
         router?.record(model, r.usage.tokensIn, r.usage.tokensOut);

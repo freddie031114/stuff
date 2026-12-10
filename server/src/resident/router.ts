@@ -19,12 +19,15 @@ export interface RouterPlan {
   /** consecutive failures before a model is skipped for a while */
   breakerFailures: number;
   breakerMs: number;
+  /** per-model request timeout in ms (default 60 s); slow "thinking" models get less so a stall never freezes the world */
+  timeouts: Record<string, number>;
 }
 
 /** Limits from the owner's plan (free tier). The real numbers are learned from 429 responses and can be overridden with RESIDENT_MODEL_TIERS_JSON. */
 export const FREE_PLAN: RouterPlan = {
   chains: {
-    routine: ['gemma-4-26b-a4b-it', 'gemma-4-31b-it'],
+    // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
+    routine: ['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite@0.5'],
     // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
     plan: ['gemini-3.5-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'],
     reflect: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'],
@@ -41,6 +44,7 @@ export const FREE_PLAN: RouterPlan = {
   headroom: 0.8,
   breakerFailures: 3,
   breakerMs: 5 * 60_000,
+  timeouts: { 'gemma-4-26b-a4b-it': 15_000, 'gemma-4-31b-it': 20_000 },
 };
 
 export function parsePlan(raw: string | undefined, base: RouterPlan = FREE_PLAN): RouterPlan {
@@ -53,6 +57,7 @@ export function parsePlan(raw: string | undefined, base: RouterPlan = FREE_PLAN)
     if (Number(j.headroom) > 0 && Number(j.headroom) <= 1) plan.headroom = Number(j.headroom);
     if (Number(j.breakerFailures) > 0) plan.breakerFailures = Number(j.breakerFailures);
     if (Number(j.breakerMs) > 0) plan.breakerMs = Number(j.breakerMs);
+    if (j.timeouts && typeof j.timeouts === 'object') plan.timeouts = { ...plan.timeouts, ...j.timeouts };
   } catch {
     /* keep the defaults */
   }
@@ -97,6 +102,13 @@ export interface BrainStatus {
   recentErrors: Array<{ ts: number; status: number; message: string }>;
 }
 
+/** "model@0.5" -> the model and the share of its daily quota this chain may use (default 1) */
+export function splitEntry(entry: string): { model: string; share: number } {
+  const [model, sh] = entry.split('@');
+  const share = sh === undefined ? 1 : Number(sh);
+  return { model, share: Number.isFinite(share) && share > 0 && share <= 1 ? share : 1 };
+}
+
 export class RateLimited extends Error {
   constructor(public retryAfterMs: number | null, public daily = false, message = 'rate limited') {
     super(message);
@@ -116,10 +128,13 @@ CREATE TABLE IF NOT EXISTS router_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, 
   }
 
   get models(): string[] {
-    return [...new Set(Object.values(this.plan.chains).flat())];
+    return [...new Set(Object.values(this.plan.chains).flat().map((e) => splitEntry(e).model))];
   }
   chain(name: ChainName): string[] {
-    return this.plan.chains[name] ?? [];
+    return (this.plan.chains[name] ?? []).map((e) => splitEntry(e).model);
+  }
+  timeoutFor(model: string): number | undefined {
+    return this.plan.timeouts[model];
   }
 
   private quota(model: string): Quota {
@@ -143,13 +158,19 @@ CREATE TABLE IF NOT EXISTS router_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, 
   }
 
   /** Why this model cannot be used right now for a call of about `estTokens` tokens, or null if it can. */
-  blocked(model: string, estTokens = 0): string | null {
+  blocked(model: string, estTokens = 0, share = 1): string | null {
     const now = this.now();
     const s = this.stateRow(model);
     if (s.cooldown_until > now) return 'cooldown';
     if (s.breaker_until > now) return 'breaker';
     const q = this.quota(model);
-    if (this.dayRow(model).calls + 1 > this.cap(q.rpd)) return 'quota-day';
+    const used = this.dayRow(model).calls;
+    if (used + 1 > this.cap(q.rpd)) return 'quota-day';
+    if (share < 1 && q.rpd > 0) {
+      // paced share: the allowance grows evenly through the Pacific day, with a small burst
+      const elapsed = Math.min(1, Math.max(0.02, 1 - (nextPacificMidnight(now) - now) / 86_400_000));
+      if (used + 1 > Math.floor(share * this.cap(q.rpd) * elapsed) + 3) return 'paced';
+    }
     const m = this.minuteRow(model);
     if (m.calls + 1 > this.cap(q.rpm)) return 'quota-minute';
     if (m.tokens + estTokens > this.cap(q.tpm)) return 'quota-tokens';
@@ -158,7 +179,7 @@ CREATE TABLE IF NOT EXISTS router_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, 
 
   /** The models of a chain that may be tried right now, in order. */
   pick(chain: ChainName, estTokens = 0): string[] {
-    return this.chain(chain).filter((m) => this.blocked(m, estTokens) === null);
+    return (this.plan.chains[chain] ?? []).map(splitEntry).filter((e) => this.blocked(e.model, estTokens, e.share) === null).map((e) => e.model);
   }
 
   /** Count a finished call (successful or not-rate-limited) against the model's quotas. */
