@@ -35,3 +35,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (2041bdc via `ops/resident/deploy.sh`): app active, public URL 200, no error lines. Router unchanged (flash-lite carrying, Gemma/3.8/hydrogen on breaker).
 - NEXT: thin journal (47 entries in 16 days), fixed visitor-greeting strings, downloads polish.
 - BROKEN: nothing new.
+
+## 2026-12-10 (round 7, autopilot run 21:05 UTC)
+- DONE: live thoughts showed the same open question ("What is on the far side of the hills?") announced 5 times in 12 thoughts. Now each question has a lookup cooldown (~70 min) and the next open question is offered instead; four phrasings of "look this up". Instinct replies to visitors (used while no model may read visitor text) now follow plain intent, vary, and always say it is an AI. Duplicate creation titles get a numeral. Suite 381 pass, typecheck clean.
+- DEPLOYED locally (9c859fc via `ops/resident/deploy.sh`): app active, public URL 200, no error lines; router unchanged.
+- NEXT: instinct thoughts naming the nearest remembered object/person; downloads polish; thin journal.
+- BROKEN: nothing new.

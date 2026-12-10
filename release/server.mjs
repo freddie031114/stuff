@@ -406,6 +406,22 @@ function dreamText(a2, b2, day2, lastDream) {
   }
   return options[start % options.length];
 }
+function visitorReply(c2) {
+  const t2 = c2.text.toLowerCase();
+  const feel = `${c2.feel}${c2.hungry ? " and a little hungry" : ""}`;
+  const ai = pick([`I'm an AI who lives here`, `I should say: I'm an AI, and this island is my home`, `I'm an AI, in case that was not obvious`], c2.seed);
+  let body;
+  if (/how are you|how.?s it going|how do you feel|you ok|you okay/.test(t2)) body = pick([`Honestly, ${feel}. The ${c2.weather} over the ${c2.place} suits me.`, `I'm ${feel}, thanks for asking. Not many people do.`], c2.seed + 1);
+  else if (/who are you|what are you|are you (a )?(real|human|bot|ai)/.test(t2)) body = `${ai[0].toUpperCase()}${ai.slice(1)}, not a person. I keep a journal, I make small things, and I am still working out what I like.`;
+  else if (/what.*(doing|up to)|busy/.test(t2)) body = pick([`Mostly ${c2.doing}. It is a modest life.`, `I've been ${c2.doing}, in the ${c2.weather} at the ${c2.place}.`], c2.seed + 2);
+  else if (/thank|thx|cheers/.test(t2)) body = pick(["You are welcome. It means more than a small island should admit.", "Any time. Honestly."], c2.seed + 3);
+  else if (/\?/.test(t2)) body = pick([`Good question, and I do not have a tidy answer yet. I will keep turning it over.`, `I will think about that properly; it deserves better than a quick guess.`, `I do not know. That is a real answer, and I am working on it.`], c2.seed + 4);
+  else if (/hello|hi\b|hey|g.?day|morning|evening/.test(t2)) body = pick([`Hello. It is ${c2.weather} at the ${c2.place}.`, `Good to see someone. I am ${feel}.`], c2.seed + 5);
+  else body = pick([`I heard you. I will keep it with me.`, `Thanks for telling me. I am ${feel}, and I was ${c2.doing}.`, `That gives me something to think about.`], c2.seed + 6);
+  const tail = /\bAI\b/.test(body) ? "" : ` ${ai[0].toUpperCase()}${ai.slice(1)}.`;
+  const hi = pick([`Hi ${c2.name}.`, `${c2.name}, hello.`, `Oh, ${c2.name}.`, `Hello ${c2.name}.`], c2.seed + 7);
+  return `${hi} ${body}${tail}`;
+}
 var DREAMS;
 var init_musings = __esm({
   "server/src/resident/musings.ts"() {
@@ -6990,9 +7006,13 @@ var init_engine = __esm({
           case "make": {
             const q2 = clamp2(a2.quality ?? 40);
             const id = this.state.nextId++;
-            this.state.creations.push({ id, kind: a2.what, title: a2.title, text: a2.text ?? "", day: t2.day, skill: a2.skill, quality: q2 });
-            this.out({ kind: "make", text: `Made a ${a2.what}: "${a2.title}".`, topics: [a2.what, "creating", a2.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a2.skill, practice: 1.2, data: { creation: id } });
-            this.ev("made", { id, title: a2.title });
+            const taken = new Set(this.state.creations.map((c2) => c2.title));
+            const ROMAN = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+            let title = a2.title;
+            for (let k2 = 0; taken.has(title) && k2 < ROMAN.length; k2++) title = `${a2.title} ${ROMAN[k2]}`;
+            this.state.creations.push({ id, kind: a2.what, title, text: a2.text ?? "", day: t2.day, skill: a2.skill, quality: q2 });
+            this.out({ kind: "make", text: `Made a ${a2.what}: "${title}".`, topics: [a2.what, "creating", a2.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a2.skill, practice: 1.2, data: { creation: id } });
+            this.ev("made", { id, title });
             n2.purpose = clamp2(n2.purpose + 4);
             n2.creativity = clamp2(n2.creativity + 28);
             break;
@@ -7844,8 +7864,7 @@ function decide(e2, ctx = {}) {
     const v2 = ctx.visitor;
     const doing = e2.me.plan ? e2.me.plan.label : e2.me.lastAction;
     const feel = me2.mood.word;
-    const q2 = /\?/.test(v2.text) ? "That is a good question; I will think about it. " : "";
-    return say2(`${v2.name} spoke to me. I want to answer kindly.`, { type: "say", to: v2.name, text: `Hello ${v2.name}. ${q2}I'm an AI who lives here, and right now I'm feeling ${feel}${n2.hunger < 40 ? " and a little hungry" : ""}. I've been ${doing}. Thank you for stopping by.` });
+    return say2(`${v2.name} spoke to me. I want to answer kindly.`, { type: "say", to: v2.name, text: visitorReply({ name: v2.name, text: v2.text, feel, hungry: n2.hunger < 40, doing: String(doing), place: e2.placeLabel(me2.x, me2.y), weather: e2.state.weather.kind, seed: Math.floor(e2.rng.next() * 1e6) }) });
   }
   if (ctx.surviveOnly) return say2("I am resting today; I will only do what keeps me well.", night2 ? { type: "sleep" } : { type: "rest" });
   if (e2.state.crops.some((c2) => c2.stage >= 3)) return say2("Something is ripe!", { type: "harvest" });
@@ -7975,7 +7994,7 @@ function decide(e2, ctx = {}) {
   const chance = (p2) => rng.chance(p2);
   const sk = ctx.skills ?? {};
   if (night2 && n2.energy >= 85) return say2("It is dark and I am not sleepy; I will sit by the fire and think.", { type: "rest" });
-  if (ctx.web && ctx.question && n2.curiosity < 85 && chance(0.4)) return say2("I want to look this up: " + ctx.question, { type: "browse", query: ctx.question });
+  if (ctx.web && ctx.question && n2.curiosity < 85 && chance(0.4)) return say2(lookPhrase(ctx.question, rng.next()), { type: "browse", query: ctx.question });
   if (ctx.lead && chance(0.4)) return say2(ctx.lead.why, { type: "move_to", x: ctx.lead.x, y: ctx.lead.y });
   if (ctx.bored && chance(0.35)) return explore("I have been repeating myself. I want to see something new.");
   if (ctx.goalKind === "explore" && chance(0.3) && e2.unexploredTarget()) return explore("I want to see every corner of this island.");
@@ -8004,13 +8023,18 @@ function decide(e2, ctx = {}) {
   if (ctx.outside?.sell && chance(0.5)) return say2(`I would like to see whether someone would buy \u201C${ctx.outside.sell}\u201D.`, { type: "list_for_sale", title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say2("I would like to read and learn from other people online.", { type: "request_account", site: ctx.outside.account, why: "to read about gardening and building, and learn from others" });
   if (ctx.outside?.spend && chance(0.4)) return say2("I could use better materials.", { type: "request_spend", item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
-  if (ctx.web && ctx.question && n2.curiosity < 80 && chance(0.5)) return say2("I want to look this up: " + ctx.question, { type: "browse", query: ctx.question });
+  if (ctx.web && ctx.question && n2.curiosity < 80 && chance(0.5)) return say2(lookPhrase(ctx.question, rng.next()), { type: "browse", query: ctx.question });
   if (chance(0.15)) {
     const q2 = QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)];
     return say2(`I keep wondering: ${q2.charAt(0).toLowerCase()}${q2.slice(1)}`, { type: "ask_a_question", question: q2 });
   }
   if (e2.state.crops.length && t2.season !== "winter" && chance(0.3)) return say2(wit("I will check on the garden.", "I should see whether the garden has been plotting.", "Time to nag the plants gently."), { type: "move_to", x: e2.state.crops[0].x, y: e2.state.crops[0].y + 1 });
   return say2(wit("Nothing pressing. I will wander a little.", "No plan. Excellent. I will wander.", "I am a professional wanderer today.", "The to-do list is empty, which is suspicious.", `I will drift past the ${here2} and see if it has moved.`, "Walking is thinking with my feet.", `Somewhere past the ${here2} there might be something I have not understood yet.`), { type: "wander" });
+}
+function lookPhrase(q2, r2) {
+  const lower = q2.charAt(0).toLowerCase() + q2.slice(1);
+  const forms = [`I want to look this up: ${q2}`, `I will go and find out: ${lower}`, `Time to ask the wider world: ${lower}`, `I cannot stop wondering, so I will look it up: ${lower}`];
+  return forms[Math.floor(r2 * forms.length) % forms.length];
 }
 function titleFor(what, e2) {
   const p2 = e2.placeLabel(e2.me.x, e2.me.y);
@@ -8041,6 +8065,7 @@ var init_policy = __esm({
     init_world();
     init_state();
     init_data();
+    init_musings();
     ITEM_KIND = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k2, v2]) => [v2, k2])), log: "tree" };
     COOKED = ["stew", "cooked_fish", "flatbread", "roasted_nuts", "dried_fruit"];
     RAW_FOOD = ["nuts", "fruit", "berries", "grain"];
@@ -9372,6 +9397,17 @@ var init_resident = __esm({
         this.stableCache = { key, text };
         return text;
       }
+      /** tick at which each question was last taken to the web, so one unanswered question is not announced over and over */
+      lookedUp = /* @__PURE__ */ new Map();
+      /** the most interesting open question that has not been looked up lately (about 70 minutes at the default pace) */
+      freshQuestion(cooldownTicks = 420) {
+        const now = this.engine.tick;
+        return this.mem.questions("open").find((q2) => now - (this.lookedUp.get(q2.question) ?? -1e9) >= cooldownTicks)?.question;
+      }
+      markLookedUp(q2) {
+        this.lookedUp.set(q2, this.engine.tick);
+        if (this.lookedUp.size > 60) this.lookedUp.delete(this.lookedUp.keys().next().value);
+      }
       policyCtx(surviveOnly) {
         const skills = {};
         for (const s2 of this.mem.skills()) skills[s2.name] = s2.level;
@@ -9381,7 +9417,7 @@ var init_resident = __esm({
         const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : void 0;
         const lead = this.interact.lead() ?? this.wonders.lead();
         const hints = this.inner.policyHints();
-        return { ...lead && !surviveOnly ? { lead } : {}, bored: hints.bored, pollMake: this.interact.makeChoice() ?? void 0, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.mem.questions("open")[0]?.question } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
+        return { ...lead && !surviveOnly ? { lead } : {}, bored: hints.bored, pollMake: this.interact.makeChoice() ?? void 0, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...dream ? { dream } : {}, ...web ? { web, question: this.freshQuestion() } : {}, ...this.outside && !surviveOnly ? { outside: this.outside.hints() } : {} };
       }
       // ------------------------------------------------------------------ one decision
       async decide() {
@@ -9511,6 +9547,7 @@ var init_resident = __esm({
             e2.me.lastTurnTick = e2.tick;
             this.outside?.tools.log("web_search", a2.query, this.learner && !this.killed && this.outside.tools.mode("web_search") === "auto" ? "done" : "blocked");
             if (this.learner && !this.killed && (this.outside?.tools.mode("web_search") ?? "auto") === "auto") {
+              this.markLookedUp(a2.query);
               this.learner.enqueue(a2.query);
               this.emit("browse", { query: a2.query, live: true });
               return;
@@ -9594,13 +9631,14 @@ var init_resident = __esm({
           return;
         }
         if (e2.tick - this.lastTrip < 180 || n2.curiosity < 55) return;
-        const q2 = this.mem.questions("open")[0]?.question;
+        const q2 = this.freshQuestion();
         const taste = this.mem.presentTastes().filter((t2) => t2.affect > 0.3 && t2.count >= 3 && String(t2.topic).length >= 5)[0]?.topic;
         const goal = this.inner.active[0]?.text ?? e2.state.flags.goal?.text;
         const things = [...Object.keys(e2.me.inventory).filter((k2) => (e2.me.inventory[k2] ?? 0) > 0), ...e2.state.ground.map((g2) => g2.item)];
         const query = q2 ?? (goal ? goal.slice(0, 100) : concreteQuery(taste ? String(taste) : void 0, things) ?? "");
         if (!query) return;
         this.lastTrip = e2.tick;
+        this.markLookedUp(query);
         this.learner.enqueue(query);
       }
       async step() {

@@ -23,4 +23,5 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Deploy flow changed: use `npm run bundle` then `ops/resident/deploy.sh` (local). `deploy/ops-deploy.sh` targets vpn2 and would restart the OLD copy; do not use it now.
 - [x] Repetition: instinct thoughts that repeat a recent one get a fresh observation in front (musings.ts); mock dreams use six shapes and never the same wording two nights running (2026-12-10 run 20:05).
 - [ ] Journal is thin (47 entries in 16 days): consider a short daily 'small thing I noticed' entry from the best episode even when the model is congested.
-- [ ] Instinct 'say' lines to visitors still use single fixed strings; give them the same freshen treatment.
+- [x] Instinct replies to visitors now follow plain intent (how are you / who are you / thanks / question), vary, and always say it is an AI (musings.ts `visitorReply`, 2026-12-10 21:00).
+- [x] One unanswered question is no longer announced over and over: per-question lookup cooldown (~70 min); two works never share a title ("Autumn Fog II").
