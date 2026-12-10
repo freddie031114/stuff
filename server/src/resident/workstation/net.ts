@@ -13,7 +13,7 @@ import { checkUrl } from '../outside/hardno.js';
 export type Resolver = (host: string) => Promise<string[]>;
 export const defaultResolver: Resolver = async (host) => (await dns.promises.lookup(host, { all: true })).map((a) => a.address);
 
-export interface SafeGetOpts { deny?: string[]; resolver?: Resolver; maxBytes?: number; timeoutMs?: number; maxRedirects?: number; allowPorts?: boolean; transport?: (url: URL, ip: string, signal: AbortSignal) => Promise<{ status: number; headers: Record<string, string>; body: Buffer }> }
+export interface SafeGetOpts { accept?: string; deny?: string[]; resolver?: Resolver; maxBytes?: number; timeoutMs?: number; maxRedirects?: number; allowPorts?: boolean; transport?: (url: URL, ip: string, signal: AbortSignal) => Promise<{ status: number; headers: Record<string, string>; body: Buffer }> }
 export interface SafeResponse { url: string; status: number; contentType: string; body: Buffer; truncated: boolean }
 export class BlockedError extends Error {}
 
@@ -29,12 +29,12 @@ async function vet(u: URL, o: SafeGetOpts): Promise<string> {
   return ips[0];
 }
 
-function realRequest(u: URL, ip: string, signal: AbortSignal, maxBytes: number): Promise<{ status: number; headers: Record<string, string>; body: Buffer; truncated: boolean }> {
+function realRequest(u: URL, ip: string, signal: AbortSignal, maxBytes: number, accept?: string): Promise<{ status: number; headers: Record<string, string>; body: Buffer; truncated: boolean }> {
   return new Promise((resolve, reject) => {
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.request({ host: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname + u.search, method: 'GET', signal, servername: u.hostname,
       lookup: (_h: string, o: any, cb: any) => { const fam = ip.includes(':') ? 6 : 4; if (o && o.all) cb(null, [{ address: ip, family: fam }]); else cb(null, ip, fam); },
-      headers: { 'user-agent': 'TheResident/1.0 (an AI reading the web; contact via the site it lives on)', accept: 'text/html,text/plain;q=0.9,*/*;q=0.1', 'accept-language': 'en', 'accept-encoding': 'identity' } }, (res) => {
+      headers: { 'user-agent': 'TheResident/1.0 (an AI reading the web; contact via the site it lives on)', accept: accept ?? 'text/html,text/plain;q=0.9,*/*;q=0.1', 'accept-language': 'en', 'accept-encoding': 'identity' } }, (res) => {
       const chunks: Buffer[] = []; let n = 0; let truncated = false;
       res.on('data', (c: Buffer) => { n += c.length; if (n > maxBytes) { truncated = true; res.destroy(); return; } chunks.push(c); });
       const done = () => resolve({ status: res.statusCode ?? 0, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v ?? '')])), body: Buffer.concat(chunks), truncated });
@@ -52,7 +52,7 @@ export async function safeGet(url: string, o: SafeGetOpts = {}): Promise<SafeRes
   try {
     for (let i = 0; i <= hops; i++) {
       const ip = await vet(u, o);
-      const r = o.transport ? { ...(await o.transport(u, ip, ctl.signal)), truncated: false } : await realRequest(u, ip, ctl.signal, maxBytes);
+      const r = o.transport ? { ...(await o.transport(u, ip, ctl.signal)), truncated: false } : await realRequest(u, ip, ctl.signal, maxBytes, o.accept);
       if ([301, 302, 303, 307, 308].includes(r.status) && r.headers.location) { u = new URL(r.headers.location, u); continue; }
       return { url: u.href, status: r.status, contentType: (r.headers['content-type'] ?? '').toLowerCase(), body: r.body.subarray(0, maxBytes), truncated: r.truncated };
     }

@@ -12,7 +12,11 @@ export type WsAction =
   | { do: 'download'; link: number }
   | { do: 'write_file'; path: string; text: string }
   | { do: 'read_file'; path: string }
-  | { do: 'list_files' };
+  | { do: 'list_files' }
+  | { do: 'search'; query: string }
+  | { do: 'feed'; url: string }
+  | { do: 'wiki'; title: string }
+  | { do: 'api'; name: string; arg?: string };
 
 export interface WsLink { n: number; text: string; href: string }
 export interface WsView { url: string; title: string; text: string; links: WsLink[]; page: number; pages: number; forms: number }
@@ -23,7 +27,7 @@ export interface WsState {
   log: Array<{ ts: number; do: string; target: string; ok: boolean; note?: string }>; files: string[]; preflight: string[]; proxy?: { allowed: number; denied: number };
 }
 
-export const ACTIONS = ['open', 'click', 'type', 'submit', 'scroll', 'back', 'read', 'screenshot', 'save', 'download', 'write_file', 'read_file', 'list_files'] as const;
+export const ACTIONS = ['open', 'click', 'type', 'submit', 'scroll', 'back', 'read', 'screenshot', 'save', 'download', 'write_file', 'read_file', 'list_files', 'search', 'feed', 'wiki', 'api'] as const;
 export function isAction(a: any): a is WsAction {
   if (!a || typeof a !== 'object' || !ACTIONS.includes(a.do)) return false;
   const s = (v: any, max = 2000) => typeof v === 'string' && v.length <= max;
@@ -37,6 +41,10 @@ export function isAction(a: any): a is WsAction {
     case 'download': return Number.isInteger(a.link);
     case 'write_file': return s(a.path, 80) && s(a.text, 200_000);
     case 'read_file': return s(a.path, 80);
+    case 'search': return s(a.query, 160);
+    case 'feed': return s(a.url, 600);
+    case 'wiki': return s(a.title, 160);
+    case 'api': return s(a.name, 20) && (a.arg === undefined || s(a.arg, 80));
     default: return true;
   }
 }

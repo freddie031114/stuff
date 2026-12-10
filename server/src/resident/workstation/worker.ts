@@ -1,10 +1,12 @@
+import { webSearch, readFeed, wikiPage, apiTool, ToolRefused, type Synth, type Get } from './tools.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { checkUrl } from '../outside/hardno.js';
-import { Refused, NeedsApproval, FetchBrowser, type Browser } from './browser.js';
+import { Refused, NeedsApproval, FetchBrowser, Pager, type Browser } from './browser.js';
+import { safeGet } from './net.js';
 import { ActionLimiter, pageForModel } from './policy.js';
 import { isAction, type WsAction, type WsResult, type WsState, type WsView } from './types.js';
 
@@ -17,6 +19,8 @@ import { isAction, type WsAction, type WsResult, type WsState, type WsView } fro
  */
 export interface WorkerOpts {
   token: string; browser: Browser; workspace: string; stopFile?: string; limiter?: ActionLimiter; now?: () => number;
+  /** how the information tools fetch (default: the policy-checked safeGet) */
+  get?: Get;
   actionTimeoutMs?: number; preflight?: string[]; proxyStats?: () => { allowed: number; denied: number };
 }
 const WS_EXT = /\.(txt|md|csv|json)$/i;
@@ -41,6 +45,11 @@ export function createWorkstation(o: WorkerOpts) {
   const log: WsState['log'] = [];
   let busy = false, lastShot: Buffer | null = null, lastShotAt = 0, lastAt = 0;
 
+  const get: Get = o.get ?? ((u, x) => safeGet(u, x?.json ? { accept: 'application/json' } : {}));
+  /** an information page (search results, a feed...) shown instead of a web page until the next open/click/back */
+  let synth: { s: Synth; pager: Pager } | null = null;
+  const synthView = (): WsView => ({ url: synth!.s.url, title: synth!.s.title, text: synth!.pager.slice(), links: synth!.s.links, page: synth!.pager.page, pages: synth!.pager.pages, forms: 0 });
+  const show = (s: Synth): WsResult => { const pager = new Pager(); pager.set(s.text); synth = { s, pager }; const r = screened(synthView()); return { ok: true, view: r.view, flagged: r.flagged }; };
   const stopped = () => fs.existsSync(stopFile);
   const filesDir = path.join(o.workspace, 'files');
   const safeName = (p: string) => { const n = p.replace(/^\/+/, ''); if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,79}$/.test(n) || n.includes('..') || !WS_EXT.test(n)) throw new Refused('file names are plain letters, numbers, dots and dashes ending in .txt, .md, .csv or .json'); const full = path.resolve(filesDir, n); if (!full.startsWith(filesDir + path.sep)) throw new Refused('that path is outside the workspace'); return full; };
@@ -55,7 +64,7 @@ export function createWorkstation(o: WorkerOpts) {
     return path.relative(filesDir, full);
   };
   const record = (a: WsAction, ok: boolean, note?: string) => {
-    const target = a.do === 'type' ? a.field : 'url' in a ? a.url : 'text' in a && (a as any).text && a.do !== 'write_file' ? String((a as any).text) : 'link' in a ? `link ${(a as any).link}` : 'field' in a ? a.field : 'name' in a ? (a as any).name : 'path' in a ? (a as any).path : '';
+    const target = a.do === 'type' ? a.field : 'query' in a ? a.query : 'title' in a ? a.title : a.do === 'api' ? `${a.name} ${a.arg ?? ''}` : 'url' in a ? a.url : 'text' in a && (a as any).text && a.do !== 'write_file' ? String((a as any).text) : 'link' in a ? `link ${(a as any).link}` : 'field' in a ? a.field : 'name' in a ? (a as any).name : 'path' in a ? (a as any).path : '';
     const e = { ts: now(), do: a.do, target: String(target).slice(0, 120), ok, ...(note ? { note: note.slice(0, 120) } : {}) };
     log.push(e); if (log.length > 200) log.shift();
     try { fs.appendFileSync(path.join(o.workspace, 'log', `actions-${new Date(now()).toISOString().slice(0, 10)}.jsonl`), JSON.stringify(e) + '\n'); } catch { /* the log is best effort */ }
@@ -81,12 +90,17 @@ export function createWorkstation(o: WorkerOpts) {
     const B = o.browser;
     try {
       switch (a.do) {
-        case 'open': { const r = screened(await B.open(a.url)); return { ok: true, view: r.view, flagged: r.flagged }; }
-        case 'read': { const r = screened(B.read()); return { ok: true, view: r.view, flagged: r.flagged }; }
-        case 'scroll': { const r = screened(B.scroll(a.dy)); return { ok: true, view: r.view, flagged: r.flagged }; }
-        case 'back': { const r = screened(await B.back()); return { ok: true, view: r.view, flagged: r.flagged }; }
+        case 'search': return show(await webSearch(a.query, get));
+        case 'feed': return show(await readFeed(a.url, get));
+        case 'wiki': return show(await wikiPage(a.title, get));
+        case 'api': return show(await apiTool(a.name, a.arg ?? '', get));
+        case 'open': { synth = null; const r = screened(await B.open(a.url)); return { ok: true, view: r.view, flagged: r.flagged }; }
+        case 'read': { const r = screened(synth ? synthView() : B.read()); return { ok: true, view: r.view, flagged: r.flagged }; }
+        case 'scroll': { if (synth) synth.pager.scroll(a.dy); const r = screened(synth ? synthView() : B.scroll(a.dy)); return { ok: true, view: r.view, flagged: r.flagged }; }
+        case 'back': { if (synth) { synth = null; const r = screened(B.read()); return { ok: true, view: r.view, flagged: r.flagged }; } const r = screened(await B.back()); return { ok: true, view: r.view, flagged: r.flagged }; }
         case 'type': { const r = screened(await B.type(a.field, a.text)); return { ok: true, view: r.view, flagged: r.flagged }; }
         case 'click': {
+          if (synth) { const l = a.link !== undefined ? synth.s.links.find((x) => x.n === a.link) : synth.s.links.find((x) => x.text.toLowerCase().includes((a.text ?? '').toLowerCase())); if (!l) throw new Refused('there is no such link here'); synth = null; const r = screened(await B.open(l.href)); return { ok: true, view: r.view, flagged: r.flagged }; }
           const key = `click:${a.link ?? ''}:${a.text ?? ''}`;
           try { const r = screened(await B.click({ link: a.link, text: a.text }, redeem(a.confirm, key))); return { ok: true, view: r.view, flagged: r.flagged }; }
           catch (e) { if (e instanceof NeedsApproval) return issue(key, e.description, e.kind); throw e; }
@@ -108,7 +122,7 @@ export function createWorkstation(o: WorkerOpts) {
         case 'list_files': return { ok: true, files: listFiles() };
       }
     } catch (e) {
-      if (e instanceof Refused) return { ok: false, error: e.message };
+      if (e instanceof Refused || e instanceof ToolRefused) return { ok: false, error: e.message };
       return { ok: false, error: `that did not work (${(e as Error).message.split('\n')[0].slice(0, 100)})` };
     }
   }

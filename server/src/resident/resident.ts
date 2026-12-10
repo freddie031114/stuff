@@ -33,6 +33,7 @@ export function describeAction(a: Action): string {
     case 'write_journal': return 'write in my journal';
     case 'browse': return 'look something up';
     case 'computer': return `use my computer (${a.do})`;
+    case 'draft': return `write a draft ${a.kind} for the owner`;
     case 'say': return 'say something';
     case 'combine': return `try combining ${a.items.join(' + ')}`;
     case 'pursue_goal': return `pursue: ${a.goal}`;
@@ -46,6 +47,10 @@ export function describeAction(a: Action): string {
 export function workstationAction(a: Extract<Action, { type: 'computer' }>): import('./workstation/types.js').WsAction {
   switch (a.do) {
     case 'open': return { do: 'open', url: a.url ?? '' };
+    case 'search': return { do: 'search', query: a.query ?? a.text ?? '' };
+    case 'feed': return { do: 'feed', url: a.url ?? '' };
+    case 'wiki': return { do: 'wiki', title: a.query ?? a.text ?? '' };
+    case 'api': return { do: 'api', name: a.field ?? '', arg: a.query ?? a.text ?? '' };
     case 'click': return a.link ? { do: 'click', link: a.link } : { do: 'click', text: a.text ?? '' };
     case 'type': return { do: 'type', field: a.field ?? '', text: a.text ?? '' };
     case 'submit': return { do: 'submit' };
@@ -255,6 +260,12 @@ export class Resident {
         e.me.lastTurnTick = e.tick; this.outside?.tools.log('web_search', a.query, this.learner && !this.killed && this.outside.tools.mode('web_search') === 'auto' ? 'done' : 'blocked');
         if (this.learner && !this.killed && (this.outside?.tools.mode('web_search') ?? 'auto') === 'auto') { this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
         e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query });
+        return;
+      }
+      case 'draft': {
+        e.me.lastTurnTick = e.tick;
+        const res = this.workstation && !this.killed ? this.workstation.draft(a) : { ok: false, why: 'I have no way to hand things to the owner yet.' };
+        e.note({ kind: res.ok ? 'asked' : 'cannot', text: res.ok ? `I wrote a draft ${a.kind} (“${a.title.slice(0, 50)}”) and left it for the owner to look at.` : `I wanted to leave a draft for the owner, but ${res.why}`, valence: res.ok ? 0.2 : -0.1, importance: res.ok ? 3 : 1, topics: ['writing', 'owner'] });
         return;
       }
       case 'computer': {

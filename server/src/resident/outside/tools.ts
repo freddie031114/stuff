@@ -25,7 +25,7 @@ export const TOOL_INFO: Record<ToolId, { label: string; help: string; locked?: T
 export const INWORLD = new Set<ToolId>(['web_search', 'web_fetch', 'journal', 'publish', 'computer']);
 export const DEFAULT_POLICY: Record<ToolId, ToolMode> = { web_search: 'auto', web_fetch: 'auto', journal: 'auto', publish: 'auto', create_account: 'auto', web_interact: 'auto', post_external: 'auto', spend: 'ask', computer: 'auto' };
 /** which approval kinds belong to which tool */
-export const KIND_TOOL: Record<ApprovalKind, ToolId | null> = { create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', workstation: null, listing: null, spend: 'spend', other: null };
+export const KIND_TOOL: Record<ApprovalKind, ToolId | null> = { create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', workstation: null, draft: null, listing: null, spend: 'spend', other: null };
 
 export interface ToolLogEntry { at: number; tool: ToolId; what: string; outcome: 'done' | 'asked' | 'blocked' | 'failed'; }
 

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createWorkstation, credentialExposure } from './worker.js';
 import { FetchBrowser } from './browser.js';
+import { safeGet } from './net.js';
 import { PlaywrightBrowser } from './chromium.js';
 import { createEgressProxy } from './proxy.js';
 import { selfAddresses } from './policy.js';
@@ -37,6 +38,6 @@ if (mode === 'chromium') {
   await b.start(); browser = b;
 } else browser = new FetchBrowser({ deny });
 
-const ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats });
+const ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, get: (u, x) => safeGet(u, { deny, ...(x?.json ? { accept: 'application/json' } : {}) }) });
 ws.server.listen(port, '127.0.0.1', () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs.existsSync(ws.stopFile) ? ' (FROZEN: remove the STOP file to resume)' : ''}`));
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { void ws.close().finally(() => process.exit(0)); });

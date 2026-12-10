@@ -5,13 +5,6 @@ import fs2 from "node:fs";
 import os4 from "node:os";
 import path3 from "node:path";
 
-// server/src/resident/workstation/worker.ts
-import http2 from "node:http";
-import fs from "node:fs";
-import os2 from "node:os";
-import path from "node:path";
-import { randomBytes, timingSafeEqual } from "node:crypto";
-
 // server/src/resident/outside/hardno.ts
 var ADULT = /(porn|xxx|xvideos|onlyfans|redtube|hentai|nsfw|camgirl|escort|erotic|adult-?(site|content)|\bsex\b)/i;
 var GAMBLING = /(casino|betting|bet365|sportsbet|poker|slots?\b|gambl|lottery|jackpot|roulette|bookmaker)/i;
@@ -51,9 +44,9 @@ function checkUrl(url, extraDeny = []) {
   if (DOWNLOAD.test(u.pathname + u.search)) return { ok: false, reason: "downloading or running code from the web is never done" };
   return { ok: true };
 }
-function checkPageText(text) {
-  if (CAPTCHA.test(text)) return { ok: false, reason: "a CAPTCHA appeared: stopping and asking a human", needsHuman: true };
-  if (FAKE_VERIFY.test(text)) return { ok: false, reason: "the site asks for identity verification: stopping and asking a human", needsHuman: true };
+function checkPageText(text2) {
+  if (CAPTCHA.test(text2)) return { ok: false, reason: "a CAPTCHA appeared: stopping and asking a human", needsHuman: true };
+  if (FAKE_VERIFY.test(text2)) return { ok: false, reason: "the site asks for identity verification: stopping and asking a human", needsHuman: true };
   return { ok: true };
 }
 
@@ -98,14 +91,14 @@ function screenText(raw, max = 400) {
     flags.push(name);
     severity = Math.max(severity, sev);
   }
-  const { text, count } = maskProfanity(cleaned);
+  const { text: text2, count } = maskProfanity(cleaned);
   if (count >= 3) {
     flags.push("profanity");
     severity = Math.max(severity, 1);
   }
   const distress = DISTRESS.some((re) => re.test(cleaned));
   if (!cleaned) return { ok: false, flags: ["empty"], severity: 0, distress: false, text: "", reason: "empty" };
-  return { ok: true, flags: [...new Set(flags)], severity, distress, text };
+  return { ok: true, flags: [...new Set(flags)], severity, distress, text: text2 };
 }
 
 // server/src/resident/outside/web.ts
@@ -116,12 +109,161 @@ function htmlToText(html) {
 function safePageText(p) {
   const s = screenText(p.text.slice(0, MAX_PAGE_CHARS), MAX_PAGE_CHARS);
   const flagged = s.flags;
-  let text = s.text;
+  let text2 = s.text;
   if (s.severity >= 1) {
-    text = text.split(/(?<=[.!?])\s+/).filter((sent) => screenText(sent, 400).severity === 0).join(" ");
+    text2 = text2.split(/(?<=[.!?])\s+/).filter((sent) => screenText(sent, 400).severity === 0).join(" ");
   }
-  return { text: text.slice(0, 2400), flagged };
+  return { text: text2.slice(0, 2400), flagged };
 }
+
+// server/src/resident/workstation/tools.ts
+var ToolRefused = class extends Error {
+};
+var ent = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Math.min(1114111, Number(n)))).replace(/&amp;/g, "&");
+var plain = (s, n = 300) => htmlToText(ent(htmlToText(ent(s)))).slice(0, n);
+var tag = (x, t) => {
+  const m = new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i").exec(x);
+  return m ? m[1] : "";
+};
+var text = (r) => r.body.toString("utf8");
+var J = { json: true };
+var json = (r) => {
+  try {
+    return JSON.parse(text(r));
+  } catch {
+    throw new ToolRefused("that service did not answer in a way I could read");
+  }
+};
+var ok = (r, what) => {
+  if (r.status >= 400) throw new ToolRefused(`${what} answered ${r.status}`);
+  return r;
+};
+function build(url, title, items, head = "") {
+  const links = [];
+  const lines = [];
+  for (const it of items) {
+    const okLink = it.href && /^https?:/.test(it.href) && checkUrl(it.href).ok;
+    if (okLink && links.length < 40) {
+      links.push({ n: links.length + 1, text: it.title.slice(0, 80), href: it.href });
+      lines.push(`[${links.length}] ${it.title}${it.line ? " \u2014 " + it.line : ""}`);
+    } else lines.push(`${it.title}${it.line ? " \u2014 " + it.line : ""}`);
+  }
+  return { url, title, text: (head ? head + "\n" : "") + lines.join("\n"), links };
+}
+function checkQuery(q) {
+  const s = q.replace(/\s+/g, " ").trim().slice(0, 160);
+  if (s.length < 2) throw new ToolRefused("there is nothing to search for");
+  const v = checkUrl(`https://${s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "x"}.example/`);
+  if (!v.ok) throw new ToolRefused(`I will not search for that (${v.reason})`);
+  return s;
+}
+function parseFeed(xml) {
+  const out = [];
+  const blocks = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)].map((m) => m[0]);
+  for (const b of blocks.slice(0, 30)) {
+    const title = plain(tag(b, "title"), 160);
+    let link = plain(tag(b, "link"), 400);
+    if (!link) link = /<link[^>]*href=["']([^"']+)["']/i.exec(b)?.[1] ?? "";
+    link = ent(link).trim();
+    const summary = plain(tag(b, "description") || tag(b, "summary") || tag(b, "content"), 240);
+    const date = plain(tag(b, "pubDate") || tag(b, "updated") || tag(b, "published") || tag(b, "dc:date"), 40);
+    if (title) out.push({ title, link, summary, date });
+  }
+  return out;
+}
+var QSTOP = new Set("a an the do does did how what why who when where which is are was were can could should would of in on at to for and or with about me my you your it its this that there".split(" "));
+var words = (q) => (q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !QSTOP.has(w));
+var relevant = (q, i) => {
+  const w = words(q);
+  if (!w.length) return true;
+  const t = (i.title + " " + i.summary).toLowerCase();
+  return w.some((x) => t.includes(x));
+};
+async function webSearch(query, get) {
+  const q = checkQuery(query);
+  const kw = words(q).join(" ") || q;
+  let good = [];
+  try {
+    const r = ok(await get(`https://www.bing.com/search?format=rss&count=10&q=${encodeURIComponent(kw)}`), "the search engine");
+    good = parseFeed(text(r)).filter((i) => /^https?:/.test(i.link) && relevant(q, i)).slice(0, 7).map((i) => ({ title: i.title, href: i.link, line: i.summary }));
+  } catch {
+  }
+  if (good.length < 3) {
+    try {
+      const w = json(ok(await get(`https://en.wikipedia.org/w/rest.php/v1/search/page?limit=5&q=${encodeURIComponent(kw)}`, J), "Wikipedia"));
+      for (const p of w.pages ?? []) good.push({ title: `${p.title} (Wikipedia)`, href: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(p.key ?? p.title))}`, line: plain(String(p.excerpt ?? ""), 200) });
+    } catch {
+    }
+  }
+  if (!good.length) throw new ToolRefused("the search found nothing");
+  return build(`search: ${q}`, `Search: ${q}`, good.slice(0, 9), `Results for "${q}" (open one with its number):`);
+}
+async function readFeed(url, get) {
+  const r = ok(await get(url), "that feed");
+  const items = parseFeed(text(r));
+  if (!items.length) throw new ToolRefused("that does not look like an RSS or Atom feed");
+  const host = new URL(r.url).hostname;
+  return build(`feed: ${host}`, `Feed: ${plain(tag(text(r).replace(/<(item|entry)\b[\s\S]*$/i, ""), "title"), 80) || host}`, items.slice(0, 15).map((i) => ({ title: i.title, href: i.link, line: [i.date, i.summary].filter(Boolean).join(" \xB7 ") })), `Latest from ${host}:`);
+}
+async function wikiPage(title, get) {
+  const t = checkQuery(title);
+  const sum = async (k) => json(ok(await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(k.replace(/ /g, "_"))}?redirect=true`, J), "Wikipedia"));
+  let s;
+  try {
+    s = await sum(t);
+  } catch {
+    const w = json(ok(await get(`https://en.wikipedia.org/w/rest.php/v1/search/page?limit=1&q=${encodeURIComponent(t)}`, J), "Wikipedia"));
+    const k = w.pages?.[0]?.key;
+    if (!k) throw new ToolRefused("Wikipedia has no page like that");
+    s = await sum(String(k));
+  }
+  if (s.type === "disambiguation") return build(`wikipedia: ${s.title}`, `Wikipedia: ${s.title} (many meanings)`, [{ title: `${s.title} on Wikipedia`, href: s.content_urls?.desktop?.page }], plain(String(s.extract ?? ""), 600));
+  const full = s.content_urls?.desktop?.page;
+  return build(`wikipedia: ${s.title}`, `Wikipedia: ${plain(String(s.title), 100)}`, full ? [{ title: "Read the whole article", href: full }] : [], `${plain(String(s.description ?? ""), 120)}
+${plain(String(s.extract ?? ""), 1500)}`);
+}
+var NEWS = { world: "world", technology: "technology", science: "science_and_environment", health: "health", business: "business", politics: "politics" };
+var API_NAMES = ["weather", "iss", "space", "news", "hn"];
+var WMO = { 0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "fog", 51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 61: "light rain", 63: "rain", 65: "heavy rain", 71: "light snow", 73: "snow", 75: "heavy snow", 80: "showers", 81: "showers", 82: "heavy showers", 95: "thunderstorm", 96: "thunderstorm with hail", 99: "thunderstorm with hail" };
+async function apiTool(name, arg, get) {
+  switch (name) {
+    case "weather": {
+      const place = checkQuery(arg || "Sydney");
+      const g = json(ok(await get(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(place)}`, J), "the weather service"));
+      const loc = g.results?.[0];
+      if (!loc) throw new ToolRefused(`I could not find a place called ${place}`);
+      const w = json(ok(await get(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,weather_code,wind_speed_10m,precipitation&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=3&timezone=auto`, J), "the weather service"));
+      const c = w.current ?? {}, d = w.daily ?? {};
+      const days = (d.time ?? []).map((t, i) => `${t}: ${WMO[d.weather_code?.[i]] ?? "weather"}, ${Math.round(d.temperature_2m_min?.[i])}\u2013${Math.round(d.temperature_2m_max?.[i])}\xB0C`);
+      return build(`weather: ${loc.name}`, `Weather in ${loc.name}, ${loc.country ?? ""}`.trim(), [], `Right now: ${WMO[c.weather_code] ?? "weather"}, ${c.temperature_2m}\xB0C, wind ${c.wind_speed_10m} km/h, rain ${c.precipitation} mm.
+Next days:
+${days.join("\n")}`);
+    }
+    case "iss": {
+      const j = json(ok(await get("http://api.open-notify.org/iss-now.json", J), "the ISS tracker"));
+      return build("iss: now", "Where the International Space Station is", [], `The ISS is over latitude ${j.iss_position?.latitude}, longitude ${j.iss_position?.longitude} right now. It circles the Earth about every 90 minutes.`);
+    }
+    case "space": {
+      const j = json(ok(await get("https://api.spaceflightnewsapi.net/v4/articles/?limit=8", J), "the space news service"));
+      return build("space: news", "Space news", (j.results ?? []).map((a) => ({ title: plain(String(a.title), 140), href: String(a.url), line: plain(String(a.summary ?? ""), 160) })), "Latest space stories:");
+    }
+    case "news": {
+      const k = NEWS[arg.toLowerCase().trim()] ?? "world";
+      return readFeed(`https://feeds.bbci.co.uk/news/${k === "world" ? "world" : k}/rss.xml`, get).then((s) => ({ ...s, title: `News: ${k.replace(/_/g, " ")}` }));
+    }
+    case "hn":
+      return readFeed("https://hnrss.org/frontpage?count=15", get).then((s) => ({ ...s, title: "Hacker News front page" }));
+    default:
+      throw new ToolRefused(`there is no tool called ${name} (try ${API_NAMES.join(", ")})`);
+  }
+}
+
+// server/src/resident/workstation/worker.ts
+import http2 from "node:http";
+import fs from "node:fs";
+import os2 from "node:os";
+import path from "node:path";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 
 // server/src/resident/workstation/net.ts
 import dns from "node:dns";
@@ -195,8 +337,8 @@ function checkTarget(host, port2, extraDeny = []) {
   const v = checkUrl(`https://${host}/`, extraDeny);
   return v.ok ? { ok: true } : { ok: false, reason: v.reason };
 }
-function pageForModel(text) {
-  return safePageText({ url: "workstation", title: "", text });
+function pageForModel(text2) {
+  return safePageText({ url: "workstation", title: "", text: text2 });
 }
 var ActionLimiter = class {
   constructor(perMinute = 20, perDay = 1500, now = Date.now) {
@@ -247,7 +389,7 @@ async function vet(u, o) {
   }
   return ips[0];
 }
-function realRequest(u, ip, signal, maxBytes) {
+function realRequest(u, ip, signal, maxBytes, accept) {
   return new Promise((resolve, reject) => {
     const mod = u.protocol === "https:" ? https : http;
     const req = mod.request({
@@ -262,7 +404,7 @@ function realRequest(u, ip, signal, maxBytes) {
         if (o && o.all) cb(null, [{ address: ip, family: fam }]);
         else cb(null, ip, fam);
       },
-      headers: { "user-agent": "TheResident/1.0 (an AI reading the web; contact via the site it lives on)", accept: "text/html,text/plain;q=0.9,*/*;q=0.1", "accept-language": "en", "accept-encoding": "identity" }
+      headers: { "user-agent": "TheResident/1.0 (an AI reading the web; contact via the site it lives on)", accept: accept ?? "text/html,text/plain;q=0.9,*/*;q=0.1", "accept-language": "en", "accept-encoding": "identity" }
     }, (res) => {
       const chunks = [];
       let n = 0;
@@ -298,7 +440,7 @@ async function safeGet(url, o = {}) {
   try {
     for (let i = 0; i <= hops; i++) {
       const ip = await vet(u, o);
-      const r = o.transport ? { ...await o.transport(u, ip, ctl.signal), truncated: false } : await realRequest(u, ip, ctl.signal, maxBytes);
+      const r = o.transport ? { ...await o.transport(u, ip, ctl.signal), truncated: false } : await realRequest(u, ip, ctl.signal, maxBytes, o.accept);
       if ([301, 302, 303, 307, 308].includes(r.status) && r.headers.location) {
         u = new URL(r.headers.location, u);
         continue;
@@ -355,10 +497,10 @@ function extractLinks(html, base) {
       continue;
     }
     if (!/^https?:/.test(href) || seen.has(href) || !checkUrl(href).ok) continue;
-    const text = htmlToText(m[2]).slice(0, 80);
-    if (!text) continue;
+    const text2 = htmlToText(m[2]).slice(0, 80);
+    if (!text2) continue;
     seen.add(href);
-    out.push({ n: out.length + 1, text, href });
+    out.push({ n: out.length + 1, text: text2, href });
     if (out.length >= 40) break;
   }
   return out;
@@ -406,15 +548,15 @@ var FetchBrowser = class extends Base {
     if (res.status >= 400) throw new Refused(`the site answered ${res.status}`);
     if (!/text\/(html|plain)|application\/xhtml/.test(res.contentType) && res.contentType) throw new Refused(`that is not a web page (${res.contentType.split(";")[0]})`);
     const html = res.body.toString("utf8");
-    const text = /text\/plain/.test(res.contentType) ? html : htmlToText(html);
-    const pv = checkPageText(text);
+    const text2 = /text\/plain/.test(res.contentType) ? html : htmlToText(html);
+    const pv = checkPageText(text2);
     if (!pv.ok) throw new Refused(pv.reason ?? "that page is not something to read");
     if (this.url) this.history.push(this.url);
     this.url = res.url;
     this.title = titleOf(html) || new URL(res.url).hostname;
     this.forms = (html.match(/<form\b/gi) ?? []).length;
     this.links = extractLinks(html, res.url);
-    this.pager.set(text);
+    this.pager.set(text2);
     return this.view();
   }
   async click(t) {
@@ -442,7 +584,7 @@ var FetchBrowser = class extends Base {
 };
 
 // server/src/resident/workstation/types.ts
-var ACTIONS = ["open", "click", "type", "submit", "scroll", "back", "read", "screenshot", "save", "download", "write_file", "read_file", "list_files"];
+var ACTIONS = ["open", "click", "type", "submit", "scroll", "back", "read", "screenshot", "save", "download", "write_file", "read_file", "list_files", "search", "feed", "wiki", "api"];
 function isAction(a) {
   if (!a || typeof a !== "object" || !ACTIONS.includes(a.do)) return false;
   const s = (v, max = 2e3) => typeof v === "string" && v.length <= max;
@@ -465,6 +607,14 @@ function isAction(a) {
       return s(a.path, 80) && s(a.text, 2e5);
     case "read_file":
       return s(a.path, 80);
+    case "search":
+      return s(a.query, 160);
+    case "feed":
+      return s(a.url, 600);
+    case "wiki":
+      return s(a.title, 160);
+    case "api":
+      return s(a.name, 20) && (a.arg === void 0 || s(a.arg, 80));
     default:
       return true;
   }
@@ -497,6 +647,16 @@ function createWorkstation(o) {
   const tokens = /* @__PURE__ */ new Map();
   const log = [];
   let busy = false, lastShot = null, lastShotAt = 0, lastAt = 0;
+  const get = o.get ?? ((u, x) => safeGet(u, x?.json ? { accept: "application/json" } : {}));
+  let synth = null;
+  const synthView = () => ({ url: synth.s.url, title: synth.s.title, text: synth.pager.slice(), links: synth.s.links, page: synth.pager.page, pages: synth.pager.pages, forms: 0 });
+  const show = (s) => {
+    const pager = new Pager();
+    pager.set(s.text);
+    synth = { s, pager };
+    const r = screened(synthView());
+    return { ok: true, view: r.view, flagged: r.flagged };
+  };
   const stopped = () => fs.existsSync(stopFile);
   const filesDir = path.join(o.workspace, "files");
   const safeName = (p) => {
@@ -517,9 +677,9 @@ function createWorkstation(o) {
     fs.writeFileSync(full, data);
     return path.relative(filesDir, full);
   };
-  const record = (a, ok, note) => {
-    const target = a.do === "type" ? a.field : "url" in a ? a.url : "text" in a && a.text && a.do !== "write_file" ? String(a.text) : "link" in a ? `link ${a.link}` : "field" in a ? a.field : "name" in a ? a.name : "path" in a ? a.path : "";
-    const e = { ts: now(), do: a.do, target: String(target).slice(0, 120), ok, ...note ? { note: note.slice(0, 120) } : {} };
+  const record = (a, ok2, note) => {
+    const target = a.do === "type" ? a.field : "query" in a ? a.query : "title" in a ? a.title : a.do === "api" ? `${a.name} ${a.arg ?? ""}` : "url" in a ? a.url : "text" in a && a.text && a.do !== "write_file" ? String(a.text) : "link" in a ? `link ${a.link}` : "field" in a ? a.field : "name" in a ? a.name : "path" in a ? a.path : "";
+    const e = { ts: now(), do: a.do, target: String(target).slice(0, 120), ok: ok2, ...note ? { note: note.slice(0, 120) } : {} };
     log.push(e);
     if (log.length > 200) log.shift();
     try {
@@ -550,19 +710,34 @@ function createWorkstation(o) {
     const B = o.browser;
     try {
       switch (a.do) {
+        case "search":
+          return show(await webSearch(a.query, get));
+        case "feed":
+          return show(await readFeed(a.url, get));
+        case "wiki":
+          return show(await wikiPage(a.title, get));
+        case "api":
+          return show(await apiTool(a.name, a.arg ?? "", get));
         case "open": {
+          synth = null;
           const r = screened(await B.open(a.url));
           return { ok: true, view: r.view, flagged: r.flagged };
         }
         case "read": {
-          const r = screened(B.read());
+          const r = screened(synth ? synthView() : B.read());
           return { ok: true, view: r.view, flagged: r.flagged };
         }
         case "scroll": {
-          const r = screened(B.scroll(a.dy));
+          if (synth) synth.pager.scroll(a.dy);
+          const r = screened(synth ? synthView() : B.scroll(a.dy));
           return { ok: true, view: r.view, flagged: r.flagged };
         }
         case "back": {
+          if (synth) {
+            synth = null;
+            const r2 = screened(B.read());
+            return { ok: true, view: r2.view, flagged: r2.flagged };
+          }
           const r = screened(await B.back());
           return { ok: true, view: r.view, flagged: r.flagged };
         }
@@ -571,6 +746,13 @@ function createWorkstation(o) {
           return { ok: true, view: r.view, flagged: r.flagged };
         }
         case "click": {
+          if (synth) {
+            const l = a.link !== void 0 ? synth.s.links.find((x) => x.n === a.link) : synth.s.links.find((x) => x.text.toLowerCase().includes((a.text ?? "").toLowerCase()));
+            if (!l) throw new Refused("there is no such link here");
+            synth = null;
+            const r = screened(await B.open(l.href));
+            return { ok: true, view: r.view, flagged: r.flagged };
+          }
           const key = `click:${a.link ?? ""}:${a.text ?? ""}`;
           try {
             const r = screened(await B.click({ link: a.link, text: a.text }, redeem(a.confirm, key)));
@@ -629,7 +811,7 @@ ${pageForModel(r.text).text}
           return { ok: true, files: listFiles() };
       }
     } catch (e) {
-      if (e instanceof Refused) return { ok: false, error: e.message };
+      if (e instanceof Refused || e instanceof ToolRefused) return { ok: false, error: e.message };
       return { ok: false, error: `that did not work (${e.message.split("\n")[0].slice(0, 100)})` };
     }
   }
@@ -649,7 +831,7 @@ ${pageForModel(r.text).text}
     busy = true;
     lastAt = now();
     try {
-      const res = await Promise.race([perform(raw), new Promise((ok) => setTimeout(() => ok({ ok: false, error: "that took too long and was stopped" }), o.actionTimeoutMs ?? 25e3))]);
+      const res = await Promise.race([perform(raw), new Promise((ok2) => setTimeout(() => ok2({ ok: false, error: "that took too long and was stopped" }), o.actionTimeoutMs ?? 25e3))]);
       record(raw, res.ok || !!res.needsApproval, res.error ?? (res.needsApproval ? "waiting for approval" : void 0));
       if (res.ok && ["open", "click", "back", "scroll", "type"].includes(raw.do)) {
         const s = await o.browser.screenshot().catch(() => null);
@@ -778,8 +960,8 @@ var PlaywrightBrowser = class {
       });
       throw new Refused(v.reason ?? "that address is not allowed");
     }
-    const text = String(await p.innerText("body", { timeout: 5e3 }).catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 6e4);
-    const pv = checkPageText(text);
+    const text2 = String(await p.innerText("body", { timeout: 5e3 }).catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 6e4);
+    const pv = checkPageText(text2);
     if (!pv.ok) throw new Refused(pv.reason ?? "that page is not something to read");
     const raw = await p.evaluate(() => Array.from(document.querySelectorAll("a[href]")).filter((a) => a.offsetParent !== null).slice(0, 120).map((a) => ({ text: (a.innerText || a.getAttribute("aria-label") || "").trim().slice(0, 80), href: a.href })));
     const seen = /* @__PURE__ */ new Set();
@@ -791,7 +973,7 @@ var PlaywrightBrowser = class {
       if (this.links.length >= 40) break;
     }
     this.forms = await p.evaluate(() => document.querySelectorAll("form").length).catch(() => 0);
-    this.pager.set(text);
+    this.pager.set(text2);
     return this.view();
   }
   view() {
@@ -838,12 +1020,12 @@ var PlaywrightBrowser = class {
     await this.page.waitForTimeout(600);
     return this.snapshot();
   }
-  async type(field, text) {
-    if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text)) throw new Refused("passwords, codes and card details are never typed");
+  async type(field, text2) {
+    if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text2)) throw new Refused("passwords, codes and card details are never typed");
     const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).first();
     if (!await loc.count()) throw new Refused("I cannot find that field");
     if (await loc.getAttribute("type").catch(() => "") === "password") throw new Refused("passwords are never typed");
-    await loc.fill(text, { timeout: 5e3 }).catch((e) => {
+    await loc.fill(text2, { timeout: 5e3 }).catch((e) => {
       throw new Refused(`typing did not work (${e.message.split("\n")[0].slice(0, 80)})`);
     });
     return this.view();
@@ -1055,14 +1237,14 @@ if (mode === "chromium" && preflight.length) {
 }
 if (mode === "chromium") {
   const proxy = createEgressProxy({ deny });
-  await new Promise((ok) => proxy.server.listen(0, "127.0.0.1", ok));
+  await new Promise((ok2) => proxy.server.listen(0, "127.0.0.1", ok2));
   const pport = proxy.server.address().port;
   proxyStats = () => ({ allowed: proxy.log.filter((l) => l.verdict === "allow").length, denied: proxy.log.filter((l) => l.verdict === "deny").length });
   const b = new PlaywrightBrowser({ proxy: `http://127.0.0.1:${pport}`, noSandbox: process.env.WS_NO_SANDBOX === "1" });
   await b.start();
   browser = b;
 } else browser = new FetchBrowser({ deny });
-var ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats });
+var ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, get: (u, x) => safeGet(u, { deny, ...x?.json ? { accept: "application/json" } : {} }) });
 ws.server.listen(port, "127.0.0.1", () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs2.existsSync(ws.stopFile) ? " (FROZEN: remove the STOP file to resume)" : ""}`));
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => {
   void ws.close().finally(() => process.exit(0));

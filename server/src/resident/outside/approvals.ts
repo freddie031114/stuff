@@ -1,6 +1,6 @@
 import type { Memory } from '../memory.js';
 
-export type ApprovalKind = 'create_account' | 'spend' | 'bot_identity' | 'listing' | 'computer_task' | 'workstation' | 'other';
+export type ApprovalKind = 'create_account' | 'spend' | 'bot_identity' | 'listing' | 'computer_task' | 'workstation' | 'draft' | 'other';
 export type ApprovalStatus = 'pending' | 'approved' | 'denied' | 'expired';
 export interface Approval {
   id: number; kind: ApprovalKind; title: string; detail: string; /** key used by "always allow", e.g. the site name */ scope: string;
@@ -67,7 +67,7 @@ export class ApprovalGate {
     if (a.status !== 'pending') return { error: `already ${a.status}` };
     a.status = approve ? 'approved' : 'denied'; a.decidedAt = this.now(); a.decidedBy = by.slice(0, 40);
     // an action on the Resident's computer is approved one at a time: there are no standing rules for it
-    if (approve && always && a.scope && a.kind !== 'workstation') {
+    if (approve && always && a.scope && a.kind !== 'workstation' && a.kind !== 'draft') {
       if (NEVER_ALWAYS.includes(a.kind) && !(maxCents && maxCents > 0)) { /* money needs an explicit cap; otherwise the rule is not made */ }
       else if (!this.rules.some((r) => r.kind === a.kind && r.scope === a.scope)) this.rules.push({ kind: a.kind, scope: a.scope, maxCents: NEVER_ALWAYS.includes(a.kind) ? maxCents : undefined, createdAt: this.now(), by: a.decidedBy });
     }
