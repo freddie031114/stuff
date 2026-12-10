@@ -17,6 +17,22 @@ export function sourceReliability(host: string): number {
   return 0.4;
 }
 
+const REFERENCE = /(wikipedia\.org|wikimedia\.org|britannica\.com|\.edu(\.[a-z]{2})?$|\.gov(\.[a-z]{2})?$|nasa\.gov|bbc\.(co\.uk|com)|nationalgeographic\.com|kids\.|howstuffworks\.com|sciencefocus\.com|smithsonianmag\.com|khanacademy\.org|abc\.net\.au)/;
+const NOT_READING = /(shop|store|cart|checkout|collections?|products?|buy|pricing|login|sign-?in|signup|windy\.com|pinterest|facebook|instagram|tiktok|youtube|youtu\.be|amazon|ebay|aliexpress|temu|booking\.com|\.(jbhifi|bunnings|kmart|target|walmart)\.)/;
+/** Which search result is worth reading: reference sources first, never shops, maps, video or social pages. Null if nothing is. */
+export function pickHit<T extends { url: string; title?: string }>(hits: T[]): T | null {
+  let best: T | null = null; let bestScore = -Infinity;
+  for (const h of hits) {
+    if (!checkUrl(h.url).ok) continue;
+    let host = '', path = '';
+    try { const u = new URL(h.url); host = u.hostname.toLowerCase(); path = u.pathname.toLowerCase(); } catch { continue; }
+    if (NOT_READING.test(host) || NOT_READING.test(path)) continue;
+    const score = REFERENCE.test(host) ? 3 : 0;
+    if (score > bestScore) { best = h; bestScore = score; }
+  }
+  return best;
+}
+
 /** Words that name an activity or a feeling, not a thing: searching for them gives dictionary pages. */
 const ABSTRACT = new Set(['discovery', 'discover', 'observing', 'observe', 'exploring', 'exploration', 'building', 'resting', 'rest', 'sleeping', 'sleep', 'learning', 'walking', 'foraging', 'thinking', 'curiosity', 'making', 'crafting', 'carrying', 'drinking', 'eating', 'waiting', 'planning', 'wandering', 'comfort', 'survival', 'creation', 'creating', 'music', 'singing', 'looking', 'reading', 'research', 'writing']);
 /** A lookup phrase for something concrete: an object it has held or seen, not an abstract word. Null when there is nothing concrete to ask about. */
@@ -55,7 +71,7 @@ export class Learner {
     let hit; let page;
     try {
       const hits = await this.web.search(query);
-      hit = hits.find((h) => checkUrl(h.url).ok);
+      hit = pickHit(hits) ?? undefined;
       if (!hit) { this.fail(query, 'I could not find anything useful.'); return true; }
       page = await this.web.readPage(hit.url);
     } catch (err) { this.fail(query, `The connection did not work (${(err as Error).message}).`); return true; }

@@ -15,9 +15,9 @@ export function observations(c: MusingCtx): string[] {
     `Feeling ${c.mood}, for what that is worth.`,
     `The light is different at the ${c.place} in the ${part}.`,
     `Something small moved near the ${c.place}. Probably nothing.`,
-    `I have been in the ${c.place} before, but never in ${c.weather} ${c.season} ${part}.`,
+    `I have been in the ${c.place} before, but never in ${/^[aeiou]/.test(c.season) ? 'an' : 'a'} ${c.season} ${part} quite like this one.`,
     `My feet know the ${c.place} better than I do.`,
-    `A ${part} thought: ${c.season} has its own sort of silence.`,
+    `${/^[aeiou]/.test(part) ? 'An' : 'A'} ${part} thought: ${c.season} has its own sort of silence.`,
   ];
   if (c.carrying.length) out.push(`I am carrying ${c.carrying.slice(0, 2).join(' and ')}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c.carrying, c.seed)}.`);
   return out;

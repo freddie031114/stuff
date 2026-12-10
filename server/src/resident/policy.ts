@@ -85,7 +85,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     if (nodeNear) return say('The fire will need wood for the night.', { type: 'gather', what: 'branch', count: 6 });
   }
   const inHut = e.world.sheltered(Math.round(me.x), Math.round(me.y));
-  if (e.state.flags.firstShelter && n.warmth < 48 && !inHut && Math.hypot(camp.x - me.x, camp.y - me.y) > 0.6) return say('It is cold; I will go inside the shelter.', { type: 'move_to', x: camp.x, y: camp.y });
+  if (e.state.flags.firstShelter && n.warmth < 48 && !inHut && Math.hypot(camp.x - me.x, camp.y - me.y) > 0.6) return say(wit('It is cold; I will go inside the shelter.', 'My fingers are cold. Inside, then.', 'The shelter will be warmer than out here.'), { type: 'move_to', x: camp.x, y: camp.y });
   if (fire && n.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have('branch') * 6 > 2) { const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]); return say('I am freezing; I will go to the fire.', { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y }); }
   if (wantSleep) return say(wit('I am worn out; time to sleep.', 'My legs have filed a complaint. Bed.', 'The day wins. I will sleep.', 'Sleep: the only thing I am consistently good at.'), { type: 'sleep' });
   if (fire && n.warmth < 40 && nearFire) return say('I will warm myself at the fire.', { type: 'rest' });
@@ -111,7 +111,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
       if (known(r) && Object.entries(rec.inputs).every(([k, v]) => have(k) >= v) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say(`I can cook ${r.replace(/_/g, ' ')} here.`, { type: 'cook', recipe: r });
     }
   }
-  if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood('My food is running low.');
+  if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood(wit('My food is running low.', 'The food basket looks thin. Time to forage.', 'I should find something to eat before I need it.', 'Not much left to eat. I will go and look.'));
 
   if (ctx.visitor && !ctx.surviveOnly) {
     const v = ctx.visitor;

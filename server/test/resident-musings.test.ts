@@ -48,3 +48,13 @@ describe('musings', () => {
     expect(thanks).toMatch(/Sam/);
   });
 });
+
+describe('musing grammar', () => {
+  it('uses "An" before vowel-sounding parts of the day', () => {
+    for (const hour of [6, 18]) for (const season of ['autumn', 'winter']) {
+      const all = observations({ ...ctx, hour, season }).join(' ');
+      expect(all).not.toMatch(/\bA (afternoon|evening|early morning)\b/);
+      expect(all).not.toMatch(/\ba (autumn|evening|afternoon)\b/);
+    }
+  });
+});
