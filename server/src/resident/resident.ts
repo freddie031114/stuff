@@ -56,6 +56,7 @@ export class Resident {
     const f = this.engine.state.flags;
     f.orch ??= { lastReflectTick: 0, lastReflectDay: -1, lastWeeklyDay: -1, lastRevisionDay: 0, plan: [], planDay: -1, restNote: '', temp0: null, named: false, thoughts: [], outbox: [], residentId: 'resident-' + createHash('sha1').update(String(cfg.worldSeed)).digest('hex').slice(0, 8) } satisfies Orch;
     this.orch.temp0 ??= { ...this.engine.me.temperament } as any;
+    this.mem.journalHook = (j) => this.emit('journal', j);
     const pend = this.mem.loadState<Outcome[]>('pending');
     if (pend) this.pending = pend;
   }

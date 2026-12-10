@@ -282,8 +282,12 @@ export class Memory {
     return rows.map((r) => ({ ...r, episodes: JSON.parse(r.episodes) }));
   }
   addJournal(e: { day: number; tick: number; kind: string; title: string; text: string; data?: unknown }): number {
-    return Number(this.db.prepare('INSERT INTO journal(day,tick,kind,title,text,data) VALUES(?,?,?,?,?,?)').run(e.day, e.tick, e.kind, e.title, e.text, e.data ? JSON.stringify(e.data) : null).lastInsertRowid);
+    const id = Number(this.db.prepare('INSERT INTO journal(day,tick,kind,title,text,data) VALUES(?,?,?,?,?,?)').run(e.day, e.tick, e.kind, e.title, e.text, e.data ? JSON.stringify(e.data) : null).lastInsertRowid);
+    try { this.journalHook?.({ id, ...e }); } catch { /* a listener never breaks the journal */ }
+    return id;
   }
+  /** called after every journal entry (used to mirror entries to Discord) */
+  journalHook?: (e: { id: number; day: number; tick: number; kind: string; title: string; text: string }) => void;
   journal(opts: { day?: number; q?: string; kind?: string; limit?: number } = {}): Array<{ id: number; day: number; tick: number; kind: string; title: string; text: string; data: any }> {
     const where: string[] = [], args: any[] = [];
     if (opts.day !== undefined) { where.push('day=?'); args.push(opts.day); }
