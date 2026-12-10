@@ -122,7 +122,7 @@ export class Memory {
   tastes(): Taste[] { return (this.db.prepare('SELECT * FROM tastes ORDER BY ABS(affect) DESC').all() as any[]).map((r) => this.mapTaste(r)); }
   taste(key: string): Taste | null { const r = this.db.prepare('SELECT * FROM tastes WHERE key=?').get(key); return r ? this.mapTaste(r) : null; }
   /** Tastes "present" in the Resident's life: enough experience, and a clear leaning. */
-  presentTastes(): Taste[] { return this.tastes().filter((t) => t.count >= 4 && Math.abs(t.affect) >= 0.22); }
+  presentTastes(): Taste[] { return this.tastes().filter((t) => t.count >= 4 && (Math.abs(t.affect) >= 0.22 || ((t.status === 'liked' || t.status === 'disliked') && Math.abs(t.affect) >= 0.14))); }
 
   private updateTastes(ep: Episode) {
     for (const topic of ep.topics) {
@@ -130,7 +130,7 @@ export class Memory {
       const domain = topicDomain(topic);
       const key = `${domain}:${topic}`;
       const t = this.taste(key) ?? { key, domain, topic, affect: 0, count: 0, trend: 0, status: 'forming', peak: 0, supporters: [], recent: [], first_day: ep.day, last_day: ep.day, logged: 0 };
-      const wasPresent = t.count >= 4 && Math.abs(t.affect) >= 0.22;
+      const wasPresent = t.count >= 4 && (Math.abs(t.affect) >= 0.22 || ((t.status === 'liked' || t.status === 'disliked') && Math.abs(t.affect) >= 0.14));
       const signal = ep.valence * (0.5 + 0.5 * ep.arousal);
       t.count++;
       const alpha = Math.min(0.35, Math.max(0.12, 1 / t.count));
@@ -147,7 +147,7 @@ export class Memory {
       t.affect = Math.round(clamp(t.affect, -1, 1) * 1000) / 1000;
       t.peak = Math.max(t.peak, Math.abs(t.affect));
       t.last_day = ep.day;
-      const present = t.count >= 4 && Math.abs(t.affect) >= 0.22;
+      const present = t.count >= 4 && (Math.abs(t.affect) >= 0.22 || ((t.status === 'liked' || t.status === 'disliked') && Math.abs(t.affect) >= 0.14));
       const label = this.tasteLabel(t);
       if (present && Math.abs(t.logged) >= 0.22 && Math.sign(t.logged) !== Math.sign(t.affect)) {
         const before = `${label} (${t.logged > 0 ? 'liked' : 'disliked'})`;
@@ -176,8 +176,8 @@ export class Memory {
       if (t.last_day > day - 3) continue;
       const before = t.affect;
       t.affect = Math.round(t.affect * 0.96 * 1000) / 1000;
-      const present = t.count >= 4 && Math.abs(before) >= 0.22;
-      if (present && Math.abs(t.affect) < 0.22 && Math.abs(t.logged) >= 0.22) {
+      const present = t.count >= 4 && Math.abs(before) >= 0.14 && (t.status === 'liked' || t.status === 'disliked');
+      if (present && Math.abs(t.affect) < 0.14 && Math.abs(t.logged) >= 0.14) {
         this.addChange({ day, tick, kind: 'taste', subject: t.key, title: `Drifted away from ${this.tasteLabel(t)}`, before: `${t.logged > 0 ? 'liked' : 'disliked'} it`, after: 'no strong feeling any more', because: `Nothing involving ${t.topic} has come up for ${day - t.last_day} days.`, episodes: t.supporters.slice(-3) });
         t.status = 'faded';
         t.logged = t.affect;

@@ -81,6 +81,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     const nodeNear = e.seenNodes().some((x) => x.kind === 'tree' && x.amount >= 1);
     if (nodeNear) return say('The fire will need wood for the night.', { type: 'gather', what: 'branch', count: 6 });
   }
+  const inHut = e.world.sheltered(Math.round(me.x), Math.round(me.y));
+  if (e.state.flags.firstShelter && n.warmth < 48 && !inHut && Math.hypot(camp.x - me.x, camp.y - me.y) > 0.6) return say('It is cold; I will go inside the shelter.', { type: 'move_to', x: camp.x, y: camp.y });
   if (fire && n.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have('branch') * 6 > 2) { const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]); return say('I am freezing; I will go to the fire.', { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y }); }
   if (wantSleep) return say('I am worn out; time to sleep.', { type: 'sleep' });
   if (fire && n.warmth < 40 && nearFire) return say('I will warm myself at the fire.', { type: 'rest' });

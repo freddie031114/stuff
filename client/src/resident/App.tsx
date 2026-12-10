@@ -1,0 +1,57 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { api, connect, onState, state, connected, useStore, type RState } from './net';
+import { ResidentScene } from './scene';
+import { Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit } from './tabs';
+
+const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
+const INNER: Array<[string, string]> = [['curiosity', 'Curiosity'], ['social', 'Company'], ['creativity', 'Creativity'], ['comfort', 'Comfort'], ['purpose', 'Purpose']];
+const TABS: Array<[string, string]> = [['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']];
+
+function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean }) {
+  const cls = v < 20 ? 'crit' : v < 40 ? 'low' : '';
+  return <div class={`need ${cls} ${inner ? 'inner' : ''}`}><span>{label}</span><div class="track"><div style={{ width: `${v}%` }} /></div><em>{v}</em></div>;
+}
+
+export function App() {
+  const s = useStore(state); const on = useStore(connected);
+  const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<ResidentScene | null>(null);
+  const [tab, setTab] = useState<string | null>(location.hash.slice(1) || null);
+  const [hud, setHud] = useState(true); const lastRev = useRef('');
+
+  useEffect(() => {
+    connect();
+    const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc;
+    const refresh = async () => { try { sc.setWorld(await api('/api/world')); } catch { /* retry on next state */ } };
+    const off = onState((st: RState) => { sc.update(st); if (st.rev !== lastRev.current) { lastRev.current = st.rev; refresh(); } });
+    api<RState>('/api/resident').then((st) => { state.value = st; sc.update(st); lastRev.current = st.rev; refresh(); }).catch(() => {});
+    return () => { off(); sc.dispose(); };
+  }, []);
+  useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
+
+  const Panel = { journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, visit: Visit }[tab ?? ''];
+  return (<div class="rapp">
+    <div class="stage" ref={host}><div class="namelabel" ref={label} />
+      <header class="top">
+        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">an AI living alone, building a world from nothing</span></div>
+        <div class="clock"><b>{s?.time.label ?? '…'}</b><span>{s?.time.season} · {s?.weather}</span></div>
+      </header>
+      {s?.resting && <div class="banner rest" role="status">Resting: {s.restReason}. It will only do what keeps it well until this passes.</div>}
+      {!on && <div class="banner off" role="status">Reconnecting…</div>}
+      {s && hud && (<aside class="hud" aria-label="Status">
+        <div class="mood">{s.mood}<small>{s.status}{s.plan ? ` · ${s.plan.label}` : ''}</small></div>
+        {s.plan && <div class="progress"><div style={{ width: `${s.plan.progress * 100}%` }} /></div>}
+        {NEEDS.map(([k, l]) => <Bar key={k} label={l} v={s.needs[k]} />)}
+        <div class="sep" />
+        {INNER.map(([k, l]) => <Bar key={k} label={l} v={s.needs[k]} inner />)}
+        <div class="inv"><b>Carrying</b>{Object.entries(s.inventory).filter(([, n]) => n > 0).map(([k, n]) => <span key={k}>{n} {k.replace(/_/g, ' ')}</span>)}{!Object.values(s.inventory).some((n) => n > 0) && <span class="none">nothing</span>}</div>
+        {s.goal && <div class="goal"><b>Goal</b> {s.goal}</div>}
+      </aside>)}
+      {s?.thought && <div class="thought" aria-live="polite">“{s.thought}”</div>}
+      <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.recenter()}>Follow</button></div>
+      <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI</footer>
+    </div>
+    <nav class="tabs" aria-label="Sections">{TABS.map(([k, l]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(tab === k ? null : k)}>{l}</button>)}</nav>
+    {Panel && <section class="sheet" aria-label={tab!}><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section>}
+  </div>);
+}

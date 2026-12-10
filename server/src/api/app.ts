@@ -136,11 +136,12 @@ export async function buildApp(rt: SimRuntime): Promise<FastifyInstance> {
 
   // ---------------------------------------------------------------- static client (production)
   const dist = path.join(ROOT, 'client/dist');
-  if (fs.existsSync(path.join(dist, 'index.html'))) {
-    await app.register(fastifyStatic, { root: dist, wildcard: false });
+  if (fs.existsSync(path.join(dist, 'town.html')) || fs.existsSync(path.join(dist, 'index.html'))) {
+    const entry = fs.existsSync(path.join(dist, 'town.html')) ? 'town.html' : 'index.html';
+    await app.register(fastifyStatic, { root: dist, wildcard: false, index: entry });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api')) return reply.code(404).send({ error: 'not found' });
-      return reply.sendFile('index.html');
+      return reply.sendFile(entry);
     });
   }
 

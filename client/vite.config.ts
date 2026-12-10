@@ -12,5 +12,5 @@ export default defineConfig({
       '/ws': { target: target.replace('http', 'ws'), ws: true },
     },
   },
-  build: { chunkSizeWarningLimit: 1500 },
+  build: { chunkSizeWarningLimit: 1500, rollupOptions: { input: { main: 'index.html', town: 'town.html' } } },
 });

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/index.ts",
     "start": "tsx src/index.ts",
-    "sim": "tsx src/cli/sim.ts",
+    "sim": "tsx src/resident/cli.ts",
+    "sim:town": "tsx src/cli/sim.ts",
     "soak": "node --expose-gc --import tsx src/cli/soak.ts"
   },
   "dependencies": {
