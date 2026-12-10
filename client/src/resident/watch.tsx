@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, visitorId, useStore, state, jumpTo, jumpReq } from './net';
+import { api, visitorId, useStore, state, jumpTo } from './net';
 
 const useApi = <T,>(path: string, every = 0, dep: unknown = 0): T | null => {
   const [v, set] = useState<T | null>(null);

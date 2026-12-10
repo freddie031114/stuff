@@ -21,7 +21,7 @@ export function App() {
   const ambient = useRef<Ambient | null>(null); const [sound, setSound] = useState(false);
   const [tab, setTab] = useState<string | null>(location.hash.slice(1) || null);
   const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef(''); const [mode, setMode] = useState<'auto' | 'follow' | 'free'>('auto'); const [toast, setToast] = useState(''); const [replayCard, setReplayCard] = useState<{ title: string; text: string } | null>(null);
-  const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false);
+  const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false); const [intro, setIntro] = useState(() => typeof localStorage !== 'undefined' && !localStorage.getItem('introSeen'));
 
   useEffect(() => {
     connect();
@@ -36,7 +36,8 @@ export function App() {
   useEffect(() => { if (s && ambient.current && sound) ambient.current.update({ daylight: s.time.daylight, weather: s.weather === 'cloudy' ? 'clear' : s.weather }); }, [s?.time.daylight, s?.weather, sound]);
   useEffect(() => {
     if (!ev) return; const d = ev.data ?? {};
-    if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) sceneRef.current?.closeUp(8);
+    if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) { sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime((d.intensity ?? 0) >= 8 ? 'bell' : 'sparkle'); }
+    if (ev.event === 'announce' && sound) ambient.current?.chime('bell');
     const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : '';
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
@@ -67,6 +68,7 @@ export function App() {
       {s?.ff && <div class="ffpill" role="status">⏩ asleep: the night is passing faster</div>}
       {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button></div>}
       <Recap />
+      {intro && <div class="intro" role="dialog" aria-label="About this page"><h3>You are watching an AI live</h3><p><b>{s?.name ?? 'The Resident'}</b> is an AI. It lives alone in this little world, day and night, and nobody tells it what to do. It started with nothing and decides for itself what to do, what to build and what it wants.</p><p>Tap the speech bubble to see what it is thinking. Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</p><button class="primary" onClick={() => { localStorage.setItem('introSeen', '1'); setIntro(false); }}>Got it</button></div>}
       <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
       <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a></footer>
     </div>

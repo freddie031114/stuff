@@ -84,3 +84,14 @@ describe('ntfy alerts', () => {
     expect(sent).toHaveLength(2);
   });
 });
+
+describe('privacy of the public views', () => {
+  it('never exposes visitor ids or private notes through /api/life or /api/mind', async () => {
+    r.mem.touchVisitor('vSECRETID123', 'Sam', 3, { familiarity: 3, warmth: 5 });
+    r.inner.addPrivateNote(3, 'My private worry about the winter.');
+    const body = JSON.stringify(await get('/api/life')) + JSON.stringify(await get('/api/mind')) + JSON.stringify(await get('/api/feed'));
+    expect(body).not.toContain('vSECRETID123');
+    expect(body).not.toContain('private worry');
+    expect(body).toContain('Sam');
+  });
+});

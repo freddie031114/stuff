@@ -1,4 +1,5 @@
 import type { Resident } from './resident.js';
+import { createHash } from 'node:crypto';
 import { Rng, hashString } from '../util/rng.js';
 import { W, H } from './state.js';
 
@@ -228,7 +229,7 @@ export class InnerLife {
     return L;
   }
   relationships() {
-    return (this.r.mem.visitors() as any[]).map((v) => ({ id: v.id, name: v.name, stage: stageOf(v.familiarity, v.warmth, v.trust), familiarity: Math.round(v.familiarity), warmth: Math.round(v.warmth), trust: Math.round(v.trust), firstDay: v.first_day, lastDay: v.last_day, messages: v.messages }));
+    return (this.r.mem.visitors() as any[]).map((v) => ({ id: createHash('sha1').update(String(v.id)).digest('hex').slice(0, 8), name: v.name, stage: stageOf(v.familiarity, v.warmth, v.trust), familiarity: Math.round(v.familiarity), warmth: Math.round(v.warmth), trust: Math.round(v.trust), firstDay: v.first_day, lastDay: v.last_day, messages: v.messages }));
   }
   publicView() {
     const s = this.s;
