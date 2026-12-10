@@ -26,7 +26,7 @@ execSync('npx vite build', { cwd: path.join(ROOT, 'client'), stdio: 'ignore' });
 
 const server = spawn('npx', ['tsx', 'server/src/index.ts'], {
   cwd: ROOT,
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', TICK_MS: '120', LLM_PROVIDER: 'mock', HOST: '127.0.0.1' },
+  env: { ...process.env, PORT: String(PORT), TOWN_MODE: 'legacy', DB_PATH: ':memory:', TICK_MS: '120', LLM_PROVIDER: 'mock', HOST: '127.0.0.1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';

@@ -17,7 +17,7 @@ export function App() {
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ResidentScene | null>(null);
   const [tab, setTab] = useState<string | null>(location.hash.slice(1) || null);
-  const [hud, setHud] = useState(true); const lastRev = useRef('');
+  const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef('');
 
   useEffect(() => {
     connect();
