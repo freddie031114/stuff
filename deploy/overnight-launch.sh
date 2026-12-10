@@ -12,11 +12,10 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 root@198.13.43.133 \
 echo "== ntfy topic file"; test -s "$HOME/.ntfy-topic" && echo present || echo MISSING
 echo "== schedule"
 bash deploy/autopilot-install.sh
-if tmux has-session -t autopilot-now 2>/dev/null; then
-  echo "autopilot-now already running"
+if [ "${START_NOW:-0}" = "1" ]; then
+  tmux new-session -d -s autopilot-now "bash $REPO/deploy/autopilot.sh" && echo "started autopilot-now"
 else
-  tmux new-session -d -s autopilot-now "bash $REPO/deploy/autopilot.sh"
-  echo "started autopilot-now"
+  echo "cron installed; first run happens at the next :07 if the repo has been quiet for 10 minutes"
 fi
 sleep 5
 tmux ls; crontab -l | grep autopilot
