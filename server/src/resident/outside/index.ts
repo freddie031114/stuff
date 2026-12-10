@@ -35,7 +35,7 @@ export class Outside {
     this.tools = new Tools(r.mem, env);
     this.gate.autoPolicy = (k) => this.tools.decide(k);
     this.gate.subscribe((a, change) => {
-      if (change === 'new' && a.status === 'pending') void r.alerts?.notify('Approval needed', `${a.title}`.slice(0, 120), 4);
+      if (change === 'new' && a.status === 'pending') void r.alerts?.approval(a.title, a.id);
       if (change === 'decided' && a.viaRule) this.tools.log(({ create_account: 'create_account', bot_identity: 'create_account', computer_task: 'web_interact', listing: 'post_external', spend: 'spend', other: 'web_interact' } as const)[a.kind], a.title, a.status === 'approved' ? 'done' : 'blocked');
     });
     this.vault = new Vault(r.mem, env.RESIDENT_VAULT_KEY);

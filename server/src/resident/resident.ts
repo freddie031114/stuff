@@ -5,6 +5,9 @@ import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
 import { MindLLM } from './llm.js';
 import { ModelRouter } from './router.js';
+import type { Alerts } from './alerts.js';
+import type { PushService } from './push.js';
+import { storyFeed } from './story.js';
 import { Memory, type Episode } from './memory.js';
 import { ResidentEngine, type Outcome, type EngineEvent } from './engine.js';
 import { TurnSchema, type Appraisal, type Action, type Turn } from './actions.js';
@@ -70,7 +73,9 @@ export class Resident {
   /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
   killed = false;
   /** optional phone alerts (ntfy); set by main */
-  alerts: { enabled: boolean; sent?: number; lastError?: string; notify: (title: string, message: string, priority?: number) => Promise<void> } | null = null;
+  alerts: Alerts | null = null;
+  /** Web Push for the installed web app; set by main */
+  push: PushService | null = null;
   hbTicks: number;
   secondsPerTick: number;
   private stableCache: { key: string; text: string } | null = null;
@@ -177,10 +182,20 @@ export class Resident {
     return `<visitor_message from="${who}">[content withheld: set RESIDENT_PAID_TIER_CONFIRMED=true once your provider key is on a paid tier]</visitor_message>`;
   }
 
+  /** at each new day, tell the owner (and subscribers) how yesterday went, in the narrator's words */
+  private dailySummary(day: number) {
+    if (!this.alerts?.enabled || day < 1) return;
+    try {
+      const d = storyFeed(this, { days: 3 }).find((x) => x.day === day - 1);
+      if (d?.text) void this.alerts.daily(d.text, day - 1);
+    } catch { /* a summary never stops a life */ }
+  }
+
   private noteResting(resting: boolean) {
     const key = this.llm.stats.day;
     if (resting && this.orch.restNote !== key) {
       this.orch.restNote = key;
+      void this.alerts?.trouble('resting', `Resting for today: ${this.llm.stats.restReason ?? 'to save energy'}. It will carry on at the next daily reset.`);
       this.mem.addJournal({ day: this.engine.time.day, tick: this.engine.tick, kind: 'note', title: 'Resting', text: `I am resting my mind today (${this.llm.stats.restReason ?? 'to save energy'}). I will only do what keeps me well until it passes.` });
     }
   }
@@ -286,7 +301,7 @@ export class Resident {
     const e = this.engine;
     switch (ev.type) {
       case 'slept': if (e.tick - this.orch.lastReflectTick > 60) await this.nightly(); break;
-      case 'day': this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); break;
+      case 'day': this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); this.dailySummary(ev.day); break;
       case 'say': this.orch.outbox.push({ tick: ev.tick, text: String(ev.data?.text ?? ''), to: ev.data?.to }); if (this.orch.outbox.length > 50) this.orch.outbox.shift(); this.emit('say', ev.data); break;
       case 'question': { const q = this.mem.addQuestion(String(ev.data.question), ev.day); if (q.isNew) this.emit('question', ev.data); break; }
       case 'made': this.noteMoment(ev); this.emit('made', ev.data); break;

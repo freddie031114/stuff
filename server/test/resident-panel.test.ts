@@ -92,4 +92,35 @@ describe('owner panel', () => {
     expect((await app.inject({ url: '/panel/api/notes' })).statusCode).toBe(401);
     expect((await app.inject({ url: '/panel/api/overview', headers: H })).json()).toHaveProperty('pendingApprovals');
   });
+  it('notifications card: topic with QR code, test button, last 20, quiet hours, owner push; all behind the password', async () => {
+    const { app, r } = await mk();
+    const sent: any[] = [];
+    const { Alerts } = await import('../src/resident/alerts');
+    const { PushService } = await import('../src/resident/push');
+    r.push = new PushService(r.mem.db, { publicKey: 'pub', privateKey: 'priv', sender: async () => ({}) });
+    r.alerts = new Alerts(r, { topic: 'my-long-topic', server: 'https://ntfy.example', push: r.push, fetchImpl: (async (_u: any, init: any) => { sent.push(JSON.parse(init.body)); return { ok: true }; }) as any });
+    expect((await app.inject({ url: '/panel/api/notify' })).statusCode).toBe(401);
+    const { cookie } = await login(app); const H = { cookie, 'x-panel': '1', host: 'abc.trycloudflare.com', 'x-forwarded-proto': 'https' };
+    const d = (await app.inject({ url: '/panel/api/notify', headers: H })).json();
+    expect(d.ntfy).toMatchObject({ enabled: true, topic: 'my-long-topic', link: 'https://ntfy.example/my-long-topic' });
+    expect(d.ntfy.qr).toMatch(/^<svg/);
+    expect(d.push).toMatchObject({ enabled: true, publicKey: 'pub', owners: 0 });
+    expect(d.baseUrl).toBe('https://abc.trycloudflare.com'); // learned from the owner's own visit
+    const t = (await app.inject({ method: 'POST', url: '/panel/api/notify/test', headers: H })).json();
+    expect(t.ok).toBe(true);
+    expect(sent[0].click).toBe('https://abc.trycloudflare.com/panel');
+    expect((await app.inject({ url: '/panel/api/notify', headers: H })).json().history[0].kind).toBe('test');
+    expect((await app.inject({ method: 'POST', url: '/panel/api/notify/quiet', headers: H, payload: { from: 22, to: 7 } })).json().quiet).toEqual({ from: 22, to: 7 });
+    expect((await app.inject({ method: 'POST', url: '/panel/api/notify/quiet', headers: H, payload: { from: 5, to: 5 } })).statusCode).toBe(400);
+    const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/zzz', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+    expect((await app.inject({ method: 'POST', url: '/panel/api/push/subscribe', headers: H, payload: { subscription: sub } })).statusCode).toBe(200);
+    expect(r.push.count('owner')).toBe(1);
+    // the public endpoint accepts only real push services and can never create an owner subscription
+    const pub = await app.inject({ method: 'POST', url: '/api/push/subscribe', payload: { subscription: { ...sub, endpoint: 'https://169.254.169.254/x' } } });
+    expect(pub.statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/push/subscribe', payload: { subscription: { ...sub, endpoint: 'https://fcm.googleapis.com/fcm/send/pub1' } } })).statusCode).toBe(200);
+    expect(r.push.count('owner')).toBe(1);
+    expect((await app.inject({ url: '/api/push/key' })).json()).toEqual({ enabled: true, key: 'pub' });
+    expect(JSON.stringify((await app.inject({ url: '/api/stats' })).json())).not.toContain('my-long-topic');
+  });
 });

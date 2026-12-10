@@ -6,6 +6,7 @@ import { buildResidentApp } from './api.js';
 import { Outside } from './outside/index.js';
 import { registerPanel } from './panel.js';
 import { Alerts } from './alerts.js';
+import { PushService } from './push.js';
 
 export function banner(cfg: ResidentConfig, live: boolean): string[] {
   const lines = [`[resident] provider=${cfg.provider}${live ? ' (LIVE: real API calls cost money)' : ' (mock: no cost, no network)'}  world seed ${cfg.worldSeed}  difficulty ${cfg.difficulty}  speed ${cfg.lifeSpeed} game days/day`];
@@ -21,8 +22,10 @@ export async function startResident(env: NodeJS.ProcessEnv = process.env) {
   const r = new Resident(cfg);
   for (const l of banner(cfg, r.llm.live)) console.log(l);
   if (cfg.provider !== 'mock' && !r.llm.live) console.warn(`[resident] RESIDENT_PROVIDER=${cfg.provider} but the API key is missing: running in mock mode (features that need the key are off).`);
-  r.alerts = Alerts.fromEnv(r, env);
-  if (r.alerts.enabled) console.log('[resident] phone alerts (ntfy) are ON for moments of intensity >= ' + (Number(env.RESIDENT_NTFY_MIN) || 8));
+  r.push = PushService.fromEnv(r.mem.db, env);
+  r.alerts = Alerts.fromEnv(r, env, r.push);
+  if (r.alerts.ntfyEnabled) console.log('[resident] phone alerts (ntfy) are ON for moments of intensity >= ' + (Number(env.RESIDENT_NTFY_MIN) || 8));
+  if (r.push.enabled) console.log(`[resident] web push is ON (${r.push.count()} subscribers)`);
   const runner = new ResidentRunner(r);
   const desk = new VisitorDesk(r);
   const outside = new Outside(r, desk, env);

@@ -15,7 +15,7 @@ rm -rf "$BASE/app.new"; cp -r "$REL" "$BASE/app.new"; chown -R resident:resident
 ( cd "$BASE/app.new" && su -s /bin/sh resident -c "export PATH=$BASE/node/bin:/usr/local/bin:/usr/bin:/bin NODE_OPTIONS=--max-old-space-size=256; $BASE/node/bin/npm install --omit=dev --no-audit --no-fund --loglevel=error" )
 systemctl stop resident
 rm -rf "$BASE/app.prev"; mv "$BASE/app" "$BASE/app.prev"; mv "$BASE/app.new" "$BASE/app"
-install -m 0755 "$BASE"/app/deploy/{update,uninstall,status,backup,emergency-stop}.sh "$BASE/bin/" 2>/dev/null || true
+install -m 0755 "$BASE"/app/deploy/{update,uninstall,status,backup,emergency-stop,gen-vapid}.sh "$BASE/bin/" 2>/dev/null || true
 systemctl start resident
 for _ in $(seq 1 25); do sleep 1; if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then echo "==> Updated and alive ($(cat "$BASE/app/VERSION" 2>/dev/null || echo '?'))"; exit 0; fi; done
 echo "!! The new version did not come up. Rolling back."

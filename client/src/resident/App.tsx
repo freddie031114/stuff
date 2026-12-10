@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, type RState } from './net';
 import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble } from './watch';
+import { AppLinks } from './pwa';
 import { ResidentScene } from './scene';
 import { Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
 import { Ambient } from '../audio/ambient';
@@ -19,7 +20,7 @@ export function App() {
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ResidentScene | null>(null);
   const ambient = useRef<Ambient | null>(null); const [sound, setSound] = useState(false);
-  const [tab, setTab] = useState<string | null>(location.hash.slice(1) || null);
+  const [tab, setTab] = useState<string | null>(TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : null);
   const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef(''); const [mode, setMode] = useState<'auto' | 'follow' | 'free'>('auto'); const [toast, setToast] = useState(''); const [replayCard, setReplayCard] = useState<{ title: string; text: string } | null>(null);
   const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false); const [intro, setIntro] = useState(() => typeof localStorage !== 'undefined' && !localStorage.getItem('introSeen'));
 
@@ -70,7 +71,7 @@ export function App() {
       <Recap />
       {intro && <div class="intro" role="dialog" aria-label="About this page"><h3>You are watching an AI live</h3><p><b>{s?.name ?? 'The Resident'}</b> is an AI. It lives alone in this little world, day and night, and nobody tells it what to do. It started with nothing and decides for itself what to do, what to build and what it wants.</p><p>Tap the speech bubble to see what it is thinking. Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</p><button class="primary" onClick={() => { localStorage.setItem('introSeen', '1'); setIntro(false); }}>Got it</button></div>}
       <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
-      <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a></footer>
+      <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a><AppLinks /></footer>
     </div>
     <nav class="tabs" aria-label="Sections">{TABS.map(([k, l]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(tab === k ? null : k)}>{l}</button>)}</nav>
     {Panel && <section class="sheet" aria-label={tab!}><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section>}

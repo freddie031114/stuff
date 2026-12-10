@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
 import { ROOT } from '../config.js';
 import type { Resident } from './resident.js';
+import { RateLimiter } from './safety.js';
 import type { ResidentRunner } from './runner.js';
 import type { VisitorDesk } from './visitors.js';
 import { PIECES, RECIPES } from './data.js';
@@ -49,6 +50,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   const e = () => r.engine;
   const m = () => r.mem;
   const clientKey = (req: FastifyRequest) => String(req.ip);
+  const pushLimit = new RateLimiter();
 
   app.get('/api/health', async () => ({ ok: true, app: 'The Resident', mode: 'resident', tick: e().tick, provider: r.llm.name, resting: r.llm.resting }));
   app.get('/api/resident', async () => publicState(r, runner.paused, runner.ff));
@@ -150,6 +152,14 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     const res = desk.submitExhibit(String(b.visitorId ?? clientKey(req)), String(b.name ?? 'Visitor'), String(b.title ?? ''), String(b.text ?? ''));
     return res.ok ? res : reply.code(400).send(res);
   });
+  // ---------------------------------------------------------------- web push for the installed app (public: highlights and the daily story only)
+  app.get('/api/push/key', async () => ({ enabled: !!r.push?.enabled, key: r.push?.enabled ? r.push.publicKey : '' }));
+  app.post<{ Body: { subscription?: unknown } }>('/api/push/subscribe', async (req, reply) => {
+    if (!pushLimit.allow(`sub:${clientKey(req)}`, 8, 3_600_000)) return reply.code(429).send({ ok: false, error: 'slow down' });
+    const res = r.push?.subscribe(req.body?.subscription, 'public') ?? { ok: false, error: 'push is not set up' };
+    return res.ok ? res : reply.code(400).send(res);
+  });
+  app.post<{ Body: { endpoint?: string } }>('/api/push/unsubscribe', async (req) => { if (req.body?.endpoint && typeof req.body.endpoint === 'string') r.push?.unsubscribe(req.body.endpoint); return { ok: true }; });
   app.get<{ Querystring: { since?: string } }>('/api/replies', async (req) => desk.recentReplies(Number(req.query.since ?? 0) || 0));
   app.get('/api/gifts/allowed', async () => ['berries', 'fruit', 'nuts', 'herbs', 'grain', 'branch', 'stone', 'flint', 'clay', 'sand', 'reeds', 'fish', 'mushrooms']);
 

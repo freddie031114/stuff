@@ -8,6 +8,7 @@ export class ResidentRunner {
   ff = false;
   sleepFf = Math.max(1, Math.min(12, Number(process.env.RESIDENT_SLEEP_FF ?? 4) || 4));
   lastError: string | null = null;
+  private failStreak = 0;
   private timer: NodeJS.Timeout | null = null;
   private stopped = true;
   private subs = new Set<(m: unknown) => void>();
@@ -26,7 +27,7 @@ export class ResidentRunner {
       if (this.stopped) return;
       const t0 = Date.now();
       if (!this.paused) {
-        try { await this.r.step(); this.lastError = null; } catch (e: any) { this.lastError = String(e?.stack ?? e).slice(0, 600); console.error('[resident] step failed (continuing):', e?.message ?? e); }
+        try { await this.r.step(); this.lastError = null; this.failStreak = 0; } catch (e: any) { this.lastError = String(e?.stack ?? e).slice(0, 600); console.error('[resident] step failed (continuing):', e?.message ?? e); if (++this.failStreak === 5) void this.r.alerts?.trouble('errors', 'Five steps in a row failed. It is still trying; check the service log.'); }
         this.ff = this.sleepFf > 1 && this.r.me.status === 'sleeping';
         if (this.subs.size) this.broadcast({ type: 'state', state: publicState(this.r, this.paused, this.ff) });
       }

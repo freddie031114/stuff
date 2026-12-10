@@ -1,6 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import QRCode from 'qrcode';
 import { brainsView } from './api.js';
+import { parseQuiet } from './alerts.js';
 import type { Resident } from './resident.js';
 import type { ResidentRunner } from './runner.js';
 import type { VisitorDesk } from './visitors.js';
@@ -27,6 +29,9 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   const auth = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!valid(cookieOf(req))) return reply.code(401).send({ error: 'login required' });
     if (req.method !== 'GET' && req.headers['x-panel'] !== '1') return reply.code(403).send({ error: 'missing header' });
+    // the owner just opened the panel through the public address: alerts can link back to it
+    const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
+    if (host) r.alerts?.learnOrigin(`${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${host}`);
   };
 
   app.post<{ Body: { password?: string } }>('/panel/login', async (req, reply) => {
@@ -61,6 +66,26 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   app.get('/panel/api/money', A, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? 'off', reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
   app.get('/panel/api/money.csv', A, async (_req, reply) => reply.type('text/csv').header('content-disposition', 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
   app.get('/panel/api/brains', A, async () => brainsView(r));
+  // ---- notifications card
+  app.get('/panel/api/notify', A, async () => {
+    const a = r.alerts, p = r.push;
+    const link = a?.ntfyEnabled ? `${a.server.replace(/\/+$/, '')}/${a.topic}` : '';
+    return {
+      ntfy: { enabled: !!a?.ntfyEnabled, server: a?.server ?? '', topic: a?.topic ?? '', link, qr: link ? await QRCode.toString(link, { type: 'svg', margin: 1, width: 220 }) : '' },
+      push: { enabled: !!p?.enabled, publicKey: p?.publicKey ?? '', owners: p?.count('owner') ?? 0, subscribers: p?.count('public') ?? 0 },
+      quiet: a?.quiet ?? null, tz: a?.tz ?? 'UTC', maxPerHour: a?.maxPerHour ?? 6, baseUrl: a?.baseUrl() ?? '', sent: a?.sent ?? 0, lastError: a?.lastError ?? '', history: a?.history(20) ?? [],
+    };
+  });
+  app.post('/panel/api/notify/test', A, async (_req, reply) => { if (!r.alerts?.enabled) return reply.code(400).send({ error: 'no alert channel is set up yet' }); const rec = await r.alerts.test(); return { ok: !!rec?.ok, record: rec }; });
+  app.post<{ Body: { from?: number; to?: number; off?: boolean } }>('/panel/api/notify/quiet', A, async (req, reply) => {
+    if (!r.alerts) return reply.code(400).send({ error: 'alerts are not available' });
+    if (req.body?.off) { r.alerts.setQuiet(null); return { quiet: null }; }
+    const q = parseQuiet(`${req.body?.from}-${req.body?.to}`);
+    if (!q) return reply.code(400).send({ error: 'give two different hours, 0 to 23' });
+    r.alerts.setQuiet(q); return { quiet: q };
+  });
+  app.post<{ Body: { subscription?: unknown } }>('/panel/api/push/subscribe', A, async (req, reply) => { const res = r.push?.subscribe(req.body?.subscription, 'owner') ?? { ok: false, error: 'push is not set up' }; return res.ok ? res : reply.code(400).send(res); });
+  app.post<{ Body: { endpoint?: string } }>('/panel/api/push/unsubscribe', A, async (req) => { if (req.body?.endpoint) r.push?.unsubscribe(String(req.body.endpoint)); return { ok: true }; });
   app.get('/panel/api/costs', A, async () => ({ byDay: r.mem.spendByDay(), budgetUsd: r.cfg.dailyBudgetUsd, provider: r.llm.name, models: r.cfg.models }));
   app.get('/panel/api/visitors', A, async () => ({ visitors: r.mem.visitors(), blocked: desk.blocks.toJSON().blocked, exhibit: desk.exhibit.slice(-30).reverse() }));
   app.post<{ Params: { id: string } }>('/panel/api/block/:id', A, async (req) => { desk.block(req.params.id); return { ok: true }; });
@@ -102,7 +127,7 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
 const row2=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
-const TABS=[['approvals','Approvals'],['tools','Tools'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+const TABS=[['approvals','Approvals'],['tools','Tools'],['notify','Notifications'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
 let pend=0;
 function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
 async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
@@ -122,6 +147,25 @@ async tools(m){const d=await api('tools');
   ...d.tools.map(t=>h('div',{class:'card'},h('h3',{},t.label),h('div',{class:'dim'},t.help),h('div',{class:'seg'},t.modes.map(md=>h('button',{class:md===t.mode?'on':'',onclick:async()=>{await post('tools',{tool:t.id,mode:md});show()}},md[0].toUpperCase()+md.slice(1)))))),
   h('div',{class:'card'},h('h3',{},'Phone alerts (ntfy)'),h('div',{class:'dim'},d.alerts.enabled?'On. Sent '+d.alerts.sent+' so far'+(d.alerts.lastError?' · last error: '+d.alerts.lastError:'')+'.':'Off. Set RESIDENT_NTFY_TOPIC on the server to turn on alerts for surprising moments and approvals.')),
   h('div',{class:'card'},h('h3',{},'Activity log'),d.activity.length?h('table',{},d.activity.map(l=>h('tr',{},h('td',{class:'dim'},new Date(l.at).toLocaleTimeString()),h('td',{},l.tool.replace('_',' ')),h('td',{},l.what),h('td',{},l.outcome)))):h('p',{class:'dim'},'Nothing yet.')))},
+async notify(m){const d=await api('notify');
+ const b64=s=>{const p='='.repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+ const when=t=>new Date(t).toLocaleString();
+ const qr=h('div',{class:'qr'});if(d.ntfy.qr)qr.innerHTML=d.ntfy.qr;
+ const status=h('div',{class:'dim'},'');
+ const enable=async()=>{try{if(!('serviceWorker' in navigator)||!('PushManager' in window)){status.textContent='This browser cannot do push. On iPhone: Share, then Add to Home Screen, then open it from the home screen.';return}
+  const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
+  if(await Notification.requestPermission()!=='granted'){status.textContent='Notifications were blocked for this site.';return}
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(d.push.publicKey)});
+  await post('push/subscribe',{subscription:sub.toJSON()});status.textContent='This device will now get alerts.';show()}catch(e){status.textContent='Could not turn on push: '+e.message}};
+ const from=h('input',{type:'number',min:'0',max:'23',value:d.quiet?d.quiet.from:22,style:'width:60px'}),to=h('input',{type:'number',min:'0',max:'23',value:d.quiet?d.quiet.to:7,style:'width:60px'});
+ m.replaceChildren(
+ h('div',{class:'card'},h('h3',{},'Set up phone alerts'),h('ol',{},h('li',{},'Install the free ntfy app (or open the link below) and subscribe to your topic.'),h('li',{},'Or add this site to your home screen (iPhone: Share, Add to Home Screen) and tap Enable push below.'),h('li',{},'Press Send test notification. It should buzz within seconds.')),
+  h('button',{class:'b yes',onclick:async()=>{try{const x=await post('notify/test');status.textContent=x.ok?'Sent.':'Tried, but it failed: '+(x.record&&x.record.error||'unknown');show()}catch(e){status.textContent='Could not send: '+e.message}}},'Send test notification'),status),
+ h('div',{class:'card'},h('h3',{},'ntfy'),d.ntfy.enabled?h('div',{},h('div',{class:'dim'},'Server '+d.ntfy.server+' · topic (keep it private):'),h('div',{style:'font-family:monospace;word-break:break-all;margin:6px 0'},d.ntfy.topic),h('a',{href:d.ntfy.link},'Open subscribe link'),qr):h('div',{class:'dim'},'Off. Set RESIDENT_NTFY_TOPIC on the server to a long random name.')),
+ h('div',{class:'card'},h('h3',{},'Push to this device'),h('div',{class:'dim'},d.push.enabled?('Your devices: '+d.push.owners+' · public subscribers: '+d.push.subscribers):'Off. The server needs RESIDENT_VAPID_PUBLIC and RESIDENT_VAPID_PRIVATE (run deploy/gen-vapid.sh).'),d.push.enabled?h('button',{class:'b alt',onclick:enable},'Enable push on this device'):null),
+ h('div',{class:'card'},h('h3',{},'Quiet hours'),h('div',{class:'dim'},(d.quiet?'Muted from '+d.quiet.from+':00 to '+d.quiet.to+':00':'Off')+' · time zone '+d.tz+' · at most '+d.maxPerHour+' alerts an hour'),
+  h('div',{},'From ',from,' to ',to,' o-clock ',h('button',{class:'b alt',style:'min-width:0',onclick:async()=>{await post('notify/quiet',{from:Number(from.value),to:Number(to.value)});show()}},'Save'),h('button',{class:'b no',style:'min-width:0',onclick:async()=>{await post('notify/quiet',{off:true});show()}},'Off'))),
+ h('div',{class:'card'},h('h3',{},'Last 20 sent'),d.history.length?h('table',{},d.history.map(x=>h('tr',{},h('td',{class:'dim'},when(x.ts)),h('td',{},x.kind),h('td',{},x.title+': '+x.message),h('td',{},x.ok?'sent via '+x.channels.join(', '):'failed '+(x.error||''))))):h('p',{class:'dim'},'Nothing sent yet.')))},
 async brains(m){const b=await api('brains');
  if(!b.router){m.replaceChildren(h('div',{class:'card'},h('h3',{},'Brains'),h('div',{class:'dim'},'Single-model mode. Set RESIDENT_ROUTER=free to rotate through the free-tier models.'),h('table',{},(b.models||[]).map(x=>h('tr',{},h('td',{},x.model),h('td',{},x.callsToday+' calls'))))));return}
  const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<90?s+'s ago':Math.round(s/60)+' min ago'};

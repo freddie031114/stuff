@@ -73,7 +73,7 @@ describe('ntfy alerts', () => {
   it('are off without a topic, and send only public highlight text above the threshold, rate-limited', async () => {
     expect(Alerts.fromEnv(r, {} as any).enabled).toBe(false);
     const sent: any[] = []; let now = 5_000_000;
-    const a = new Alerts(r, { topic: 'secret-topic', url: 'http://ntfy.test', minIntensity: 8, now: () => now, fetchImpl: (async (_u: any, init: any) => { sent.push(JSON.parse(init.body)); return { ok: true } as any; }) as any });
+    const a = new Alerts(r, { topic: 'secret-topic', server: 'http://ntfy.test', minIntensity: 8, now: () => now, fetchImpl: (async (_u: any, init: any) => { sent.push(JSON.parse(init.body)); return { ok: true } as any; }) as any });
     await a.onMoment({ id: 1, tick: 1, day: 1, label: 'x', kind: 'sky', title: 'low', text: 'meh', x: 0, y: 0, intensity: 5, mood: '', trail: [] });
     await a.onMoment({ id: 2, tick: 2, day: 1, label: 'x', kind: 'sky', title: 'An aurora', text: 'Ribbons of green.', x: 0, y: 0, intensity: 9, mood: '', trail: [] });
     await a.onMoment({ id: 3, tick: 3, day: 1, label: 'x', kind: 'sky', title: 'Another', text: 'again', x: 0, y: 0, intensity: 9, mood: '', trail: [] });
