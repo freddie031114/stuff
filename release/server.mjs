@@ -7802,6 +7802,23 @@ var init_actions = __esm({
 });
 
 // server/src/resident/policy.ts
+function plural(word, n2) {
+  if (n2 === 1 || /(s|clay|sand|grain|seeds|mud)$/.test(word)) return word;
+  if (/(ch|sh|x|z)$/.test(word)) return word + "es";
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + "ies";
+  return word + "s";
+}
+function stashCandidate(inv, wanted, hasChest) {
+  if (!hasChest) return null;
+  let best = null;
+  for (const [k2, v2] of Object.entries(inv)) {
+    if (k2 === wanted || !BASE_ITEMS.includes(k2)) continue;
+    const reserve = k2 === "branch" ? 6 : RAW_FOOD.includes(k2) ? 3 : 1;
+    const spare = v2 - reserve;
+    if (spare >= 2 && (!best || spare > best.n)) best = { item: k2, n: spare };
+  }
+  return best;
+}
 function campSite(e2) {
   const f2 = e2.state.flags;
   if (f2.camp) return f2.camp;
@@ -7896,12 +7913,14 @@ function decide(e2, ctx = {}) {
   const need = (item, count, kindHint) => {
     if (have(item) >= count) return null;
     if (free <= 0) {
+      const stash = stashCandidate(inv, item, e2.state.structures.some((p2) => PIECES[p2.kind].fn === "storage" && p2.hp > 0));
+      if (stash) return say2(wit(`My hands are full; I will put some ${stash.item.replace(/_/g, " ")} in the chest.`, `Too much to carry. The chest can keep the ${stash.item.replace(/_/g, " ")}.`, `I am carrying more than I need; the ${stash.item.replace(/_/g, " ")} can wait in the chest.`), { type: "store", item: stash.item, n: stash.n });
       const f2 = [...COOKED, ...RAW_FOOD].find((k2) => have(k2) > 0);
-      return f2 && n2.hunger < 90 ? say2("My hands are full; I will eat something.", { type: "eat", item: f2 }) : say2("My hands are full; I will rest a moment.", { type: "rest" });
+      return f2 && n2.hunger < 70 ? say2("My hands are full; I will eat something.", { type: "eat", item: f2 }) : say2("My hands are full; I will rest a moment.", { type: "rest" });
     }
     const kind2 = ITEM_KIND[item];
     if (kind2 && !e2.seenNodes().some((nd) => nd.kind === kind2 && nd.amount >= 1)) return explore(`I have not seen any ${item.replace(/_/g, " ")} yet. I will explore.`);
-    return say2(`I need ${count - have(item)} more ${item.replace(/_/g, " ")}${kindHint ? " " + kindHint : ""}.`, { type: "gather", what: item, count: Math.max(1, Math.min(count - have(item), free)) });
+    return say2(`I need ${count - have(item)} more ${plural(item.replace(/_/g, " "), count - have(item))}${kindHint ? " " + kindHint : ""}.`, { type: "gather", what: item, count: Math.max(1, Math.min(count - have(item), free)) });
   };
   const obtain = (item, count = 1, depth = 0) => {
     if (have(item) >= count || depth > 5) return null;
@@ -87970,20 +87989,20 @@ var require_ms = __commonJS({
     function fmtLong(ms) {
       var msAbs = Math.abs(ms);
       if (msAbs >= d2) {
-        return plural(ms, msAbs, d2, "day");
+        return plural2(ms, msAbs, d2, "day");
       }
       if (msAbs >= h2) {
-        return plural(ms, msAbs, h2, "hour");
+        return plural2(ms, msAbs, h2, "hour");
       }
       if (msAbs >= m2) {
-        return plural(ms, msAbs, m2, "minute");
+        return plural2(ms, msAbs, m2, "minute");
       }
       if (msAbs >= s2) {
-        return plural(ms, msAbs, s2, "second");
+        return plural2(ms, msAbs, s2, "second");
       }
       return ms + " ms";
     }
-    function plural(ms, msAbs, n2, name) {
+    function plural2(ms, msAbs, n2, name) {
       var isPlural = msAbs >= n2 * 1.5;
       return Math.round(ms / n2) + " " + name + (isPlural ? "s" : "");
     }

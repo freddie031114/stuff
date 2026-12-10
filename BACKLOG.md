@@ -29,3 +29,5 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] "A afternoon" grammar and "never in snow winter afternoon" wording fixed; hunger/cold thoughts now vary.
 - [ ] The open-question pool is 19 fixed philosophical questions; once answered or tried 3 times they are gone. Let the Resident invent new concrete questions from what it has touched/seen (needs a model turn; keep naive).
 - [ ] Foggy-model retries re-search the same question up to 3 times; cache the page text so the retry does not re-open it.
+- [x] Full hands loop ("My hands are full; I will eat/rest" repeated while needing branches): it now stores surplus in the chest (`stashCandidate` in policy.ts); "5 more branch" now "branches" (2026-12-10 23:10).
+- [ ] Nothing ever takes things back out of the chest: let the instinct fetch food/branches from the chest when low.

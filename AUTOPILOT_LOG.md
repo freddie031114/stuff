@@ -47,3 +47,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (5121533 via `ops/resident/deploy.sh`): app active, public URL 200, no error lines; router unchanged.
 - NEXT: Resident-invented concrete questions (the fixed pool of 19 is nearly used up); cache page text across foggy retries; thin journal.
 - BROKEN: nothing new.
+
+## 2026-12-10 (round 9, autopilot run 23:05 UTC)
+- DONE: live thoughts looped on "My hands are full; I will eat something / rest" while it needed branches (inventory 27+ items, a chest sat unused: the instinct engine never stored anything) and said "5 more branch". Now, with full hands and a chest, it stores the biggest surplus (keeps 6 branches, 3 of each raw food, 1 of the rest) and says so; it only eats when hunger is under 70; item names pluralise. New tests (resident-stash). Suite 388 pass, typecheck clean.
+- DEPLOYED locally (4e2f3c2 via `ops/resident/deploy.sh`): app active, public URL 200; router unchanged (flash-lite carrying, Gemma on breaker).
+- NEXT: instinct fetch-from-chest when food/branches run low; Resident-invented concrete questions; thin journal; foggy-retry page cache.
+- BROKEN: nothing new.
