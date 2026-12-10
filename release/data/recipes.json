@@ -1,0 +1,25 @@
+{
+  "_note": "Hidden recipe graph. The Resident is never shown this file; it discovers recipes by experimenting, researching, or observing.",
+  "recipes": [
+    { "id": "sharp_stone", "inputs": { "stone": 1, "flint": 1 }, "out": { "sharp_stone": 1 }, "skill": "crafting", "ticks": 2, "tier": 0, "hint": "Knap a flake off flint with a hard stone to get a sharp edge." },
+    { "id": "cordage", "inputs": { "reeds": 3 }, "out": { "cordage": 1 }, "skill": "crafting", "ticks": 2, "tier": 0, "hint": "Twist plant fibres such as reeds together into cord." },
+    { "id": "digging_stick", "inputs": { "branch": 1, "sharp_stone": 1 }, "out": { "digging_stick": 1 }, "skill": "crafting", "ticks": 2, "tier": 1, "hint": "Sharpen a straight branch into a digging stick." },
+    { "id": "stone_axe", "inputs": { "branch": 1, "sharp_stone": 1, "cordage": 1 }, "out": { "stone_axe": 1 }, "skill": "crafting", "ticks": 3, "tier": 1, "hint": "Haft a sharp stone to a branch with cord to make an axe." },
+    { "id": "spear", "inputs": { "branch": 1, "sharp_stone": 1, "cordage": 1, "reeds": 1 }, "out": { "spear": 1 }, "skill": "crafting", "ticks": 3, "tier": 1, "hint": "A pointed, bound branch makes a fishing spear." },
+    { "id": "hoe", "inputs": { "branch": 1, "stone": 1, "cordage": 1 }, "out": { "hoe": 1 }, "skill": "crafting", "ticks": 3, "tier": 2, "hint": "Bind a flat stone to a branch to scrape soil." },
+    { "id": "basket", "inputs": { "reeds": 4 }, "out": { "basket": 1 }, "skill": "crafting", "ticks": 3, "tier": 1, "hint": "Weave reeds into a basket to carry more." },
+    { "id": "thatch", "inputs": { "reeds": 5 }, "out": { "thatch": 1 }, "skill": "crafting", "ticks": 2, "tier": 1, "hint": "Bundle reeds tightly into thatch for roofs." },
+    { "id": "torch", "inputs": { "branch": 1, "reeds": 1, "flint": 1, "stone": 1 }, "out": { "torch": 1 }, "skill": "crafting", "ticks": 2, "tier": 1, "hint": "Strike flint on stone to light dry reeds on a branch." },
+    { "id": "plank", "inputs": { "log": 1 }, "requires": { "tool": "stone_axe" }, "out": { "plank": 2 }, "skill": "crafting", "ticks": 3, "tier": 2, "hint": "Split a log along the grain with an axe." },
+    { "id": "seeds", "inputs": { "grain": 2 }, "out": { "seeds": 3 }, "skill": "farming", "ticks": 1, "tier": 1, "hint": "Save plump grains to sow." },
+    { "id": "clay_pot", "inputs": { "clay": 3 }, "requires": { "station": "fire_pit" }, "out": { "clay_pot": 1 }, "skill": "crafting", "ticks": 4, "tier": 3, "hint": "Shape clay and fire it in a hot pit." },
+    { "id": "brick", "inputs": { "clay": 2, "sand": 1 }, "requires": { "station": "fire_pit" }, "out": { "brick": 2 }, "skill": "crafting", "ticks": 4, "tier": 3, "hint": "Clay mixed with sand and baked hard makes bricks." },
+    { "id": "cooked_fish", "inputs": { "fish": 1 }, "requires": { "station": "fire_pit" }, "out": { "cooked_fish": 1 }, "skill": "cooking", "ticks": 2, "tier": 2, "hint": "Fish is safer and more filling cooked over fire." },
+    { "id": "roasted_nuts", "inputs": { "nuts": 3 }, "requires": { "station": "fire_pit" }, "out": { "roasted_nuts": 2 }, "skill": "cooking", "ticks": 2, "tier": 2, "hint": "Roast nuts for flavour and shelf life." },
+    { "id": "flatbread", "inputs": { "grain": 3 }, "requires": { "station": "fire_pit" }, "out": { "flatbread": 2 }, "skill": "cooking", "ticks": 3, "tier": 2, "hint": "Grain, crushed and baked on hot stones, becomes bread." },
+    { "id": "stew", "inputs": { "herbs": 1, "mushrooms": 1, "berries": 1 }, "requires": { "station": "fire_pit", "tool": "clay_pot" }, "out": { "stew": 2 }, "skill": "cooking", "ticks": 3, "tier": 3, "hint": "Simmer foraged things together in a pot." },
+    { "id": "dried_fruit", "inputs": { "fruit": 3 }, "out": { "dried_fruit": 3 }, "skill": "cooking", "ticks": 2, "tier": 1, "hint": "Dry fruit in the sun so it keeps through winter." },
+    { "id": "ink", "inputs": { "berries": 2, "clay": 1 }, "out": { "ink": 1 }, "skill": "drawing", "ticks": 2, "tier": 2, "hint": "Crush berries into a stain; it makes a simple ink." },
+    { "id": "pigment", "inputs": { "clay": 1, "sand": 1 }, "out": { "pigment": 2 }, "skill": "drawing", "ticks": 2, "tier": 2, "hint": "Ground clay and sand make earthy colours." }
+  ]
+}

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.resolve(here, '../../data');
+const dataDir = process.env.RESIDENT_DATA_DIR ? path.resolve(process.env.RESIDENT_DATA_DIR) : path.resolve(here, '../../data');
 
 export interface Recipe { id: string; inputs: Record<string, number>; requires?: { tool?: string; station?: string }; out: Record<string, number>; skill: string; ticks: number; tier: number; hint: string }
 export interface PieceDef { cost: Record<string, number>; ticks: number; durability: number; fn: string; color: string; tool?: string; needs?: string[] }

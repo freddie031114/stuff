@@ -1,0 +1,13 @@
+{
+  "name": "resident-release",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "dependencies": {
+    "better-sqlite3": "^11.5.0"
+  },
+  "optionalDependencies": {
+    "discord.js": "^14.28.1",
+    "playwright": "^1.49.0"
+  }
+}

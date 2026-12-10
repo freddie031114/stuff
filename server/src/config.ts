@@ -2,7 +2,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+/** The app root (where client/dist and data/ live). RESIDENT_ROOT overrides it for the prebuilt release bundle. */
+export const ROOT = process.env.RESIDENT_ROOT ? path.resolve(process.env.RESIDENT_ROOT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // Load .env from repo root if present (Node 20.12+/22).
 try {

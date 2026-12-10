@@ -1,0 +1,31 @@
+{
+  "pieces": {
+    "floor":       { "cost": { "branch": 2 }, "ticks": 1, "durability": 60, "fn": "floor", "color": "#b88a5a" },
+    "floor_plank": { "cost": { "plank": 1 }, "ticks": 1, "durability": 120, "fn": "floor", "color": "#c9a06b", "tool": "stone_axe" },
+    "wall":        { "cost": { "branch": 4 }, "ticks": 2, "durability": 60, "fn": "wall", "color": "#9c7a4f" },
+    "wall_stone":  { "cost": { "stone": 3 }, "ticks": 3, "durability": 240, "fn": "wall", "color": "#9a9a9a" },
+    "wall_brick":  { "cost": { "brick": 2 }, "ticks": 3, "durability": 320, "fn": "wall", "color": "#b5654a" },
+    "door":        { "cost": { "branch": 3, "cordage": 1 }, "ticks": 2, "durability": 60, "fn": "door", "color": "#7b5738" },
+    "window":      { "cost": { "branch": 1 }, "ticks": 1, "durability": 60, "fn": "window", "color": "#cfe8f0" },
+    "roof":        { "cost": { "thatch": 2 }, "ticks": 2, "durability": 70, "fn": "roof", "color": "#d8b45a" },
+    "roof_branch": { "cost": { "branch": 3, "reeds": 2 }, "ticks": 2, "durability": 40, "fn": "roof", "color": "#7a8f4a" },
+    "fence":       { "cost": { "branch": 2 }, "ticks": 1, "durability": 70, "fn": "fence", "color": "#8a6a45" },
+    "path":        { "cost": { "stone": 1 }, "ticks": 1, "durability": 400, "fn": "path", "color": "#bdb2a1" },
+    "steps":       { "cost": { "stone": 2 }, "ticks": 1, "durability": 400, "fn": "path", "color": "#aaa39a" },
+    "bridge":      { "cost": { "branch": 6, "cordage": 2 }, "ticks": 3, "durability": 80, "fn": "bridge", "color": "#a9824f" },
+    "bed":         { "cost": { "reeds": 6, "branch": 2 }, "ticks": 2, "durability": 60, "fn": "bed", "color": "#d9c7a0" },
+    "table":       { "cost": { "branch": 4 }, "ticks": 2, "durability": 80, "fn": "table", "color": "#a07a4a" },
+    "chair":       { "cost": { "branch": 3 }, "ticks": 2, "durability": 80, "fn": "chair", "color": "#a07a4a" },
+    "shelf":       { "cost": { "branch": 4, "cordage": 1 }, "ticks": 2, "durability": 80, "fn": "display", "color": "#8f6a40" },
+    "chest":       { "cost": { "branch": 6, "cordage": 2 }, "ticks": 3, "durability": 100, "fn": "storage", "color": "#7b5738" },
+    "fire_pit":    { "cost": { "stone": 4, "branch": 2 }, "ticks": 2, "durability": 120, "fn": "fire", "color": "#c8553d", "needs": ["flint", "stone"] },
+    "hearth":      { "cost": { "stone": 6 }, "ticks": 3, "durability": 300, "fn": "fire", "color": "#b5654a", "needs": ["flint", "stone"] },
+    "lamp":        { "cost": { "clay": 1, "branch": 1 }, "ticks": 1, "durability": 80, "fn": "lamp", "color": "#ffd98a" },
+    "sign":        { "cost": { "branch": 2 }, "ticks": 1, "durability": 80, "fn": "sign", "color": "#c9a06b" },
+    "garden_bed":  { "cost": { "branch": 4 }, "ticks": 2, "durability": 100, "fn": "garden", "color": "#6b4a2f", "tool": "digging_stick" },
+    "well":        { "cost": { "stone": 8 }, "ticks": 4, "durability": 400, "fn": "well", "color": "#9a8c98" },
+    "workbench":   { "cost": { "log": 2, "branch": 2 }, "ticks": 3, "durability": 150, "fn": "workbench", "color": "#8f6840", "tool": "stone_axe" },
+    "easel":       { "cost": { "branch": 3, "cordage": 1 }, "ticks": 2, "durability": 80, "fn": "easel", "color": "#c9a06b" },
+    "gallery_wall":{ "cost": { "plank": 3 }, "ticks": 3, "durability": 150, "fn": "display", "color": "#e3d3b0", "tool": "stone_axe" }
+  }
+}

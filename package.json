@@ -22,7 +22,8 @@
     "typecheck": "tsc -b shared server client --noEmit false || true",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "soak": "npm run soak -w server --"
+    "soak": "npm run soak -w server --",
+    "bundle": "node scripts/bundle.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
