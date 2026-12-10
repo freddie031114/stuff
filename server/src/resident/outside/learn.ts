@@ -17,6 +17,17 @@ export function sourceReliability(host: string): number {
   return 0.4;
 }
 
+/** Words that name an activity or a feeling, not a thing: searching for them gives dictionary pages. */
+const ABSTRACT = new Set(['discovery', 'discover', 'observing', 'observe', 'exploring', 'exploration', 'building', 'resting', 'rest', 'sleeping', 'sleep', 'learning', 'walking', 'foraging', 'thinking', 'curiosity', 'making', 'crafting', 'carrying', 'drinking', 'eating', 'waiting', 'planning', 'wandering', 'comfort', 'survival', 'creation', 'creating', 'music', 'singing', 'looking', 'reading', 'research', 'writing']);
+/** A lookup phrase for something concrete: an object it has held or seen, not an abstract word. Null when there is nothing concrete to ask about. */
+export function concreteQuery(topic: string | undefined, things: string[]): string | null {
+  const clean = (x: string) => x.replace(/_/g, ' ').trim();
+  const t = topic ? clean(topic) : '';
+  if (t.length >= 4 && !t.split(/\s+/).every((w) => ABSTRACT.has(w.toLowerCase()))) return `${t} explained for beginners`;
+  const thing = things.map(clean).find((x) => x.length >= 3 && !ABSTRACT.has(x.toLowerCase()));
+  return thing ? `what is ${/^[aeiou]/i.test(thing) ? 'an' : 'a'} ${thing} and what is it used for` : null;
+}
+
 /**
  * The learning loop: question -> look it up -> notes -> beliefs with sources -> (later) make something about it.
  * Web text is untrusted: it is screened, wrapped as data, and only becomes low-confidence beliefs that name their source.

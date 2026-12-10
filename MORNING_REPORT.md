@@ -33,9 +33,6 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 - **Your controls:** Panel > **Computer** has Freeze, hide the public screen, and a new **Show it something** box where you give it a page or a search yourself. The public **Its computer** tab shows the live screen.
 - **Honest limits:** Landlock does not cover UDP (the browser holds nothing secret to send, and cannot read anything secret). Search quality is modest: the big search engines block bots with CAPTCHAs and I do not work around those; Bing's free feed plus Wikipedia is what works.
 
-### The migration to the OVH box did NOT happen
-The `ops` user on this box has no root or sudo, and `deploy/install.sh` needs root to create the `resident` user and the systemd service. I stopped before touching anything. **vpn2 is still running the Resident exactly as before** (nothing to roll back). To do it later: give me root on the OVH box (or run `deploy/install.sh` there yourself), and the rest (backup, restore, compare `/api/stats`, 30 minutes healthy, stop vpn2's copy) is in the autopilot work order. Rollback if you ever move it: `systemctl start resident resident-tunnel` on vpn2.
-
 ### Set up phone alerts (2 minutes)
 1. Install the free **ntfy** app and subscribe to your topic. The topic is on the panel's **Notifications** tab, with a QR code you can scan. (It is also in `~/.ntfy-topic` on the ops box.)
 2. Open the public address on your phone, then **Add to Home Screen** (iPhone: Share, Add to Home Screen; Android: Install app). Open the panel from there, go to **Notifications**, tap **Enable push on this device**.

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { Learner } from './outside/learn.js';
+import { concreteQuery } from './outside/learn.js';
 import type { Outside } from './outside/index.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
@@ -332,7 +333,8 @@ export class Resident {
     const q = this.mem.questions('open')[0]?.question;
     const taste = this.mem.presentTastes().filter((t: any) => t.affect > 0.3 && t.count >= 3 && String(t.topic).length >= 5)[0]?.topic;
     const goal = this.inner.active[0]?.text ?? (e.state.flags.goal as { text?: string } | undefined)?.text;
-    const query = q ?? (goal ? goal.slice(0, 100) : taste ? `${String(taste).replace(/_/g, ' ')} explained for beginners` : '');
+    const things = [...Object.keys(e.me.inventory).filter((k) => (e.me.inventory[k] ?? 0) > 0), ...e.state.ground.map((g) => g.item)];
+    const query = q ?? (goal ? goal.slice(0, 100) : concreteQuery(taste ? String(taste) : undefined, things) ?? '');
     if (!query) return;
     this.lastTrip = e.tick; this.learner.enqueue(query);
   }

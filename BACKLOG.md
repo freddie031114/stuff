@@ -15,9 +15,9 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 ## Ideas
 - [x] Learner: when the model is congested, do not journal raw page text as "notes"; retry the question later (2026-12-10).
 - [x] Instinct thoughts: more varied, place/weather/season aware; larger pool of naive questions.
-- [ ] "What it learned" digest line in the daily story feed.
+- [x] "What it learned" digest line in the daily story feed (junk page text filtered; 2026-12-10).
 - [ ] Downloads polish in the workstation (show file name/size in the Computer tab).
 - [ ] Measure how often the Resident chooses to use its computer unprompted; tune prompt if rarely.
-- [ ] Question quality: vague questions ("what is interesting about discovery") give dictionary pages; have the instinct engine prefer concrete questions (things it has touched or seen).
+- [x] Question quality (curious trips now skip abstract words and ask about a concrete thing it holds): vague questions ("what is interesting about discovery") give dictionary pages; have the instinct engine prefer concrete questions (things it has touched or seen).
 - [ ] Instinct thoughts could name the nearest remembered object or person instead of the place label.
 - [ ] Deploy flow changed: use `npm run bundle` then `ops/resident/deploy.sh` (local). `deploy/ops-deploy.sh` targets vpn2 and would restart the OLD copy; do not use it now.

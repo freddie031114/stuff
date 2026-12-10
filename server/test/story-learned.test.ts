@@ -26,3 +26,14 @@ describe('story feed: what it learned', () => {
     expect(d.text).not.toMatch(/Jump to content/);
   });
 });
+
+import { concreteQuery } from '../src/resident/outside/learn';
+describe('curious trips ask concrete questions', () => {
+  it('skips abstract tastes and falls back to something it has held', () => {
+    expect(concreteQuery('discovery', [])).toBeNull();
+    expect(concreteQuery('discovery', ['flint', 'branch'])).toBe('what is a flint and what is it used for');
+    expect(concreteQuery('observing', ['acorn'])).toBe('what is an acorn and what is it used for');
+    expect(concreteQuery('river_stones', ['flint'])).toBe('river stones explained for beginners');
+    expect(concreteQuery(undefined, [])).toBeNull();
+  });
+});
