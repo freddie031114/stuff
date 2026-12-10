@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { freshen } from './musings.js';
 import type { Learner } from './outside/learn.js';
 import { concreteQuery } from './outside/learn.js';
 import type { Outside } from './outside/index.js';
@@ -179,7 +180,7 @@ export class Resident {
       role: 'routine', kind: 'turn', stable, dynamic, schema: TurnSchema, effort: 'off', maxTokens: 700,
       // someone is talking to it (and the owner allowed that text to reach the model): use the better brain for the conversation
       ...(heardVisitor ? { chain: 'visitor' as const } : e.tick > 0 && e.tick % DELIBERATE_EVERY === 0 ? { chain: 'plan' as const } : {}),
-      mock: () => { const d = decide(e, ctx); return { thought: d.thought, action: d.action, appraisal: mockAppraise(pending, e) }; },
+      mock: () => { const d = decide(e, ctx); return { thought: freshen(d.thought, this.orch.thoughts, { place: e.placeLabel(e.me.x, e.me.y), weather: e.state.weather.kind, season: e.time.season, hour: e.time.hour, mood: e.me.mood.word, carrying: Object.entries(e.me.inventory).filter(([, n]) => n > 0).map(([k]) => k.replace(/_/g, ' ')), seed: e.tick }), action: d.action, appraisal: mockAppraise(pending, e) }; },
     });
     const turn = res.value;
     this.recordOutcomes(pending, turn.appraisal);

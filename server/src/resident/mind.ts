@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dreamText } from './musings.js';
 import { TurnSchema, ACTION_HELP, type Turn } from './actions.js';
 import { PIECES } from './data.js';
 import { Rng, hashString } from '../util/rng.js';
@@ -208,7 +209,7 @@ export function mockReflection(day: number, eps: Episode[], mem: Memory, e: Resi
   if (n.creativity < 50) plan.push('make something');
   if (!plan.length) plan.push('look after what I have built', 'see what is over the hills');
   const dreamTopics = [...counts.keys()].slice(0, 2);
-  const dream = dreamTopics.length >= 2 && day >= 1 && new Rng(hashString(`dream:${e.state.seed}:${day}`)).chance(0.5) ? `I dreamed that the ${dreamTopics[0].replace(/_/g, ' ')} and the ${dreamTopics[1].replace(/_/g, ' ')} were the same place, and that I could walk from one to the other without stopping.` : undefined;
+  const dream = dreamTopics.length >= 2 && day >= 1 && new Rng(hashString(`dream:${e.state.seed}:${day}`)).chance(0.5) ? dreamText(dreamTopics[0].replace(/_/g, ' '), dreamTopics[1].replace(/_/g, ' '), day, mem.journal({ kind: 'dream', limit: 1 })[0]?.text) : undefined;
   return { entry: lines.join(" "), highlights: key.slice(0, 3).map((k) => k.text.slice(0, 160)), lessons: lessons.slice(0, 4), dream, plan: plan.slice(0, 3), mood, goal_updates: [], belief_checks: [] };
 }
 
