@@ -223,7 +223,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const chance = (p: number) => rng.chance(p);
   const sk = ctx.skills ?? {};
   if (night && n.energy >= 85) return say('It is dark and I am not sleepy; I will sit by the fire and think.', { type: 'rest' });
-  if (ctx.web && ctx.question && n.curiosity < 85 && chance(0.4)) return say('I want to look this up: ' + ctx.question, { type: 'browse', query: ctx.question });
+  if (ctx.web && ctx.question && n.curiosity < 85 && chance(0.4)) return say(lookPhrase(ctx.question, rng.next()), { type: 'browse', query: ctx.question });
   if (ctx.lead && chance(0.4)) return say(ctx.lead.why, { type: 'move_to', x: ctx.lead.x, y: ctx.lead.y });
   if (ctx.bored && chance(0.35)) return explore('I have been repeating myself. I want to see something new.');
   if (ctx.goalKind === 'explore' && chance(0.3) && e.unexploredTarget()) return explore('I want to see every corner of this island.');
@@ -249,12 +249,17 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (ctx.outside?.sell && chance(0.5)) return say(`I would like to see whether someone would buy “${ctx.outside.sell}”.`, { type: 'list_for_sale', title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say('I would like to read and learn from other people online.', { type: 'request_account', site: ctx.outside.account, why: 'to read about gardening and building, and learn from others' });
   if (ctx.outside?.spend && chance(0.4)) return say('I could use better materials.', { type: 'request_spend', item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
-  if (ctx.web && ctx.question && n.curiosity < 80 && chance(0.5)) return say('I want to look this up: ' + ctx.question, { type: 'browse', query: ctx.question });
+  if (ctx.web && ctx.question && n.curiosity < 80 && chance(0.5)) return say(lookPhrase(ctx.question, rng.next()), { type: 'browse', query: ctx.question });
   if (chance(0.15)) { const q = QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)]; return say(`I keep wondering: ${q.charAt(0).toLowerCase()}${q.slice(1)}`, { type: 'ask_a_question', question: q }); }
   if (e.state.crops.length && t.season !== 'winter' && chance(0.3)) return say(wit('I will check on the garden.', 'I should see whether the garden has been plotting.', 'Time to nag the plants gently.'), { type: 'move_to', x: e.state.crops[0].x, y: e.state.crops[0].y + 1 });
   return say(wit('Nothing pressing. I will wander a little.', 'No plan. Excellent. I will wander.', 'I am a professional wanderer today.', 'The to-do list is empty, which is suspicious.', `I will drift past the ${here} and see if it has moved.`, 'Walking is thinking with my feet.', `Somewhere past the ${here} there might be something I have not understood yet.`), { type: 'wander' });
 }
 
+function lookPhrase(q: string, r: number): string {
+  const lower = q.charAt(0).toLowerCase() + q.slice(1);
+  const forms = [`I want to look this up: ${q}`, `I will go and find out: ${lower}`, `Time to ask the wider world: ${lower}`, `I cannot stop wondering, so I will look it up: ${lower}`];
+  return forms[Math.floor(r * forms.length) % forms.length];
+}
 const QUESTIONS = ['Why do some mushrooms make me ill and others not?', 'How do plants know when to grow?', 'What makes a fire burn longer?', 'Why does the sky go red at the end of the day?', 'Could I build something that keeps the rain out better?', 'What is on the far side of the hills?', 'How do other creatures stay warm in winter?', 'Why do the stars stay up there and not fall?', 'Do the birds know I am watching them?', 'Why does water want to go downhill?', 'What is a number, really? I keep using them.', 'Why do I want to make things I do not need?', 'Where does the wind start?', 'Is the shadow part of me or part of the ground?', 'Why does a song feel like something when it is only air?', 'What do the humming stones remember?', 'Do other islands have a Kami, or only mine?', 'How long is a day to a tree?', 'Why is it quieter after rain?'];
 function titleFor(what: string, e: ResidentEngine) {
   const p = e.placeLabel(e.me.x, e.me.y);

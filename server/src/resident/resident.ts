@@ -147,6 +147,17 @@ export class Resident {
     this.stableCache = { key, text };
     return text;
   }
+  /** tick at which each question was last taken to the web, so one unanswered question is not announced over and over */
+  private lookedUp = new Map<string, number>();
+  /** the most interesting open question that has not been looked up lately (about 70 minutes at the default pace) */
+  freshQuestion(cooldownTicks = 420): string | undefined {
+    const now = this.engine.tick;
+    return this.mem.questions('open').find((q) => now - (this.lookedUp.get(q.question) ?? -1e9) >= cooldownTicks)?.question;
+  }
+  private markLookedUp(q: string) {
+    this.lookedUp.set(q, this.engine.tick);
+    if (this.lookedUp.size > 60) this.lookedUp.delete(this.lookedUp.keys().next().value as string);
+  }
   private policyCtx(surviveOnly: boolean) {
     const skills: Record<string, number> = {};
     for (const s of this.mem.skills()) skills[s.name] = s.level;
@@ -156,7 +167,7 @@ export class Resident {
     const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : undefined;
     const lead = this.interact.lead() ?? this.wonders.lead();
     const hints = this.inner.policyHints();
-    return { ...(lead && !surviveOnly ? { lead } : {}), bored: hints.bored, pollMake: this.interact.makeChoice() ?? undefined, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
+    return { ...(lead && !surviveOnly ? { lead } : {}), bored: hints.bored, pollMake: this.interact.makeChoice() ?? undefined, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.freshQuestion() } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
   }
 
   // ------------------------------------------------------------------ one decision
@@ -260,7 +271,7 @@ export class Resident {
       }
       case 'browse': {
         e.me.lastTurnTick = e.tick; this.outside?.tools.log('web_search', a.query, this.learner && !this.killed && this.outside.tools.mode('web_search') === 'auto' ? 'done' : 'blocked');
-        if (this.learner && !this.killed && (this.outside?.tools.mode('web_search') ?? 'auto') === 'auto') { this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
+        if (this.learner && !this.killed && (this.outside?.tools.mode('web_search') ?? 'auto') === 'auto') { this.markLookedUp(a.query); this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
         e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query });
         return;
       }
@@ -331,13 +342,13 @@ export class Resident {
       return;
     }
     if (e.tick - this.lastTrip < 180 || n.curiosity < 55) return;
-    const q = this.mem.questions('open')[0]?.question;
+    const q = this.freshQuestion();
     const taste = this.mem.presentTastes().filter((t: any) => t.affect > 0.3 && t.count >= 3 && String(t.topic).length >= 5)[0]?.topic;
     const goal = this.inner.active[0]?.text ?? (e.state.flags.goal as { text?: string } | undefined)?.text;
     const things = [...Object.keys(e.me.inventory).filter((k) => (e.me.inventory[k] ?? 0) > 0), ...e.state.ground.map((g) => g.item)];
     const query = q ?? (goal ? goal.slice(0, 100) : concreteQuery(taste ? String(taste) : undefined, things) ?? '');
     if (!query) return;
-    this.lastTrip = e.tick; this.learner.enqueue(query);
+    this.lastTrip = e.tick; this.markLookedUp(query); this.learner.enqueue(query);
   }
   async step(): Promise<void> {
     const e = this.engine;
