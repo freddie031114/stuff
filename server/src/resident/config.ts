@@ -36,6 +36,11 @@ export interface ResidentConfig {
   /** hard ceiling on prompt size (characters) so it never nears the long-prompt price tier */
   maxPromptChars: number;
   panelPassword: string;
+  /** off | fake | on */
+  webMode: string;
+  /** the owner attests the provider key is on a PAID tier (visitor/Discord text may then be sent to it) */
+  paidTierConfirmed: boolean;
+  allowBonus: boolean;
   adminToken: string;
 }
 
@@ -81,6 +86,9 @@ export function loadResidentConfig(env: NodeJS.ProcessEnv = process.env): Reside
     thinking: env.RESIDENT_THINKING !== 'false',
     maxPromptChars: num(env.RESIDENT_MAX_PROMPT_CHARS, 60_000),
     panelPassword: env.RESIDENT_PANEL_PASSWORD || '',
+    webMode: ['fake', 'on'].includes(env.RESIDENT_WEB ?? '') ? (env.RESIDENT_WEB as string) : 'off',
+    paidTierConfirmed: env.RESIDENT_PAID_TIER_CONFIRMED === 'true',
+    allowBonus: env.RESIDENT_ALLOW_BONUS === 'true',
     adminToken: env.ADMIN_TOKEN || '',
   };
 }

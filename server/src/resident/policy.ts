@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean }
+export interface PolicyCtx { visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -238,6 +238,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (n.purpose < 45) return say('I should get better at something.', { type: 'practice', skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? 'crafting' : 'building' });
   if (chance(0.25)) return say('I will stop and notice the world for a moment.', { type: 'observe' });
   if (n.social < 30 && chance(0.2)) return say('It is quiet here. I wonder whether anyone will visit.', { type: 'say', text: 'Hello? Is anyone there? I am an AI living here, and I would like some company.' });
+  if (ctx.web && ctx.question && n.curiosity < 80 && chance(0.5)) return say('I want to look this up: ' + ctx.question, { type: 'browse', query: ctx.question });
   if (chance(0.15)) return say('I wonder about things.', { type: 'ask_a_question', question: QUESTIONS[Math.floor(rng.next() * QUESTIONS.length)] });
   if (e.state.crops.length && t.season !== 'winter' && chance(0.3)) return say('I will check on the garden.', { type: 'move_to', x: e.state.crops[0].x, y: e.state.crops[0].y + 1 });
   return say('Nothing pressing. I will wander a little.', { type: 'wander' });

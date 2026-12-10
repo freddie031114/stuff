@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { Learner } from './outside/learn.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
 import { MindLLM } from './llm.js';
@@ -8,7 +9,7 @@ import { TurnSchema, type Appraisal, type Action, type Turn } from './actions.js
 import { decide, mockAppraise } from './policy.js';
 import { TICKS_PER_DAY, TICKS_PER_DAY as TPD, timeAt } from './state.js';
 import { SelfStore, emptyDoc, renderDoc, SECTIONS, MAX_CHANGES_PER_REVISION, type SelfVersion, type Section } from './self.js';
-import { stablePrefix, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
+import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
 
 export const FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -28,6 +29,10 @@ export class Resident {
   inbox: string[] = [];
   visitorQueue: Array<{ id: string; name: string; text: string; flags: string[]; tries?: number }> = [];
   webNotes: string[] = [];
+  /** the read-only window on the wider world; null = off */
+  learner: Learner | null = null;
+  /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
+  killed = false;
   hbTicks: number;
   secondsPerTick: number;
   private stableCache: { key: string; text: string } | null = null;
@@ -74,7 +79,8 @@ export class Resident {
     for (const s of this.mem.skills()) skills[s.name] = s.level;
     this.engine.skillHint = skills;
     const avoid = this.mem.beliefs().filter((b) => /ill|sick|poison/i.test(b.statement) && b.confidence >= 0.5).flatMap((b) => ['berries', 'fruit', 'nuts', 'mushrooms', 'herbs', 'grain', 'fish'].filter((f) => b.statement.toLowerCase().includes(f)));
-    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid };
+    const web = !!this.learner && !this.killed;
+    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}) };
   }
 
   // ------------------------------------------------------------------ one decision
@@ -87,7 +93,7 @@ export class Resident {
     const retrieved = this.mem.retrieve(query, e.tick, 4);
     const qs = this.mem.questions('open').slice(0, 2).map((q) => q.question);
     const stable = this.stableText();
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4), web: this.webNotes.splice(0, 3), questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -104,6 +110,17 @@ export class Resident {
     if (turn.action.type === 'say' && this.visitorQueue.length) this.visitorQueue.shift();
     this.perform(turn.action);
     this.emit('turn', { thought: turn.thought, action: turn.action.type });
+  }
+
+  /**
+   * Visitor and Discord text may only go to a provider the owner has confirmed is on a PAID tier (free tiers can train on prompts;
+   * Discord forbids training on message content). Until then the model only learns that someone spoke.
+   */
+  get withholdVisitors() { return this.llm.live && !this.cfg.paidTierConfirmed; }
+  tierSafe(text: string): string {
+    if (!this.withholdVisitors) return text;
+    const who = text.match(/from="([^"]{0,24})"/)?.[1] ?? 'someone';
+    return `<visitor_message from="${who}">[content withheld: set RESIDENT_PAID_TIER_CONFIRMED=true once your provider key is on a paid tier]</visitor_message>`;
   }
 
   private noteResting(resting: boolean) {
@@ -126,7 +143,12 @@ export class Resident {
         return;
       }
       case 'think': e.me.lastTurnTick = e.tick; return;
-      case 'browse': e.me.lastTurnTick = e.tick; e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query }); return;
+      case 'browse': {
+        e.me.lastTurnTick = e.tick;
+        if (this.learner && !this.killed) { this.learner.enqueue(a.query); this.emit('browse', { query: a.query, live: true }); return; }
+        e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query });
+        return;
+      }
       default: e.act(a);
     }
   }
@@ -170,6 +192,7 @@ export class Resident {
     if (!asleep && (!e.me.plan || e.needsDecision(this.hbTicks))) {
       if (e.me.plan && e.needsDecision(this.hbTicks)) e.cancelPlan('urgent');
       await this.decide();
+      if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
     }
     e.step();
     this.pending.push(...e.drainOutcomes());
@@ -262,7 +285,7 @@ export class Resident {
     const dayEnded = t.hour < 12 ? t.day - 1 : t.day;
     const since = this.orch.lastReflectTick;
     this.recordOutcomes(this.pending, undefined); this.pending = [];
-    const eps = this.mem.episodesSince(since).filter((x) => x.importance >= 2 || Math.abs(x.valence) >= 0.3).slice(-40);
+    const eps = this.mem.episodesSince(since).filter((x) => x.importance >= 2 || Math.abs(x.valence) >= 0.3).slice(-40).map((x) => (this.withholdVisitors && VISITOR_KINDS.has(x.kind) ? { ...x, text: 'A visitor spoke with me (what they said is withheld from the provider).' } : x));
     this.orch.lastReflectTick = e.tick;
     this.orch.lastReflectDay = dayEnded;
     const stable = this.stableText();
@@ -298,8 +321,8 @@ export class Resident {
     const startDay = endDay - 6;
     this.orch.lastWeeklyDay = endDay;
     const eps: Episode[] = [];
-    for (let d = startDay; d <= endDay; d++) eps.push(...this.mem.episodesByDay(d));
-    const ch = this.mem.changes({ sinceDay: startDay, limit: 40 }).filter((c) => c.day <= endDay);
+    for (let d = startDay; d <= endDay; d++) eps.push(...this.mem.episodesByDay(d).filter((x) => !(this.withholdVisitors && VISITOR_KINDS.has(x.kind))));
+    const ch = this.mem.changes({ sinceDay: startDay, limit: 40 }).filter((c) => c.day <= endDay && !(this.withholdVisitors && / says: /.test(`${c.title} ${c.after ?? ''}`)));
     const stable = this.stableText();
     const dynamic = `THE WEEKLY REVIEW (days ${startDay + 1}-${endDay + 1}). Step back and look for patterns across the week. The most important moments:\n${[...eps].sort((a, b) => b.importance - a.importance).slice(0, 12).map((x) => `(${x.id}) ${x.text}`).join('\n')}\nChanges the ledger recorded this week:\n${ch.map((c) => `- ${c.title}: ${c.because}`).join('\n') || '(none)'}\nReply with JSON: {"summary":"...","patterns":["..."],"themes":["..."]}`;
     const res = await this.llm.call({ role: 'reflect', kind: 'weekly', stable, dynamic, schema: WeeklySchema, effort: 'medium', maxTokens: 1000, mock: () => mockWeekly(startDay, endDay, this.mem) });
@@ -328,7 +351,7 @@ export class Resident {
     if (!self) return;
     this.orch.lastRevisionDay = day;
     const since = self.day;
-    const ch = mem.changes({ sinceDay: since, limit: 60 });
+    const ch = mem.changes({ sinceDay: since, limit: 60 }).filter((c) => !(this.withholdVisitors && / says: /.test(`${c.title} ${c.after ?? ''}`)));
     const stable = this.stableText();
     const dynamic = `IDENTITY REVISION (day ${day + 1}). Your current self-model is above. Since version ${self.version} (day ${self.day + 1}) the ledger recorded:\n${ch.map((c) => `- [${c.kind}] ${c.title}: ${c.before ? c.before + ' -> ' : ''}${c.after ?? ''} because ${c.because} (episodes ${c.episodes.join(',')})`).join('\n') || '(nothing)'}\nRules: you may change at most ${MAX_CHANGES_PER_REVISION} sections. Each change must be small, justified, and cite episode ids from the ledger as evidence. Say what stays the same. Sections: ${SECTIONS.join(', ')}.\nReply with JSON: {"summary":"...","changes":[{"section":"...","after":"<new text of that section>","because":"...","evidence":[ids]}],"stays_same":"...","temperament":{"trait":"curiosity|sociability|caution|energyRhythm|sensitivity","delta":-0.03..0.03,"because":"..."}}`;
     const res = await this.llm.call({ role: 'revision', kind: 'revision', stable, dynamic, schema: RevisionSchema, effort: 'high', maxTokens: 1800, mock: () => mockRevision(self, day, mem, e, since) });
