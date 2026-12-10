@@ -10,7 +10,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] 6 Approval inbox + tools tiers
 - [x] 6b Workstation (reader + real Chromium under Landlock)
 - [x] 7 PWA + Web Push
-- [ ] 8 Migration to OVH box (BLOCKED: no root/sudo on this box; only if `sudo -n true` works)
+- [x] 8 Migration to OVH box (done rootless by the overseer at 18:08 UTC 2026-12-10; vpn2 copy stopped and disabled, not deleted)
 
 ## Ideas
 - [x] Learner: when the model is congested, do not journal raw page text as "notes"; retry the question later (2026-12-10).
@@ -20,3 +20,4 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Measure how often the Resident chooses to use its computer unprompted; tune prompt if rarely.
 - [ ] Question quality: vague questions ("what is interesting about discovery") give dictionary pages; have the instinct engine prefer concrete questions (things it has touched or seen).
 - [ ] Instinct thoughts could name the nearest remembered object or person instead of the place label.
+- [ ] Deploy flow changed: use `npm run bundle` then `ops/resident/deploy.sh` (local). `deploy/ops-deploy.sh` targets vpn2 and would restart the OLD copy; do not use it now.
