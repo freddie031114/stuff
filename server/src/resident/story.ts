@@ -15,7 +15,7 @@ const VERB: Record<string, (m: Moment) => string> = {
   mystery: (m) => m.title.startsWith('Solved') ? m.title.replace('Solved:', 'solved the mystery of').replace('of the', 'of the') : m.title.replace('A mystery:', 'noticed a mystery:'),
   sky: (m) => `watched ${m.title.replace(/^First /, 'its first ').toLowerCase()}`,
   goal: (m) => (m.title === 'Goal reached' ? `reached a goal: ${m.text.toLowerCase()}` : `chose a new goal: ${m.text.toLowerCase()}`),
-  creation: (m) => m.title.replace(/^Made: /, 'made '),
+  creation: (m) => m.title.replace(/^Made: (.)/, (_x, c: string) => `made ${c.toLowerCase()}`),
   place: (m) => m.title.replace(/^Named a place: /, 'named a place ').replace('Named a place', 'named a place'),
   design: () => 'drew up a new design',
   harvest: () => 'brought in a harvest',
@@ -23,6 +23,19 @@ const VERB: Record<string, (m: Moment) => string> = {
 };
 const verb = (m: Moment) => (VERB[m.kind] ? VERB[m.kind](m) : m.title.toLowerCase());
 const join = (a: string[]) => (a.length <= 1 ? a[0] ?? '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+
+/** Merge repetitive highlights ("found a clue" x3) into one natural phrase. */
+export function phrases(ms: Moment[]): string[] {
+  const out: string[] = []; const clues = ms.filter((m) => m.kind === 'clue'), finds = ms.filter((m) => m.kind === 'find');
+  const solved = ms.some((m) => m.kind === 'mystery' && m.title.startsWith('Solved'));
+  for (const m of ms) {
+    if (m.kind === 'clue') { if (m === clues[0]) out.push(clues.length > 1 ? `followed ${clues.length} clues (${join(clues.map((c) => c.title.replace(/^Found /, '')))})` : verb(m)); continue; }
+    if (m.kind === 'find') { if (m === finds[0]) out.push(finds.length > 1 ? `found ${join(finds.map((c) => c.title.replace(/^Found /, '')))}` : verb(m)); continue; }
+    if (m.kind === 'mystery' && solved && !m.title.startsWith('Solved')) continue;
+    out.push(verb(m));
+  }
+  return out;
+}
 
 export interface FeedDay { day: number; text: string; mood: string | null; items: Array<{ id: number; tick: number; kind: string; title: string; intensity: number; x: number; y: number }> }
 
@@ -38,7 +51,7 @@ export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] 
     const ms = (byDay.get(d) ?? []).sort((a, b) => b.intensity - a.intensity || a.id - b.id);
     const top = ms.slice(0, 4).sort((a, b) => a.id - b.id);
     const mood = d === nowDay ? r.me.mood.word : moods.get(d) ?? null;
-    const text = top.length ? `${name} ${join(top.map(verb))}.${mood ? ` Feeling ${mood}.` : ''}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ''}.`;
+    const text = top.length ? `${name} ${join(phrases(top))}.${mood ? ` Feeling ${mood}.` : ''}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ''}.`;
     out.push({ day: d, text: text.replace(/\.\.$/, '.'), mood, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
   }
   return out;

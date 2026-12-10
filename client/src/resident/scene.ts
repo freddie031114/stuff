@@ -82,6 +82,13 @@ export class ResidentScene {
   private weatherPts: THREE.Points; private rainKind = 'clear'; private clock = new THREE.Clock(); private season = ''; private follow = true; private raf = 0;
   private label: HTMLElement; private fireLights: Array<{ light: THREE.PointLight; base: number }> = [];
   private stars: THREE.Points;
+  // --- the director, moods, sky events, finds and replays
+  mode: 'auto' | 'follow' | 'free' = 'auto'; onMode: (m: 'auto' | 'follow' | 'free') => void = () => {};
+  private camAngle = 0.9; private camDist = 15; private closeUntil = 0; private focus: { v: THREE.Vector3; until: number; dist: number } | null = null;
+  private tone: 'low' | 'tense' | 'calm' | 'bright' = 'calm'; private toneK = { warm: 0, cool: 0, red: 0 }; private halo: THREE.Mesh; private haloLight: THREE.PointLight;
+  private sky: string | null = null; private skyA = 0; private skyKind = ''; private skyGroup = new THREE.Group(); private skyBits: Record<string, any> = {};
+  private foundGroup = new THREE.Group(); private foundKey = ''; private replayS: { pts: THREE.Vector3[]; t0: number; ghost: THREE.Mesh; ring: THREE.Mesh; line: THREE.Line; end: number } | null = null;
+  reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(private host: HTMLElement, label: HTMLElement) {
     this.label = label;
@@ -93,7 +100,7 @@ export class ResidentScene {
     this.camera.position.set(34, 15, 38);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.maxPolarAngle = Math.PI * 0.47; this.controls.minDistance = 4; this.controls.maxDistance = 60; this.controls.target.copy(this.target);
-    this.controls.addEventListener('start', () => { this.follow = false; });
+    this.controls.addEventListener('start', () => { this.focus = null; this.setMode('free'); });
     this.scene.fog = new THREE.Fog(0xcfe3f2, 40, 120);
     this.scene.background = new THREE.Color(0xcfe3f2);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
@@ -113,11 +120,71 @@ export class ResidentScene {
     const sg = new THREE.BufferGeometry(); const sp = new Float32Array(400 * 3); for (let i = 0; i < 400; i++) { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 + 0.1; sp[i * 3] = Math.cos(a) * Math.cos(e) * 150 + 28; sp[i * 3 + 1] = Math.sin(e) * 150; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 150 + 28; }
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false })); this.scene.add(this.stars);
     this.resize(); window.addEventListener('resize', this.resize);
+    this.halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.halo.rotation.x = -Math.PI / 2; this.scene.add(this.halo);
+    this.haloLight = new THREE.PointLight(0xffffff, 0, 6, 1.5); this.scene.add(this.haloLight);
+    this.scene.add(this.skyGroup, this.foundGroup); this.buildSky();
     this.bodyKey = ''; this.rebuildBody(null);
     this.loop();
   }
   resize = () => { const w = this.host.clientWidth || 800, h = this.host.clientHeight || 600; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
-  recenter() { this.follow = true; }
+  recenter() { this.setMode('follow'); }
+  setMode(m: 'auto' | 'follow' | 'free') { this.mode = m; this.follow = m !== 'free'; if (m !== 'free') this.focus = null; this.onMode(m); }
+  /** Cut in close for a few seconds (something notable just happened). */
+  closeUp(seconds = 7) { if (this.mode === 'auto') this.closeUntil = this.clock.elapsedTime + seconds; }
+  /** Fly to a spot and look at it for a while (jump-to-moment). */
+  flyTo(x: number, y: number, seconds = 9, dist = 11) { this.focus = { v: new THREE.Vector3(x + 0.5, this.h(Math.round(x), Math.round(y)), y + 0.5), until: this.clock.elapsedTime + seconds, dist }; this.mode = 'free'; this.follow = false; this.onMode('free'); }
+  setTone(t: 'low' | 'tense' | 'calm' | 'bright') { this.tone = t; }
+  setSky(kind: string | null) { if (kind !== this.sky) { this.sky = kind; if (kind) this.skyKind = kind; } }
+  setFound(list: Array<{ id: number; kind: string; x: number; y: number }>) {
+    const key = list.map((f) => f.id).join(','); if (key === this.foundKey) return; this.foundKey = key;
+    this.foundGroup.clear();
+    for (const f of list) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshStandardMaterial({ color: 0xffe9a8, emissive: 0xffc860, emissiveIntensity: 1.2, roughness: 0.3 })); m.position.set(f.x + 0.5, this.h(Math.round(f.x), Math.round(f.y)) + 0.55, f.y + 0.5); m.userData.f = f.id; this.foundGroup.add(m); }
+  }
+  /** Replay a highlight: a ghost walks the trail, then a ring pulses where it happened. */
+  replay(m: { x: number; y: number; trail: Array<[number, number]> }) {
+    if (this.replayS) this.stopReplay();
+    const pts0 = [...m.trail.map(([x, y]) => new THREE.Vector3(x + 0.5, this.h(Math.round(x), Math.round(y)) + 0.35, y + 0.5)), new THREE.Vector3(m.x + 0.5, this.h(Math.round(m.x), Math.round(m.y)) + 0.35, m.y + 0.5)]; const pts = pts0.length < 2 ? [pts0[0], pts0[0].clone()] : pts0;
+    const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 9), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.85 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 32), new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(pts[pts.length - 1]);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.6 }));
+    this.scene.add(ghost, ring, line); ghost.position.copy(pts[0]);
+    this.replayS = { pts, t0: this.clock.elapsedTime, ghost, ring, line, end: this.clock.elapsedTime + 3 + Math.min(4, pts.length * 0.35) + 4 };
+    this.flyTo(m.x, m.y, 11, 12);
+  }
+  stopReplay() { const r = this.replayS; if (!r) return; for (const o of [r.ghost, r.ring, r.line]) { this.scene.remove(o); (o as any).geometry?.dispose(); ((o as any).material as THREE.Material)?.dispose(); } this.replayS = null; }
+  private buildSky() {
+    const g = this.skyGroup, B = this.skyBits;
+    // aurora: a wavy glowing curtain behind the island
+    const auroraMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 }, a: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; uniform float t; void main(){ vUv=uv; vec3 p=position; p.z+=sin(p.x*0.09+t*0.6)*5.0+sin(p.x*0.23-t*0.9)*1.6; p.y+=sin(p.x*0.15+t*0.4)*1.6; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);} ',
+      fragmentShader: 'varying vec2 vUv; uniform float t; uniform float a; void main(){ float band=smoothstep(0.0,0.25,vUv.y)*smoothstep(1.0,0.55,vUv.y); float rays=0.55+0.45*sin(vUv.x*60.0+t*1.5+sin(vUv.x*9.0+t)*2.0); vec3 c=mix(vec3(0.15,1.0,0.55),vec3(0.6,0.25,1.0),vUv.y); gl_FragColor=vec4(c*band*rays,band*rays*a*0.75);} ' });
+    const aurora = new THREE.Mesh(new THREE.PlaneGeometry(150, 28, 60, 1), auroraMat); aurora.position.set(28, 24, -34); aurora.frustumCulled = false; g.add(aurora); B.aurora = aurora;
+    // fireflies
+    const ffG = new THREE.BufferGeometry(); ffG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(70 * 3), 3));
+    const ff = new THREE.Points(ffG, new THREE.PointsMaterial({ color: 0xffec8a, size: 0.32, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); ff.frustumCulled = false; g.add(ff); B.fireflies = ff; B.ffSeed = Array.from({ length: 70 }, () => [Math.random() * 6.28, Math.random() * 6.28, Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 2.2 + 0.3]);
+    // meteors
+    B.meteors = []; for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 7), new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.userData = { t: Math.random() * 3, sx: 0, sy: 0, sz: 0 }; g.add(m); B.meteors.push(m); }
+    // rainbow
+    B.rainbow = new THREE.Group(); ['#ff4b4b', '#ff9a3c', '#ffe24a', '#58d46a', '#4aa8ff', '#5560e8', '#a45be0'].forEach((c, i) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(34 - i * 0.9, 0.45, 6, 60, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, fog: false })); B.rainbow.add(arc); }); B.rainbow.position.set(28, -3, -30); g.add(B.rainbow);
+    // bloom: coloured specks on the ground near the resident
+    const bl = new THREE.BufferGeometry(); const bp = new Float32Array(260 * 3), bc = new Float32Array(260 * 3); const pal = ['#ff7aa8', '#ffd45a', '#ffffff', '#b58cff', '#ff9a5a'].map((c) => new THREE.Color(c)); for (let i = 0; i < 260; i++) { const c = pal[i % pal.length]; bc.set([c.r, c.g, c.b], i * 3); }
+    bl.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bl.setAttribute('color', new THREE.BufferAttribute(bc, 3)); const bloom = new THREE.Points(bl, new THREE.PointsMaterial({ size: 0.34, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })); bloom.frustumCulled = false; g.add(bloom); B.bloom = bloom;
+    // comet
+    const comet = new THREE.Group(); comet.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })), (() => { const t = new THREE.Mesh(new THREE.ConeGeometry(0.8, 22, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); t.position.set(9, 6, 0); t.rotation.z = -Math.PI / 2 + 0.5; return t; })()); comet.position.set(2, 34, -40); B.comet = comet; g.add(comet);
+    for (const k of ['aurora', 'fireflies', 'rainbow', 'bloom', 'comet']) B[k].visible = false; for (const m of B.meteors) m.visible = false;
+  }
+  private tickSky(dt: number, t: number) {
+    const B = this.skyBits, want = this.sky ? 1 : 0; this.skyA += (want - this.skyA) * Math.min(1, dt * 0.8);
+    const k = this.sky ?? this.skyKind, a = this.skyA, c = this.controls.target;
+    for (const n of ['aurora', 'fireflies', 'rainbow', 'bloom', 'comet']) B[n].visible = a > 0.02 && ((n === 'aurora' && k === 'aurora') || (n === 'fireflies' && k === 'fireflies') || (n === 'rainbow' && k === 'rainbow') || (n === 'bloom' && k === 'bloom') || (n === 'comet' && k === 'comet'));
+    B.aurora.material.uniforms.t.value = t; B.aurora.material.uniforms.a.value = a; B.aurora.position.x = c.x;
+    const ff = B.fireflies as THREE.Points; if (ff.visible) { const arr = ff.geometry.attributes.position as THREE.BufferAttribute; B.ffSeed.forEach((s: number[], i: number) => arr.setXYZ(i, c.x + s[2] + Math.sin(t * 0.5 + s[0]) * 2.2, 0.8 + Math.abs(Math.sin(t * 0.7 + s[1])) * 2.6, c.z + s[3] + Math.cos(t * 0.4 + s[0]) * 2.2)); arr.needsUpdate = true; (ff.material as THREE.PointsMaterial).opacity = a * (0.55 + 0.45 * Math.sin(t * 3)); }
+    for (const mt of B.meteors as THREE.Mesh[]) { const vis = k === 'meteors' && a > 0.02; mt.visible = vis; if (!vis) continue; const u = mt.userData; u.t -= dt; if (u.t <= 0 && (mt.material as THREE.MeshBasicMaterial).opacity <= 0.01) { u.t = 0.6 + Math.random() * 2.2; u.life = 0; u.sx = c.x + (Math.random() - 0.2) * 70; u.sy = 36 + Math.random() * 14; u.sz = c.z - 40 - Math.random() * 20; } u.life = (u.life ?? 9) + dt; const p = Math.min(1, u.life / 0.9); mt.position.set(u.sx - p * 28, u.sy - p * 22, u.sz); mt.rotation.z = -0.65; (mt.material as THREE.MeshBasicMaterial).opacity = p < 1 ? Math.sin(p * Math.PI) * a * 0.9 : 0; }
+    B.rainbow.children.forEach((m: THREE.Mesh) => ((m.material as THREE.MeshBasicMaterial).opacity = a * 0.42)); B.rainbow.position.x = c.x; B.rainbow.position.z = c.z - 28;
+    const bl = B.bloom as THREE.Points; if (bl.visible) { const arr = bl.geometry.attributes.position as THREE.BufferAttribute; if (!bl.userData.c || Math.hypot(bl.userData.c[0] - c.x, bl.userData.c[1] - c.z) > 4) { bl.userData.c = [c.x, c.z]; for (let i = 0; i < arr.count; i++) { const ang = Math.random() * 6.28, r = 2 + Math.random() * 11, x = c.x + Math.cos(ang) * r, z = c.z + Math.sin(ang) * r; arr.setXYZ(i, x, this.h(Math.max(0, Math.min(this.W - 1, Math.round(x))), Math.max(0, Math.min(this.H - 1, Math.round(z)))) + 0.08, z); } arr.needsUpdate = true; } (bl.material as THREE.PointsMaterial).opacity = a * 0.95; }
+    if (B.comet.visible) { B.comet.position.set(c.x - 14 + t * 0.15 % 6, 34 - t * 0.05 % 3, c.z - 42); }
+  }
+
   dispose() { cancelAnimationFrame(this.raf); window.removeEventListener('resize', this.resize); this.renderer.dispose(); this.renderer.domElement.remove(); }
   private h(x: number, y: number) { return H_OF(this.terrain[y * this.W + x]); }
 
@@ -212,7 +279,7 @@ export class ResidentScene {
 
   // ------------------------------------------------------------ per-frame
   update(s: RState) {
-    this.lastState = s;
+    this.lastState = s; this.setTone(((s as any).tone ?? 'calm')); this.setSky((s as any).sky?.kind ?? null);
     this.rebuildBody(s.form);
     this.target.set(s.x + 0.5, this.h(Math.round(s.x), Math.round(s.y)), s.y + 0.5);
     if (s.time.season !== this.season && this.terrainMesh) this.buildTerrain();
@@ -235,12 +302,35 @@ export class ResidentScene {
     else if (st === 'resting') { sq = 1 + Math.sin(t * 1.6) * 0.04; }
     else { sq = 1 + Math.sin(t * 2.2) * 0.02; }
     this.body.children.forEach((c, i) => { if (i === 0) c.scale.y = (c.userData.sy ??= c.scale.y) * sq; });
+    const tm = { low: 0.55, calm: 1, bright: 1.3, tense: 1.15 }[this.tone]; bob *= this.reduceMotion ? 0.4 : tm;
     this.body.position.y += bob + lift; this.body.rotation.z += (roll - this.body.rotation.z) * Math.min(1, dt * 5);
+    const lean = (this.tone === 'low' ? 0.17 : this.tone === 'bright' ? -0.05 : 0) + (this.tone === 'tense' ? Math.sin(t * 31) * 0.015 : 0);
+    this.body.rotation.x += (lean - this.body.rotation.x) * Math.min(1, dt * 3);
+    if (this.tone === 'low') this.body.children.forEach((c, i) => { if (i === 0) c.scale.y *= 0.94; });
+    // mood made visible: a soft halo and a tinted light, and a gentle colour grade on the whole scene
+    for (const k of ['warm', 'cool', 'red'] as const) this.toneK[k] += (((k === 'warm' && this.tone === 'bright') || (k === 'cool' && this.tone === 'low') || (k === 'red' && this.tone === 'tense') ? 1 : 0) - this.toneK[k]) * Math.min(1, dt * 0.5);
+    this.hemi.color.setHex(0xbcd8ff).lerp(new THREE.Color(0xffe0b0), this.toneK.warm * 0.6).lerp(new THREE.Color(0x7f93c4), this.toneK.cool * 0.7).lerp(new THREE.Color(0xffa090), this.toneK.red * 0.5);
+    const hc = { low: 0x7a8fc8, calm: 0x6ed1b9, bright: 0xffd36a, tense: 0xff6a5a }[this.tone]; const hm = this.halo.material as THREE.MeshBasicMaterial; hm.color.setHex(hc);
+    hm.opacity = ({ low: 0.28, calm: 0.12, bright: 0.45, tense: 0.4 }[this.tone]) * (0.75 + 0.25 * Math.sin(t * (this.tone === 'tense' ? 7 : 1.6)));
+    this.halo.position.set(this.body.position.x, this.target.y + 0.06, this.body.position.z); this.halo.scale.setScalar(1 + (this.tone === 'bright' ? 0.15 * Math.sin(t * 2) : 0));
+    this.haloLight.color.setHex(hc); this.haloLight.intensity = (this.tone === 'bright' ? 0.9 : this.tone === 'tense' ? 0.6 : this.tone === 'low' ? 0.35 : 0.15) * (0.6 + (1 - (s?.time.daylight ?? 1)) * 0.8); this.haloLight.position.set(this.body.position.x, this.target.y + 1.6, this.body.position.z);
+    this.foundGroup.children.forEach((m, i) => { m.rotation.y = t * 0.9 + i; m.position.y += (((m.userData.by ??= m.position.y) + Math.sin(t * 2 + i) * 0.09) - m.position.y) * 0.2; });
+    const R = this.replayS; if (R) { const e2 = t - R.t0, dur = Math.max(1, R.end - R.t0 - 4), p = Math.min(1, e2 / dur), f = p * (R.pts.length - 1), i = Math.min(R.pts.length - 2, Math.floor(f)); R.ghost.position.lerpVectors(R.pts[i], R.pts[i + 1], f - i); const q = Math.max(0, e2 - dur); const rm = R.ring.material as THREE.MeshBasicMaterial; rm.opacity = p >= 1 ? Math.max(0, 0.9 - q * 0.22) * (0.6 + 0.4 * Math.sin(q * 6)) : 0; R.ring.scale.setScalar(1 + q * 1.3); if (t > R.end) this.stopReplay(); }
     // label
     const v = this.body.position.clone().add(new THREE.Vector3(0, 1.5, 0)).project(this.camera);
     this.label.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2) * this.host.clientWidth}px, ${((1 - v.y) / 2) * this.host.clientHeight}px)`; this.label.style.display = v.z < 1 ? 'block' : 'none';
     // camera follow
-    if (this.follow) { const d = this.target.clone().sub(this.controls.target); this.controls.target.add(d.multiplyScalar(Math.min(1, dt * 2.5))); this.camera.position.add(d.multiplyScalar(0)); }
+    if (this.focus && t > this.focus.until) this.focus = null;
+    if (this.follow || this.focus) { const d = (this.focus ? this.focus.v : this.target).clone().sub(this.controls.target).multiplyScalar(Math.min(1, dt * 2.5)); this.controls.target.add(d); this.camera.position.add(d); }
+    if (this.focus) { const off = this.camera.position.clone().sub(this.controls.target), L = off.length(); if (Math.abs(L - this.focus.dist) > 0.3) { off.setLength(L + (this.focus.dist - L) * Math.min(1, dt * 1.5)); this.camera.position.copy(this.controls.target).add(off); } }
+    else if (this.mode === 'auto') {
+      const stt = s?.status ?? 'idle', close = t < this.closeUntil, night = (s?.time.daylight ?? 1) < 0.25;
+      const dist = close ? 6.5 : stt === 'sleeping' ? 21 : stt === 'working' ? 10.5 : stt === 'walking' ? 15.5 : night ? 11 : 13, elev = close ? 0.38 : stt === 'sleeping' ? 0.95 : 0.62;
+      this.camAngle += dt * (this.reduceMotion ? 0 : close ? 0.14 : 0.035); this.camDist += (dist - this.camDist) * Math.min(1, dt * 0.9);
+      const c = this.controls.target, want = new THREE.Vector3(c.x + Math.sin(this.camAngle) * this.camDist * Math.cos(elev), c.y + this.camDist * Math.sin(elev), c.z + Math.cos(this.camAngle) * this.camDist * Math.cos(elev));
+      this.camera.position.lerp(want, Math.min(1, dt * 1.4));
+    }
+    this.tickSky(dt, t);
     // time of day
     const daylight = s?.time.daylight ?? 1, hour = s ? s.time.hour + s.time.minute / 60 : 12;
     const sunA = ((hour - 6) / 12) * Math.PI;
@@ -251,6 +341,7 @@ export class ResidentScene {
     const wx = s?.weather ?? 'clear'; if (wx === 'rain' || wx === 'storm' || wx === 'cloudy' || wx === 'fog' || wx === 'snow') sky.lerp(new THREE.Color(wx === 'snow' ? 0xdfe6ec : 0x8c97a4), wx === 'cloudy' ? 0.35 : 0.55 * (wx === 'fog' ? 0.8 : 1));
     (this.scene.background as THREE.Color).copy(sky); (this.scene.fog as THREE.Fog).color.copy(sky);
     (this.scene.fog as THREE.Fog).near = wx === 'fog' ? 6 : 40; (this.scene.fog as THREE.Fog).far = wx === 'fog' ? 38 : wx === 'rain' || wx === 'storm' ? 70 : 120;
+    if (this.skyKind === 'goldmist' && this.skyA > 0.02) { const ga = this.skyA; (this.scene.background as THREE.Color).lerp(new THREE.Color(0xe8c070), ga * 0.35); (this.scene.fog as THREE.Fog).color.copy(this.scene.background as THREE.Color); (this.scene.fog as THREE.Fog).near = 6; (this.scene.fog as THREE.Fog).far = 48; }
     this.sun.intensity = 0.12 + daylight * 1.35 * (wx === 'clear' ? 1 : 0.6); this.sun.color.setHex(horizon > 0.3 ? 0xffc890 : 0xfff4e0);
     this.hemi.intensity = 0.22 + daylight * 0.5; (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 0.9 - daylight * 2.2) * (wx === 'clear' ? 1 : 0.2);
     for (const f of this.fireLights) f.light.intensity = (f.base * (0.55 + (1 - daylight) * 0.9)) * (0.85 + Math.sin(t * 13 + f.base * 3) * 0.1 + Math.sin(t * 7.3) * 0.05);

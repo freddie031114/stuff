@@ -17,7 +17,7 @@ import { storyFeed, recap, renderBlog, renderRss, blogPosts } from './story.js';
 export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
 
 /** What a visitor may see. No keys, no prompts, no paths. */
-export function publicState(r: Resident, paused = false) {
+export function publicState(r: Resident, paused = false, ff = false) {
   const e = r.engine, me = e.me, t = e.time;
   const self = r.selfStore.latest();
   return {
@@ -27,7 +27,7 @@ export function publicState(r: Resident, paused = false) {
     needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
     tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
     thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', thoughtSeq: r.orch.thoughtSeq ?? 0, intent: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.action ?? null, goals: r.inner.active.map((g) => ({ text: g.text, progress: g.progress })), goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
-    resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused,
+    resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused, ff,
     rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
     counts: { structures: e.state.structures.length, crops: e.state.crops.length, recipes: Object.keys(me.known).length, blueprints: Object.keys(me.blueprints).length, creations: e.state.creations.length, collapses: e.state.stats.collapses ?? 0 },
     lifeSpeed: r.cfg.lifeSpeed,
@@ -44,7 +44,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   const clientKey = (req: FastifyRequest) => String(req.ip);
 
   app.get('/api/health', async () => ({ ok: true, app: 'The Resident', mode: 'resident', tick: e().tick, provider: r.llm.name, resting: r.llm.resting }));
-  app.get('/api/resident', async () => publicState(r, runner.paused));
+  app.get('/api/resident', async () => publicState(r, runner.paused, runner.ff));
   app.get('/api/world', async () => {
     const eng = e();
     const nodes = eng.world.allNodes().filter((n) => !n.dead).map((n) => ({ id: n.id, k: n.kind, x: n.x, y: n.y, a: Math.round(n.amount * 10) / 10, m: n.max, l: n.logs }));
@@ -163,7 +163,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   // ---------------------------------------------------------------- websocket: a small state message every tick
   app.get('/ws', { websocket: true }, (socket) => {
     const send = (msg: unknown) => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg)); };
-    send({ type: 'hello', state: publicState(r, runner.paused) });
+    send({ type: 'hello', state: publicState(r, runner.paused, runner.ff) });
     const off = runner.subscribe((msg) => send(msg));
     socket.on('message', (raw: Buffer) => { try { const msg = JSON.parse(raw.toString()); if (msg.type === 'ping') send({ type: 'pong' }); } catch { /* ignore */ } });
     socket.on('close', () => off());

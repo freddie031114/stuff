@@ -85,3 +85,7 @@ One line each: decision, why.
 - **ntfy alerts are off unless `RESIDENT_NTFY_TOPIC` is set; they carry only the Resident's own public highlight text, rate-limited (20 min; 5 min for the very top moments)** → a phone buzz is a treat, not spam.
 - **Public blog (`/blog`, `/blog.rss`) is server-rendered HTML with every field escaped and a standing "written by an AI" banner; private notes can never appear in it** → shareable, indexable, honest.
 - **No GitHub credentials on the ops box, so pushes fail; deploys go by `deploy/ops-deploy.sh` (local bundle over SSH, repo backup bundle copied to vpn2:/root)** → work is safe on two machines even without GitHub.
+- **While the Resident sleeps the runner fast-forwards (default 4x, `RESIDENT_SLEEP_FF`, 1 = off); the screen says so** → watchers skip the dull part; cost unchanged because the heartbeat counts ticks and nobody is deciding while asleep.
+- **Camera has three modes (Auto director / Follow / Free); touching the screen switches to Free and one tap returns to Auto; Auto cuts in close on big moments** → cinematic by default, always overridable; respects `prefers-reduced-motion`.
+- **Mood is shown with a halo, a tinted light, a colour grade and posture (slump / bounce / jitter), not just a word** → you can read how it feels at a glance on a small screen.
+- **Rare skies get both a 3D version and a CSS screen-space overlay** → visible whatever angle the camera has.

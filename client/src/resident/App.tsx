@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, connect, onState, state, connected, useStore, type RState } from './net';
+import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, type RState } from './net';
+import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble } from './watch';
 import { ResidentScene } from './scene';
 import { Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
 import { Ambient } from '../audio/ambient';
 
 const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
 const INNER: Array<[string, string]> = [['curiosity', 'Curiosity'], ['social', 'Company'], ['creativity', 'Creativity'], ['comfort', 'Comfort'], ['purpose', 'Purpose']];
-const TABS: Array<[string, string]> = [['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']];
+const TABS: Array<[string, string]> = [['feed', 'Story feed'], ['highlights', 'Highlights'], ['think', 'Watch it think'], ['inner', 'Inner life'], ['cheer', 'Cheer & vote'], ['world', 'Wonders'], ['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['visit', 'Visit']];
 
 function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean }) {
   const cls = v < 20 ? 'crit' : v < 40 ? 'low' : '';
@@ -19,20 +20,30 @@ export function App() {
   const sceneRef = useRef<ResidentScene | null>(null);
   const ambient = useRef<Ambient | null>(null); const [sound, setSound] = useState(false);
   const [tab, setTab] = useState<string | null>(location.hash.slice(1) || null);
-  const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef('');
+  const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef(''); const [mode, setMode] = useState<'auto' | 'follow' | 'free'>('auto'); const [toast, setToast] = useState(''); const [replayCard, setReplayCard] = useState<{ title: string; text: string } | null>(null);
+  const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false);
 
   useEffect(() => {
     connect();
-    const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc;
+    const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc; sc.onMode = setMode;
+    const pollWorld = () => api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); pollWorld(); const wid = setInterval(pollWorld, 20000);
+    const pollPoll = () => api('/api/poll').then((p) => setPollOpen(!!p.poll)).catch(() => {}); pollPoll(); const pid = setInterval(pollPoll, 20000);
     const refresh = async () => { try { sc.setWorld(await api('/api/world')); } catch { /* retry on next state */ } };
     const off = onState((st: RState) => { sc.update(st); if (st.rev !== lastRev.current) { lastRev.current = st.rev; refresh(); } });
     api<RState>('/api/resident').then((st) => { state.value = st; sc.update(st); lastRev.current = st.rev; refresh(); }).catch(() => {});
-    return () => { off(); sc.dispose(); };
+    return () => { off(); clearInterval(wid); clearInterval(pid); sc.dispose(); };
   }, []);
   useEffect(() => { if (s && ambient.current && sound) ambient.current.update({ daylight: s.time.daylight, weather: s.weather === 'cloudy' ? 'clear' : s.weather }); }, [s?.time.daylight, s?.weather, sound]);
+  useEffect(() => {
+    if (!ev) return; const d = ev.data ?? {};
+    if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) sceneRef.current?.closeUp(8);
+    const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : '';
+    if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
+  }, [ev?.at]);
+  useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, visit: Visit }[tab ?? ''];
+  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, visit: Visit }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">
@@ -50,9 +61,14 @@ export function App() {
         <div class="inv"><b>Carrying</b>{Object.entries(s.inventory).filter(([, n]) => n > 0).map(([k, n]) => <span key={k}>{n} {k.replace(/_/g, ' ')}</span>)}{!Object.values(s.inventory).some((n) => n > 0) && <span class="none">nothing</span>}</div>
         {s.goal && <div class="goal"><b>Goal</b> {s.goal}</div>}
       </aside>)}
-      {s?.thought && <div class="thought" aria-live="polite">“{s.thought}”</div>}
-      <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.recenter()}>Follow</button><button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
-      <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI</footer>
+      {s?.sky && <div class={`skyfx ${s.sky.kind}`} aria-hidden="true"><i /><i /><i /></div>}
+      <ThoughtBubble onOpen={() => setTab('think')} />
+      {toast && <div class="toast" role="status">{toast}</div>}
+      {s?.ff && <div class="ffpill" role="status">⏩ asleep: the night is passing faster</div>}
+      {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button></div>}
+      <Recap />
+      <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
+      <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a></footer>
     </div>
     <nav class="tabs" aria-label="Sections">{TABS.map(([k, l]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(tab === k ? null : k)}>{l}</button>)}</nav>
     {Panel && <section class="sheet" aria-label={tab!}><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section>}

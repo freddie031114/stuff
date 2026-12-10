@@ -4,6 +4,9 @@ import { publicState } from './api.js';
 /** Real-time pacing for the Resident: one engine tick per `secondsPerTick`, never stalling on a failed step. */
 export class ResidentRunner {
   paused = false;
+  /** while the Resident sleeps nothing needs deciding, so the night is fast-forwarded for anyone watching (RESIDENT_SLEEP_FF, default 4, 1 = off) */
+  ff = false;
+  sleepFf = Math.max(1, Math.min(12, Number(process.env.RESIDENT_SLEEP_FF ?? 4) || 4));
   lastError: string | null = null;
   private timer: NodeJS.Timeout | null = null;
   private stopped = true;
@@ -24,9 +27,10 @@ export class ResidentRunner {
       const t0 = Date.now();
       if (!this.paused) {
         try { await this.r.step(); this.lastError = null; } catch (e: any) { this.lastError = String(e?.stack ?? e).slice(0, 600); console.error('[resident] step failed (continuing):', e?.message ?? e); }
-        if (this.subs.size) this.broadcast({ type: 'state', state: publicState(this.r, this.paused) });
+        this.ff = this.sleepFf > 1 && this.r.me.status === 'sleeping';
+        if (this.subs.size) this.broadcast({ type: 'state', state: publicState(this.r, this.paused, this.ff) });
       }
-      const target = Math.max(this.opts.minDelayMs ?? 40, this.r.secondsPerTick * 1000);
+      const target = Math.max(this.opts.minDelayMs ?? 40, (this.r.secondsPerTick * 1000) / (this.ff ? this.sleepFf : 1));
       this.timer = setTimeout(loop, Math.max(10, target - (Date.now() - t0)));
     };
     this.timer = setTimeout(loop, 50);

@@ -16,6 +16,7 @@ export interface RState {
   weather: string; x: number; y: number; facing: number; status: string; plan: { kind: string; label: string; progress: number } | null;
   needs: Record<string, number>; mood: string; inventory: Record<string, number>; thought: string; goal: string | null; selfVersion: number;
   resting: boolean; restReason: string | null; provider: string; live: boolean; paused: boolean; rev: string;
+  tone?: 'low' | 'tense' | 'calm' | 'bright'; sky?: { kind: string; label: string } | null; thoughtSeq?: number; intent?: string | null; goals?: Array<{ text: string; progress: number }>; ff?: boolean;
   counts: { structures: number; crops: number; recipes: number; blueprints: number; creations: number; collapses: number }; lifeSpeed: number;
 }
 export const state = store<RState | null>(null);
@@ -56,3 +57,7 @@ export function visitorId(): string {
   if (!v) { v = 'v' + Math.random().toString(36).slice(2, 12); localStorage.setItem('visitorId', v); }
   return v;
 }
+
+/** a request to fly the camera to a highlight and replay it (set by the lists, read by the stage) */
+export const jumpReq = store<{ id: number; x: number; y: number; trail: Array<[number, number]>; title: string; text: string; at: number } | null>(null);
+export async function jumpTo(momentId: number) { try { const m = await api(`/api/moment/${momentId}`); jumpReq.value = { id: m.id, x: m.x, y: m.y, trail: m.trail ?? [], title: m.title, text: m.text, at: Date.now() }; } catch { /* forgotten */ } }
