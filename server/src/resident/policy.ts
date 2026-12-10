@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean }
+export interface PolicyCtx { avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -69,7 +69,9 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const night = t.hour >= 21 || t.hour < 5;
 
   // ---- survival first (the engine enforces consequences; this is the sensible response)
-  const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0);
+  const avoid = new Set(ctx.avoid ?? []);
+  const edible = (f: string) => !avoid.has(f) || COOKED.includes(f);
+  const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f));
   if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say('I am thirsty.', { type: 'drink' });
   if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say(`Hungry. I will eat the ${food.replace(/_/g, ' ')}.`, { type: 'eat', item: food });
   const fire = e.piecesByFn('fire')[0];
@@ -82,13 +84,13 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (fire && n.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have('branch') * 6 > 2) { const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]); return say('I am freezing; I will go to the fire.', { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y }); }
   if (wantSleep) return say('I am worn out; time to sleep.', { type: 'sleep' });
   if (fire && n.warmth < 40 && nearFire) return say('I will warm myself at the fire.', { type: 'rest' });
-  const foodCount = [...COOKED, ...RAW_FOOD].reduce((a, k) => a + have(k), 0);
+  const foodCount = [...COOKED, ...RAW_FOOD].reduce((a, k) => a + (edible(k) ? have(k) : 0), 0);
   const explore = (why: string): Decision => {
     const tgt = e.unexploredTarget();
     return tgt ? say(why, { type: 'move_to', x: tgt.x, y: tgt.y }) : say(why, { type: 'wander' });
   };
   const gatherFood = (why: string): Decision => {
-    const cands = e.seenNodes().filter((x) => (FOOD_NODES as readonly string[]).includes(x.kind) && x.amount >= 1 && (x.kind !== 'fish_spot' || true))
+    const cands = e.seenNodes().filter((x) => (FOOD_NODES as readonly string[]).includes(x.kind) && x.amount >= 1 && !avoid.has(NODE_ITEM[x.kind]))
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
     const pick = cands.find((c) => c.kind !== 'fish_spot' || have('spear') > 0) ?? cands[0];
     if (pick) return say(why, { type: 'gather', what: NODE_ITEM[pick.kind], count: 4 });
@@ -105,6 +107,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     }
   }
   if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood('My food is running low.');
+
+  if (ctx.surviveOnly) return say('I am resting today; I will only do what keeps me well.', night ? { type: 'sleep' } : { type: 'rest' });
 
   // ---- crops
   if (e.state.crops.some((c) => c.stage >= 3)) return say('Something is ripe!', { type: 'harvest' });
@@ -210,9 +214,18 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (night && n.energy >= 85) return say('It is dark and I am not sleepy; I will sit by the fire and think.', { type: 'rest' });
   if (n.curiosity < 40) return explore('I am curious what is out there.');
   if (n.creativity < 45 && chance(0.7)) {
-    const what = likes.some((x) => /song|music/.test(x.topic)) ? 'song' : me.temperament.lean.order > 0.55 ? 'drawing' : chance(0.5) ? 'poem' : 'drawing';
+    const options = ['drawing', 'poem', 'song', 'carving'];
+    const lik = (w: string) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x) => x.topic === w || x.topic === (w === 'poem' ? 'writing' : w)).map((x) => x.affect));
+    const what = rng.weighted(options, options.map((o) => lik(o) * (o === 'poem' ? 0.6 + me.temperament.sensitivity : o === 'song' ? 0.6 + me.temperament.sociability : o === 'drawing' ? 0.6 + me.temperament.lean.order : 0.5 + me.temperament.lean.wild)));
     return say(`I feel like making something: a ${what}.`, { type: 'make', what, title: `${titleFor(what, e)}`, text: `A ${what} about the ${e.placeLabel(me.x, me.y)} on a ${e.state.weather.kind} ${t.season} day.` });
   }
+  const here = e.placeLabel(me.x, me.y);
+  const fond = (ctx.tastes ?? []).find((x) => x.affect > 0.25 && x.topic === here);
+  if (fond && !Object.keys(me.places).some((p) => Math.hypot(me.places[p].x - me.x, me.places[p].y - me.y) < 5) && chance(0.4)) {
+    const adj = rng.pick(['Quiet', 'Bright', 'Old', 'Little', 'Windy', 'Golden', 'Soft']);
+    return say(`I like it here at the ${here}. It deserves a name.`, { type: 'name_place', name: `${adj} ${here[0].toUpperCase() + here.slice(1)}` });
+  }
+  if (n.creativity < 65 && chance(0.2)) return say('I want to put today into words.', { type: 'write_journal', text: `Day ${t.day + 1}. ${e.recent.slice(-3).join(' ') || 'A quiet moment.'} I am ${me.mood.word}.` });
   if (n.purpose < 45) return say('I should get better at something.', { type: 'practice', skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? 'crafting' : 'building' });
   if (chance(0.25)) return say('I will stop and notice the world for a moment.', { type: 'observe' });
   if (n.social < 30 && chance(0.2)) return say('It is quiet here. I wonder whether anyone will visit.', { type: 'say', text: 'Hello? Is anyone there? I am an AI living here, and I would like some company.' });
@@ -235,7 +248,14 @@ export function mockAppraise(outcomes: Outcome[], e: ResidentEngine): Appraisal 
   const sens = e.me.temperament.sensitivity;
   const v = Math.max(-1, Math.min(1, top.valence * (0.8 + sens * 0.4)));
   const feeling = v > 0.6 ? 'delighted' : v > 0.25 ? 'pleased' : v > -0.1 ? 'neutral' : v > -0.5 ? 'uneasy' : 'distressed';
-  const lesson = top.kind === 'sick' && top.data?.food ? `${String(top.data.food).replace(/_/g, ' ')} can make me ill` : top.kind === 'discovery' ? `${top.text.replace(/^Discovered /, '').replace(/!.*/, '')} is possible` : top.kind === 'collapse' ? `I must not let ${top.topics[1] ?? 'my needs'} run out` : top.kind === 'build' && /real shelter/.test(top.text) ? 'a roof with walls keeps me warm at night' : undefined;
+  const lesson = top.kind === 'sick' && top.data?.food ? `${String(top.data.food).replace(/_/g, ' ')} can make me ill` : top.kind === 'discovery' && top.data?.recipe ? discoveryLesson(top.data.recipe) : top.kind === 'discovery' ? `${top.text.replace(/^Discovered /, '').replace(/!.*/, '')} is possible` : top.kind === 'collapse' ? `I must not let ${top.topics[1] ?? 'my needs'} run out` : top.kind === 'build' && /real shelter/.test(top.text) ? 'a roof with walls keeps me warm at night' : undefined;
   return { feeling, valence: Math.round(v * 100) / 100, importance: top.importance, topics: top.topics.slice(0, 4), lesson, lesson_confidence: lesson ? 0.6 : undefined };
 }
 export { FOODS };
+
+function discoveryLesson(id: string): string {
+  const r = RECIPE_BY_ID.get(id);
+  if (!r) return `${id} can be made`;
+  const nm = (k: string) => k.replace(/_/g, ' ');
+  return `${nm(Object.keys(r.out)[0])} can be made from ${Object.entries(r.inputs).map(([k, v]) => (v > 1 ? `${v} ${nm(k)}` : nm(k))).join(' and ')}`;
+}

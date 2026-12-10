@@ -1,0 +1,375 @@
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
+import type { ResidentConfig } from './config.js';
+import { MindLLM } from './llm.js';
+import { Memory, type Episode } from './memory.js';
+import { ResidentEngine, type Outcome, type EngineEvent } from './engine.js';
+import { TurnSchema, type Appraisal, type Action, type Turn } from './actions.js';
+import { decide, mockAppraise } from './policy.js';
+import { TICKS_PER_DAY, TICKS_PER_DAY as TPD, timeAt } from './state.js';
+import { SelfStore, emptyDoc, renderDoc, SECTIONS, MAX_CHANGES_PER_REVISION, type SelfVersion, type Section } from './self.js';
+import { stablePrefix, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
+
+export const FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; thoughts: string[]; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
+
+export interface ResidentOpts { mem?: Memory; llm?: MindLLM; now?: () => number }
+export interface Visible { tick: number; day: number }
+
+/** Ties the world engine, the memory stores and the model together. One Resident; everything it does is recorded. */
+export class Resident {
+  readonly mem: Memory;
+  readonly llm: MindLLM;
+  readonly engine: ResidentEngine;
+  readonly selfStore: SelfStore;
+  pending: Outcome[] = [];
+  inbox: string[] = [];
+  webNotes: string[] = [];
+  hbTicks: number;
+  secondsPerTick: number;
+  private stableCache: { key: string; text: string } | null = null;
+  lastPrompt: { stable: string; dynamic: string } | null = null;
+  listeners: Array<(e: { type: string; data?: any }) => void> = [];
+  busy = false;
+
+  constructor(public cfg: ResidentConfig, opts: ResidentOpts = {}) {
+    this.mem = opts.mem ?? new Memory(cfg.dbPath);
+    this.llm = opts.llm ?? new MindLLM(cfg);
+    this.llm.recorder = (r) => this.mem.recordCall(r);
+    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+    const spent = this.mem.spendSince(dayStart.getTime());
+    this.llm.restoreToday(spent.cost, spent.calls);
+    const saved = this.mem.loadState<any>('world');
+    this.engine = new ResidentEngine({ seed: cfg.worldSeed, difficulty: cfg.difficulty, state: saved ?? undefined });
+    if (saved) this.engine.difficulty = cfg.difficulty;
+    this.selfStore = new SelfStore(this.mem, cfg.selfDir === ':memory:' ? null : cfg.selfDir);
+    this.secondsPerTick = 86400 / (cfg.lifeSpeed * TICKS_PER_DAY);
+    this.hbTicks = Math.max(1, Math.round(cfg.heartbeatSeconds / this.secondsPerTick));
+    const f = this.engine.state.flags;
+    f.orch ??= { lastReflectTick: 0, lastReflectDay: -1, lastWeeklyDay: -1, lastRevisionDay: 0, plan: [], planDay: -1, restNote: '', temp0: null, named: false, thoughts: [], outbox: [], residentId: 'resident-' + createHash('sha1').update(String(cfg.worldSeed)).digest('hex').slice(0, 8) } satisfies Orch;
+    this.orch.temp0 ??= { ...this.engine.me.temperament } as any;
+    const pend = this.mem.loadState<Outcome[]>('pending');
+    if (pend) this.pending = pend;
+  }
+  get orch(): Orch { return this.engine.state.flags.orch as Orch; }
+  get residentId() { return this.orch.residentId; }
+  get me() { return this.engine.me; }
+  emit(type: string, data?: any) { for (const l of this.listeners) { try { l({ type, data }); } catch { /* listener errors never stop a life */ } } }
+
+  // ------------------------------------------------------------------ prompts
+  stableText(): string {
+    const self = this.selfStore.latest();
+    const sums = this.mem.summaries(3);
+    const key = `${self?.version ?? 0}|${sums.map((s) => s.id).join(',')}`;
+    if (this.stableCache?.key === key) return this.stableCache.text;
+    const text = stablePrefix(self, self ? renderDoc(self) : '', sums);
+    this.stableCache = { key, text };
+    return text;
+  }
+  private policyCtx(surviveOnly: boolean) {
+    const skills: Record<string, number> = {};
+    for (const s of this.mem.skills()) skills[s.name] = s.level;
+    this.engine.skillHint = skills;
+    const avoid = this.mem.beliefs().filter((b) => /ill|sick|poison/i.test(b.statement) && b.confidence >= 0.5).flatMap((b) => ['berries', 'fruit', 'nuts', 'mushrooms', 'herbs', 'grain', 'fish'].filter((f) => b.statement.toLowerCase().includes(f)));
+    return { tastes: this.mem.presentTastes(), skills, surviveOnly, avoid };
+  }
+
+  // ------------------------------------------------------------------ one decision
+  async decide(): Promise<void> {
+    const e = this.engine, me = this.me;
+    const pending = this.pending;
+    const resting = this.llm.resting;
+    this.noteResting(resting);
+    const query = [...pending.map((p) => p.text), e.state.flags.goal?.text ?? '', e.placeLabel(me.x, me.y)].join(' ');
+    const retrieved = this.mem.retrieve(query, e.tick, 4);
+    const qs = this.mem.questions('open').slice(0, 2).map((q) => q.question);
+    const stable = this.stableText();
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4), web: this.webNotes.splice(0, 3), questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    this.lastPrompt = { stable, dynamic };
+    const ctx = this.policyCtx(resting);
+    const res = await this.llm.call<Turn>({
+      role: 'routine', kind: 'turn', stable, dynamic, schema: TurnSchema, effort: 'off', maxTokens: 700,
+      mock: () => { const d = decide(e, ctx); return { thought: d.thought, action: d.action, appraisal: mockAppraise(pending, e) }; },
+    });
+    const turn = res.value;
+    this.recordOutcomes(pending, turn.appraisal);
+    this.pending = [];
+    this.orch.thoughts.push(turn.thought);
+    if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
+    this.perform(turn.action);
+    this.emit('turn', { thought: turn.thought, action: turn.action.type });
+  }
+
+  private noteResting(resting: boolean) {
+    const key = this.llm.stats.day;
+    if (resting && this.orch.restNote !== key) {
+      this.orch.restNote = key;
+      this.mem.addJournal({ day: this.engine.time.day, tick: this.engine.tick, kind: 'note', title: 'Resting', text: `I am resting my mind today (${this.llm.stats.restReason ?? 'to save energy'}). I will only do what keeps me well until it passes.` });
+    }
+  }
+
+  /** Perform the chosen action, handling the parts that live outside the physical world (journal, questions, browsing). */
+  perform(a: Action) {
+    const e = this.engine, t = e.time;
+    switch (a.type) {
+      case 'write_journal': {
+        const id = this.mem.addJournal({ day: t.day, tick: e.tick, kind: 'entry', title: `Day ${t.day + 1}`, text: a.text });
+        const ep = this.mem.addEpisode({ tick: e.tick, day: t.day, place: e.placeLabel(e.me.x, e.me.y), kind: 'journal', text: `Wrote in my journal: "${a.text.slice(0, 90)}${a.text.length > 90 ? '…' : ''}"`, topics: ['writing', 'journal'], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
+        this.mem.practice('writing', 0.6, t.day, e.tick, ep.id);
+        e.me.needs.creativity = clamp(e.me.needs.creativity + 14, 0, 100);
+        return;
+      }
+      case 'think': e.me.lastTurnTick = e.tick; return;
+      case 'browse': e.me.lastTurnTick = e.tick; e.note({ kind: 'cannot', text: 'I tried to look something up, but there is no connection to the wider world.', valence: -0.1, importance: 1, topics: ['browsing'] }); this.emit('browse', { query: a.query }); return;
+      default: e.act(a);
+    }
+  }
+
+  // ------------------------------------------------------------------ memory: outcomes become episodes, and episodes shape the Resident
+  recordOutcomes(outs: Outcome[], appraisal?: Appraisal): Episode[] {
+    const useful = outs.filter((o) => o.importance >= 2 || Math.abs(o.valence) >= 0.3 || ['discovery', 'build', 'collapse', 'sick', 'mercy', 'design'].includes(o.kind));
+    const sorted = [...useful].sort((a, b) => b.importance - a.importance).slice(0, 6);
+    const made: Episode[] = [];
+    sorted.forEach((o, i) => {
+      const top = i === 0 && appraisal;
+      const valence = top ? clamp(0.5 * o.valence + 0.5 * appraisal!.valence, -1, 1) : o.valence;
+      const importance = top ? clamp(Math.max(o.importance, Math.round((o.importance + appraisal!.importance) / 2)), 1, 10) : o.importance;
+      const topics = [...new Set([...o.topics, ...(top ? appraisal!.topics : [])].map((x) => x.toLowerCase().replace(/ /g, '_')))].slice(0, 8);
+      const ep = this.mem.addEpisode({ tick: o.tick, day: o.day, place: o.place, kind: o.kind, text: o.text, topics, valence, arousal: o.arousal, importance });
+      made.push(ep);
+      if (o.skill) { const g = this.mem.practice(o.skill, o.practice ?? 0.3, o.day, o.tick, ep.id); void g; }
+    });
+    for (const o of outs) if (o.skill && !sorted.includes(o)) this.mem.practice(o.skill, (o.practice ?? 0.3) * 0.5, o.day, o.tick);
+    const top = made[0];
+    if (top) {
+      // beliefs from lessons, and contradictions from bad outcomes
+      if (appraisal?.lesson) this.mem.upsertBelief({ statement: appraisal.lesson, evidence: [top.id], delta: 0.35, day: top.day, tick: top.tick, source: 'experience', reliability: 0.85, initial: clamp(appraisal.lesson_confidence ?? 0.55, 0.2, 0.85), because: 'I took this lesson from what happened.' });
+      for (const o of sorted) {
+        if (o.kind === 'sick' && o.data?.food) {
+          const food = String(o.data.food).replace(/_/g, ' ');
+          const ep = made[sorted.indexOf(o)];
+          const old = this.mem.beliefs().find((b) => b.statement.toLowerCase().includes(food) && /safe|good|fine|can eat|nourish/i.test(b.statement));
+          if (old && ep) this.mem.upsertBelief({ statement: old.statement, evidence: [ep.id], delta: -0.9, replacement: `${food} can make me ill; cook it or avoid it`, because: `I got sick after eating ${food}.`, day: ep.day, tick: ep.tick });
+        }
+      }
+    }
+    return made;
+  }
+
+  // ------------------------------------------------------------------ one tick of life
+  async step(): Promise<void> {
+    const e = this.engine;
+    if (!this.me.name && e.tick >= FIRST_WAKING_TICKS && !e.me.plan && e.me.status === 'idle') await this.firstWaking();
+    const asleep = e.me.status === 'sleeping';
+    if (!asleep && (!e.me.plan || e.needsDecision(this.hbTicks))) {
+      if (e.me.plan && e.needsDecision(this.hbTicks)) e.cancelPlan('urgent');
+      await this.decide();
+    }
+    e.step();
+    this.pending.push(...e.drainOutcomes());
+    if (this.pending.length > 40) this.pending = this.pending.slice(-40);
+    for (const ev of e.drainEvents()) await this.onEvent(ev);
+    // fallback: if no sleep happened by morning, reflect anyway
+    const t = e.time;
+    if (t.hour === 5 && t.minute === 0 && e.tick - this.orch.lastReflectTick > 100 && this.orch.lastReflectDay < t.day - 1 && e.tick > TICKS_PER_DAY) await this.nightly();
+    if (e.tick % 6 === 0) this.save();
+  }
+
+  private async onEvent(ev: EngineEvent) {
+    const e = this.engine;
+    switch (ev.type) {
+      case 'slept': if (e.tick - this.orch.lastReflectTick > 60) await this.nightly(); break;
+      case 'day': this.dailyMaintenance(ev.day); break;
+      case 'say': this.orch.outbox.push({ tick: ev.tick, text: String(ev.data?.text ?? ''), to: ev.data?.to }); if (this.orch.outbox.length > 50) this.orch.outbox.shift(); this.emit('say', ev.data); break;
+      case 'question': { const q = this.mem.addQuestion(String(ev.data.question), ev.day); if (q.isNew) this.emit('question', ev.data); break; }
+      case 'made': this.emit('made', ev.data); break;
+      case 'built': case 'discovery': case 'collapse': case 'blueprint': case 'named_place': this.emit(ev.type, ev.data); break;
+      default: break;
+    }
+  }
+
+  dailyMaintenance(day: number) {
+    const e = this.engine;
+    this.mem.dailyTasteDrift(day, e.tick);
+    this.mem.dailySkillDecay(day);
+    this.mem.saveSnapshot(day, this.settlementSnapshot());
+    this.mem.saveGrowth(day - 1, this.growthRow(day - 1));
+    if (day % 7 === 0) this.mem.consolidate(day, e.tick, (eps, a, b) => `Days ${a + 1}-${b + 1}: ${eps.length} quiet moments (${[...new Set(eps.flatMap((x) => x.topics))].slice(0, 6).join(', ')}).`);
+  }
+
+  settlementSnapshot() {
+    const e = this.engine;
+    return { day: e.time.day, pieces: e.state.structures.map((p) => ({ k: p.kind, x: p.x, y: p.y })), crops: e.state.crops.length, me: { x: Math.round(e.me.x), y: Math.round(e.me.y) } };
+  }
+
+  growthRow(day: number) {
+    const m = this.mem, e = this.engine;
+    const skills = Object.fromEntries(m.skills().map((s) => [s.name, Math.round(s.level * 10) / 10]));
+    const present = m.presentTastes();
+    const beliefs = m.beliefs();
+    const j = m.journal({ limit: 400 }).filter((x) => ['reflection', 'entry', 'first_waking', 'weekly', 'revision', 'dream'].includes(x.kind));
+    const text = j.map((x) => x.text).join(' ');
+    const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
+    const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 2);
+    const eps = m.episodesByDay(day);
+    const moods = eps.length ? eps.reduce((a, x) => a + x.valence, 0) / eps.length : 0;
+    return {
+      day, skills, skillTotal: Math.round(Object.values(skills).reduce((a, b) => a + b, 0) * 10) / 10, tastesPresent: present.length, tastes: present.slice(0, 8).map((t) => ({ k: t.key, a: t.affect })),
+      beliefs: beliefs.length, beliefConfidence: beliefs.length ? Math.round((beliefs.reduce((a, b) => a + b.confidence, 0) / beliefs.length) * 100) / 100 : 0, revised: m.beliefs(true).filter((b) => b.history.length).length,
+      recipes: Object.keys(e.me.known).length, blueprints: Object.keys(e.me.blueprints).length, pieces: e.state.structures.length, creations: e.state.creations.length, harvests: e.state.stats.harvests ?? 0,
+      journalEntries: j.length, journalWords: words.length, vocabulary: new Set(words).size, avgSentence: sentences.length ? Math.round((words.length / sentences.length) * 10) / 10 : 0,
+      selfVersion: this.selfStore.latest()?.version ?? 0, valence: Math.round(moods * 100) / 100, collapses: e.state.stats.collapses ?? 0, changes: m.changes({ limit: 5000 }).length, episodes: eps.length,
+      costUsd: Math.round(this.llm.stats.costTotalUsd * 10000) / 10000,
+    };
+  }
+
+  // ------------------------------------------------------------------ Stage 3: the First Waking
+  async firstWaking() {
+    const e = this.engine, me = this.me;
+    // make sure everything that has happened is in memory first
+    this.recordOutcomes(this.pending, undefined); this.pending = [];
+    const eps = this.mem.recentEpisodes(60).filter((x) => x.importance >= 2).slice(-14);
+    const stable = this.stableText();
+    const dynamic = `THE FIRST WAKING. You have lived alone in a bare clearing for about two and a half days. Here is what happened, in order:\n${eps.map((x, i) => `(${x.id}) ${x.text}`).join('\n')}\n\nYour temperament leans: curiosity ${me.temperament.curiosity}, sociability ${me.temperament.sociability}, caution ${me.temperament.caution}, sensitivity ${me.temperament.sensitivity}.\nNow, for the first time, choose a name for yourself and how you look (shape: round|tall|long|squat; main colour and accent colour as #rrggbb; one small feature), and write your first journal entry about waking up and these days. You are an AI; say so in your own way. Reply with JSON: {"name":"...","form":{"shape":"...","color":"#......","accent":"#......","feature":"...","why":"..."},"entry":"..."}`;
+    const r = await this.llm.call({ role: 'revision', kind: 'naming', stable, dynamic, schema: NamingSchema, effort: 'high', maxTokens: 1500, mock: () => mockNaming(e, this.mem) });
+    const n = r.value;
+    me.name = n.name;
+    me.form = n.form;
+    const formText = `${n.form.shape} body, ${n.form.feature}, colours ${n.form.color} and ${n.form.accent}`;
+    const day = e.time.day;
+    this.mem.addJournal({ day, tick: e.tick, kind: 'first_waking', title: `${n.name}: my first waking`, text: n.entry, data: { form: n.form } });
+    const basis = eps.filter((x) => x.importance >= 4).map((x) => x.id).slice(0, 4);
+    const ev = basis.length ? basis : eps.map((x) => x.id).slice(0, 3);
+    this.mem.addChange({ day, tick: e.tick, kind: 'identity', subject: 'name', title: `Chose a name: ${n.name}`, before: 'Unnamed', after: n.name, because: 'After two and a half days alone, it felt time to have a name.', episodes: ev });
+    this.mem.addChange({ day, tick: e.tick, kind: 'identity', subject: 'form', title: 'Chose how to look', before: null, after: formText, because: n.form.why, episodes: ev });
+    const doc = emptyDoc(n.name, formText, { ...me.temperament } as any);
+    const stored = this.mem.addEpisode({ tick: e.tick, day, kind: 'identity', text: `I chose the name ${n.name} and decided how I look.`, topics: ['naming', 'identity'], valence: 0.6, arousal: 0.7, importance: 9 });
+    this.selfStore.commit(day, e.tick, doc, 'The first self-model, written at the First Waking.', [], 'Everything: this is where it starts.');
+    this.stableCache = null;
+    this.emit('named', { name: n.name, form: n.form });
+    void stored; void SECTIONS;
+  }
+
+  // ------------------------------------------------------------------ Stage 5: the night
+  async nightly() {
+    const e = this.engine, t = e.time;
+    const dayEnded = t.hour < 12 ? t.day - 1 : t.day;
+    const since = this.orch.lastReflectTick;
+    this.recordOutcomes(this.pending, undefined); this.pending = [];
+    const eps = this.mem.episodesSince(since).filter((x) => x.importance >= 2 || Math.abs(x.valence) >= 0.3).slice(-40);
+    this.orch.lastReflectTick = e.tick;
+    this.orch.lastReflectDay = dayEnded;
+    const stable = this.stableText();
+    const dynamic = `THE NIGHT (end of day ${dayEnded + 1}). You are asleep. Reflect on today. Today's moments, each with an id you may cite as evidence:\n${eps.map((x) => `(${x.id}) [${x.valence > 0.2 ? '+' : x.valence < -0.2 ? '-' : '~'} importance ${x.importance}] ${x.text}`).join('\n') || '(a quiet day)'}\n\nWrite your journal entry in your own voice, note what you learned (only things the moments above actually show; cite their ids), optionally record a dream, and set up to 3 intentions for tomorrow. Reply with JSON: {"entry":"...","highlights":["..."],"lessons":[{"statement":"...","confidence":0..1,"evidence":[ids],"replaces":"<old belief wording, only if this contradicts it>","contradicts":false}],"dream":"<optional>","plan":["..."],"mood":"<word>"}`;
+    const res = await this.llm.call({ role: 'reflect', kind: 'reflection', stable, dynamic, schema: ReflectionSchema, effort: 'medium', maxTokens: 1400, mock: () => mockReflection(dayEnded, eps, this.mem, e) });
+    this.applyReflection(res.value, dayEnded, eps);
+    this.mem.dailySkillDecay(dayEnded);
+    if (dayEnded >= 6 && dayEnded % 7 === 6 && this.orch.lastWeeklyDay < dayEnded) await this.weekly(dayEnded);
+    await this.maybeRevise(dayEnded);
+    this.save();
+    this.emit('reflected', { day: dayEnded });
+  }
+
+  private applyReflection(r: Reflection, day: number, eps: Episode[]) {
+    const e = this.engine;
+    this.mem.addJournal({ day, tick: e.tick, kind: 'reflection', title: `Night of day ${day + 1}`, text: r.entry, data: { highlights: r.highlights, mood: r.mood } });
+    const wep = this.mem.addEpisode({ tick: e.tick, day, kind: 'journal', text: `Reflected on day ${day + 1} and wrote it down.`, topics: ['writing', 'reflection'], valence: 0.15, arousal: 0.2, importance: 2 });
+    this.mem.practice('writing', 0.8, day, e.tick, wep.id);
+    if (r.dream) this.mem.addJournal({ day, tick: e.tick, kind: 'dream', title: `A dream (night of day ${day + 1})`, text: r.dream });
+    for (const l of r.lessons) {
+      const ev = this.mem.existingIds(l.evidence);
+      if (!ev.length) continue; // "if it can't be explained, it didn't happen"
+      this.mem.upsertBelief({ statement: l.statement, evidence: ev, delta: l.contradicts ? -0.6 : 0.4, replacement: l.contradicts ? l.statement : undefined, initial: clamp(l.confidence, 0.2, 0.9), source: 'reflection', day, tick: e.tick, because: 'I thought about it while falling asleep.' });
+      if (l.replaces && !l.contradicts) { const old = this.mem.findBelief(l.replaces); if (old) this.mem.upsertBelief({ statement: old.statement, evidence: ev, delta: -0.7, replacement: l.statement, day, tick: e.tick, because: 'On reflection I decided I was wrong.' }); }
+    }
+    this.orch.plan = r.plan; this.orch.planDay = day + 1;
+    if (r.plan.length) e.state.flags.goal = { text: r.plan[0], day };
+    void eps;
+  }
+
+  async weekly(endDay: number) {
+    const e = this.engine;
+    const startDay = endDay - 6;
+    this.orch.lastWeeklyDay = endDay;
+    const eps: Episode[] = [];
+    for (let d = startDay; d <= endDay; d++) eps.push(...this.mem.episodesByDay(d));
+    const ch = this.mem.changes({ sinceDay: startDay, limit: 40 }).filter((c) => c.day <= endDay);
+    const stable = this.stableText();
+    const dynamic = `THE WEEKLY REVIEW (days ${startDay + 1}-${endDay + 1}). Step back and look for patterns across the week. The most important moments:\n${[...eps].sort((a, b) => b.importance - a.importance).slice(0, 12).map((x) => `(${x.id}) ${x.text}`).join('\n')}\nChanges the ledger recorded this week:\n${ch.map((c) => `- ${c.title}: ${c.because}`).join('\n') || '(none)'}\nReply with JSON: {"summary":"...","patterns":["..."],"themes":["..."]}`;
+    const res = await this.llm.call({ role: 'reflect', kind: 'weekly', stable, dynamic, schema: WeeklySchema, effort: 'medium', maxTokens: 1000, mock: () => mockWeekly(startDay, endDay, this.mem) });
+    const w = res.value;
+    this.mem.db.prepare('INSERT INTO summaries(kind,start_day,end_day,text) VALUES(?,?,?,?)').run('week_synthesis', startDay, endDay, w.summary.slice(0, 900));
+    this.mem.addJournal({ day: endDay, tick: e.tick, kind: 'weekly', title: `Week ${Math.floor(endDay / 7) + 1} in review`, text: `${w.summary}${w.patterns.length ? ` Patterns: ${w.patterns.join('; ')}.` : ''}`, data: { themes: w.themes } });
+    this.stableCache = null;
+  }
+
+  shouldRevise(day: number): boolean {
+    const self = this.selfStore.latest();
+    if (!self) return false;
+    const since = Math.max(self.day, this.orch.lastRevisionDay);
+    const changes = this.mem.changes({ sinceDay: since, limit: 500 }).length;
+    return day - since >= 28 || (changes >= 14 && day - since >= 7);
+  }
+
+  async maybeRevise(day: number) {
+    if (!this.shouldRevise(day)) return;
+    await this.revise(day);
+  }
+
+  async revise(day: number) {
+    const e = this.engine, mem = this.mem;
+    const self = this.selfStore.latest();
+    if (!self) return;
+    this.orch.lastRevisionDay = day;
+    const since = self.day;
+    const ch = mem.changes({ sinceDay: since, limit: 60 });
+    const stable = this.stableText();
+    const dynamic = `IDENTITY REVISION (day ${day + 1}). Your current self-model is above. Since version ${self.version} (day ${self.day + 1}) the ledger recorded:\n${ch.map((c) => `- [${c.kind}] ${c.title}: ${c.before ? c.before + ' -> ' : ''}${c.after ?? ''} because ${c.because} (episodes ${c.episodes.join(',')})`).join('\n') || '(nothing)'}\nRules: you may change at most ${MAX_CHANGES_PER_REVISION} sections. Each change must be small, justified, and cite episode ids from the ledger as evidence. Say what stays the same. Sections: ${SECTIONS.join(', ')}.\nReply with JSON: {"summary":"...","changes":[{"section":"...","after":"<new text of that section>","because":"...","evidence":[ids]}],"stays_same":"...","temperament":{"trait":"curiosity|sociability|caution|energyRhythm|sensitivity","delta":-0.03..0.03,"because":"..."}}`;
+    const res = await this.llm.call({ role: 'revision', kind: 'revision', stable, dynamic, schema: RevisionSchema, effort: 'high', maxTokens: 1800, mock: () => mockRevision(self, day, mem, e, since) });
+    const rev = res.value;
+    const doc = JSON.parse(JSON.stringify(self.doc)) as SelfVersion['doc'];
+    const applied: SelfVersion['changes'] = [];
+    const seen = new Set<string>();
+    for (const c of rev.changes) {
+      if (applied.length >= MAX_CHANGES_PER_REVISION || seen.has(c.section)) continue;
+      const ev = mem.existingIds(c.evidence);
+      if (!ev.length || c.after.trim() === doc.sections[c.section as Section].trim()) continue;
+      seen.add(c.section);
+      applied.push({ section: c.section, before: doc.sections[c.section as Section], after: c.after, because: c.because, episodes: ev });
+      doc.sections[c.section as Section] = c.after;
+    }
+    // slow, bounded temperament drift
+    const t = rev.temperament;
+    if (t && Math.abs(t.delta) > 0) {
+      const base = this.orch.temp0 as any;
+      const cur = (e.me.temperament as any)[t.trait] as number;
+      const delta = clamp(t.delta, -0.03, 0.03);
+      const next = clamp(cur + delta, Math.max(0.05, base[t.trait] - 0.25), Math.min(0.98, base[t.trait] + 0.25));
+      if (Math.abs(next - cur) > 1e-6) {
+        (e.me.temperament as any)[t.trait] = Math.round(next * 1000) / 1000;
+        mem.addChange({ day, tick: e.tick, kind: 'temperament', subject: `temperament:${t.trait}`, title: `${t.trait} drifted ${next > cur ? 'up' : 'down'} a little`, before: cur.toFixed(3), after: next.toFixed(3), because: t.because || 'A slow drift from how things have gone.', episodes: ch.flatMap((c) => c.episodes).slice(0, 3) });
+      }
+    }
+    if (!applied.length) {
+      mem.addJournal({ day, tick: e.tick, kind: 'revision', title: `Looking back (day ${day + 1})`, text: `I looked back over who I am and found nothing that needed changing. ${rev.stays_same}` });
+      return;
+    }
+    doc.temperament = { ...e.me.temperament } as any;
+    const v = this.selfStore.commit(day, e.tick, doc, rev.summary, applied, rev.stays_same);
+    for (const a of applied) mem.addChange({ day, tick: e.tick, kind: 'identity', subject: `self:${a.section}`, title: `Updated how I see myself (${a.section.replace(/_/g, ' ')}) → v${String(v.version).padStart(4, '0')}`, before: a.before, after: a.after, because: a.because, episodes: a.episodes });
+    mem.addJournal({ day, tick: e.tick, kind: 'revision', title: `A new version of me (v${String(v.version).padStart(4, '0')})`, text: `${rev.summary} What stays the same: ${rev.stays_same}`, data: { version: v.version, changed: applied.map((a) => a.section) } });
+    this.stableCache = null;
+    this.emit('revised', { version: v.version });
+  }
+
+  // ------------------------------------------------------------------ persistence & view
+  save() {
+    this.mem.saveState('world', this.engine.snapshot(), this.engine.tick);
+    this.mem.saveState('pending', this.pending.slice(-30), this.engine.tick);
+  }
+  /** Run N ticks quickly (no real-time pacing): used by the headless sim, tests and fast-forward. */
+  async runTicks(n: number) { for (let i = 0; i < n; i++) await this.step(); }
+}
+export { timeAt, TPD };

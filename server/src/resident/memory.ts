@@ -308,6 +308,42 @@ export class Memory {
     return v;
   }
 
+
+  // ------------------------------------------------------------------ curiosity, growth, snapshots, llm accounting
+  episodesSince(tick: number): Episode[] { return (this.db.prepare('SELECT * FROM episodes WHERE tick>? ORDER BY id').all(tick) as any[]).map((r) => this.mapEp(r)); }
+  addQuestion(question: string, day: number, interest = 0.5, topic?: string): { id: number; isNew: boolean } {
+    const open = this.db.prepare("SELECT id, question, interest FROM curiosity WHERE status IN ('open','digging')").all() as Array<{ id: number; question: string; interest: number }>;
+    const dup = open.find((q) => jaccard(q.question, question) >= 0.6);
+    if (dup) { this.db.prepare('UPDATE curiosity SET interest=? WHERE id=?').run(Math.min(1, dup.interest + 0.1), dup.id); return { id: dup.id, isNew: false }; }
+    if (open.length >= 12) { const weakest = open.sort((a, b) => a.interest - b.interest)[0]; this.db.prepare("UPDATE curiosity SET status='dropped' WHERE id=?").run(weakest.id); }
+    return { id: Number(this.db.prepare('INSERT INTO curiosity(question,interest,created_day,topic) VALUES(?,?,?,?)').run(question.slice(0, 240), interest, day, topic ?? null).lastInsertRowid), isNew: true };
+  }
+  questions(status?: string): Array<{ id: number; question: string; status: string; interest: number; created_day: number; answered_day: number | null; notes: string[]; topic: string | null }> {
+    const rows = (status ? this.db.prepare('SELECT * FROM curiosity WHERE status=? ORDER BY interest DESC, id DESC LIMIT 60').all(status) : this.db.prepare('SELECT * FROM curiosity ORDER BY id DESC LIMIT 80').all()) as any[];
+    return rows.map((r) => ({ ...r, notes: JSON.parse(r.notes) }));
+  }
+  updateQuestion(id: number, d: { status?: string; note?: string; day?: number }) {
+    const q = this.db.prepare('SELECT * FROM curiosity WHERE id=?').get(id) as any;
+    if (!q) return;
+    const notes = JSON.parse(q.notes) as string[];
+    if (d.note) notes.push(d.note.slice(0, 400));
+    this.db.prepare('UPDATE curiosity SET status=?, notes=?, answered_day=? WHERE id=?').run(d.status ?? q.status, JSON.stringify(notes.slice(-6)), d.status === 'answered' ? d.day ?? q.created_day : q.answered_day, id);
+  }
+  saveGrowth(day: number, row: unknown) { this.db.prepare('INSERT OR REPLACE INTO growth(day,json) VALUES(?,?)').run(day, JSON.stringify(row)); }
+  growth(): any[] { return (this.db.prepare('SELECT json FROM growth ORDER BY day').all() as any[]).map((r) => JSON.parse(r.json)); }
+  saveSnapshot(day: number, snap: unknown) { this.db.prepare('INSERT OR REPLACE INTO snapshots(day,json) VALUES(?,?)').run(day, JSON.stringify(snap)); }
+  snapshots(): Array<{ day: number; snap: any }> { return (this.db.prepare('SELECT day,json FROM snapshots ORDER BY day').all() as any[]).map((r) => ({ day: r.day, snap: JSON.parse(r.json) })); }
+  recordCall(r: { ts: number; role: string; kind: string; model: string; tokensIn: number; tokensOut: number; cachedIn: number; costUsd: number; ms: number; ok: boolean }) {
+    this.db.prepare('INSERT INTO llm_calls(ts,role,kind,model,tokens_in,tokens_out,cached_in,cost,ms,ok) VALUES(?,?,?,?,?,?,?,?,?,?)').run(r.ts, r.role, r.kind, r.model, r.tokensIn, r.tokensOut, r.cachedIn, r.costUsd, r.ms, r.ok ? 1 : 0);
+  }
+  spendSince(ts: number): { cost: number; calls: number } {
+    const r = this.db.prepare('SELECT COALESCE(SUM(cost),0) c, COUNT(*) n FROM llm_calls WHERE ts>=? AND ok=1').get(ts) as any;
+    return { cost: r.c, calls: r.n };
+  }
+  spendByDay(): Array<{ day: string; cost: number; calls: number; tokensIn: number; tokensOut: number }> {
+    return this.db.prepare("SELECT strftime('%Y-%m-%d', ts/1000, 'unixepoch') day, SUM(cost) cost, COUNT(*) calls, SUM(tokens_in) tokensIn, SUM(tokens_out) tokensOut FROM llm_calls WHERE ok=1 GROUP BY day ORDER BY day DESC LIMIT 30").all() as any[];
+  }
+
   // ------------------------------------------------------------------ forgetting & consolidation
   /** Old, low-stakes episodes are compressed into a weekly summary; strong, emotional, repeated or linked ones persist. */
   consolidate(day: number, tick: number, summarise: (eps: Episode[], startDay: number, endDay: number) => string): number {
@@ -316,6 +352,7 @@ export class Memory {
     const linked = new Set<number>();
     for (const b of this.beliefs(true)) b.evidence.forEach((e) => linked.add(e));
     for (const t of this.tastes()) t.supporters.forEach((e) => linked.add(e));
+    for (const c of this.db.prepare('SELECT episodes FROM changes').all() as Array<{ episodes: string }>) (JSON.parse(c.episodes) as number[]).forEach((e) => linked.add(e));
     const old = rows.filter((e) => !linked.has(e.id));
     if (!old.length) return 0;
     const byWeek = new Map<number, Episode[]>();

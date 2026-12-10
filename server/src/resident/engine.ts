@@ -98,6 +98,8 @@ export class ResidentEngine {
     if (this.recent.length > 14) this.recent.shift();
   }
   private ev(type: EngineEvent['type'], data?: any) { this.events.push({ type, tick: this.tick, day: this.time.day, data }); }
+  /** For the orchestrator: record something that happened outside the engine's own rules. */
+  note(o: Partial<Outcome> & { kind: string; text: string }) { this.out(o); }
   drainOutcomes(): Outcome[] { const o = this.outcomes; this.outcomes = []; return o; }
   drainEvents(): EngineEvent[] { const e = this.events; this.events = []; return e; }
 
@@ -315,8 +317,7 @@ export class ResidentEngine {
       case 'rest': n.energy = clamp(n.energy + 2.2); n.comfort = clamp(n.comfort + 0.4); break;
       case 'drink': n.thirst = clamp(n.thirst + 45); step.n = n.thirst >= 98 ? 1 : step.n; break;
       case 'observe': n.curiosity = clamp(n.curiosity + 2.5); break;
-      case 'practice': n.purpose = clamp(n.purpose + 0.4); n.creativity = clamp(n.creativity + 0.3); break;
-      case 'make': n.creativity = clamp(n.creativity + 4); break;
+      case 'prep': n.purpose = clamp(n.purpose + 0.4); n.creativity = clamp(n.creativity + (plan.kind === 'make' ? 1.5 : 0.3)); break;
       default: break;
     }
     void plan;
@@ -380,14 +381,14 @@ export class ResidentEngine {
         }
         break;
       }
-      case 'practice': this.out({ kind: 'practice', text: `Practised ${a.skill}.`, topics: [a.skill, 'practising'], valence: 0.2, arousal: 0.3, importance: 2, skill: a.skill, practice: 1 }); break;
+      case 'practice': n.purpose = clamp(n.purpose + 14); this.out({ kind: 'practice', text: `Practised ${a.skill}.`, topics: [a.skill, 'practising'], valence: 0.2, arousal: 0.3, importance: 2, skill: a.skill, practice: 1 }); break;
       case 'make': {
         const q = clamp(a.quality ?? 40);
         const id = this.state.nextId++;
         this.state.creations.push({ id, kind: a.what, title: a.title, text: a.text ?? '', day: t.day, skill: a.skill, quality: q });
         this.out({ kind: 'make', text: `Made a ${a.what}: "${a.title}".`, topics: [a.what, 'creating', a.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a.skill, practice: 1.2, data: { creation: id } });
         this.ev('made', { id, title: a.title });
-        n.purpose = clamp(n.purpose + 4);
+        n.purpose = clamp(n.purpose + 4); n.creativity = clamp(n.creativity + 28);
         break;
       }
       case 'store': case 'take': this.finishStore(step.fx, a); break;
@@ -581,7 +582,7 @@ export class ResidentEngine {
       case 'store': case 'take': return this.storeAct(a.type, a.item, a.n ?? 1);
       case 'practice': {
         const skill = a.skill.toLowerCase().replace(/[^a-z0-9_ ]/g, '').slice(0, 24) || 'crafting';
-        this.setPlan('practice', `practising ${skill}`, [{ t: 'work', n: 3, fx: 'practice', a: { skill } }, { t: 'work', n: 1, fx: 'practice', a: { skill } }]);
+        this.setPlan('practice', `practising ${skill}`, [{ t: 'work', n: 3, fx: 'prep' }, { t: 'work', n: 1, fx: 'practice', a: { skill } }]);
         return { ok: true, msg: 'practising' };
       }
       case 'make': {
@@ -591,7 +592,7 @@ export class ResidentEngine {
         const mat = skill === 'drawing' ? ((me.inventory.ink ?? 0) > 0 || (me.inventory.pigment ?? 0) > 0 ? 15 : 0) : 0;
         if (skill === 'drawing' && mat) { if ((me.inventory.ink ?? 0) > 0) me.inventory.ink--; else me.inventory.pigment--; }
         const quality = clamp(15 + lvl * 0.7 + mat + this.rng.int(0, 15));
-        this.setPlan('make', `making a ${what}`, [{ t: 'work', n: 3, fx: 'make' }, { t: 'work', n: 1, fx: 'make', a: { what, title: a.title, text: a.text ?? '', skill, quality } }]);
+        this.setPlan('make', `making a ${what}`, [{ t: 'work', n: 3, fx: 'prep' }, { t: 'work', n: 1, fx: 'make', a: { what, title: a.title, text: a.text ?? '', skill, quality } }]);
         return { ok: true, msg: 'making' };
       }
       case 'name_place': {
