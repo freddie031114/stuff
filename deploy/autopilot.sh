@@ -24,7 +24,14 @@ count="$(cat "$count_file" 2>/dev/null || echo 0)"
 [ "$count" -ge "$MAX_REAL_RUNS_PER_DAY" ] && exit 0
 
 cd "$REPO" || exit 1
-git pull --ff-only origin "$BRANCH" >/dev/null 2>&1 || true
+# Someone (another Claude session or a person) edited the repo in the last 10 minutes: don't collide.
+if [ -n "$(find "$REPO" \( -path "$REPO/.git" -o -name node_modules \) -prune -o -type f -mmin -10 -print -quit 2>/dev/null)" ]; then
+  exit 0
+fi
+# Merge anything new from GitHub; if it conflicts, back out and carry on with local work.
+if ! git pull --no-rebase --no-edit origin "$BRANCH" >/dev/null 2>&1; then
+  git merge --abort >/dev/null 2>&1 || true
+fi
 [ -f deploy/autopilot-prompt.md ] || exit 1
 
 log="$STATE/logs/run-$(date +%Y%m%d-%H%M%S).log"
