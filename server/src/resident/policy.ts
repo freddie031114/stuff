@@ -10,7 +10,7 @@ import { FOODS } from './data.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { lead?: { x: number; y: number; why: string }; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
+export interface PolicyCtx { lead?: { x: number; y: number; why: string }; pollMake?: string; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -228,6 +228,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (ctx.bored && chance(0.35)) return explore('I have been repeating myself. I want to see something new.');
   if (ctx.goalKind === 'explore' && chance(0.3) && e.unexploredTarget()) return explore('I want to see every corner of this island.');
   if (n.curiosity < 40 && e.unexploredTarget()) return explore('I am curious what is out there.');
+  if (ctx.pollMake && chance(0.5)) { const w = ctx.pollMake; return say(`The people watching voted for a ${w}. I will make one.`, { type: 'make', what: w, title: `${titleFor(w, e)}`, text: `A ${w} made because the watchers asked for one, about the ${e.placeLabel(me.x, me.y)}.` }); }
   if (n.creativity < 72 && chance(0.5)) {
     const options = ['drawing', 'poem', 'song', 'carving'];
     const lik = (w: string) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x) => x.topic === w || x.topic === (w === 'poem' ? 'writing' : w)).map((x) => x.affect));

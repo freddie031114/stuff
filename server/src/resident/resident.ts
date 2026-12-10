@@ -13,8 +13,11 @@ import { SelfStore, emptyDoc, renderDoc, SECTIONS, MAX_CHANGES_PER_REVISION, typ
 import { InnerLife } from './inner.js';
 import { Wonders } from './wonders.js';
 import { Moments } from './moments.js';
+import { Interact } from './interact.js';
 import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
 
+const MOMENT_SKIP = new Set(['found', 'wonder', 'mystery', 'mystery_solved', 'goal', 'journal', 'holiday', 'identity', 'asked', 'cannot']);
+const MOMENT_TITLE: Record<string, string> = { discovery: 'A discovery', build: 'Built something', collapse: 'A hard moment', sick: 'Fell ill', harvest: 'A harvest', visit: 'A visitor', gift: 'A gift', chat: 'Someone to talk to', sale: 'A sale', learned: 'Learned something online', design: 'A new design', make: 'Made something', sleep: 'A night' };
 export function describeAction(a: Action): string {
   switch (a.type) {
     case 'move_to': return a.place ? `go to ${a.place}` : 'walk somewhere';
@@ -37,7 +40,7 @@ export function describeAction(a: Action): string {
 export const FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; dream?: string; dreamDay?: number; thoughts: string[]; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
+export interface Orch { lastReflectTick: number; lastReflectDay: number; lastWeeklyDay: number; lastRevisionDay: number; plan: string[]; planDay: number; restNote: string; temp0: Record<string, number> | null; named: boolean; dream?: string; dreamDay?: number; thoughts: string[]; thoughtLog?: Array<{ tick: number; day: number; label: string; thought: string; action: string; feeling?: string }>; thoughtSeq?: number; outbox: Array<{ tick: number; text: string; to?: string }>; residentId: string }
 
 export interface ResidentOpts { mem?: Memory; llm?: MindLLM; now?: () => number }
 export interface Visible { tick: number; day: number }
@@ -51,6 +54,7 @@ export class Resident {
   inner!: InnerLife;
   wonders!: Wonders;
   moments!: Moments;
+  interact!: Interact;
   pending: Outcome[] = [];
   inbox: string[] = [];
   visitorQueue: Array<{ id: string; name: string; text: string; flags: string[]; tries?: number }> = [];
@@ -61,6 +65,8 @@ export class Resident {
   outside: Outside | null = null;
   /** the owner pressed the kill switch: nothing leaves the world until it is lifted */
   killed = false;
+  /** optional phone alerts (ntfy); set by main */
+  alerts: { enabled: boolean; notify: (title: string, message: string, priority?: number) => Promise<void> } | null = null;
   hbTicks: number;
   secondsPerTick: number;
   private stableCache: { key: string; text: string } | null = null;
@@ -87,6 +93,7 @@ export class Resident {
     this.moments = new Moments(this);
     this.wonders = new Wonders(this);
     this.inner = new InnerLife(this);
+    this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
     const pend = this.mem.loadState<Outcome[]>('pending');
     if (pend) this.pending = pend;
@@ -113,9 +120,9 @@ export class Resident {
     const avoid = this.mem.beliefs().filter((b) => /ill|sick|poison/i.test(b.statement) && b.confidence >= 0.5).flatMap((b) => ['berries', 'fruit', 'nuts', 'mushrooms', 'herbs', 'grain', 'fish'].filter((f) => b.statement.toLowerCase().includes(f)));
     const web = !!this.learner && !this.killed;
     const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : undefined;
-    const lead = this.wonders.lead();
+    const lead = this.interact.lead() ?? this.wonders.lead();
     const hints = this.inner.policyHints();
-    return { ...(lead && !surviveOnly ? { lead } : {}), bored: hints.bored, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
+    return { ...(lead && !surviveOnly ? { lead } : {}), bored: hints.bored, pollMake: this.interact.makeChoice() ?? undefined, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.mem.questions('open')[0]?.question } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
   }
 
   // ------------------------------------------------------------------ one decision
@@ -128,7 +135,7 @@ export class Resident {
     const retrieved = this.mem.retrieve(query, e.tick, 4);
     const qs = this.mem.questions('open').slice(0, 2).map((q) => q.question);
     const stable = this.stableText();
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: this.inner.promptLines(this.withholdVisitors), questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: this.inbox.splice(0, 4).map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines()], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -142,6 +149,8 @@ export class Resident {
     this.pending = [];
     this.orch.thoughts.push(turn.thought);
     if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
+    const log = (this.orch.thoughtLog ??= []); log.push({ tick: e.tick, day: e.time.day, label: e.time.label, thought: turn.thought, action: describeAction(turn.action), feeling: turn.appraisal?.feeling }); if (log.length > 40) log.shift();
+    this.orch.thoughtSeq = (this.orch.thoughtSeq ?? 0) + 1;
     if (turn.action.type === 'say' && this.visitorQueue.length) this.visitorQueue.shift();
     this.inner.observeAction(turn.action.type);
     this.perform(turn.action);
@@ -208,6 +217,7 @@ export class Resident {
       const topics = [...new Set([...o.topics, ...(top ? appraisal!.topics : [])].map((x) => x.toLowerCase().replace(/ /g, '_')))].slice(0, 8);
       const ep = this.mem.addEpisode({ tick: o.tick, day: o.day, place: o.place, kind: o.kind, text: o.text, topics, valence, arousal: o.arousal, importance });
       made.push(ep);
+      if (ep.importance >= 6 && !MOMENT_SKIP.has(ep.kind)) this.moments.add({ kind: ep.kind, title: MOMENT_TITLE[ep.kind] ?? 'A moment', text: ep.text, intensity: ep.importance });
       if (o.skill) { const g = this.mem.practice(o.skill, o.practice ?? 0.3, o.day, o.tick, ep.id); void g; }
     });
     for (const o of outs) if (o.skill && !sorted.includes(o)) this.mem.practice(o.skill, (o.practice ?? 0.3) * 0.5, o.day, o.tick);
@@ -238,7 +248,7 @@ export class Resident {
       if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
     }
     e.step();
-    this.moments.sample(); this.wonders.tick(); this.inner.tick();
+    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);
     for (const ev of e.drainEvents()) await this.onEvent(ev);
@@ -256,7 +266,9 @@ export class Resident {
       case 'say': this.orch.outbox.push({ tick: ev.tick, text: String(ev.data?.text ?? ''), to: ev.data?.to }); if (this.orch.outbox.length > 50) this.orch.outbox.shift(); this.emit('say', ev.data); break;
       case 'question': { const q = this.mem.addQuestion(String(ev.data.question), ev.day); if (q.isNew) this.emit('question', ev.data); break; }
       case 'made': this.noteMoment(ev); this.emit('made', ev.data); break;
-      case 'built': case 'discovery': case 'collapse': case 'blueprint': case 'named_place': this.noteMoment(ev); this.emit(ev.type, ev.data); break;
+      case 'built': case 'blueprint': case 'named_place': this.noteMoment(ev); this.emit(ev.type, ev.data); break;
+      case 'discovery': this.inner.noteNovelty(30); this.emit(ev.type, ev.data); break;
+      case 'collapse': this.emit(ev.type, ev.data); break;
       default: break;
     }
   }
@@ -265,10 +277,10 @@ export class Resident {
   private noteMoment(ev: EngineEvent) {
     const d = ev.data ?? {};
     const text = String(d.text ?? d.title ?? d.name ?? d.what ?? '').slice(0, 300);
-    const map: Record<string, [string, number, string]> = { built: ['build', 5, 'Built something'], discovery: ['discovery', 7, 'A discovery'], collapse: ['collapse', 8, 'A hard moment'], blueprint: ['design', 5, 'A new design'], named_place: ['place', 5, 'Named a place'], made: ['creation', 5, 'Made something'] };
+    const map: Record<string, [string, number, string]> = { built: ['build', 6, 'A first'], blueprint: ['design', 5, 'A new design'], named_place: ['place', 5, 'Named a place'], made: ['creation', 5, 'Made something'] };
     const m = map[ev.type]; if (!m) return;
+    if (ev.type === 'built') { if (!d.first) return; this.moments.add({ kind: 'build', title: `First ${d.first}`, text: d.first === 'fire' ? 'I made fire, and the night got a little less big.' : 'I built a real shelter, with a roof and walls.', intensity: 7 }); return; }
     this.moments.add({ kind: m[0], title: ev.type === 'named_place' && d.name ? `Named a place: ${String(d.name).slice(0, 40)}` : ev.type === 'made' && d.title ? `Made: ${String(d.title).slice(0, 60)}` : m[2], text: text || m[2], intensity: m[1] });
-    if (ev.type === 'discovery') this.inner.noteNovelty(30);
   }
 
   dailyMaintenance(day: number) {

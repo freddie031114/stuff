@@ -12,6 +12,7 @@ import { PIECES, RECIPES } from './data.js';
 import { W, H } from './state.js';
 import { renderDoc, SECTIONS, SECTION_TITLE } from './self.js';
 import { NODE_ITEM } from './world.js';
+import { storyFeed, recap, renderBlog, renderRss, blogPosts } from './story.js';
 
 export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
 
@@ -25,7 +26,7 @@ export function publicState(r: Resident, paused = false) {
     weather: e.state.weather.kind, x: me.x, y: me.y, facing: me.facing, status: me.status, plan: me.plan ? { kind: me.plan.kind, label: me.plan.label, progress: Math.min(1, me.plan.ticks / me.plan.total) } : null,
     needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
     tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
-    thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
+    thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', thoughtSeq: r.orch.thoughtSeq ?? 0, intent: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.action ?? null, goals: r.inner.active.map((g) => ({ text: g.text, progress: g.progress })), goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
     resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused,
     rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
     counts: { structures: e.state.structures.length, crops: e.state.crops.length, recipes: Object.keys(me.known).length, blueprints: Object.keys(me.blueprints).length, creations: e.state.creations.length, collapses: e.state.stats.collapses ?? 0 },
@@ -60,6 +61,22 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     return m().journal({ kind: q.kind || undefined, q: q.q ? String(q.q).slice(0, 60) : undefined, day: q.day !== undefined ? Number(q.day) : undefined, limit: Math.min(300, Number(q.limit ?? 100) || 100) + 40 }).filter((j) => j.kind !== 'private').slice(0, Math.min(300, Number(q.limit ?? 100) || 100));
   });
   app.get('/api/life', async () => r.inner.publicView());
+  app.get('/api/feed', async (req) => storyFeed(r, { days: Math.min(60, Number((req.query as any).days ?? 14) || 14) }));
+  app.get('/api/recap', async (req) => recap(r, Math.max(0, Number((req.query as any).since ?? 0) || 0)));
+  app.get('/api/moments', async (req) => { const q = req.query as any; return r.moments.list({ sinceTick: Number(q.since ?? -1), minIntensity: Number(q.min ?? 1) || 1, limit: Number(q.limit ?? 100) || 100, kind: q.kind || undefined }); });
+  app.get<{ Params: { id: string } }>('/api/moment/:id', async (req, reply) => r.moments.get(Number(req.params.id)) ?? reply.code(404).send({ error: 'unknown moment' }));
+  /** "Watch it think": the live mind, transparently. Private notes are NOT included. */
+  app.get('/api/mind', async () => {
+    const w = r.wonders.promptLines();
+    return { name: r.me.name, thoughts: (r.orch.thoughtLog ?? []).slice(-30).reverse(), goals: r.inner.publicView().goals.filter((g) => g.status === 'active'), mood: r.inner.publicView().mood, drives: r.inner.publicView().drives, beliefs: m().beliefs().slice(0, 6).map((b) => ({ statement: b.statement, confidence: Math.round(b.confidence * 100) / 100, source: b.source })), tastes: m().presentTastes().slice(0, 6).map((t) => ({ label: m().tasteLabel(t), affect: Math.round(t.affect * 100) / 100 })), needs: e().me.needs, sensing: w, live: r.llm.live, provider: r.llm.name, plan: e().me.plan ? e().me.plan!.label : null };
+  });
+  app.get('/api/poll', async () => r.interact.view());
+  app.post<{ Body: { option?: string; visitorId?: string } }>('/api/poll/vote', async (req, reply) => { const b = req.body ?? {}; const res = r.interact.vote(String(b.option ?? ''), `${clientKey(req)}|${String(b.visitorId ?? '').slice(0, 24)}`); return res.ok ? res : reply.code(400).send(res); });
+  app.post<{ Body: { kind?: string; visitorId?: string } }>('/api/nudge', async (req, reply) => { const b = req.body ?? {}; const res = r.interact.nudge(String(b.kind ?? ''), `${clientKey(req)}|${String(b.visitorId ?? '').slice(0, 24)}`); return res.ok ? res : reply.code(429).send(res); });
+  app.get('/api/blog', async () => blogPosts(r));
+  app.get('/blog', async (_req, reply) => reply.type('text/html; charset=utf-8').send(renderBlog(r)));
+  app.get<{ Params: { id: string } }>('/blog/:id', async (req, reply) => reply.type('text/html; charset=utf-8').send(renderBlog(r, { post: Number(req.params.id) || -1 })));
+  app.get('/blog.rss', async (req, reply) => reply.type('application/rss+xml; charset=utf-8').send(renderRss(r, `${req.protocol}://${req.headers.host ?? 'localhost'}`)));
   app.get('/api/world2', async () => r.wonders.publicView());
   app.get('/api/changes', async (req) => { const q = req.query as any; return m().changes({ kind: q.kind || undefined, sinceDay: Number(q.since ?? 0) || 0, limit: Math.min(1000, Number(q.limit ?? 200) || 200) }); });
   app.get<{ Params: { id: string } }>('/api/episode/:id', async (req, reply) => { const ep = m().episode(Number(req.params.id)); return ep ?? reply.code(404).send({ error: 'unknown or forgotten' }); });
@@ -156,7 +173,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   const dist = path.join(ROOT, 'client/dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
     await app.register(fastifyStatic, { root: dist, wildcard: false });
-    app.setNotFoundHandler((req, reply) => ((req.url.startsWith('/api') || req.url.startsWith('/panel')) ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
+    app.setNotFoundHandler((req, reply) => ((req.url.startsWith('/api') || req.url.startsWith('/panel') || req.url.startsWith('/blog')) ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
   }
   void NODE_ITEM;
   return app;

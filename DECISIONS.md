@@ -81,3 +81,7 @@ One line each: decision, why.
 - **Wonders (rare sky events, hidden finds, mysteries, slow world change) use their own seeded RNG stream, never the simulation's** → they can add things to notice but cannot change how survival plays out; all bonuses are positive.
 - **Highlights are a `moments` table (position, intensity, short trail), written only by Resident code from engine events** → feeds the story feed, recap, replay and alerts without ever containing visitor text.
 - **Scripted mind now follows "leads" (a faint pull toward the next hidden thing) and restlessness, but web lookups keep priority** → keeps the learning-loop test meaningful while making the world worth walking around.
+- **Audience interaction is buttons only (nudges, polls); the server writes every label** → no free text can reach the model, so it is safe on the free-tier key and cannot be used for prompt injection.
+- **ntfy alerts are off unless `RESIDENT_NTFY_TOPIC` is set; they carry only the Resident's own public highlight text, rate-limited (20 min; 5 min for the very top moments)** → a phone buzz is a treat, not spam.
+- **Public blog (`/blog`, `/blog.rss`) is server-rendered HTML with every field escaped and a standing "written by an AI" banner; private notes can never appear in it** → shareable, indexable, honest.
+- **No GitHub credentials on the ops box, so pushes fail; deploys go by `deploy/ops-deploy.sh` (local bundle over SSH, repo backup bundle copied to vpn2:/root)** → work is safe on two machines even without GitHub.
