@@ -9,6 +9,8 @@ STATE="$HOME_DIR/autopilot"
 REPO="$HOME_DIR/work/stuff"
 BRANCH="claude/new-session-gpxl57"
 MAX_REAL_RUNS_PER_DAY="${MAX_REAL_RUNS_PER_DAY:-8}"
+MODEL="${AUTOPILOT_MODEL:-claude-sonnet-5-5}"
+EFFORT="${AUTOPILOT_EFFORT:-high}"
 export PATH="$HOME_DIR/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
 mkdir -p "$STATE/logs"
@@ -28,6 +30,7 @@ git pull --ff-only origin "$BRANCH" >/dev/null 2>&1 || true
 log="$STATE/logs/run-$(date +%Y%m%d-%H%M%S).log"
 start="$(date +%s)"
 timeout 5h claude -p "$(cat deploy/autopilot-prompt.md)" \
+  --model "$MODEL" --effort "$EFFORT" \
   --dangerously-skip-permissions >"$log" 2>&1
 end="$(date +%s)"
 
