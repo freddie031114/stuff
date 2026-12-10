@@ -11,7 +11,7 @@ What it is, how it is contained, how to run it. (Plain-language summary for the 
 | ops box | `workstation/policy.ts`, `net.ts`, `proxy.ts` | address policy, safe GET, the egress proxy Chromium must use |
 | ops box | `ops/workstation/landlock-exec.py` | the Landlock sandbox launcher (no root) |
 | ops box | `ops/workstation/run.sh`, `tunnel.sh`, `provision.sh` | start/stop under systemd --user limits; reverse ssh tunnel to the server; give the server the address + token |
-| server (vpn2) | `workstation/client.ts` (`Workstation`, `RemoteWorkstation`, `WorkstationWeb`) | the Resident's side: actions, approvals, drafts/outbox, notes into memory |
+| Resident (ops box since 2026-12-10; was vpn2) | `workstation/client.ts` (`Workstation`, `RemoteWorkstation`, `WorkstationWeb`) | the Resident's side: actions, approvals, drafts/outbox, notes into memory |
 | server | `outside/approvals.ts` kinds `workstation`, `draft` | owner approvals (never "always allow") |
 
 ## Layers of safety

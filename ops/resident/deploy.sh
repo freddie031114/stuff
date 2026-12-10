@@ -3,13 +3,14 @@
 # Backs up the database first, keeps the previous app for rollback, restarts, checks health, and rolls back if it does not come up.
 #   ops/resident/deploy.sh
 set -eu
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"; export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 BASE="${RESIDENT_HOME:-$HOME/resident}"; PORT="${RESIDENT_PORT:-8088}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"; export PATH="$HOME/node/bin:$PATH"
 [ -f "$REPO/release/server.mjs" ] || { echo "run npm run bundle first"; exit 1; }
 "$REPO/ops/resident/backup.sh" local || echo "(backup skipped)"
 rm -rf "$BASE/app.new"; mkdir -p "$BASE/app.new"; cp -r "$REPO/release/." "$BASE/app.new/"
 ( cd "$BASE/app.new" && npm install --omit=dev --no-audit --no-fund >/dev/null 2>&1 ) || { echo "npm install failed"; exit 1; }
-"$REPO/ops/resident/run.sh" stop >/dev/null 2>&1 || true
+systemctl --user stop resident-app || true   # the tunnel keeps running so the public address does not change
 rm -rf "$BASE/app.prev"; [ -d "$BASE/app" ] && mv "$BASE/app" "$BASE/app.prev"; mv "$BASE/app.new" "$BASE/app"
 systemctl --user start resident-app; systemctl --user start resident-tunnel
 for i in $(seq 1 30); do sleep 2; [ "$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/health")" = 200 ] && { echo "==> Updated and alive ($(cat "$BASE/app/VERSION"))"; exit 0; }; done

@@ -4,19 +4,22 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 
 ## Read this first
 
-**Public address:** https://printable-nvidia-turns-gamma.trycloudflare.com (a free quick tunnel; if it stops working run `/opt/resident/bin/tunnel-url.sh` on vpn2).
-**Panel:** the same address plus `/panel`. The password is `RESIDENT_PANEL_PASSWORD` in `/etc/resident/resident.env` on vpn2 (I do not put passwords in git).
+**Public address:** https://most-described-kenneth-elderly.trycloudflare.com (a free quick tunnel; it changes if the tunnel restarts: you get an ntfy message with the new one, it is also in `~/resident-public-url` on the ops box, and `ops/resident/run.sh url` prints it).
+**Where it lives now:** the Resident moved to the OVH (ops) box at about 18:08 UTC on 2026-12-10. It runs as two `systemd --user` services (`resident-app`, `resident-tunnel`) locked into its own folders by Landlock, with the same memory and CPU limits as before. The old copy on vpn2 is **stopped and disabled, not deleted**; the VPN there was not touched.
+**Panel:** the same address plus `/panel`. The password is `RESIDENT_PANEL_PASSWORD` in `~/resident/resident.env` on the ops box (same value as before; I do not put passwords in git).
+**Roll back to vpn2 if anything looks wrong:** `systemctl --user stop resident-app resident-tunnel; rm ~/resident/ACTIVE; ssh root@198.13.43.133 'systemctl enable --now resident resident-tunnel'; ops/workstation/tunnel.sh start`. (Its memory moves with it only through a backup: take one first with `ops/resident/backup.sh`.)
+**Backups:** daily 04:17 UTC here (kept 7) plus a second copy pushed to `/root/resident-offsite/` on vpn2. `ops/status.sh` shows the newest.
 
 ## NEEDS OWNER
 1. **Confirm your phone buzzed** from the ntfy test (I cannot see your phone). You also got one "new address" message from the link watcher.
 2. **A paid Gemini key** (then set `RESIDENT_PAID_TIER_CONFIRMED=true`) is the real fix for congested free-tier thinking, and the only way visitor chat can reach a model. About a third of flash-lite calls get "503 high demand" on the free key; the router falls back and the Resident keeps living, but it thinks less often.
 3. **A stable address (optional):** the free Cloudflare quick tunnel gets a new random address every time it restarts. I added a watcher that tells you the new one by ntfy and updates this page, so it is painless. A permanent address needs a Cloudflare account, a domain on it and a *named tunnel* (`cloudflared tunnel login` and `tunnel create`, then point it at port 8088). Only you can do that; nothing is blocked on it.
 4. **Rotate the vpn2 root password.** It was typed in chat earlier. I never stored it and key login is in place.
-5. **Migration to the OVH box** still needs root there (see below). Say the word when you can give it.
+5. ~~Migration to the OVH box~~ **Done without root** (see above). If you ever want the stronger two-user setup, `deploy/install.sh` still works with root.
 6. ~~Root setup for Chromium~~ **No longer needed.** Real Chromium runs on the OVH box without root (see below). `ops/workstation/root-setup.sh` is only a stronger optional extra.
 
 ### The public link (what changed)
-- **Address right now:** https://printable-nvidia-turns-gamma.trycloudflare.com (also always in `~/resident-public-url` on the ops box, and `/opt/resident/bin/tunnel-url.sh` on vpn2).
+- **Address right now:** https://most-described-kenneth-elderly.trycloudflare.com (also always in `~/resident-public-url` on the ops box, and `/opt/resident/bin/tunnel-url.sh` on vpn2).
 - A watcher on the OVH box (`ops/tunnel-watch.sh`) checks every minute that the site answers. If the address changes it writes it down, updates the address lines in this report, and sends you one ntfy message with the link. If the site stops answering for three checks in a row it restarts only the Resident's tunnel service (at most once per ten minutes) and tells you. The tunnel service itself already restarts on failure.
 - **One-screen health check:** `ops/status.sh` on the OVH box shows where the Resident lives, the public address and whether it answers, the mind (provider, calls and cost today), memory counts, each brain's state, the computer, the user services, the last backup and the other server. It reads only, prints no secrets.
 - I walked the whole public site on a phone-sized screen: all 17 tabs, the blog, the manifest, the service worker and the API all work with no console errors. One fix: the first-visit intro card used to sit on top of every tab you opened; it now goes away as soon as you open one.
@@ -61,7 +64,7 @@ _Plain-language summary. The earlier report is kept at [docs/history/MORNING_REP
 
 ## Where to look first
 
-**Public address:** https://printable-nvidia-turns-gamma.trycloudflare.com
+**Public address:** https://most-described-kenneth-elderly.trycloudflare.com
 This is a free Cloudflare quick tunnel, so the address can change if the tunnel restarts. To get the current one, run `/opt/resident/bin/tunnel-url.sh` on vpn2.
 
 It is live on vpn2 now, thinking with Gemini (`gemini-3.5-flash-lite`, free tier). It is not resting. About US$0.06 spent so far today against the US$1.50 cap. Your VPN ports were checked before and after each deploy and did not change.
