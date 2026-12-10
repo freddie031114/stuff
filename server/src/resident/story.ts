@@ -40,7 +40,25 @@ export function phrases(ms: Moment[]): string[] {
   return [...seen.entries()].map(([p, n]) => (n > 1 ? `${p} (${n === 2 ? 'twice' : n + ' times'})` : p));
 }
 
-export interface FeedDay { day: number; text: string; mood: string | null; items: Array<{ id: number; tick: number; kind: string; title: string; intensity: number; x: number; y: number }> }
+/** Raw web-page text (menus, sign-in links, bot checks) that must never be shown as something the Resident "learned". */
+const RAW_MARKERS = /jump to content|main menu|toggle the table|log in|sign up|create account|security verification|verif(y|ies) (that )?you|are not a bot|form fields|cookie|subscribe|skip to|privacy policy|javascript|captcha|dictionary|thesaurus/gi;
+export function looksRaw(t: string): boolean {
+  const hits = (t.match(RAW_MARKERS) ?? []).length;
+  return hits >= 2 || /^On [\w.-]+: [\w.-]+\.(com|org|net|edu|gov)\b/.test(t) || /^\[/.test(t);
+}
+/** One short, honest line for a journal entry about learning, or null when it is only page junk. */
+export function learnedLine(j: { title: string; text: string }): string | null {
+  const body = j.text.split(/\n\n\(Source/)[0].replace(/^On [\w.-]+: /, '').replace(/\s+/g, ' ').trim();
+  if (body.length < 12 || looksRaw(j.text.split(/\n\n\(Source/)[0])) return null;
+  const sentence = body.match(/^.{12,}?[.!?](?=\s|$)/)?.[0] ?? body;
+  return sentence.length > 160 ? sentence.slice(0, 157).trimEnd() + '…' : sentence;
+}
+/** What the Resident said it learned on a given day (max 2 lines, junk filtered out). */
+export function learnedOnDay(r: Resident, day: number): string[] {
+  return r.mem.journal({ day, kind: 'learning', limit: 10 }).map(learnedLine).filter((x): x is string => !!x).slice(0, 2);
+}
+
+export interface FeedDay { day: number; text: string; mood: string | null; learned: string[]; items: Array<{ id: number; tick: number; kind: string; title: string; intensity: number; x: number; y: number }> }
 
 export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] {
   const name = r.me.name ?? 'The Resident';
@@ -55,7 +73,9 @@ export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] 
     const top = ms.slice(0, 4).sort((a, b) => a.id - b.id);
     const mood = d === nowDay ? r.me.mood.word : moods.get(d) ?? null;
     const text = top.length ? `${name} ${join(phrases(top))}.${mood ? ` Feeling ${mood}.` : ''}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ''}.`;
-    out.push({ day: d, text: text.replace(/\.\.$/, '.'), mood, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
+    const learned = learnedOnDay(r, d);
+    const learnedText = learned.length ? ` It wrote down what it learned: “${learned[0]}”` : '';
+    out.push({ day: d, text: text.replace(/\.\.$/, '.') + learnedText, mood, learned, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
   }
   return out;
 }

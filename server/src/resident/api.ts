@@ -13,7 +13,7 @@ import { PIECES, RECIPES } from './data.js';
 import { W, H } from './state.js';
 import { renderDoc, SECTIONS, SECTION_TITLE } from './self.js';
 import { NODE_ITEM } from './world.js';
-import { storyFeed, recap, renderBlog, renderRss, blogPosts } from './story.js';
+import { storyFeed, looksRaw, recap, renderBlog, renderRss, blogPosts } from './story.js';
 
 export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
 
@@ -116,7 +116,15 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     const milestones = (db.prepare("SELECT day, kind, title FROM changes WHERE kind='identity' ORDER BY id LIMIT 12").all() as any[]).map((c) => ({ day: c.day, text: c.title }));
     const firsts = (db.prepare("SELECT day, kind, text FROM episodes WHERE kind IN ('build','discovery','collapse','sale','learned','account') AND importance >= 5 ORDER BY id LIMIT 400").all() as any[]);
     const seen = new Set<string>(); const firstOf: Array<{ day: number; text: string }> = [];
-    for (const f of firsts) if (!seen.has(f.kind)) { seen.add(f.kind); firstOf.push({ day: f.day, text: `First ${f.kind === 'build' ? 'big build' : f.kind === 'learned' ? 'thing looked up' : f.kind}: ${String(f.text).slice(0, 160)}` }); }
+    for (const f of firsts) {
+      let text = String(f.text);
+      if (f.kind === 'learned') { // never show raw page text here: keep the question, drop a page dump
+        const q = text.match(/^I looked up "[^"]+"/)?.[0];
+        if (looksRaw(text) || /^On my computer/.test(text)) { if (!q) continue; text = q; }
+      }
+      if (seen.has(f.kind)) continue; seen.add(f.kind);
+      firstOf.push({ day: f.day, text: `First ${f.kind === 'build' ? 'big build' : f.kind === 'learned' ? 'thing looked up' : f.kind}: ${text.slice(0, 160)}` });
+    }
     const best = db.prepare('SELECT day, text FROM episodes ORDER BY valence DESC, importance DESC LIMIT 3').all() as any[];
     const hardest = db.prepare('SELECT day, text FROM episodes ORDER BY valence ASC, importance DESC LIMIT 3').all() as any[];
     return {
