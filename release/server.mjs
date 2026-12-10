@@ -87380,6 +87380,15 @@ function registerPanel(app2, d2) {
     if (w2) r2.mem.saveState("outbox", w2.outbox().filter((x2) => x2.id !== Number(req.params.id)), r2.engine.tick);
     return { ok: true };
   });
+  app2.post("/panel/api/computer/try", A2, async (req, reply) => {
+    const w2 = outside.workstation;
+    if (!w2) return reply.code(400).send({ error: "no computer is connected" });
+    const b2 = req.body ?? {};
+    const url = String(b2.url ?? "").slice(0, 500), query = String(b2.query ?? "").slice(0, 160);
+    const res = b2.do === "search" ? await w2.perform({ do: "search", query }) : await w2.perform({ do: "open", url });
+    await w2.refreshState();
+    return { ok: res.ok, text: res.text };
+  });
   app2.get("/panel/api/computer", A2, async () => {
     const w2 = outside.workstation;
     if (!w2) return { enabled: false };
@@ -87525,6 +87534,7 @@ async computer(m){const d=await api('computer');if(!d.enabled){m.replaceChildren
  m.replaceChildren(h('div',{class:'card'},h('h3',{},'Its own computer: '+(d.frozen?'FROZEN':d.reachable?'running ('+d.mode+')':'not reachable')),h('div',{class:'dim'},d.mode==='fetch'?'Reader mode: it can open and read pages (no scripts). Real Chromium stays off until the root setup is done.':'Chromium mode behind a policy proxy.'),h('div',{class:'dim'},'Setting: '+d.toolMode+' (change it in Tools). Queued: '+d.queued+(d.proxy?' \xB7 proxy allowed '+d.proxy.allowed+' denied '+d.proxy.denied:'')),
   h('div',{class:'bigbtns'},d.frozen?h('button',{class:'b yes',onclick:async()=>{await post('computer',{frozen:false});show()}},'Resume'):h('button',{class:'b no',onclick:async()=>{await post('computer',{frozen:true});show()}},'FREEZE NOW')),
   h('button',{class:'b alt',onclick:async()=>{await post('computer',{showScreen:!v.showScreen});show()}},v.showScreen?'Hide the public screen':'Show the public screen')),
+ h('div',{class:'card'},h('h3',{},'Show it something'),h('div',{class:'dim'},'Give it a page to open or something to search. It reads it like anything else (you will see it in the log below).'),h('input',{id:'tryq',placeholder:'https://... or words to search',style:'width:100%;box-sizing:border-box;padding:12px;margin:8px 0;border-radius:10px;border:1px solid var(--line);background:#0f1218;color:inherit;font:inherit'}),h('div',{class:'bigbtns'},h('button',{class:'b yes',onclick:async()=>{const q=$('#tryq').value.trim();if(!q)return;const isurl=/^https?:/.test(q);const x=await post('computer/try',isurl?{do:'open',url:q}:{do:'search',query:q});alert(x.ok?'Done: '+x.text:'It could not: '+(x.text||'try another'));show()}},'Go'))),
  h('div',{class:'card'},h('h3',{},'Now on screen'),h('div',{class:'dim'},v.url?(v.title+' \xB7 '+v.url+' \xB7 page '+v.page):'Nothing open.'),h('div',{},v.excerpt)),
  h('div',{class:'card'},h('h3',{},'Safety checks'),(d.preflight.length?d.preflight:['No problems found.']).map(x=>h('div',{class:'dim'},x))),
  h('div',{class:'card'},h('h3',{},'What it did'),h('table',{},d.log.map(l=>h('tr',{},h('td',{},new Date(l.ts).toLocaleTimeString()),h('td',{},l.do),h('td',{},String(l.target).slice(0,60)),h('td',{},l.ok?'ok':'no'))))),

@@ -973,7 +973,8 @@ var PlaywrightBrowser = class {
       if (this.links.length >= 40) break;
     }
     this.forms = await p.evaluate(() => document.querySelectorAll("form").length).catch(() => 0);
-    this.pager.set(text2);
+    const fields = await p.evaluate(() => Array.from(document.querySelectorAll("input,textarea,select")).filter((e) => e.offsetParent !== null && !["hidden", "password", "submit", "button", "checkbox", "radio", "file", "image"].includes(e.type)).slice(0, 12).map((e) => (e.labels && e.labels[0] && e.labels[0].innerText || e.placeholder || e.getAttribute("aria-label") || e.name || e.id || "").trim().replace(/[:*]+$/, "").slice(0, 40)).filter(Boolean)).catch(() => []);
+    this.pager.set((fields.length ? `[Form fields you can type into: ${fields.join(" | ")}] ` : "") + text2);
     return this.view();
   }
   view() {
@@ -1022,7 +1023,8 @@ var PlaywrightBrowser = class {
   }
   async type(field, text2) {
     if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text2)) throw new Refused("passwords, codes and card details are never typed");
-    const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).first();
+    const safe = field.replace(/[^A-Za-z0-9_-]/g, "");
+    const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).or(safe ? this.page.locator(`input[name="${safe}"],textarea[name="${safe}"],input[id="${safe}"]`) : this.page.locator("x-none")).first();
     if (!await loc.count()) throw new Refused("I cannot find that field");
     if (await loc.getAttribute("type").catch(() => "") === "password") throw new Refused("passwords are never typed");
     await loc.fill(text2, { timeout: 5e3 }).catch((e) => {
@@ -1218,7 +1220,19 @@ blocked by the workstation policy: ${reason}`);
 
 // server/src/resident/workstation/main.ts
 var token = process.env.WS_TOKEN ?? "";
+if (process.env.WS_TOKEN_STDIN === "1") {
+  try {
+    token = fs2.readFileSync(0, "utf8").trim();
+  } catch {
+    token = "";
+  }
+  try {
+    fs2.closeSync(0);
+  } catch {
+  }
+}
 delete process.env.WS_TOKEN;
+delete process.env.WS_TOKEN_STDIN;
 if (token.length < 24) {
   console.error("Set WS_TOKEN (24+ characters).");
   process.exit(1);
@@ -1229,6 +1243,7 @@ fs2.mkdirSync(home, { recursive: true, mode: 448 });
 var deny = [...selfAddresses(), ...(process.env.WS_DENY ?? "").split(",").map((s) => s.trim()).filter(Boolean)];
 var mode = process.env.WS_MODE === "chromium" ? "chromium" : "fetch";
 var preflight = credentialExposure();
+if (process.env.WS_SANDBOX) console.log(`[workstation] sandbox: ${process.env.WS_SANDBOX}; credentials this process can still read: ${preflight.length ? preflight.join(", ") : "none"}`);
 var proxyStats;
 var browser;
 if (mode === "chromium" && preflight.length) {
@@ -1237,7 +1252,7 @@ if (mode === "chromium" && preflight.length) {
 }
 if (mode === "chromium") {
   const proxy = createEgressProxy({ deny });
-  await new Promise((ok2) => proxy.server.listen(0, "127.0.0.1", ok2));
+  await new Promise((ok2) => proxy.server.listen(Number(process.env.WS_PROXY_PORT ?? 0), "127.0.0.1", ok2));
   const pport = proxy.server.address().port;
   proxyStats = () => ({ allowed: proxy.log.filter((l) => l.verdict === "allow").length, denied: proxy.log.filter((l) => l.verdict === "deny").length });
   const b = new PlaywrightBrowser({ proxy: `http://127.0.0.1:${pport}`, noSandbox: process.env.WS_NO_SANDBOX === "1" });

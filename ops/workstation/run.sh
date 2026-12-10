@@ -3,10 +3,11 @@
 # It is an unprivileged process under cgroup limits (systemd --user), reachable only on loopback with a secret token, and
 # the Resident reaches it through a reverse ssh tunnel (ops/workstation/tunnel.sh).
 #   ops/workstation/run.sh start|stop|status|ensure|logs|freeze|resume
-# Settings (optional env): WS_MODE=fetch|chromium (default fetch), WS_PORT (8791), WS_HOME (~/workstation), WS_DENY (extra blocked ranges)
+# Settings (optional env): WS_MODE_FORCED=1 WS_MODE=fetch|chromium (default: real Chromium when the Landlock sandbox works, else the reader), WS_PORT (8791), WS_HOME (~/workstation), WS_DENY (extra blocked ranges)
 set -eu
 WS_HOME="${WS_HOME:-$HOME/workstation}"; WS_PORT="${WS_PORT:-8791}"; WS_MODE="${WS_MODE:-fetch}"
-APP="$WS_HOME/app"; TOKEN_FILE="$WS_HOME/token"; UNIT=resident-workstation
+APP="$WS_HOME/app"; TOKEN_FILE="${WS_TOKEN_FILE:-$HOME/.resident-ws-token}"  # OUTSIDE the sandboxed folder, so the browser can never read it
+[ -s "$TOKEN_FILE" ] || { [ -s "$WS_HOME/token" ] && mv "$WS_HOME/token" "$TOKEN_FILE"; } || true; UNIT=resident-workstation
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 NODE="${NODE:-$(command -v node || echo "$HOME/node/bin/node")}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"; export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
@@ -19,11 +20,23 @@ case "${1:-status}" in
   start)
     ensure_token; sync_app
     if running; then echo "already running"; exit 0; fi
-    # WS_TOKEN is read from the 600 file inside the unit, so it never appears in a command line or unit definition
-    RUN="exec '$NODE' '$APP/workstation.mjs'"
-    # WS_RUN_AS=resident-ws (after ops/workstation/root-setup.sh) runs it as that account instead; WS_HOME must then be readable by it. UNTESTED on this box (needs root).
-    [ -n "${WS_RUN_AS:-}" ] && RUN="exec sudo -n --preserve-env=WS_TOKEN,WS_HOME,WS_PORT,WS_MODE,WS_DENY -u '$WS_RUN_AS' '$NODE' '$APP/workstation.mjs'"
-    CMD="cd '$WS_HOME' && WS_TOKEN=\"\$(cat '$TOKEN_FILE')\" WS_HOME='$WS_HOME' WS_PORT='$WS_PORT' WS_MODE='$WS_MODE' WS_DENY='${WS_DENY:-}' $RUN"
+    mkdir -p "$WS_HOME/tmp" "$WS_HOME/home"
+    LL="$REPO/ops/workstation/landlock-exec.py"; PY="$(command -v python3 || echo /usr/bin/python3)"
+    # Landlock (kernel feature, no root needed): the worker AND any browser it starts can only see /usr, /etc, their own folder and the
+    # browser files, and can only connect to web ports (80/443/53) and the local proxy. The ssh keys, tokens and repo are invisible to them.
+    if "$PY" "$LL" --ro /usr -- true >/dev/null 2>&1; then
+      SANDBOX=landlock
+      [ -n "${WS_MODE_FORCED:-}" ] || { [ -d "$HOME/.cache/ms-playwright" ] && [ -d "$HOME/pw/node_modules/playwright" ] && WS_MODE="${WS_MODE_DEFAULT:-chromium}"; }
+    else SANDBOX=none; WS_MODE=fetch; fi
+    PROXY_PORT=$((WS_PORT + 1))
+    ENVV="PATH=$(dirname "$NODE"):/usr/bin:/bin HOME='$WS_HOME/home' TMPDIR='$WS_HOME/tmp' LD_LIBRARY_PATH='$HOME/libs/root/usr/lib/x86_64-linux-gnu' FONTCONFIG_FILE='$HOME/libs/fonts.conf' WS_PLAYWRIGHT_DIR='$HOME/pw' PLAYWRIGHT_BROWSERS_PATH='$HOME/.cache/ms-playwright' WS_TOKEN_STDIN=1 WS_HOME='$WS_HOME' WS_PORT='$WS_PORT' WS_PROXY_PORT='$PROXY_PORT' WS_MODE='$WS_MODE' WS_DENY='${WS_DENY:-}' WS_NO_SANDBOX=1 WS_SANDBOX='$SANDBOX'"
+    if [ "$SANDBOX" = landlock ]; then
+      RUN="exec env -i $ENVV '$PY' '$LL' --ro /usr --ro /lib --ro /lib64 --ro /bin --ro /sbin --ro /etc --ro /run/systemd/resolve --ro /proc --ro /sys --rw /dev --ro '$(dirname "$(dirname "$NODE")")' --ro '$HOME/pw' --ro '$HOME/.cache/ms-playwright' --ro '$HOME/libs' --rw '$WS_HOME' --connect 80 --connect 443 --connect 53 --connect $PROXY_PORT --bind $WS_PORT --bind $PROXY_PORT -- '$NODE' '$APP/workstation.mjs' < '$TOKEN_FILE'"
+    else
+      RUN="exec env -i $ENVV '$NODE' '$APP/workstation.mjs' < '$TOKEN_FILE'"
+    fi
+    # WS_RUN_AS=resident-ws (after ops/workstation/root-setup.sh) is the root-based alternative and is not needed any more.
+    CMD="cd '$WS_HOME' && $RUN"
     if systemd-run --user --unit="$UNIT" --collect -p MemoryMax=2G -p MemorySwapMax=0 -p CPUQuota=150% -p TasksMax=300 -p Restart=on-failure -p RestartSec=10 -p Nice=10 \
          bash -c "$CMD" >/dev/null 2>&1; then echo "started under systemd --user with limits (2G memory, 150% CPU, 300 tasks)"
     else echo "systemd --user unavailable: starting with nohup and ulimits only"; ( ulimit -v 4194304 -u 300; nohup setsid bash -c "$CMD" > "$WS_HOME/out.log" 2>&1 & echo $! > "$WS_HOME/run.pid" ); fi

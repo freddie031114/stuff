@@ -64,7 +64,8 @@ export class PlaywrightBrowser implements Browser {
     const seen = new Set<string>(); this.links = [];
     for (const l of raw) { if (!l.text || seen.has(l.href) || !/^https?:/.test(l.href) || !checkUrl(l.href).ok) continue; seen.add(l.href); this.links.push({ n: this.links.length + 1, text: l.text, href: l.href }); if (this.links.length >= 40) break; }
     this.forms = await p.evaluate(() => document.querySelectorAll('form').length).catch(() => 0);
-    this.pager.set(text);
+    const fields: string[] = await p.evaluate(() => Array.from(document.querySelectorAll('input,textarea,select')).filter((e: any) => e.offsetParent !== null && !['hidden', 'password', 'submit', 'button', 'checkbox', 'radio', 'file', 'image'].includes(e.type)).slice(0, 12).map((e: any) => ((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.getAttribute('aria-label') || e.name || e.id || '').trim().replace(/[:*]+$/, '').slice(0, 40)).filter(Boolean)).catch(() => []);
+    this.pager.set((fields.length ? `[Form fields you can type into: ${fields.join(' | ')}] ` : '') + text);
     return this.view();
   }
   private view(): WsView { return { url: this.url, title: this.title, text: this.pager.slice(), links: this.links, page: this.pager.page, pages: this.pager.pages, forms: this.forms }; }
@@ -93,7 +94,8 @@ export class PlaywrightBrowser implements Browser {
   }
   async type(field: string, text: string) {
     if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text)) throw new Refused('passwords, codes and card details are never typed');
-    const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).first();
+    const safe = field.replace(/[^A-Za-z0-9_-]/g, '');
+    const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).or(safe ? this.page.locator(`input[name="${safe}"],textarea[name="${safe}"],input[id="${safe}"]`) : this.page.locator('x-none')).first();
     if (!(await loc.count())) throw new Refused('I cannot find that field');
     if ((await loc.getAttribute('type').catch(() => '')) === 'password') throw new Refused('passwords are never typed');
     await loc.fill(text, { timeout: 5000 }).catch((e: Error) => { throw new Refused(`typing did not work (${e.message.split('\n')[0].slice(0, 80)})`); });
