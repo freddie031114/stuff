@@ -83,3 +83,8 @@ Keep it a self-chosen purpose that can change, never a mandate that makes it fee
 
 When all four are deployed, append to OUTBOX.md: what changed, how to try each from a phone, anything that needs the owner (approvals, decisions), and honest notes on anything you could not do.
 Never edit deploy/INBOX.md.
+
+## 2026-12-11 — message 3
+Small: `deploy/notify-owner.sh` now sends the owner an ntfy when each work session ends. Please ALSO call it yourself
+(`deploy/notify-owner.sh "Title" "one-line plain summary"`) when each of the four requests in message 2 is deployed and again when all four are done.
+Keep the text short, plain, no secrets.

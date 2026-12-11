@@ -14,6 +14,14 @@ MODEL="${AUTOPILOT_MODEL:-claude-sonnet-5-5}"
 EFFORT="${AUTOPILOT_EFFORT:-high}"
 export PATH="$HOME_DIR/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
+# Tell the owner by ntfy what this work session produced (commit subjects since it started). Skipped for runs under 3 minutes.
+summarize_and_notify() { # $1=label $2=start epoch $3=end epoch
+  [ $(($3 - $2)) -ge 180 ] || return 0
+  subjects="$(git -C "$REPO" log --since="@$2" --format='- %s' 2>/dev/null | head -8)"
+  [ -n "$subjects" ] || subjects="(no new commits)"
+  "$REPO/deploy/notify-owner.sh" "Engineer finished: $1" "$subjects" "https://github.com/freddie031114/stuff/commits/$BRANCH" || true
+}
+
 mkdir -p "$STATE/logs"
 [ -e "$STATE/STOP" ] && exit 0
 cd "$REPO" || exit 1
@@ -57,6 +65,7 @@ timeout 3h claude -p "$prompt" \
   --model "$MODEL" --effort "$EFFORT" \
   --dangerously-skip-permissions >"$log" 2>&1
 end="$(date +%s)"
+summarize_and_notify "your message" "$start" "$end"
 
 echo $((count + 1)) >"$count_file"
 if [ $((end - start)) -lt 180 ]; then
