@@ -88,3 +88,10 @@ Never edit deploy/INBOX.md.
 Small: `deploy/notify-owner.sh` now sends the owner an ntfy when each work session ends. Please ALSO call it yourself
 (`deploy/notify-owner.sh "Title" "one-line plain summary"`) when each of the four requests in message 2 is deployed and again when all four are done.
 Keep the text short, plain, no secrets.
+
+## 2026-12-11 — message 4 (review loop)
+When ALL four requests from message 2 are deployed, notify the overseer so it can review and send the next round:
+- If you are the interactive chat session with the SendMessage / send_message tool: send a short message to the overseer session
+  `session_011iRdr49S4rrpCcJfKsNyYN` ("build done, review please" plus 3 lines on what shipped and the commit hash).
+- Otherwise (headless run): append "READY FOR REVIEW" with the commit hash at the top of deploy/OUTBOX.md and call deploy/notify-owner.sh.
+Then wait for the next INBOX message; the overseer will review and answer with improvements. Times shown to the owner should be Taiwan time (UTC+8).
