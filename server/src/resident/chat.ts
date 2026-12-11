@@ -105,8 +105,8 @@ export class ChatDesk {
     if (owner) r.inbox.push(`<owner_message>${s.text}</owner_message>`);
 
     let text: string, status: 'replied' | 'asleep' | 'resting' | 'withheld' = 'replied';
-    if (st.state === 'asleep') { text = this.asleepReply(who); status = 'asleep'; }
-    else if (st.state === 'resting' || !this.budgetOk(owner)) { text = this.restingReply(who); status = 'resting'; }
+    if (st.state === 'asleep' && !owner) { text = this.asleepReply(who); status = 'asleep'; }
+    else if (st.state === 'resting' || !this.budgetOk(owner)) { text = this.restingReply(owner ? '' : who); status = 'resting'; }
     else if (!owner && r.withholdVisitors) { text = this.withheldReply(who, s.text); status = 'withheld'; }
     else text = await this.model(th, who, s.text, s.flags, owner, st);
     return this.finish(th, said, text, status, owner, who);
@@ -136,8 +136,8 @@ export class ChatDesk {
   }
 
   // ------------------------------------------------------------------ replies
-  private asleepReply(who: string) { return `Zzz… I am asleep right now, ${who}. I kept your message and I will read it when I wake.`; }
-  private restingReply(who: string) { return `I am resting at the moment, ${who}. I can still read what you write, but I cannot think properly until I have more energy. Please come back a little later.`; }
+  private asleepReply(who: string) { return `Zzz… I am asleep right now${who ? ', ' + who : ''}. I kept your message and I will read it when I wake.`; }
+  private restingReply(who: string) { return `I am resting at the moment${who ? ', ' + who : ''}. I can still read what you write, but I cannot think properly until I have more energy. Please come back a little later.`; }
   /** no model is allowed to read a stranger's words yet: a warm, honest, in-character answer built from what it is really doing */
   private withheldReply(who: string, text: string) {
     const me = this.r.engine.me, doing = me.plan?.label || me.status || 'wandering';
@@ -153,7 +153,7 @@ export class ChatDesk {
     const dynamic = [
       '# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions, no tools, no JSON beyond the schema.',
       `Time: ${e.time.label}, ${e.time.season}, ${e.state.weather.kind}. Place: ${e.placeLabel(me.x, me.y)}.`,
-      `You are ${st.state === 'free' ? 'free to talk' : st.state}. Doing: ${me.plan?.label || me.status}. Mood: ${me.mood.word}. Needs: ${needs}.`,
+      `You are ${st.state === 'free' ? 'free to talk' : st.state === 'asleep' ? 'asleep, and the owner has woken you (answer sleepily, briefly, and say so)' : st.state}. Doing: ${me.plan?.label || me.status}. Mood: ${me.mood.word}. Needs: ${needs}.`,
       r.orch.thoughts.length ? `Your latest thoughts: ${r.orch.thoughts.slice(-3).join(' / ')}` : '',
       e.state.flags.goal?.text ? `Your goal: ${e.state.flags.goal.text}` : '',
       past.length ? `Things you remember that may relate:\n${past.join('\n')}` : '',
@@ -177,7 +177,8 @@ export class ChatDesk {
     return v.reply;
   }
   /** what it says when the model is unreachable: honest, short, and still about its real state */
-  mockReply(who: string, text: string): string {
+  mockReply(who0: string, text: string): string {
+    const who = who0 === 'the owner' ? 'friend' : who0;
     const me = this.r.engine.me, doing = (me.plan?.label || me.status || 'wandering').toLowerCase();
     if (/\b(are you|r u) (a )?(human|real|person|bot|ai)\b/i.test(text)) return `I am an AI, ${who}. A real one, as far as I know, living in a small world and trying to make something of it.`;
     if (/\b(hi|hello|hey|hiya|g'?day)\b/i.test(text)) return `Hello${who === 'a visitor' ? '' : ' ' + who}! I am ${doing} and feeling ${me.mood.word}. What brought you here?`;
