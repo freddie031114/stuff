@@ -65,4 +65,10 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 ## Round 14 (2026-12-11)
 - [x] Sandbox hard guarantee: scripts run in a worker thread killed by a watchdog (`sandbox-worker.ts`, bundled as `release/sandbox-worker.mjs`).
 - [x] Follow habit no longer picks its own everyday words as a news topic (`isFollowable`).
-- [ ] Follow: the current week still says "workshop" (picked before the fix); next week's pick should be a wonder. Check `/api/follow`.
+- [x] (fixed 12 UTC: a vague pick is dropped and re-picked) Follow: the current week still says "workshop" (picked before the fix); next week's pick should be a wonder. Check `/api/follow`.
+
+## Round 15 (2026-12-11, 12 UTC)
+- [x] Urges (`urges.ts`): ventures and inventions happen without a model turn (3 urges and 1 invention a day max).
+- [ ] Watch `/api/wider` and `/api/inventions` fill up; if the scripts feel samey, add more templates or let flash-lite write them in the nightly reflection.
+- [ ] Marks, beacons and machines are still data only; draw them in the 3D scene (client).
+- [ ] Follow topic "drizzle" is weather-ish; consider adding more weather words to OWN_LIFE if headlines are only local forecasts.

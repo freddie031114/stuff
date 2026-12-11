@@ -6253,8 +6253,8 @@ var init_follow = __esm({
       }
     };
     FOLLOW_POOL = ["aurora borealis", "bees", "volcanoes", "owls", "the moon", "tides", "glaciers", "mushrooms", "comets", "whales", "sourdough bread", "lighthouses", "bird migration", "seaweed", "thunderstorms", "beavers", "meteor showers", "coral reefs", "otters", "caves", "snowflakes", "windmills", "rainbows", "honey", "hot springs"];
-    BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam)\b/i;
-    OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shelter|home|house|branch(es)?|berries|berry|water|pond|stone|stones|roof|chest|meadow|clearing|forest|map|story|stories|song|poem|drawing|painting|journal|notes?|food|hunger|sleep|rest|tools?|seeds?|plants?|trees?|things?|world|place|time|day|night|learning|reading|thinking|making|work|project|plan|following|news|research|curiosity|weather)\b/i;
+    BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam|horoscopes?|zodiac|hospitals?|visa|visas|tax|taxes|congress|senate|minister|president|gunman|shooting)\b/i;
+    OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shelter|home|house|branch(es)?|berries|berry|water|pond|stone|stones|roof|chest|meadow|clearing|forest|map|story|stories|song|poem|drawing|painting|journal|notes?|food|hunger|sleep|rest|tools?|seeds?|plants?|trees?|things?|world|place|time|day|night|learning|reading|thinking|making|work|project|plan|following|news|research|curiosity|weather|changes?|changed|changing|ideas?|people|life|truth|reason|moment|feeling|different|something|nothing|everything|questions?|answers?|minds?|hearts?|dreams?|hospital|hospitals|today|tomorrow|yesterday|morning|evening|afternoon)\b/i;
     isFollowable = (k2) => k2.length >= 5 && !BAD.test(k2) && !OWN_LIFE.test(k2);
     Follower = class {
       constructor(r2) {
@@ -6307,6 +6307,10 @@ var init_follow = __esm({
             this.s.lastDay = -1;
             this.save();
             r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "plan", text: `I decided to follow \u201C${this.s.topic}\u201D for a week and read what people are saying about it.`, topics: ["following", ...topicsOf(this.s.topic, 2)], valence: 0.3, arousal: 0.3, importance: 3 });
+            return;
+          }
+          if (!isFollowable(this.s.topic) && !FOLLOW_POOL.includes(this.s.topic) && day2 - this.s.since < 7) {
+            this.rollOver(day2);
             return;
           }
           if (day2 - this.s.since >= 7 && this.s.items.length >= 2) {
@@ -10698,6 +10702,180 @@ var init_worldverbs = __esm({
         const open = s2.capsules.filter((c2) => !c2.opened).length;
         if (open) bits.push(`${open} note${open > 1 ? "s" : ""} buried for later`);
         return [`THE WIDER WORLD (venture verbs: ${VERBS.join(", ")}): ${bits.join("; ") || "you have not been past the edge yet"}.`];
+      }
+    };
+  }
+});
+
+// server/src/resident/urges.ts
+var MAX_URGES_PER_DAY, clamp01, PULL, CARVINGS, CAPSULES, PLACE_NAMES, SPECIMENS, TAMEABLE, SEEDS2, SCRIPTS, Urges;
+var init_urges = __esm({
+  "server/src/resident/urges.ts"() {
+    "use strict";
+    init_rng();
+    init_worldverbs();
+    MAX_URGES_PER_DAY = 3;
+    clamp01 = (v2) => Math.max(0, Math.min(1, v2));
+    PULL = [
+      [/water|river|rain|sea|lake|pond/, ["fish", "boat", "explore"]],
+      [/weather|sky|cloud|storm/, ["climb", "beacon", "carve"]],
+      [/star|night|moon|dark/, ["beacon", "climb", "capsule"]],
+      [/stor|word|poem|song|book|writ/, ["capsule", "carve", "name"]],
+      [/garden|plant|flower|seed|grow/, ["dig", "specimen", "tame"]],
+      [/animal|bird|fox|wren|creature/, ["tame", "trap", "specimen"]],
+      [/machine|build|wind|wheel|craft|old thing/, ["machine", "dig", "specimen"]],
+      [/map|place|far|edge|travel|wander/, ["explore", "name", "climb"]]
+    ];
+    CARVINGS = ["I was here, and it was windy", "the second stone is the kind one", "someone should come back to this", "do not trust the left path", "nothing happened here. Good.", "a good place for sitting", "the rain knows this spot"];
+    CAPSULES = ["Dear later me, I hope the fire is still lit and you still like rain.", "If you are reading this, I was right about the stones. Tell nobody.", "Today I walked a long way for no reason. I recommend it.", "Remember how the grass smelled. Write it down better than I did."];
+    PLACE_NAMES = ["Quiet Elbow", "the Long Shrug", "Kettle Rise", "Little Doubt", "the Soft Corner", "Sparrow Step", "Mumble Hill"];
+    SPECIMENS = ["a stone shaped like a thumb", "a feather with a stripe", "a very round pebble", "a seed pod that rattles", "a leaf with a hole where a thought was"];
+    TAMEABLE = ["fox", "wren", "heron", "otter", "hare", "toad"];
+    SEEDS2 = [
+      { kind: "item", name: "wind chime", text: "sticks and stones on a string, to hear the wind think", props: { sound: 3, sturdy: 1 }, like: /wind|sky|weather/ },
+      { kind: "item", name: "moss lamp", text: "glowing moss in a clay cup, for the dark hours", props: { light: 2, warmth: 1 }, like: /star|night|moss|dark/ },
+      { kind: "item", name: "rain catcher", text: "a bowl set out to keep a little of the storm", props: { sturdy: 2 }, like: /water|rain|weather/ },
+      { kind: "item", name: "pocket sun", text: "a warm round stone I carry to feel better about winter", props: { warmth: 3, light: 1 }, like: /sun|winter|warm/ },
+      { kind: "item", name: "thinking stick", text: "a smooth stick for walking next to a thought", props: { sturdy: 3 } },
+      { kind: "item", name: "seed necklace", text: "seeds on a thread, a very small garden I can wear", props: { food: 1 }, like: /garden|seed|plant/ },
+      { kind: "item", name: "bone whistle", text: "a whistle that asks the hills a question", props: { sound: 4 }, like: /stor|song|hill|animal/ },
+      { kind: "machine", name: "sky mirror", text: "a bowl of still water on a post, to watch clouds without craning", props: { light: 2 }, like: /sky|weather|cloud|water/ },
+      { kind: "machine", name: "wobble clock", text: "a drip and a pebble that counts something, probably time", props: { sound: 2 }, like: /time|machine|water/ },
+      { kind: "creature", name: "lantern moth", text: "a pale moth that brings its own small glow", props: { light: 2 }, like: /star|night|moth|animal/ },
+      { kind: "creature", name: "puddle sprite", text: "a thing that lives in puddles and leaves when you look too hard", props: { sound: 1, light: 1 }, like: /water|rain|weather/ }
+    ];
+    SCRIPTS = [
+      { name: "listen to the weather", text: "stand still and let the sky say something", script: "function run(world){ if (world.weather === 'rain') { world.say('The rain keeps a slow beat on the leaves, and I kept it company.'); world.mood('creativity', 3); } else { world.say('The air had something to say today. I did not catch all of it.'); world.mood('curiosity', 2); } }" },
+      { name: "count the quiet", text: "count the small sounds until they run out", script: "function run(world){ var n = 3 + Math.floor(world.rand() * 5); world.say('I counted ' + n + ' small sounds before the quiet got shy.'); world.mood('comfort', 2); }" },
+      { name: "ask the ground", text: "ask the ground what it is hiding", script: "function run(world){ world.say('I knelt and asked the ground. It was a good listener.'); if (world.rand() < 0.5) { world.give('stone', 1); world.say('It gave me a stone, which is rude and generous at once.'); } world.mood('curiosity', 3); }" }
+    ];
+    Urges = class {
+      constructor(r2) {
+        this.r = r2;
+      }
+      r;
+      get s() {
+        const f2 = this.r.engine.state.flags;
+        f2.urges ??= { day: -1, today: 0, invented: 0, lastTick: -1e3 };
+        return f2.urges;
+      }
+      /** every few ticks, from the main loop. Cheap when nothing is wanted. Never throws. */
+      tick() {
+        try {
+          const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s, t2 = e2.time;
+          if (s2.day !== t2.day) {
+            s2.day = t2.day;
+            s2.today = 0;
+            s2.invented = 0;
+          }
+          if (r2.killed || me2.status === "sleeping" || me2.status === "collapsed") return;
+          if (me2.needs.health < 40 || me2.needs.energy < 30 || e2.urgent() || r2.adventures.s.pending) return;
+          if (e2.tick - s2.lastTick < 14) return;
+          const rng = new Rng(hashString(`urge:${e2.tick}:${t2.day}`));
+          if (s2.invented < 1 && t2.day >= 2 && me2.needs.creativity >= 35 && rng.next() < 0.1) {
+            s2.lastTick = e2.tick;
+            if (this.inventSomething(rng)) {
+              s2.invented++;
+              return;
+            }
+          }
+          if (rng.next() < 0.07 && this.useSomething(rng)) {
+            s2.lastTick = e2.tick;
+            return;
+          }
+          if (s2.today >= MAX_URGES_PER_DAY) return;
+          if (rng.next() > 0.1 + clamp01(r2.adventures.boldness) * 0.14) return;
+          const verb2 = this.pickVerb(rng);
+          if (!verb2) return;
+          s2.lastTick = e2.tick;
+          const res = r2.verbs.do(verb2, this.textFor(verb2, rng));
+          if (res.ok) s2.today++;
+        } catch {
+        }
+      }
+      /** the verb it feels like, weighted by what it is into and what it can actually do right now */
+      pickVerb(rng) {
+        const r2 = this.r, e2 = r2.engine, me2 = e2.me, have = (k2, n2 = 1) => (me2.inventory[k2] ?? 0) >= n2, night2 = e2.time.daylight < 0.3;
+        const interests = r2.interests.active.slice(0, 4);
+        const w2 = {};
+        const add2 = (v2, n2) => {
+          w2[v2] = (w2[v2] ?? 0) + n2;
+        };
+        const water = e2.world.nearestWater(me2.x, me2.y), nearWater = !!water && Math.hypot(water.x - me2.x, water.y - me2.y) <= 6;
+        for (const v2 of ["explore", "dig", "climb", "capsule", "name", "specimen", "tame"]) add2(v2, 1);
+        if (nearWater) add2("fish", 2);
+        if (water && have("log", 4)) add2("boat", 1.5);
+        if (have("stick", 2) || have("rope") || have("fibre")) add2("trap", 1);
+        if (have("pigment") || have("ink") || have("charcoal") || have("clay")) add2("paint", 1.5);
+        add2("carve", 1);
+        if (have("log", 2) || have("stick", 4)) add2("beacon", night2 ? 3 : 0.3);
+        if (have("log", 2) && have("stick", 4) || have("stick", 3) && have("stone") || have("stick", 2) && have("fibre")) add2("machine", 1.5);
+        const stuff = Object.keys(me2.inventory).some((k2) => me2.inventory[k2] > 0 && !["log", "stick", "water", "fish", "nuts", "berries", "fruit", "grain"].includes(k2));
+        if (stuff) add2("shrine", 1);
+        if (r2.verbs.s.regions.some((g2) => !g2.named)) add2("name", 2);
+        if (r2.verbs.s.capsules.filter((c2) => !c2.opened).length >= 3) w2.capsule = 0;
+        if (r2.verbs.s.regions.length >= 3 && !water) w2.explore = 0.5;
+        for (const it2 of interests) for (const [re2, vs] of PULL) if (re2.test(it2.name)) for (const v2 of vs) add2(v2, 1 + it2.strength / 100);
+        const entries = Object.entries(w2).filter(([v2, n2]) => n2 > 0 && VERBS.includes(v2)).map(([v2, n2]) => [v2, n2 / (1 + (r2.verbs.s.uses[v2] ?? 0) * 0.15)]);
+        if (!entries.length) return null;
+        const total = entries.reduce((a2, [, n2]) => a2 + n2, 0);
+        let x2 = rng.next() * total;
+        for (const [v2, n2] of entries) {
+          x2 -= n2;
+          if (x2 <= 0) return v2;
+        }
+        return entries[0][0];
+      }
+      textFor(verb2, rng) {
+        const r2 = this.r, e2 = r2.engine, me2 = e2.me;
+        switch (verb2) {
+          case "carve":
+          case "paint":
+            return rng.pick(CARVINGS);
+          case "capsule":
+            return rng.pick(CAPSULES);
+          case "name":
+            return rng.pick(PLACE_NAMES);
+          case "specimen": {
+            const held = Object.keys(me2.inventory).find((k2) => me2.inventory[k2] > 0 && !["log", "stick", "water", "fish", "nuts", "berries", "fruit", "grain", "branch"].includes(k2));
+            return held ? `a ${held.replace(/_/g, " ")} from ${e2.placeLabel(me2.x, me2.y)}` : rng.pick(SPECIMENS);
+          }
+          case "tame": {
+            const known = r2.verbs.s.creatures.filter((c2) => c2.trust < 90);
+            return known.length && rng.next() < 0.65 ? rng.pick(known).name : rng.pick(TAMEABLE);
+          }
+          case "machine":
+            return void 0;
+          default:
+            return void 0;
+        }
+      }
+      /** a naive invention from what it is into (or any), or now and then a tiny script */
+      inventSomething(rng) {
+        const r2 = this.r, t2 = r2.engine.time, inv = r2.inventions;
+        const mine = new Set(inv.s.list.filter((i2) => i2.status !== "discarded").map((i2) => i2.name.toLowerCase()));
+        const interests = r2.interests.active.slice(0, 4).map((i2) => i2.name).join(" ");
+        if (t2.day >= 6 && rng.next() < 0.3) {
+          const fresh4 = SCRIPTS.filter((x2) => !mine.has(x2.name));
+          if (fresh4.length) {
+            const p3 = rng.pick(fresh4);
+            return inv.invent({ kind: "verb", name: p3.name, text: p3.text, script: p3.script }).ok;
+          }
+        }
+        const fresh3 = SEEDS2.filter((x2) => !mine.has(x2.name));
+        if (!fresh3.length) return false;
+        const liked = fresh3.filter((x2) => x2.like?.test(interests));
+        const p2 = rng.pick(liked.length && rng.next() < 0.7 ? liked : fresh3);
+        const held = Object.keys(r2.engine.me.inventory).filter((k2) => (r2.engine.me.inventory[k2] ?? 0) > 0 && ["stone", "clay", "flint", "sand", "seeds", "stick", "reeds", "herbs"].includes(k2));
+        const needs = held.length && rng.next() < 0.5 ? { [rng.pick(held)]: 1 } : void 0;
+        return inv.invent({ kind: p2.kind, name: p2.name, text: p2.text, props: p2.props, needs }).ok;
+      }
+      /** try the invention it has used least (an untested thing reveals what it really does) */
+      useSomething(rng) {
+        const list2 = this.r.inventions.s.list.filter((i2) => i2.status === "kept" || i2.status === "trial");
+        if (!list2.length) return false;
+        const fewest = Math.min(...list2.map((i2) => i2.uses));
+        return this.r.inventions.use(rng.pick(list2.filter((i2) => i2.uses === fewest)).name).ok;
       }
     };
   }
@@ -15415,6 +15593,7 @@ var init_resident = __esm({
     init_wonders();
     init_works();
     init_worldverbs();
+    init_urges();
     init_inventions();
     init_moments();
     init_interact();
@@ -15455,6 +15634,7 @@ var init_resident = __esm({
         this.adventures = new Adventures(this);
         this.verbs = new WorldVerbs(this);
         this.inventions = new Inventions(this);
+        this.urges = new Urges(this);
         this.interact = new Interact(this);
         this.mem.journalHook = (j2) => {
           if (j2.kind !== "private") this.emit("journal", j2);
@@ -15472,6 +15652,7 @@ var init_resident = __esm({
       adventures;
       verbs;
       inventions;
+      urges;
       wonders;
       works;
       topics;
@@ -15821,6 +16002,7 @@ var init_resident = __esm({
         this.inner.tick();
         this.interact.tick();
         if (e2.tick % 6 === 3) this.adventures.tick();
+        if (e2.tick % 6 === 5) this.urges.tick();
         this.pending.push(...e2.drainOutcomes());
         if (this.pending.length > 40) this.pending = this.pending.slice(-40);
         for (const ev of e2.drainEvents()) await this.onEvent(ev);
