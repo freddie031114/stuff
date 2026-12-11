@@ -135,6 +135,21 @@ export class InnerLife {
       default: return g.progress;
     }
   }
+  /**
+   * Real evidence that it worked at a goal: things that happened after it chose it (something made, visited, read, tried or noticed) which
+   * are about the same thing, over at least a later day. A goal is never chosen and reached in one breath, whatever the measure says.
+   */
+  evidence(g: Goal): { n: number; later: boolean } {
+    const KIND: Record<string, string[]> = { explore: ['venture', 'adventure', 'learned', 'outing'], build: ['made', 'invention', 'venture'], garden: [], create: ['made', 'invention', 'exhibit'], learn: ['learned', 'invention'], friend: ['visit', 'chat', 'neighbor', 'gift'], write: ['journal', 'made'], mystery: ['wonder'], custom: [] };
+    const STOP = new Set('deeper into make something that both and the a to get better more about learn try with from new my own every find out see go than then them this what'.split(' '));
+    const kw = (g.text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ing|es|s)$/, ''));
+    const kinds = KIND[g.kind] ?? [];
+    let rows: Array<{ day: number; kind: string; text: string; topics: string }> = [];
+    try { rows = this.r.mem.db.prepare("SELECT day, kind, text, topics FROM episodes WHERE day >= ? AND kind != 'goal' AND kind != 'identity'").all(g.born) as any[]; } catch { rows = []; }
+    const hit = rows.filter((x) => kinds.includes(x.kind) || kw.some((w) => w.length >= 3 && `${x.text} ${x.topics}`.toLowerCase().includes(w)));
+    return { n: hit.length, later: hit.some((x) => x.day > g.born) };
+  }
+  canFinish(g: Goal, day: number): boolean { if (day <= g.born) return false; const ev = this.evidence(g); return ev.n >= 2 && ev.later; }
   updateProgress(day: number) {
     for (const g of this.active) {
       if (g.kind === 'custom') continue;
@@ -145,6 +160,8 @@ export class InnerLife {
   }
   finish(g: Goal, status: 'achieved' | 'dropped', day: number, note?: string) {
     const r = this.r, e = r.engine;
+    // it counts only with real work behind it, over at least a day: the bar waits at 95% until then
+    if (status === 'achieved' && !this.canFinish(g, day)) { g.progress = Math.min(g.progress, 0.95); return; }
     g.status = status; g.endedDay = day; if (note) g.notes.push(note);
     if (status === 'achieved') {
       const ep = r.mem.addEpisode({ tick: e.tick, day, kind: 'goal', text: `I reached a goal I set myself: ${g.text}`, topics: ['goals', g.kind, 'pride'], valence: 0.8, arousal: 0.6, importance: 8 });

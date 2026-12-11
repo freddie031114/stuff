@@ -36,8 +36,12 @@ export class Episodes {
     if (s.list.some((x) => x.day === day)) return null;
     const rng = new Rng(hashString(`episode:${e.state.seed}:${day}`));
     const ms = this.moments(day);
-    const top = [...ms].sort((a, b) => b.intensity - a.intensity || a.id - b.id).slice(0, 5).sort((a, b) => a.id - b.id);
-    const lead = [...ms].sort((a, b) => b.intensity - a.intensity || b.id - a.id)[0];
+    // a goal chosen and a goal reached are not both beats of the same story: keep at most one goal beat
+    const nonGoal = ms.filter((m) => m.kind !== 'goal'), oneGoal = ms.filter((m) => m.kind === 'goal').sort((a, b) => b.intensity - a.intensity).slice(0, 1);
+    const top = [...nonGoal, ...oneGoal].sort((a, b) => b.intensity - a.intensity || a.id - b.id).slice(0, 5).sort((a, b) => a.id - b.id);
+    // the title comes from the most vivid beat (an adventure, a neighbor scene, a creature, a postcard, an invention used), never from "goal"
+    const VIVID: Record<string, number> = { adventure: 9, venture: 8, neighbor: 8, creature: 7, invention: 7, learned: 6, wonder: 6, mystery: 6, sky: 5, dare: 7, poll: 3, goal: 0 };
+    const lead = [...ms].filter((m) => m.kind !== 'goal' && !/^(a new goal|goal reached)$/i.test(m.title)).sort((a, b) => (VIVID[b.kind] ?? 4) * 2 + b.intensity - ((VIVID[a.kind] ?? 4) * 2 + a.intensity) || b.id - a.id)[0] ?? [...ms].sort((a, b) => b.intensity - a.intensity || b.id - a.id)[0];
     // running counts of real things, used for callbacks
     const j = s.jokes, wetDay = s.wx.day === day && s.wx.wet >= 3;
     if (wetDay) j.rain++;
@@ -46,7 +50,7 @@ export class Episodes {
     const wonders = ms.filter((m) => m.kind === 'wonder').length; j.rungs += wonders;
     // title
     const clean = (t: string) => cap(t.replace(/[.!]+$/, '').replace(/^Wonder \d+ of \d+: /, 'A wonder: ')).slice(0, 70);
-    const title = `Day ${day + 1}: ${lead ? clean(lead.title) : ['A quiet one', 'Not much, carefully', 'The day the fire did all the talking'][day % 3]}`;
+    const title = `Day ${day + 1}: ${lead && !/^goal reached$/i.test(lead.title.trim()) ? clean(lead.title) : ['A quiet one', 'Not much, carefully', 'The day the fire did all the talking'][day % 3]}`;
     // beats
     const beats: string[] = [];
     for (const m of top) { const p = phrases([m])[0]; if (p) beats.push(`${name} ${p}.`); }

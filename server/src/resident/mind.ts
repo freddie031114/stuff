@@ -219,13 +219,18 @@ export function mockWeekly(startDay: number, endDay: number, mem: Memory): Weekl
   const ch = mem.changes({ sinceDay: startDay, limit: 60 }).filter((c) => c.day <= endDay);
   const eps = [] as Episode[];
   for (let d = startDay; d <= endDay; d++) eps.push(...mem.episodesByDay(d));
-  const top = [...eps].sort((a, b) => b.importance - a.importance).slice(0, 3);
+  // goals reached are one sentence ("I finished three goals: A, B and C"), never the same opening repeated
+  const GOAL_RE = /^I reached a goal I set myself:\s*/i;
+  const reached = [...new Set(eps.filter((x) => x.kind === 'goal' && GOAL_RE.test(x.text)).map((x) => x.text.replace(GOAL_RE, '').replace(/[.]+$/, '')))];
+  const top = [...eps].filter((x) => !(x.kind === 'goal' && GOAL_RE.test(x.text))).sort((a, b) => b.importance - a.importance).slice(0, 3);
+  const listJoin = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
+  const goalLine = reached.length ? (reached.length === 1 ? `I reached a goal I set myself: ${reached[0]}.` : `I finished ${reached.length === 2 ? 'two' : reached.length === 3 ? 'three' : reached.length} goals: ${listJoin(reached)}.`) : '';
   const kinds = new Map<string, number>();
   for (const c of ch) kinds.set(c.kind, (kinds.get(c.kind) ?? 0) + 1);
   const bits = [...kinds.entries()].map(([k, n]) => `${n} ${k} change${n > 1 ? 's' : ''}`).join(', ');
   const themes = topWords(eps.map((x) => x.topics.join(' ') + ' ' + x.text), 4);
   return {
-    summary: `Days ${startDay + 1}-${endDay + 1}. ${top.map((t) => t.text).join(' ')} ${bits ? `Things that shifted: ${bits}.` : 'Not much changed.'}`.slice(0, 1700),
+    summary: `Days ${startDay + 1}-${endDay + 1}. ${[goalLine, ...top.map((t) => t.text)].filter(Boolean).join(' ')} ${bits ? `Things that shifted: ${bits}.` : 'Not much changed.'}`.slice(0, 1700),
     patterns: themes.slice(0, 3).map((w) => `I kept coming back to ${w}`),
     themes,
   };

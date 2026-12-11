@@ -153,15 +153,15 @@ describe('urges and the raft project', () => {
     v.s.stage = 'gather'; v.s.startDay = e.time.day; const startDay = e.time.day;
     expect(v.errand()).toBe('gather'); expect(v.promptLines().join(' ')).toMatch(/raft/);
     let builtOn = -1, doneOn = -1;
-    for (let i = 0; i < 900 && v.s.stage !== 'done'; i++) {
+    for (let i = 0; i < 900 && (v.s.stage as string) !== 'done'; i++) {
       well(r); if (e.me.status === 'sleeping') e.me.status = 'idle' as any;
       if (!r.verbs.s.raft) { e.me.inventory.log = 4; e.me.inventory.cordage = 2; }
       await r.runTicks(1);
-      if (v.s.stage === 'sail' && builtOn < 0) builtOn = e.time.day; if (v.s.stage === 'done') doneOn = e.time.day;
+      if ((v.s.stage as string) === 'sail' && builtOn < 0) builtOn = e.time.day; if ((v.s.stage as string) === 'done') doneOn = e.time.day;
     }
     expect(r.verbs.s.raft).toBe(true);
     expect(builtOn, 'the raft was never built on the same day the project started').toBeGreaterThan(startDay);
-    expect(v.s.stage, JSON.stringify(v.view())).toBe('done');
+    expect(v.s.stage as string, JSON.stringify(v.view())).toBe('done');
     expect(doneOn).toBeGreaterThan(builtOn);
     const island = r.verbs.s.regions.find((g) => g.biome === 'small island')!;
     expect(island).toBeTruthy(); expect(island.named).toBe(true); expect(v.view().island).toBe(island.name);
@@ -175,5 +175,37 @@ describe('urges and the raft project', () => {
     for (let i = 0; i < 60; i++) { well(r); await r.runTicks(1); }
     expect(r.verbs.s.raft).toBe(false);
     expect(r.verbs.do('boat').ok).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- goals (message 20 item 3)
+describe('goals need real evidence over a day', () => {
+  const mkResident = () => new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '12' } as any));
+  it('a goal is never chosen and reached in the same day, even when the measure already says done', () => {
+    const r = mkResident(); const day = r.engine.time.day;
+    const g = r.inner.addGoal('go deeper into weather', 'it crept up on me', 'explore', day)!;
+    g.progress = 1; r.inner.finish(g, 'achieved', day);
+    expect(g.status).toBe('active'); expect(g.progress).toBeLessThanOrEqual(0.95);
+    // a later day with no work behind it is still not enough
+    r.inner.finish(g, 'achieved', day + 1); expect(g.status).toBe('active');
+    // real, related work on a later day makes it count
+    r.mem.addEpisode({ tick: r.engine.tick + 1, day: day + 1, kind: 'learned', text: 'Out at the window I read about weather far away.', topics: ['weather'], valence: 0.5 });
+    r.mem.addEpisode({ tick: r.engine.tick + 2, day: day + 1, kind: 'venture', text: 'I stood out in the weather on purpose.', topics: ['weather'], valence: 0.5 });
+    r.inner.finish(g, 'achieved', day + 1); expect(g.status).toBe('achieved');
+  });
+  it('over a lived stretch no goal is chosen and reached on the same game day, and no episode is titled "Goal reached"', async () => {
+    const r = mkResident();
+    for (let i = 0; i < 144 * 9; i++) { const n = r.engine.me.needs; n.hunger = Math.max(n.hunger, 60); n.thirst = Math.max(n.thirst, 60); await r.runTicks(1); }
+    for (const g of r.inner.s.goals) if (g.status === 'achieved') expect(g.endedDay!, `${g.text} born ${g.born}`).toBeGreaterThan(g.born);
+    for (const ep of r.episodes.s.list) { expect(ep.title).not.toMatch(/goal reached/i); expect(ep.title).not.toMatch(/^Day \d+: A new goal$/i); }
+    expect(r.episodes.s.list.length).toBeGreaterThan(3);
+  });
+  it('the weekly review joins goals reached into one sentence', async () => {
+    const { mockWeekly } = await import('../src/resident/mind');
+    const r = mkResident();
+    for (const t of ['go deeper into weather', 'make a kite', 'learn the stones']) r.mem.addEpisode({ tick: 5, day: 2, kind: 'goal', text: `I reached a goal I set myself: ${t}`, valence: 0.8, importance: 8 });
+    const w = mockWeekly(0, 6, r.mem);
+    expect(w.summary).toMatch(/I finished three goals: go deeper into weather, make a kite and learn the stones\./);
+    expect((w.summary.match(/I reached a goal I set myself/g) ?? []).length).toBe(0);
   });
 });
