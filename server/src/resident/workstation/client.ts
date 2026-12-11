@@ -53,7 +53,28 @@ export class WorkstationWeb {
   async rss(url: string) { const v = await this.run({ do: 'feed', url }); return v.links.map((l) => ({ title: l.text, url: l.href, snippet: '' })); }
 }
 
-export interface PublicWs { siteFiles: number; machine: boolean; enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
+/**
+ * A readable few sentences from a page dump: the menus, "Jump to content", "Log in", "Donate" and other navigation text are dropped, and what is
+ * left is the first three or four real sentences. Never the raw dump; the full text stays behind one fold in the Computer tab.
+ */
+const NAV = /\b(jump to content|skip to (main )?content|main menu|move to sidebar|hide|toggle( the)? (table of contents|navigation|menu|sidebar|subsection)|table of contents|contents|navigation|search|donate|create account|log in|sign in|sign up|subscribe|newsletter|cookies?|accept all|privacy policy|terms of (use|service)|personal tools|appearance|tools|languages?|edit|view history|talk|read|download as pdf|printable version|what links here|related changes|upload file|special pages|permanent link|page information|cite this page|wikidata item|menu|home|about|contact|share|follow us|advertisement)\b/gi;
+export function readableExcerpt(text: string, max = 420): string {
+  const flat = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!flat) return '';
+  const parts = flat.split(/(?<=[.!?])\s+(?=[A-Z“"'(])/);
+  const good: string[] = [];
+  for (const p of parts) {
+    const navHits = (p.match(NAV) ?? []).length, words = p.split(' ').length;
+    if (p.length < 45 || words < 7) continue;                 // a menu item or a heading
+    if (navHits >= 3 || navHits / words > 0.12) continue;     // a run of navigation words
+    if (!/[a-z]{3,} [a-z]{3,}/.test(p)) continue;             // not sentence-like
+    if ((p.match(/[A-Z][a-z]+/g) ?? []).length / words > 0.6) continue; // a list of Capitalised Menu Words
+    good.push(p.length > 260 ? p.slice(0, 257).replace(/\s\S*$/, '') + '…' : p);
+    if (good.length >= 4 || good.join(' ').length > max) break;
+  }
+  return good.join(' ').slice(0, max + 120);
+}
+
+export interface PublicWs { siteFiles: number; machine: boolean; enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; fullText: string; recent: Array<{ title: string; host: string }>; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
 
 const hostPath = (u: string) => { try { const x = new URL(u); if (!/^https?:$/.test(x.protocol)) return u.slice(0, 60); return x.hostname + (x.pathname.length > 1 ? x.pathname.slice(0, 40) : ''); } catch { return u.slice(0, 60); } };
 const MAX_QUEUE = 4;
@@ -69,6 +90,8 @@ export class Workstation {
   enabled = true;
   queue: WsAction[] = [];
   view: WsView | null = null;
+  recentPages: Array<{ title: string; host: string }> = [];
+  private remember(v: WsView) { const host = hostPath(v.url).split('/')[0]; if (!v.title || this.recentPages.some((x) => x.title === v.title.slice(0, 80))) return; this.recentPages.push({ title: v.title.slice(0, 80), host }); if (this.recentPages.length > 12) this.recentPages.shift(); }
   viewAt = 0;
   last: WsState | null = null;
   notes: Array<{ day: number; text: string }> = [];
@@ -126,7 +149,7 @@ export class Workstation {
     }
     if (res.view) {
       const clean = this.screen(res.view);
-      this.view = clean.view; this.viewAt = this.now();
+      this.view = clean.view; this.viewAt = this.now(); this.remember(clean.view);
       try { r.sitelife?.observe(clean.view); } catch { /* counting a visit never breaks reading */ }
       if (!opts.quiet && ['open', 'click', 'back', 'search', 'feed', 'wiki', 'api'].includes(a.do)) {
         const host = hostPath(clean.view.url);
@@ -177,7 +200,7 @@ export class Workstation {
     const confirmed: WsAction = { ...(p.action as any), confirm: p.token };
     const res = await this.gw.act(confirmed);
     r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: res.ok ? `My keeper approved “${a.title}” and it is done.` : `My keeper approved “${a.title}” but it did not work (${res.error ?? 'unknown'}).`, topics: ['computer', 'permission'], valence: res.ok ? 0.4 : -0.1, arousal: 0.3, importance: 4 });
-    if (res.view) { this.view = this.screen(res.view).view; this.viewAt = this.now(); }
+    if (res.view) { this.view = this.screen(res.view).view; this.viewAt = this.now(); this.remember(this.view); }
     this.tools.log('computer', a.title, res.ok ? 'done' : 'failed');
   }
 
@@ -238,7 +261,7 @@ export class Workstation {
     const s = this.last;
     const v = this.view;
     return {
-      siteFiles: s?.machine?.site.length ?? 0, machine: !!s?.machine, enabled: true, mode: s?.mode ?? 'unknown', live: !!v && this.now() - this.viewAt < 120_000, stopped: this.frozen, reachable: this.reachable, url: v ? hostPath(v.url) : '', title: v?.title ?? '', excerpt: (v?.text ?? '').slice(0, 480), page: v ? `${v.page}/${v.pages}` : '', links: (v?.links ?? []).slice(0, 8).map((l) => l.text),
+      siteFiles: s?.machine?.site.length ?? 0, machine: !!s?.machine, enabled: true, mode: s?.mode ?? 'unknown', live: !!v && this.now() - this.viewAt < 120_000, stopped: this.frozen, reachable: this.reachable, url: v ? hostPath(v.url) : '', title: v?.title ?? '', excerpt: readableExcerpt(v?.text ?? ''), fullText: (v?.text ?? '').slice(0, 2500), recent: this.recentPages.slice(-6).reverse(), page: v ? `${v.page}/${v.pages}` : '', links: (v?.links ?? []).slice(0, 8).map((l) => l.text),
       log: (s?.log ?? []).slice(-20).map((l) => ({ ts: l.ts, do: l.do, target: l.do === 'type' ? 'a text field' : /^https?:/.test(l.target) ? hostPath(l.target) : l.do === 'write_file' || l.do === 'save' ? l.target : l.target.slice(0, 30), ok: l.ok })).reverse(), notes: this.notes.slice(-5).reverse(), showScreen: this.showScreen, actionsToday: s?.actionsToday ?? 0,
     };
   }

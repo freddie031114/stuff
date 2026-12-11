@@ -77,3 +77,24 @@ describe('Talk answers give the other person something to answer', () => {
     expect(instinctChat(gatherFacts(r), 'Sam', 'what is your strangest day', 3)).toBeTruthy();
   });
 });
+
+describe('names and openers in Talk (message 21)', () => {
+  it('a cut-down name is never used, a full name at most once in four replies, and no opener repeats twice running', async () => {
+    const { polishReply, opener, instinctChat } = await import('../src/resident/chatmind');
+    expect(polishReply('Oh, rev, that is a lovely question. What do you think?', 'Reviewer', [])).toBe('That is a lovely question. What do you think?');
+    expect(polishReply('Rev, the fire is warm today.', 'Reviewer', [])).toBe('The fire is warm today.');
+    expect(polishReply('I like the rain, rev.', 'Reviewer', [])).toBe('I like the rain.');
+    expect(polishReply('Sam, the fire is warm today.', 'Sam', [])).toMatch(/^Sam, the fire/);
+    expect(polishReply('Sam, the fire is warm today.', 'Sam', ['Hello Sam, welcome.'])).toBe('The fire is warm today.');
+    expect(polishReply('Oh, hello. I am here.', 'Sam', ['Oh, hello there. Hi.'])).toBe('Hello. I am here.');
+    const r = mkR(); const f = (await import('../src/resident/chatmind')).gatherFacts(r);
+    const said: string[] = [], texts = ['hello there', 'how are you', 'what is that', 'tell me something', 'I like your garden', 'what do you think of rain', 'ok', 'thanks', 'what are you working on', 'do you like it here'];
+    for (let i = 0; i < 30; i++) {
+      const raw = instinctChat(f, 'Reviewer', texts[i % texts.length], 1000 + i * 17, said);
+      const t = polishReply(raw, 'Reviewer', said); said.push(t);
+      expect(t).not.toMatch(/(^|[ ,])rev\b/i);
+      if (i > 0) expect(opener(t), `${said[i - 1]} / ${t}`).not.toBe(opener(said[i - 1]));
+    }
+    expect(said.filter((t) => /\bReviewer\b/.test(t)).length).toBeLessThanOrEqual(8);
+  });
+});

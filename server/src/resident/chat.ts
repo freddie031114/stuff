@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Resident } from './resident.js';
 import { screenText, WELLBEING_REPLY, REFUSAL_REPLY, sanitizeOutgoing, RateLimiter, cleanText } from './safety.js';
 import type { VisitorDesk } from './visitors.js';
-import { gatherFacts, instinctChat, workingOn, withBack, scrubTics, noteFrom } from './chatmind.js';
+import { gatherFacts, instinctChat, workingOn, withBack, scrubTics, noteFrom, polishReply } from './chatmind.js';
 
 export interface ChatMsg { id: number; from: 'you' | 'kami' | 'note'; text: string; at: number }
 interface Thread { id: string; name: string; owner: boolean; msgs: ChatMsg[]; updated: number; lastModelAt?: number }
@@ -111,7 +111,7 @@ export class ChatDesk {
     if (st.state === 'asleep' && !owner) { text = this.asleepReply(who); status = 'asleep'; }
     else if (st.state === 'resting' || !this.budgetOk(owner)) { text = this.restingReply(owner ? '' : who); status = 'resting'; }
     else if (!owner && r.withholdChat) { text = this.withheldReply(who, s.text); status = 'withheld'; }
-    else { const f = gatherFacts(this.r), recent = th.msgs.filter((m) => m.from === 'kami').slice(-6).map((m) => m.text); text = withBack(scrubTics(await this.model(th, who, s.text, s.flags, owner, st)), f, this.r.engine.tick + th.msgs.length * 13, recent); }
+    else { const f = gatherFacts(this.r), recent = th.msgs.filter((m) => m.from === 'kami').slice(-6).map((m) => m.text); text = polishReply(withBack(scrubTics(await this.model(th, who, s.text, s.flags, owner, st)), f, this.r.engine.tick + th.msgs.length * 13, recent), owner ? '' : who, recent); }
     return this.finish(th, said, text, status, owner, who);
   }
 

@@ -271,3 +271,14 @@ describe('postcard nouns', () => {
     for (const t of T) for (const cat of ['sky', 'machine', 'life'] as Cat[]) { const c = postcard(cat, [t], new Rng(3)); if (c) expect(c, t).not.toMatch(/\b(a|an) (some|[a-z]+s)\b(?= )|\bhad stay\b|rewrite climate/); }
   });
 });
+
+describe('the computer shows a readable excerpt (message 21)', () => {
+  it('navigation text never leads the shown excerpt, and a pure menu gives nothing readable', async () => {
+    const { readableExcerpt } = await import('../src/resident/workstation/client');
+    const dump = 'Jump to content Main menu Main menu move to sidebar hide Navigation Main page Contents Current events Random article About Wikipedia Contact us Donate Contribute Help Learn to edit Search Search Create account Log in Personal tools Create account Log in Toggle the table of contents Ryan Gosling 52 languages Article Talk Read Edit View history Tools. Ryan Thomas Gosling is a Canadian actor who began his career as a child, and his work has been praised by critics around the world. He was born in London, Ontario, and raised in a small town nearby with his sister. His first big role was on a television programme about young performers.';
+    const ex = readableExcerpt(dump);
+    expect(ex).toMatch(/^Ryan Thomas Gosling is a Canadian actor/); expect(ex).not.toMatch(/Jump to content|Main menu|Log in|Donate|Create account|Toggle/);
+    expect(ex.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(4);
+    expect(readableExcerpt('Jump to content Main menu Search Donate Create account Log in Toggle the table of contents Home About Contact')).toBe('');
+  });
+});

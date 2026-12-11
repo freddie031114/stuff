@@ -27,8 +27,7 @@ const STEPS: Array<{ h: string; body: (n: string) => ComponentChildren }> = [
 ];
 function Tour({ name, onDone }: { name: string; onDone: () => void }) {
   const [i, setI] = useState(0); const st = STEPS[i]; const last = i === STEPS.length - 1;
-  return (<div class="intro" role="dialog" aria-label="Quick tour"><small class="step">{i + 1} / {STEPS.length}</small><h3>{st.h}</h3><p>{st.body(name)}</p>
-    <div class="tourbtns"><button class="primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button>{!last && <button class="linkish" onClick={onDone}>Skip</button>}</div></div>);
+  return (<div class="intro compact" role="dialog" aria-label="Quick tour"><div class="introtop"><small class="step">{i + 1} / {STEPS.length}</small><div class="tourbtns">{!last && <button class="linkish" onClick={onDone}>Skip</button>}<button class="primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button></div></div><h3>{st.h}</h3><p>{st.body(name)}</p></div>);
 }
 
 export function App() {

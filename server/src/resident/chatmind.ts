@@ -111,10 +111,38 @@ export function instinctChat(f: ChatFacts, who0: string, text: string, seed: num
   } else {
     add(`I will keep that with me${gentle}. I was ${f.doing} when you wrote it.`, `That gives me something to think about while I am ${f.doing}.`, `Thanks for telling me${gentle}. ${cap(f.weather)} at the ${f.place}, and I am glad of the company.`);
   }
-  const norm = (s: string) => s.trim().slice(0, 60).toLowerCase();
-  const seen = new Set(recent.map(norm));
+  const nameRe = name ? new RegExp(`,?\\s*\\b${name.replace(/[^A-Za-z]/g, '')}\\b`, 'ig') : null;
+  const norm = (s: string) => (nameRe ? s.replace(nameRe, '') : s).trim().slice(0, 60).toLowerCase();
+  const seen = new Set(recent.map(norm)), lastOpen = recent.length ? opener(recent[recent.length - 1]) : '';
+  for (let i = 0; i < opts.length; i++) { const o = opts[(Math.abs(Math.floor(seed)) + i) % opts.length]; if (!seen.has(norm(o)) && opener(o) !== lastOpen) return o; }
   for (let i = 0; i < opts.length; i++) { const o = opts[(Math.abs(Math.floor(seed)) + i) % opts.length]; if (!seen.has(norm(o))) return o; }
   return pick(opts, seed);
+}
+
+/** the first two words of a reply, lower-cased: what a reader notices when two replies in a row start the same way */
+export function opener(t: string): string { return t.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).join(' '); }
+const INTERJ = /^(oh|ah|ha|hm+|well|right|ooh|hey|hello|hi|aha|ahh|mm+)\b[,!.]*\s+/i;
+/**
+ * A name is a gift, not a tic: never a cut-down form of it ("rev" for "Reviewer"), and a full name at most once in four replies. Also, two
+ * replies in a row never open the same way when the interjection can simply be dropped.
+ */
+export function polishReply(reply: string, who: string, recent: string[] = []): string {
+  let out = reply.trim();
+  const name = /^(a visitor|the owner|visitor|friend|someone)$/i.test(who) ? '' : who.trim();
+  if (name && name.length >= 3) {
+    const nl = name.toLowerCase(), esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const usedLately = recent.slice(-3).some((x) => new RegExp(`\\b${esc(nl)}\\b`, 'i').test(x));
+    // a word at the start or end of a sentence that is only the start of the name (at least two letters, shorter than the name)
+    for (let n = Math.min(nl.length - 1, 8); n >= 2; n--) {
+      const pre = esc(nl.slice(0, n));
+      out = out.replace(new RegExp(`^((?:oh|ah|well|hey|hello|hi),?\\s+)?${pre}[,!.]\\s+`, 'i'), () => '').replace(new RegExp(`,\\s*${pre}(?=[.!?])`, 'i'), '');
+    }
+    if (usedLately) out = out.replace(new RegExp(`^((?:oh|ah|well|hey|hello|hi),?\\s+)?${esc(nl)}[,!.]\\s+`, 'i'), () => '').replace(new RegExp(`,\\s*${esc(nl)}(?=[.!?])`, 'i'), '');
+  }
+  const last = recent.length ? recent[recent.length - 1] : '';
+  if (last && opener(out) === opener(last) && INTERJ.test(out)) out = out.replace(INTERJ, '');
+  out = out.replace(/^[,.!\s]+/, '');
+  return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
 /** jokes, offers and tiny true stories that call back to its real world (only things that exist right now) */
