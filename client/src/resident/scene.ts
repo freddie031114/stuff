@@ -91,6 +91,7 @@ export class ResidentScene {
   private camAngle = 0.9; private camDist = 15; private closeUntil = 0; private focus: { v: THREE.Vector3; until: number; dist: number } | null = null;
   private tone: 'low' | 'tense' | 'calm' | 'bright' = 'calm'; private toneK = { warm: 0, cool: 0, red: 0 }; private halo: THREE.Mesh; private haloLight: THREE.PointLight;
   private sky: string | null = null; private skyA = 0; private skyKind = ''; private skyGroup = new THREE.Group(); private skyBits: Record<string, any> = {};
+  private critter = new THREE.Group(); private critterBody!: THREE.Mesh; private critterHead!: THREE.Mesh;
   private foundGroup = new THREE.Group(); private foundKey = ''; private replayS: { pts: THREE.Vector3[]; t0: number; ghost: THREE.Mesh; ring: THREE.Mesh; line: THREE.Line; end: number } | null = null;
   reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -126,7 +127,7 @@ export class ResidentScene {
     this.resize(); window.addEventListener('resize', this.resize);
     this.halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.halo.rotation.x = -Math.PI / 2; this.scene.add(this.halo);
     this.haloLight = new THREE.PointLight(0xffffff, 0, 6, 1.5); this.scene.add(this.haloLight);
-    this.scene.add(this.skyGroup, this.foundGroup); this.buildSky();
+    this.scene.add(this.skyGroup, this.foundGroup, this.critter); this.critter.visible = false; this.buildCritter(); this.buildSky();
     this.bodyKey = ''; this.rebuildBody(null);
     this.loop();
   }
@@ -230,6 +231,52 @@ export class ResidentScene {
     this.terrainMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: false }));
     this.terrainMesh.receiveShadow = true; this.scene.add(this.terrainMesh);
   }
+  /**
+   * The home garden: small flowers and tufts around the home that spread as the days pass (about 5 plants on its first day, up to ~50 after
+   * two months), in the colours of the season; in winter only low snow mounds are left. Drawn from the day count and season alone, so it
+   * grows the same way for everyone and costs nothing on the server.
+   */
+  /** a small recurring visitor to the home: a wren hopping about in the day (spring to autumn), a fox at dusk in winter. Purely visual. */
+  private buildCritter() {
+    const mk = (c: number, r: number) => new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    this.critterBody = mk(0x8a6a48, 0.11); this.critterHead = mk(0x8a6a48, 0.07); this.critterHead.position.set(0.1, 0.07, 0);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 6), new THREE.MeshStandardMaterial({ color: 0xe8b84a })); beak.rotation.z = -Math.PI / 2; beak.position.set(0.19, 0.07, 0);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0x6f5238 })); tail.rotation.z = Math.PI / 2 + 0.5; tail.position.set(-0.15, 0.06, 0);
+    this.critterBody.add(this.critterHead, beak, tail); this.critter.add(this.critterBody); this.critter.userData.fox = false;
+  }
+  private tickCritter(t: number) {
+    const s = this.lastState, home = this.world?.places?.home; const c = this.critter;
+    if (!s || !home) { c.visible = false; return; }
+    const winter = s.time.season === 'winter', day = s.time.daylight, bad = s.weather === 'rain' || s.weather === 'storm' || s.weather === 'fog';
+    const present = winter ? day > 0.05 && day < 0.45 && !bad : day > 0.5 && !bad;
+    c.visible = present && !this.reduceMotion; if (!c.visible) return;
+    const fox = winter; const mat = (this.critterBody.material as THREE.MeshStandardMaterial); mat.color.setHex(fox ? 0xc8662a : 0x8a6a48); (this.critterHead.material as THREE.MeshStandardMaterial).color.setHex(fox ? 0xd8763a : 0x8a6a48);
+    c.scale.setScalar(fox ? 2.4 : 1);
+    const k = t * 0.18, r = 3.2 + Math.sin(t * 0.07) * 1.2; const x = home.x + 0.5 + Math.cos(k) * r, z = home.y + 0.5 + Math.sin(k) * r;
+    const hop = Math.max(0, Math.sin(t * (fox ? 3 : 9))) * (fox ? 0.06 : 0.12);
+    c.position.set(x, this.h(Math.max(0, Math.min(this.W - 1, Math.floor(x))), Math.max(0, Math.min(this.H - 1, Math.floor(z)))) + 0.1 + hop, z);
+    c.rotation.y = -k - Math.PI / 2 * 0 + Math.PI;
+  }
+  private gardenDressing(): Part[] {
+    const home = this.world?.places?.home; if (!home || !this.lastState) return [];
+    const season = this.lastState.time.season, age = Math.max(0, this.lastState.time.day - (((home as any).day as number) ?? 0));
+    const n = Math.min(50, 5 + Math.floor(age * 0.9)); const out: Part[] = [];
+    const PAL: Record<string, string[]> = { spring: ['#f4b6c8', '#ffffff', '#f7e27a'], summer: ['#f2c230', '#e0553c', '#7aa8f0', '#ffffff'], autumn: ['#d9792b', '#b5522a', '#e3c24f'], winter: ['#f2f6f8'] };
+    for (let i = 1; i <= n; i++) {
+      const a = i * 2.39996, r = 2.2 + (i % 7) * 0.55 + (i * 0.037);
+      const x = Math.floor(home.x + Math.cos(a) * r), y = Math.floor(home.y + Math.sin(a) * r);
+      if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue;
+      if (this.terrain[y * this.W + x] !== T.Grass) continue;
+      if (this.world!.structures.some((p) => p.x === x && p.y === y) || this.world!.crops.some((c) => c.x === x && c.y === y)) continue;
+      const hh = this.h(x, y), ox = 0.2 + hash(x, y) * 0.6, oy = 0.2 + hash(y, x) * 0.6, cols = PAL[season] ?? PAL.spring;
+      if (season === 'winter') { out.push({ g: 'sphere', c: cols[0], p: [x + ox, hh + 0.03, y + oy], s: [0.28, 0.1, 0.28] }); continue; }
+      const grow = Math.min(1, (age - i * 0.4 + 6) / 10);       // each plant grows in over a few days
+      if (grow <= 0) continue;
+      out.push({ g: 'cone', c: season === 'autumn' ? '#8a8a3a' : '#5ea646', p: [x + ox, hh + 0.09 * grow, y + oy], s: [0.05, 0.18 * grow, 0.05] });
+      out.push({ g: 'sphere', c: cols[i % cols.length], p: [x + ox, hh + 0.2 * grow, y + oy], s: [0.1 * grow, 0.09 * grow, 0.1 * grow] });
+    }
+    return out;
+  }
   private buildObjects() {
     if (!this.world) return;
     this.dyn.clear(); this.fireLights = [];
@@ -243,6 +290,7 @@ export class ResidentScene {
       if (p.fn === 'fire' && (p.fuel ?? 0) > 0) fires.push(p); if (p.fn === 'lamp') lamps.push(p);
     }
     for (const c of this.world.crops) { const hh = 0.2; const s = c.stage; parts.push({ g: 'cone', c: s >= 3 ? '#e3c24f' : '#5ea646', p: [c.x + 0.5, hh + 0.1 + s * 0.1, c.y + 0.5], s: [0.12 + s * 0.04, 0.2 + s * 0.2, 0.12 + s * 0.04] }); if (s >= 1) parts.push({ g: 'cone', c: s >= 3 ? '#d6b43e' : '#6bb552', p: [c.x + 0.3, hh + 0.08 + s * 0.08, c.y + 0.65], s: [0.1, 0.16 + s * 0.16, 0.1] }); }
+    parts.push(...this.gardenDressing());
     const GC: Record<string, string> = { berries: '#c4283c', fruit: '#e0553c', nuts: '#8a5a2b', mushrooms: '#d9c9a0', herbs: '#4fa35a', grain: '#d8b94a', fish: '#9bb7c8', branch: '#7a5636', log: '#6b4a2b', stone: '#8b8b86', flint: '#4a4e57', clay: '#a8683f', sand: '#e6d79d', reeds: '#7fa14d' };
     for (const g of this.world.ground) parts.push({ g: 'sphere', c: GC[g.item] ?? '#ccc', p: [g.x + 0.5, this.h(g.x, g.y) + 0.12, g.y + 0.5], s: [0.22, 0.18, 0.22] });
     for (const k of KEYS) {
@@ -287,7 +335,7 @@ export class ResidentScene {
     this.lastState = s; this.setTone(((s as any).tone ?? 'calm')); this.setSky((s as any).sky?.kind ?? null);
     this.rebuildBody(s.form);
     this.target.set(s.x + 0.5, this.h(Math.round(s.x), Math.round(s.y)), s.y + 0.5);
-    if (s.time.season !== this.season && this.terrainMesh) this.buildTerrain();
+    if (s.time.season !== this.season && this.terrainMesh) { this.buildTerrain(); this.buildObjects(); }
     this.nameText = s.name ?? 'Unnamed'; this.paintLabel();
   }
   private loop = () => {
@@ -326,7 +374,7 @@ export class ResidentScene {
       const c = this.controls.target, want = new THREE.Vector3(c.x + Math.sin(this.camAngle) * this.camDist * Math.cos(elev), c.y + this.camDist * Math.sin(elev), c.z + Math.cos(this.camAngle) * this.camDist * Math.cos(elev));
       this.camera.position.lerp(want, Math.min(1, dt * 1.4));
     }
-    this.tickSky(dt, t);
+    this.tickSky(dt, t); this.tickCritter(t);
     // time of day
     const daylight = s?.time.daylight ?? 1, hour = s ? s.time.hour + s.time.minute / 60 : 12;
     const sunA = ((hour - 6) / 12) * Math.PI;
