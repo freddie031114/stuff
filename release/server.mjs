@@ -11191,7 +11191,7 @@ var init_actions = __esm({
       external_exports.object({ type: external_exports.literal("gather"), what: short, count: external_exports.number().int().min(1).max(12).optional() }),
       external_exports.object({ type: external_exports.literal("eat"), item: short }),
       external_exports.object({ type: external_exports.literal("drink") }),
-      external_exports.object({ type: external_exports.literal("combine"), items: external_exports.array(short).min(2).max(5) }),
+      external_exports.object({ type: external_exports.literal("combine"), items: external_exports.array(short).min(1).max(5) }),
       external_exports.object({ type: external_exports.literal("craft"), recipe: short }),
       external_exports.object({ type: external_exports.literal("build"), piece: short.optional(), blueprint: short.optional(), x: coord, y: coord }),
       external_exports.object({ type: external_exports.literal("repair"), x: coord.optional(), y: coord.optional() }),

@@ -3,6 +3,7 @@ import { Resident } from '../src/resident/resident';
 import { loadResidentConfig } from '../src/resident/config';
 import { decide } from '../src/resident/policy';
 import { PIECES } from '../src/resident/data';
+import { ActionSchema } from '../src/resident/actions';
 
 const mk = () => new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '41', RESIDENT_DIFFICULTY: 'gentle' } as any));
 const firePiece = Object.entries(PIECES).find(([, v]) => v.fn === 'fire')![0];
@@ -24,6 +25,7 @@ describe('hunger: hands full of fish, a lit fire', () => {
     me.x = 30.5; me.y = 30.5; me.inventory = { fish: 5 } as any; delete me.known.cooked_fish; me.needs.hunger = 10; me.needs.thirst = 90; me.needs.energy = 90; me.needs.warmth = 90;
     const d = decide(e, {});
     expect(d.action.type).toBe('combine'); expect((d.action as any).items).toEqual(['fish']);
+    expect(ActionSchema.safeParse(d.action).success).toBe(true); // an invalid instinct action would stall every tick
     // and the engine accepts it: it ends up knowing how to cook fish
     e.act(d.action as any);
     for (let i = 0; i < 8 && !me.known.cooked_fish; i++) e.step();

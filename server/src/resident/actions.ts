@@ -25,7 +25,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('gather'), what: short, count: z.number().int().min(1).max(12).optional() }),
   z.object({ type: z.literal('eat'), item: short }),
   z.object({ type: z.literal('drink') }),
-  z.object({ type: z.literal('combine'), items: z.array(short).min(2).max(5) }),
+  z.object({ type: z.literal('combine'), items: z.array(short).min(1).max(5) }),
   z.object({ type: z.literal('craft'), recipe: short }),
   z.object({ type: z.literal('build'), piece: short.optional(), blueprint: short.optional(), x: coord, y: coord }),
   z.object({ type: z.literal('repair'), x: coord.optional(), y: coord.optional() }),
