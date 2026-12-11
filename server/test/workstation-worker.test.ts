@@ -89,6 +89,9 @@ describe('workstation worker', () => {
     expect((await act({ do: 'save', name: 'frogs-page' })).files).toContain('frogs-page.txt');
     expect(fs.existsSync(path.join(dir, 'files', 'frogs-page.txt'))).toBe(true);
     expect((await act({ do: 'list_files' })).files).toEqual(expect.arrayContaining(['notes/frogs.md', 'frogs-page.txt']));
+    const info = ws.state().fileInfo ?? [];
+    expect(info.map((f) => f.name)).toEqual(expect.arrayContaining(['notes/frogs.md', 'frogs-page.txt']));
+    expect(info.every((f) => f.size > 0 && f.at > 0)).toBe(true);
   });
   it('takes screenshots for the live screen and serves them over the token-protected HTTP API', async () => {
     await act({ do: 'open', url: 'https://example.org/' });

@@ -30,7 +30,7 @@ export interface WsApproval { token: string; kind: 'submit' | 'click' | 'downloa
 export interface WsResult { ok: boolean; view?: WsView; needsApproval?: WsApproval; error?: string; flagged?: string[]; files?: string[]; text?: string; stopped?: boolean }
 export interface WsState {
   mode: string; stopped: boolean; url: string; title: string; actionsToday: number; busy: boolean; lastActionAt: number;
-  log: Array<{ ts: number; do: string; target: string; ok: boolean; note?: string }>; files: string[]; preflight: string[]; proxy?: { allowed: number; denied: number };
+  log: Array<{ ts: number; do: string; target: string; ok: boolean; note?: string }>; files: string[]; fileInfo?: Array<{ name: string; size: number; at: number }>; preflight: string[]; proxy?: { allowed: number; denied: number };
   machine?: { running: number; cron: number; diskMB: number; snapshots: string[]; site: string[]; stopped: boolean; sandbox: string; sites: { allowed: string[]; any: boolean; defaults: string[] }; shellNet: { allowed: number; denied: number } };
 }
 

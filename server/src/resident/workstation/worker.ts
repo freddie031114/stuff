@@ -58,6 +58,8 @@ export function createWorkstation(o: WorkerOpts) {
   const safeName = (p: string) => { const n = p.replace(/^\/+/, ''); if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,79}$/.test(n) || n.includes('..') || !WS_EXT.test(n)) throw new Refused('file names are plain letters, numbers, dots and dashes ending in .txt, .md, .csv or .json'); const full = path.resolve(filesDir, n); if (!full.startsWith(filesDir + path.sep)) throw new Refused('that path is outside the workspace'); return full; };
   const dirSize = (d: string): number => fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? dirSize(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
   const listFiles = (d = filesDir, pre = ''): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listFiles(path.join(d, e.name), pre + e.name + '/') : [pre + e.name])).slice(0, 200);
+  /** name, size and time for each saved file (shown in the Computer tab) */
+  const fileInfo = (): Array<{ name: string; size: number; at: number }> => listFiles().map((n) => { try { const st = fs.statSync(path.join(filesDir, n)); return { name: n, size: st.size, at: st.mtimeMs }; } catch { return { name: n, size: 0, at: 0 }; } }).sort((a, b) => b.at - a.at);
   const saveFile = (name: string, data: Buffer | string, tidy = true) => {
     const full = safeName(tidy ? name.replace(/[^A-Za-z0-9._\-/]/g, '_').slice(0, 79) : name);
     const bytes = Buffer.byteLength(data as any);
@@ -169,7 +171,7 @@ export function createWorkstation(o: WorkerOpts) {
     } finally { busy = false; }
   }
 
-  const state = (): WsState => ({ ...(o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? 'none', sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}), mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), preflight: o.preflight ?? [], ...(o.proxyStats ? { proxy: o.proxyStats() } : {}) });
+  const state = (): WsState => ({ ...(o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? 'none', sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}), mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), fileInfo: fileInfo(), preflight: o.preflight ?? [], ...(o.proxyStats ? { proxy: o.proxyStats() } : {}) });
 
   const server = http.createServer((req, res) => {
     const send = (code: number, body: unknown) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
