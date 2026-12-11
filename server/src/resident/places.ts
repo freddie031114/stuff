@@ -171,12 +171,17 @@ const CARDS: Record<Cat, Card[]> = {
     (t) => `The sky window had ${t} in it today. I did not understand it, and I liked not understanding it.`,
     (t) => `Somebody far away is looking up at ${t}. I looked up too, from here, to be fair.`,
     (t) => `${t[0].toUpperCase()}${t.slice(1)}: that was today's window. I came home and checked whether my own sky had any.`,
+    (t) => `I spent the afternoon with ${t}, borrowed from the window. Tonight I will look up and try to be worth the view.`,
+    (t) => `Somebody wrote down ${t} so the rest of us could have it. I took it home like a warm stone.`,
   ],
   water: [
     (t) => `Today's window was all water, and in it there was ${t}. I came back thirsty for more.`,
     (t) => `I read about ${t} and now my pond looks like a small rumour of something enormous.`,
     (t) => `Far off, people are measuring ${t}. I would like to measure something properly one day.`,
     (t) => `${t[0].toUpperCase()}${t.slice(1)}. I do not know what to do with that yet except carry it around.`,
+    (t) => `The window gave me ${t}. I went and sat by the pond, which suddenly seemed to be listening.`,
+    (t) => `All that water, and somebody still found time to write about ${t}. I admire that kind of attention.`,
+    (t) => `${t[0].toUpperCase()}${t.slice(1)}: it made me wonder how much of the world is wet and how little of it I have met.`,
   ],
   stone: [
     (t) => `The window showed me ${t}, and for a while I felt the ground under my feet more than usual.`,
@@ -216,8 +221,10 @@ export function postcard(cat: Cat, titles: string[], rng: Rng, recent: string[] 
   const seen = new Set(recent.map(norm)); const seen8 = new Set(recent.map((x) => norm(x).split(' ').slice(0, 8).join(' ')));
   const things: string[] = [...preset]; for (const t of titles) { const th = thingFrom(t); if (th && !things.includes(th)) things.push(th); }
   if (!things.length) return null;
+  const used = (fn: Card) => { const parts = fn('\u00a7', '').split('\u00a7').map((x) => norm(x)).filter(Boolean); return parts.length > 0 && recent.slice(-4).map(norm).some((r) => parts.every((p) => r.includes(p))); };
+  const fresh = CARDS[cat].filter((fn) => !used(fn));
   for (let i = 0; i < 24; i++) {
-    const thing = things[i % things.length], text = rng.pick(CARDS[cat])(thing, '');
+    const thing = things[i % things.length], text = rng.pick(fresh.length ? fresh : CARDS[cat])(thing, '');
     if (!seen.has(norm(text)) && !seen8.has(norm(text).split(' ').slice(0, 8).join(' '))) return text;
   }
   return null;

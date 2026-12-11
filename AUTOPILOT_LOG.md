@@ -149,3 +149,10 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - Found: urges stopped because health stayed under 40 and the picker returned early with no log; marks/beacons/machines were already drawn in 3D (stale backlog line).
 - COMMITTED, NOT LIVE (one deploy per run): better postcard nouns (phrase breaks, trailing verbs, quake places), no double question in neighbor replies, the raft drawn in 3D, deploy.sh refreshes the computer's worker. NEXT: deploy them (`npm run bundle` then `ops/resident/deploy.sh`), check `/api/sites` for 12+ hosts, the first new-style episode, real postcards; postcard via a cheap model call; more wishes as projects.
 - BROKEN: nothing known. Open-Meteo geocoding failed once from the test sandbox (feed and the other 22 windows answered).
+
+## 2026-12-12 (round 16, autopilot run ~23:05 UTC, day 101)
+- DONE: live check healthy (flash-lite carrying, public URL 200). Message 21 was already live from the earlier session but unreported: wrote the OUTBOX evidence, committed the leftover release bundle and goal-bar edits. Found and fixed: goal step text cut mid-phrase and "could call it finished" at 95%, lowercase "i" in dare thoughts, duplicate region features and names, and made a failing instinct action non-fatal (`safe` fallback in `llm.call`). 607 tests pass, typecheck clean.
+- DEPLOYED once (b4517b2 via `ops/resident/deploy.sh`): app active, `/api/health` ok, public URL 200, no error lines.
+- COMMITTED, NOT LIVE: postcard templates no longer repeat back to back (6 shapes for water and sky).
+- NEXT: deploy the postcard change; teach neighbors to remember what Kami said; creature tracks; daily timelapse.
+- BROKEN: nothing known.

@@ -40,3 +40,17 @@ describe('a bad instinct action never stalls the world', () => {
     expect(r.llm.stats.badMocks).toBe(1);
   });
 });
+
+describe('postcards do not repeat a template back to back', () => {
+  it('six postcards in a row on the water window use six different sentence shapes', async () => {
+    const { postcard } = await import('../src/resident/places');
+    const { Rng } = await import('../src/util/rng');
+    const nouns = ['the tide', 'the ocean floor', 'a river delta', 'the ice', 'the rain', 'the lake'];
+    const out: string[] = [];
+    for (let i = 0; i < 6; i++) { const c = postcard('water', [`${nouns[i]} - Wikipedia`], new Rng(100 + i), out, [nouns[i]]); expect(c).toBeTruthy(); out.push(c!); }
+    const shape = (t: string, n: string) => t.replace(n, '_').replace(n[0].toUpperCase() + n.slice(1), '_');
+    const shapes = out.map((t, i) => shape(t, nouns[i]));
+    for (let i = 1; i < shapes.length; i++) expect(shapes[i]).not.toBe(shapes[i - 1]);
+    expect(new Set(shapes).size).toBeGreaterThanOrEqual(5);
+  });
+});

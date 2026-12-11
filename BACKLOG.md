@@ -80,7 +80,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Episode: optional once-a-day model polish of the title and joke on the `reflect` chain; weekly recap episode.
 - [ ] Audience: show a creature's watcher-given name as a floating label; name suggestions for neighbors' camps.
 - [ ] Look at the filmstrip of the new 3D layers on a real phone (the box has no GPU: frame cost is only estimated).
-- [ ] Make a failing mock/instinct action non-fatal: `llm.call` throws on schema failure and the runner then retries the same tick every 10 s; fall back to a safe wander and log it (found 2026-12-12).
+- [x] Make a failing mock/instinct action non-fatal: the turn has a `safe` fallback (wander), counted in `stats.badMocks` (2026-12-12).
 - [ ] Teach the instinct engine more recipes by curiosity (only tools and now foods are tried; clay pot, dried fruit, nets are still left to the model).
 
 ## Message 20 (2026-12-12)
@@ -89,3 +89,9 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] More wishes as projects (digging stick is covered by the tool chain; rope, paint, a lantern for Pim could follow the raft pattern in voyage.ts).
 - [ ] A small model call for the postcard (cheap routine chain) when quota allows; today it is composed from templates and one noun.
 - [ ] Open-Meteo geocoding failed once from the test sandbox; check the live `farsky` window in `/api/sites` and `/api/outing`.
+
+## Round 16 (2026-12-12)
+- [x] Message 21 verified live (14 hosts, inventions steady, raft done day 89, island Kettle Isle); small fixes (goal step wording, lowercase i, duplicate region names/features).
+- [x] Postcard templates rotate (committed; live at next deploy).
+- [ ] Postcards read a little samey ("I read about X and now my pond..."): consider one cheap model call per postcard on the routine chain when quota allows.
+- [ ] Inventions made before day 88 have no "invented because" reason (shown as None); backfill a plain reason.

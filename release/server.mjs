@@ -8171,7 +8171,7 @@ function lifeThoughts(r2) {
   const e2 = r2.engine, day2 = e2.time.day;
   const adv = r2.adventures.s;
   out.push(...r2.sitelife?.thoughtLines() ?? [], ...r2.creatures?.thoughtLines() ?? [], ...r2.neighbors?.thoughtLines() ?? []);
-  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase()}.`, `${adv.pending.title}. I should not be this excited.`);
+  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase().replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1")}.`, `${adv.pending.title}. I should not be this excited.`);
   const last = adv.log[adv.log.length - 1];
   if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${last.title.toLowerCase()}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
   const q3 = adv.dares.find((d2) => d2.status === "queued");
@@ -9584,7 +9584,11 @@ ${c2.dynamic}` }] }], generationConfig: gen } : { systemInstruction: { parts: [{
           if (why) this.stats.fallbacks++;
           this.stats.mockCalls++;
           this.bump(req);
-          const v2 = req.schema.safeParse(req.mock());
+          let v2 = req.schema.safeParse(req.mock());
+          if (!v2.success && req.safe) {
+            this.stats.badMocks = (this.stats.badMocks ?? 0) + 1;
+            v2 = req.schema.safeParse(req.safe());
+          }
           if (!v2.success) throw new Error(`mock for ${req.kind} failed validation: ${v2.error.message.slice(0, 200)}`);
           return { value: v2.data, mocked: true };
         };
@@ -12532,10 +12536,11 @@ var init_inner = __esm({
       status(g2) {
         const ev = this.evidence(g2), seq = ["window", "adventure", "invent"];
         const kind2 = g2.kind === "explore" ? "adventure" : g2.kind === "build" || g2.kind === "create" ? ev.n % 2 === 0 ? "invent" : "adventure" : seq[(ev.n + g2.id) % 3];
-        const topic = g2.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, "").replace(/[.!]+$/, "").slice(0, 40);
+        const full = g2.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, "").replace(/[.!]+$/, "");
+        const topic = full.length <= 36 ? full : full.slice(0, 36).replace(/\s+\S*$/, "").replace(/\s+(and|the|a|of|that|both|to)$/, "");
         const step = { kind: kind2, text: kind2 === "window" ? `look out of a window for ${topic}` : kind2 === "invent" ? `make something that helps with ${topic}` : `go on an outing for ${topic}` };
         const ready = this.canFinish(g2, this.r.engine.time.day);
-        const line = ready ? "I have done enough for it that I could call it finished." : ev.n === 0 ? "I have chosen it but not done a single thing for it yet." : ev.n === 1 ? "I have done one thing for it and need to try something else." : !ev.later ? "What I did for it was all in one day; it needs another day to count." : "I am getting somewhere with it.";
+        const line = ready ? g2.progress >= 0.99 ? "I have done enough for it that I could call it finished." : "I have done real work for it and I am close." : ev.n === 0 ? "I have chosen it but not done a single thing for it yet." : ev.n === 1 ? "I have done one thing for it and need to try something else." : !ev.later ? "What I did for it was all in one day; it needs another day to count." : "I am getting somewhere with it.";
         return { line, step };
       }
       canFinish(g2, day2) {
@@ -13236,7 +13241,11 @@ var init_worldverbs = __esm({
               return this.record("Back to the far country", `I walked out to ${g2.name} again. It was ${g2.biome}, and as strange as I remembered. I looked for something new and found ${rng.pick(g2.features)}.`, "explore", 4, 0.4);
             }
             const b2 = rng.pick(BIOMES), name = rng.pick(b2.names) + (far >= b2.names.length ? ` ${far + 1}` : "");
-            const reg = { id: s2.nextId++, name, biome: b2.biome, day: t2.day, features: [rng.pick(b2.features), rng.pick(b2.features)], visited: 1 };
+            const reg = { id: s2.nextId++, name, biome: b2.biome, day: t2.day, features: (() => {
+              const f1 = rng.pick(b2.features);
+              const rest = b2.features.filter((x2) => x2 !== f1);
+              return [f1, rng.pick(rest)];
+            })(), visited: 1 };
             const hard = rng.next() < (s2.raft ? 0.12 : 0.3);
             if (hard) {
               me2.needs.health = Math.max(25, me2.needs.health - 6);
@@ -13643,8 +13652,11 @@ var init_urges = __esm({
             return rng.pick(CARVINGS);
           case "capsule":
             return rng.pick(CAPSULES);
-          case "name":
-            return rng.pick(PLACE_NAMES);
+          case "name": {
+            const used = new Set(r2.verbs.s.regions.map((g2) => g2.name.toLowerCase()));
+            const free = PLACE_NAMES.filter((n2) => !used.has(n2.toLowerCase()));
+            return free.length ? rng.pick(free) : `${rng.pick(["Little", "Old", "Quiet", "Crooked", "Sparrow"])} ${rng.pick(["Elbow", "Hollow", "Step", "Bend", "Rise", "Corner"])} ${r2.engine.time.day}`;
+          }
           case "specimen": {
             const held = Object.keys(me2.inventory).find((k2) => me2.inventory[k2] > 0 && !["log", "stick", "water", "fish", "nuts", "berries", "fruit", "grain", "branch"].includes(k2));
             return held ? `a ${held.replace(/_/g, " ")} from ${e2.placeLabel(me2.x, me2.y)}` : rng.pick(SPECIMENS);
@@ -19043,7 +19055,8 @@ var init_resident = __esm({
           mock: () => {
             const d2 = decide(e2, ctx);
             return { thought: freshen(colourThought(this, d2, this.orch.thoughts, e2.tick), this.orch.thoughts, { place: e2.placeLabel(e2.me.x, e2.me.y), weather: e2.state.weather.kind, season: e2.time.season, hour: e2.time.hour, mood: e2.me.mood.word, carrying: Object.entries(e2.me.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " ")), seed: e2.tick, returning: this.topics.returning(3)[0]?.[0], following: this.follow.s.topic || void 0, near: nearestRemembered(e2) }), action: d2.action, appraisal: mockAppraise(pending, e2) };
-          }
+          },
+          safe: () => ({ thought: "I will look around for a while.", action: { type: "wander" } })
         });
         const turn = res.value;
         this.recordOutcomes(pending, turn.appraisal);
@@ -19509,7 +19522,7 @@ ${this.nightlyExtras()}`;
         this.emit("reflected", { day: dayEnded });
       }
       nightlyExtras() {
-        const goals = this.inner.active.map((g2) => `#${g2.id} ${g2.text} (${Math.round(g2.progress * 100)}%)`).join("; ");
+        const goals = this.inner.active.map((g2) => `#${g2.id} ${g2.text} (${Math.round(this.inner.shown(g2) * 100)}%)`).join("; ");
         const bel = this.mem.beliefs().filter((b2) => !(this.withholdVisitors && /^visitor:/.test(b2.source ?? ""))).slice(0, 5).map((b2) => `"${b2.statement}" [${Math.round(b2.confidence * 100)}%]`).join("; ");
         const mood = this.inner.moodStreak();
         return `Your active long-term goals: ${goals || "none yet"}. ${mood} Your strongest beliefs: ${bel || "none yet"}. goal/goal_updates/private_note/belief_checks are all optional; use belief_checks only when the day gave you a real reason to trust a belief more or less. Everything in private_note stays private.`;
@@ -90624,7 +90637,7 @@ function publicState(r2, paused = false, ff = false) {
     thoughtSeq: r2.orch.thoughtSeq ?? 0,
     brain: r2.orch.thoughtLog?.[r2.orch.thoughtLog.length - 1]?.model ?? null,
     intent: r2.orch.thoughtLog?.[r2.orch.thoughtLog.length - 1]?.action ?? null,
-    goals: r2.inner.active.map((g2) => ({ text: g2.text, progress: g2.progress })),
+    goals: r2.inner.active.map((g2) => ({ text: g2.text, progress: r2.inner.shown(g2) })),
     goal: e2.state.flags.goal?.text ?? null,
     selfVersion: self2?.version ?? 0,
     resting: r2.llm.resting,
