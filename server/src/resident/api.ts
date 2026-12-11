@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
+import { renderMomentCard, renderDayCard, renderWorkCard, baseUrl } from './share.js';
 import { ROOT } from '../config.js';
 import type { Resident } from './resident.js';
 import { RateLimiter } from './safety.js';
@@ -85,6 +86,10 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get('/api/blog', async () => blogPosts(r));
   app.get('/blog', async (_req, reply) => reply.type('text/html; charset=utf-8').send(renderBlog(r)));
   app.get<{ Params: { id: string } }>('/blog/:id', async (req, reply) => reply.type('text/html; charset=utf-8').send(renderBlog(r, { post: Number(req.params.id) || -1 })));
+  app.get<{ Params: { id: string } }>('/moment/:id', async (req, reply) => { const h = renderMomentCard(r, Number(req.params.id), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such moment'); });
+  app.get<{ Params: { n: string } }>('/day/:n', async (req, reply) => { const h = renderDayCard(r, Number(req.params.n), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such day'); });
+  app.get('/api/works', async () => r.works.list(30));
+  app.get<{ Params: { id: string } }>('/work/:id', async (req, reply) => { const h = renderWorkCard(r, Number(req.params.id), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such work'); });
   app.get('/blog.rss', async (req, reply) => reply.type('application/rss+xml; charset=utf-8').send(renderRss(r, `${req.protocol}://${req.headers.host ?? 'localhost'}`)));
   app.get('/api/world2', async () => r.wonders.publicView());
   app.get('/api/changes', async (req) => { const q = req.query as any; return m().changes({ kind: q.kind || undefined, sinceDay: Number(q.since ?? 0) || 0, limit: Math.min(1000, Number(q.limit ?? 200) || 200) }); });
@@ -199,8 +204,9 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   // ---------------------------------------------------------------- static client
   const dist = path.join(ROOT, 'client/dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
-    await app.register(fastifyStatic, { root: dist, wildcard: false });
-    app.setNotFoundHandler((req, reply) => ((req.url.startsWith('/api') || req.url.startsWith('/panel') || req.url.startsWith('/blog')) ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
+    // hashed files under /assets never change: let phones keep them (fast second visit); everything else (index, sw.js, manifest) revalidates
+    await app.register(fastifyStatic, { root: dist, wildcard: false, cacheControl: false, setHeaders: (res, file) => { res.setHeader('cache-control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
+    app.setNotFoundHandler((req, reply) => ((req.url.startsWith('/api') || req.url.startsWith('/panel') || req.url.startsWith('/blog') || req.url.startsWith('/moment/') || req.url.startsWith('/work/') || req.url.startsWith('/day/')) ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html')));
   }
   void NODE_ITEM;
   return app;

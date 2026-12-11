@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, type RState } from './net';
-import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble } from './watch';
+import type { ComponentChildren } from 'preact';
+import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, jumpTo, shareLink, type RState } from './net';
+import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, NowStrip } from './watch';
 import { AppLinks } from './pwa';
 import { ResidentScene } from './scene';
 import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
@@ -15,13 +16,24 @@ function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean })
   return <div class={`need ${cls} ${inner ? 'inner' : ''}`}><span>{label}</span><div class="track"><div style={{ width: `${v}%` }} /></div><em>{v}</em></div>;
 }
 
+const STEPS: Array<{ h: string; body: (n: string) => ComponentChildren }> = [
+  { h: 'You are watching an AI live', body: (n) => <><b>{n}</b> is an AI. It lives alone in this little world, day and night, and decides for itself what to do and what to build. Nobody tells it what to do.</> },
+  { h: 'Tap the speech bubble', body: () => <>The bubble at the bottom is what it is thinking right now, with what it plans to do next. Tap it to watch it think.</> },
+  { h: 'Catch up and join in', body: () => <>Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</> },
+];
+function Tour({ name, onDone }: { name: string; onDone: () => void }) {
+  const [i, setI] = useState(0); const st = STEPS[i]; const last = i === STEPS.length - 1;
+  return (<div class="intro" role="dialog" aria-label="Quick tour"><small class="step">{i + 1} / {STEPS.length}</small><h3>{st.h}</h3><p>{st.body(name)}</p>
+    <div class="tourbtns"><button class="primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button>{!last && <button class="linkish" onClick={onDone}>Skip</button>}</div></div>);
+}
+
 export function App() {
   const s = useStore(state); const on = useStore(connected);
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ResidentScene | null>(null);
   const ambient = useRef<Ambient | null>(null); const [sound, setSound] = useState(false);
   const [tab, setTab] = useState<string | null>(TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : null);
-  const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef(''); const [mode, setMode] = useState<'auto' | 'follow' | 'free'>('auto'); const [toast, setToast] = useState(''); const [replayCard, setReplayCard] = useState<{ title: string; text: string } | null>(null);
+  const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef(''); const [mode, setMode] = useState<'auto' | 'follow' | 'free'>('auto'); const [toast, setToast] = useState(''); const [replayCard, setReplayCard] = useState<{ id?: number; title: string; text: string } | null>(null);
   const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false); const [intro, setIntro] = useState(() => typeof localStorage !== 'undefined' && !localStorage.getItem('introSeen'));
 
   useEffect(() => {
@@ -43,7 +55,8 @@ export function App() {
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
   useEffect(() => { if (tab && intro) { try { localStorage.setItem('introSeen', '1'); } catch { /* private mode */ } setIntro(false); } }, [tab]);
-  useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
+  useEffect(() => { const id = Number(new URLSearchParams(location.search).get('moment')); if (id > 0) { setTimeout(() => jumpTo(id), 1500); history.replaceState(null, '', location.pathname + location.hash); } }, []);
+  useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
   const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit }[tab ?? ''];
@@ -52,6 +65,7 @@ export function App() {
       <header class="top">
         <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">an AI living alone, building a world from nothing</span></div>
         <div class="clock"><b>{s?.time.label ?? '…'}</b><span>{s?.time.season} · {s?.weather}</span></div>
+        <NowStrip />
       </header>
       {s?.resting && <div class="banner rest" role="status">Resting: {s.restReason}. It will only do what keeps it well until this passes.</div>}
       {!on && <div class="banner off" role="status">Reconnecting…</div>}
@@ -67,10 +81,9 @@ export function App() {
       {s?.sky && <div class={`skyfx ${s.sky.kind}`} aria-hidden="true"><i /><i /><i /></div>}
       <ThoughtBubble onOpen={() => setTab('think')} />
       {toast && <div class="toast" role="status">{toast}</div>}
-      {s?.ff && <div class="ffpill" role="status">⏩ asleep: the night is passing faster</div>}
-      {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button></div>}
+      {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button>{replayCard.id != null && <button class="linkish share" onClick={async () => { const m = await shareLink(`/moment/${replayCard.id}`, replayCard.title); if (m) setToast(m); }}>↗ Share this moment</button>}</div>}
       <Recap />
-      {intro && !tab && <div class="intro" role="dialog" aria-label="About this page"><h3>You are watching an AI live</h3><p><b>{s?.name ?? 'The Resident'}</b> is an AI. It lives alone in this little world, day and night, and nobody tells it what to do. It started with nothing and decides for itself what to do, what to build and what it wants.</p><p>Tap the speech bubble to see what it is thinking. Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</p><button class="primary" onClick={() => { localStorage.setItem('introSeen', '1'); setIntro(false); }}>Got it</button></div>}
+      {intro && !tab && <Tour name={s?.name ?? 'The Resident'} onDone={() => { try { localStorage.setItem('introSeen', '1'); } catch { /* private mode */ } setIntro(false); }} />}
       <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
       <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a><AppLinks /></footer>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, visitorId, useStore, state, jumpTo } from './net';
+import { api, visitorId, useStore, state, jumpTo, shareLink } from './net';
 
 const useApi = <T,>(path: string, every = 0, dep: unknown = 0): T | null => {
   const [v, set] = useState<T | null>(null);
@@ -23,6 +23,24 @@ export function useTyped(text: string, ms = 24): [string, boolean] {
 
 /** short, friendly name for the model that wrote the current thought */
 export function brainLabel(m: string) { return m === 'instinct' ? 'instinct' : m.replace(/^models\//, '').replace(/^gemini-/, '').replace(/-it$/, ''); }
+
+const DOING: Record<string, string> = { sleep: '😴', rest: '🛋️', eat: '🍎', drink: '💧', gather: '🧺', work: '🔨', build: '🏗️', craft: '🛠️', make: '🎨', observe: '👀', wander: '🚶', wandering: '🚶', plant: '🌱', harvest: '🌾', fish: '🎣', store: '📦', practice: '🎯', experiment: '🧪', repair: '🔧', prep: '🪵', pickup: '🧺' };
+const WEATHER: Record<string, string> = { clear: '☀️', cloudy: '☁️', rain: '🌧️', storm: '⛈️', fog: '🌫️', snow: '❄️', wind: '💨' };
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** One glance, ten seconds: what is happening right now (phones hide the HUD, so this is the first thing you read) */
+export function NowStrip() {
+  const s = useStore(state);
+  if (!s) return <div class="now" aria-busy="true"><span class="nowline">Waking the world…</span></div>;
+  const kind = s.plan?.kind ?? (s.status === 'sleeping' ? 'sleep' : 'wander');
+  const doing = s.sky ? `${s.sky.label}` : s.plan?.label ?? s.status;
+  const night = s.time.daylight < 0.25;
+  const goal = s.goals?.[0];
+  return (<div class="now" role="status" aria-live="polite">
+    <span class="nowline"><span class="nowico" aria-hidden="true">{s.sky ? '🌌' : DOING[kind] ?? '✨'}</span><b>{cap(doing)}</b></span>
+    <span class="nowsub">{WEATHER[s.weather] ?? ''} {night ? 'night' : s.weather} · feeling {s.mood}{s.ff ? ' · ⏩ night passing faster' : ''}{goal ? ` · goal ${Math.round(goal.progress * 100)}%` : ''}</span>
+  </div>);
+}
 
 export function ThoughtBubble({ onOpen }: { onOpen: () => void }) {
   const s = useStore(state);
@@ -54,7 +72,7 @@ export function Feed() {
   const feed = useApi<any[]>('/api/feed?days=21', 20000); const s = useStore(state);
   return (<div class="pane"><p class="lede">The story so far, written from {s?.name ?? 'its'} highlights. Tap a moment to fly to it and watch it again.</p>
     {!feed?.length && <p class="empty">The story starts with the first day.</p>}
-    {feed?.map((d) => (<article key={d.day} class="fday"><h4>Day {d.day + 1}</h4><p>{d.text}</p>
+    {feed?.map((d) => (<article key={d.day} class="fday"><h4>Day {d.day + 1} <button class="linkish share" onClick={async () => { const m = await shareLink(`/day/${d.day + 1}`, `Day ${d.day + 1}`); if (m) alert(m); }} aria-label={`Share day ${d.day + 1}`}>↗ Share</button></h4><p>{d.text}</p>
       <div class="jumps">{d.items.slice(0, 5).map((i: any) => <button key={i.id} onClick={() => jumpTo(i.id)}>{icon(i.kind)} {i.title}</button>)}</div></article>))}
   </div>);
 }
@@ -66,7 +84,7 @@ export function Highlights() {
     {!rows?.length && <p class="empty">No highlights yet; the first ones arrive within a day or two.</p>}
     <ol class="timeline">{rows?.map((m) => { const head = m.day !== lastDay; lastDay = m.day; return (<li key={m.id} class={`tl i${Math.min(10, m.intensity)}`}>{head && <h5>Day {m.day + 1}</h5>}
       <div class="tcard"><span class="dot">{icon(m.kind)}</span><div><b>{m.title}</b><small>{m.label.replace(/^Day \d+ /, '')} · {m.mood}</small><p>{m.text}</p>
-        <div class="meter"><i style={{ width: `${m.intensity * 10}%` }} /></div><button onClick={() => jumpTo(m.id)}>▶ Replay</button></div></div></li>); })}</ol></div>);
+        <div class="meter"><i style={{ width: `${m.intensity * 10}%` }} /></div><button onClick={() => jumpTo(m.id)}>▶ Replay</button> <button class="linkish share" onClick={async () => { const t = await shareLink(`/moment/${m.id}`, m.title); if (t) alert(t); }}>↗ Share</button></div></div></li>); })}</ol></div>);
 }
 
 const Bar = ({ v, c }: { v: number; c?: string }) => <div class="mbar"><i style={{ width: `${Math.max(0, Math.min(100, v))}%`, background: c }} /></div>;

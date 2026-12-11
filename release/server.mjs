@@ -81174,7 +81174,9 @@ async function buildResidentApp(d2) {
   });
   const dist2 = path6.join(ROOT, "client/dist");
   if (fs5.existsSync(path6.join(dist2, "index.html"))) {
-    await app2.register(import_static.default, { root: dist2, wildcard: false });
+    await app2.register(import_static.default, { root: dist2, wildcard: false, cacheControl: false, setHeaders: (res, file) => {
+      res.setHeader("cache-control", /[\\/]assets[\\/]/.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
+    } });
     app2.setNotFoundHandler((req, reply) => req.url.startsWith("/api") || req.url.startsWith("/panel") || req.url.startsWith("/blog") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html"));
   }
   void NODE_ITEM;

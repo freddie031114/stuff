@@ -5,7 +5,7 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin || /^\/(api|panel|ws|blog)/.test(u.pathname)) return;
+  if (r.method !== 'GET' || u.origin !== location.origin || /^\/(api|panel|ws|blog|moment|day)/.test(u.pathname)) return;
   // network first; fall back to the last copy so the shell opens even with a bad connection
   e.respondWith(fetch(r).then((res) => { if (res.ok && (r.mode === 'navigate' || /\.(js|css|png|webmanifest)$/.test(u.pathname))) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(r.mode === 'navigate' ? '/' : r, copy)); } return res; }).catch(() => caches.match(r.mode === 'navigate' ? '/' : r).then((m) => m || Response.error())));
 });
