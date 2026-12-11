@@ -63,7 +63,7 @@ export const RUNGS: Rung[] = [
   { id: 'day100', title: 'One hundred days', goal: 'See day one hundred', why: 'A hundred is a very round number.', line: 'A hundred days. It sat very still and let that sink in.', check: (c) => (c.day >= 100 ? 100 : null) },
 ];
 
-export interface LadderState { done: Record<string, { day: number; line: string }>; order: string[]; lastCheck: number; celebrate: { n: number; title: string; at: number } | null /* at = a tick number */ }
+export interface LadderState { done: Record<string, { day: number; line: string }>; order: string[]; lastCheck: number; celebrate: { n: number; title: string; at: number } | null /* at = a tick number */; /** a rung the watchers voted for: it goes first */ focus?: string }
 export class Ladder {
   constructor(private r: Resident) { r.engine.state.flags.ladder ??= { done: {}, order: [], lastCheck: -99, celebrate: null } satisfies LadderState; for (const [k, v] of Object.entries({ done: {}, order: [], lastCheck: -99, celebrate: null })) (this.s as any)[k] ??= v; }
   get s(): LadderState { return this.r.engine.state.flags.ladder as LadderState; }
@@ -99,9 +99,9 @@ export class Ladder {
     }
   }
   /** the next rung it could reach for: first undone one, in list order, that has a goal text */
-  next(): Rung | null { return RUNGS.find((x) => !this.s.done[x.id]) ?? null; }
+  next(): Rung | null { const f = this.s.focus && !this.s.done[this.s.focus] ? RUNGS.find((x) => x.id === this.s.focus) : null; return f ?? RUNGS.find((x) => !this.s.done[x.id]) ?? null; }
   /** a few next steps, nearest first, with hints only (never spoilers about how) */
-  upcoming(n = 3): Rung[] { return RUNGS.filter((x) => !this.s.done[x.id]).slice(0, n); }
+  upcoming(n = 3): Rung[] { const rest = RUNGS.filter((x) => !this.s.done[x.id]), nx = this.next(); return (nx ? [nx, ...rest.filter((x) => x !== nx)] : rest).slice(0, n); }
   nextHint(): { goalText: string; why: string } | null { const n = this.next(); return n ? { goalText: n.goal, why: n.why } : null; }
   promptLines(): string[] { const n = this.next(); return n ? [`Wonders so far: ${this.s.order.length} of ${RUNGS.length}. Something you could reach for next: ${n.goal.charAt(0).toLowerCase()}${n.goal.slice(1)}.`] : []; }
   publicView() {

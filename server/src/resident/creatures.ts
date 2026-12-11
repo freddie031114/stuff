@@ -55,7 +55,7 @@ const DEF = new Map(DEFS.map((d) => [d.kind, d]));
 
 const NAMES: Record<string, string[]> = { fox: ['Ember', 'Rusty', 'Dusk', 'Sorrel'], turtle: ['Gran', 'Pebble', 'Later'], deer: ['Willow', 'Hush'], owl: ['Hollow', 'Vesper'], mistwalker: ['the Pale One'] };
 
-export interface Creature { id: number; kind: string; x: number; y: number; hx: number; hy: number; state: CState; until: number; name?: string; born: number; seen: number; trust: number }
+export interface Creature { id: number; kind: string; x: number; y: number; hx: number; hy: number; state: CState; until: number; name?: string; /** a name a watcher gave: shown on the page and in the scene, never put into a prompt */ nick?: string; born: number; seen: number; trust: number }
 export interface Obs { tick: number; day: number; kind: string; name?: string; text: string }
 export interface CreaturesState { list: Creature[]; nextId: number; log: Obs[]; seen: Record<string, number>; lastSight: Record<string, number>; day: number; momentsToday: number; lastNote: Obs | null; spawned: number }
 const NONE = (): CreaturesState => ({ list: [], nextId: 1, log: [], seen: {}, lastSight: {}, day: -1, momentsToday: 0, lastNote: null, spawned: 0 });
@@ -270,6 +270,6 @@ export class Creatures {
   }
   /** the compact list the 3D scene draws: [id, kind, x, y, heading, state] */
   sceneList() {
-    return this.s.list.map((c) => ({ id: c.id, k: c.kind, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100, a: Math.round(Math.atan2(c.hy, c.hx) * 100) / 100, s: c.state, n: c.name }));
+    return this.s.list.map((c) => ({ id: c.id, k: c.kind, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100, a: Math.round(Math.atan2(c.hy, c.hx) * 100) / 100, s: c.state, n: c.nick ?? c.name }));
   }
 }

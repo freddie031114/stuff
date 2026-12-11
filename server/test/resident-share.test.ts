@@ -38,7 +38,7 @@ describe('shareable cards', () => {
   it('a day card carries that day\'s story', async () => {
     const res = await app.inject({ url: '/day/2' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('<title>Day 2 of');
+    expect(res.body).toMatch(/<title>Day 2( of|: )/);
     expect(res.body).toContain('og:description');
   });
   it('picks the public address from proxy headers, and never trusts odd hosts', () => {

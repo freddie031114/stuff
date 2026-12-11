@@ -9,7 +9,7 @@ import { W, H, START } from './state.js';
 export const NUDGES = { cheer: 'cheered it on', explore: 'suggested exploring somewhere new', rest: 'suggested taking a break', create: 'suggested making something', eat: 'reminded it to eat well', look_up: 'suggested looking something up' } as const;
 export type NudgeKind = keyof typeof NUDGES;
 export interface PollOption { id: string; label: string; votes: number }
-export interface Poll { id: number; kind: 'explore_dir' | 'make_what' | 'evening'; question: string; options: PollOption[]; openedAt: number; closesAt: number; voters: string[]; dayOpened: number }
+export interface Poll { id: number; kind: 'explore_dir' | 'make_what' | 'evening' | 'try_next'; question: string; options: PollOption[]; openedAt: number; closesAt: number; voters: string[]; dayOpened: number }
 export interface Decided { pollId: number; question: string; winner: string; optionId: string; kind: Poll['kind']; tick: number; day: number; votes: number }
 interface IState { poll: Poll | null; decided: Decided | null; nextPollDay: number; nextId: number; recentNudges: Array<{ k: NudgeKind; at: number }>; kudos: number; pollsRun: number }
 const fresh = (): IState => ({ poll: null, decided: null, nextPollDay: 1, nextId: 1, recentNudges: [], kudos: 0, pollsRun: 0 });
@@ -47,9 +47,11 @@ export class Interact {
     if (s.poll && t >= s.poll.closesAt) this.close();
     if (!s.poll && e.time.day >= s.nextPollDay && e.me.name && e.tick % 12 === 0 && !this.r.llm.resting) {
       const rng = new Rng(hashString(`poll:${e.state.seed}:${s.pollsRun}`));
-      const kind = rng.pick(['explore_dir', 'make_what', 'evening'] as const);
+      const opts = this.r.audience?.tryOptions() ?? [];
+      const kind = rng.pick(opts.length >= 2 ? (['explore_dir', 'make_what', 'evening', 'try_next', 'try_next'] as const) : (['explore_dir', 'make_what', 'evening'] as const));
       if (kind === 'explore_dir') this.open(kind, 'Which way should I explore next?', [['n', 'North'], ['e', 'East'], ['s', 'South'], ['w', 'West']]);
       else if (kind === 'make_what') this.open(kind, 'What should I make next?', [['poem', 'A poem'], ['drawing', 'A drawing'], ['song', 'A song'], ['carving', 'A carving']]);
+      else if (kind === 'try_next') this.open(kind, 'What should I try next?', opts);
       else this.open(kind, 'How should I spend this evening?', [['stars', 'Watch the stars'], ['fire', 'Sit by the fire'], ['write', 'Write in my journal'], ['sleep', 'Go to bed early']]);
       s.nextPollDay = e.time.day + 2;
     }
@@ -71,6 +73,7 @@ export class Interact {
     s.decided = { pollId: p.id, question: p.question, winner: win.label, optionId: win.id, kind: p.kind, tick: e.tick, day: e.time.day, votes: total };
     const ep = this.r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'poll', text: `The people watching voted on "${p.question}" and chose "${win.label}" (${win.votes} of ${total}).`, topics: ['watchers', 'poll'], valence: 0.35, arousal: 0.4, importance: 4 });
     void ep;
+    if (win.id.startsWith('rung:')) this.r.ladder.s.focus = win.id.slice(5);
     this.r.moments.add({ kind: 'poll', title: 'The watchers voted', text: `${p.question} → ${win.label}`, intensity: 4 });
   }
   /** A destination for the scripted mind when the watchers voted for a direction (valid for one game day). */
