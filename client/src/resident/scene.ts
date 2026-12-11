@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RState } from './net';
+import { Rig } from './rig';
 
 const T = { Grass: 0, Forest: 1, Water: 2, Shore: 3, Rock: 4, Clay: 5 };
 const H_OF = (t: number) => (t === T.Water ? -0.38 : t === T.Rock ? 0.32 : t === T.Forest ? 0.04 : 0);
@@ -78,7 +79,7 @@ export class ResidentScene {
   private terrainMesh: THREE.Mesh | null = null; private water: THREE.Mesh; private dyn = new THREE.Group(); private lights: THREE.PointLight[] = [];
   private sun = new THREE.DirectionalLight(0xffffff, 1.2); private hemi = new THREE.HemisphereLight(0xbcd8ff, 0x405030, 0.55);
   private world: WorldData | null = null; private terrain: Uint8Array = new Uint8Array(0); private W = 56; private H = 56;
-  private body: THREE.Group; private bodyKey = ''; private target = new THREE.Vector3(28.5, 0, 28.5); private lastState: RState | null = null;
+  private body: THREE.Group; private rig: Rig; private bodyKey = ''; private target = new THREE.Vector3(28.5, 0, 28.5); private lastState: RState | null = null;
   private weatherPts: THREE.Points; private rainKind = 'clear'; private clock = new THREE.Clock(); private season = ''; private follow = true; private raf = 0;
   private nameText = 'Unnamed'; private chatting = false;
   setChatting(on: boolean) { this.chatting = on; this.paintLabel(); }
@@ -116,7 +117,7 @@ export class ResidentScene {
     water.rotation.x = -Math.PI / 2; water.position.set(28, -0.16, 28); water.receiveShadow = true; this.water = water; this.scene.add(water);
     const skirt = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x2a3a2c }));
     skirt.rotation.x = -Math.PI / 2; skirt.position.set(28, -0.42, 28); this.scene.add(skirt);
-    this.body = new THREE.Group(); this.scene.add(this.body);
+    this.body = new THREE.Group(); this.scene.add(this.body); this.rig = new Rig(this.body, this.scene);
     for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffa850, 0, 9, 1.6); this.lights.push(l); this.scene.add(l); }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(900 * 3), 3));
     this.weatherPts = new THREE.Points(wg, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.09, transparent: true, opacity: 0.0 })); this.weatherPts.frustumCulled = false; this.scene.add(this.weatherPts);
@@ -277,6 +278,7 @@ export class ResidentScene {
     if (/freckle/.test(feat)) for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), mat(acc)); f.position.set((hash(i, 3) - 0.5) * rx * 1.1, ry * 1.1 + hash(i, 5) * 0.1, rz * 0.9); this.body.add(f); }
     if (/antenna/.test(feat)) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 5), mat(acc)); a.position.set(0, ry * 2 + 0.15, 0); const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff1a0 })); b.position.set(0, ry * 2 + 0.38, 0); this.body.add(a, b); }
     if (/scarf/.test(feat)) { const s = new THREE.Mesh(new THREE.TorusGeometry(Math.max(rx, rz) * 0.82, 0.06, 6, 20), mat(acc)); s.rotation.x = Math.PI / 2; s.position.y = ry * 1.45; this.body.add(s); }
+    this.rig.attach(rx, ry, rz, acc);
     if (!form) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.02, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; this.body.add(ring); }
   }
 
@@ -293,24 +295,15 @@ export class ResidentScene {
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     const s = this.lastState;
     // body
-    const bp = this.body.position; const hh = this.target.y;
-    const moving = bp.distanceTo(new THREE.Vector3(this.target.x, hh, this.target.z)) > 0.05;
-    bp.x += (this.target.x - bp.x) * Math.min(1, dt * 3); bp.z += (this.target.z - bp.z) * Math.min(1, dt * 3); bp.y += (hh - bp.y) * Math.min(1, dt * 6);
-    if (moving) { const ang = Math.atan2(this.target.x - bp.x, this.target.z - bp.z); let d = ang - this.body.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.body.rotation.y += d * Math.min(1, dt * 8); }
-    const st = s?.status ?? 'idle';
-    let bob = 0, sq = 1, roll = 0, lift = 0;
-    if (st === 'walking' || moving) { bob = Math.abs(Math.sin(t * 9)) * 0.12; sq = 1 + Math.sin(t * 18) * 0.04; }
-    else if (st === 'working') { bob = Math.abs(Math.sin(t * 5)) * 0.07; roll = Math.sin(t * 5) * 0.12; }
-    else if (st === 'sleeping') { roll = Math.PI / 2.4; lift = -0.05; sq = 1 + Math.sin(t * 1.4) * 0.03; }
-    else if (st === 'resting') { sq = 1 + Math.sin(t * 1.6) * 0.04; }
-    else { sq = 1 + Math.sin(t * 2.2) * 0.02; }
-    this.body.children.forEach((c, i) => { if (i === 0) c.scale.y = (c.userData.sy ??= c.scale.y) * sq; });
-    const tm = { low: 0.55, calm: 1, bright: 1.3, tense: 1.15 }[this.tone]; bob *= this.reduceMotion ? 0.4 : tm;
-    this.body.position.y += bob + lift; this.body.rotation.z += (roll - this.body.rotation.z) * Math.min(1, dt * 5);
-    const lean = (this.tone === 'low' ? 0.17 : this.tone === 'bright' ? -0.05 : 0) + (this.tone === 'tense' ? Math.sin(t * 31) * 0.015 : 0);
-    this.body.rotation.x += (lean - this.body.rotation.x) * Math.min(1, dt * 3);
-    if (this.tone === 'low') this.body.children.forEach((c, i) => { if (i === 0) c.scale.y *= 0.94; });
-    // mood made visible: a soft halo and a tinted light, and a gentle colour grade on the whole scene
+    const near = (v: THREE.Vector3) => ({ x: v.x, z: v.z });
+    this.rig.tick(dt, t, {
+      tx: this.target.x, tz: this.target.z, groundY: (x, z) => this.h(Math.max(0, Math.min(this.W - 1, Math.round(x - 0.5))), Math.max(0, Math.min(this.H - 1, Math.round(z - 0.5)))),
+      status: s?.status ?? 'idle', tone: this.tone, weather: s?.weather ?? 'clear', season: s?.time.season ?? 'spring', hour: s?.time.hour ?? 12, daylight: s?.time.daylight ?? 1,
+      energy: s?.needs.energy ?? 70, warmth: s?.needs.warmth ?? 70, minNeed: s ? Math.min(...['hunger', 'thirst', 'energy', 'warmth', 'health'].map((k) => s.needs[k] ?? 100)) : 100,
+      carrying: !!s && Object.values(s.inventory).some((n) => n > 0),
+      fires: this.fireLights.filter((f) => f.light.intensity > 0.05).map((f) => near(f.light.position)), finds: this.foundGroup.children.map((m) => near(m.position)),
+      chatting: this.chatting, reduce: this.reduceMotion,
+    });
     for (const k of ['warm', 'cool', 'red'] as const) this.toneK[k] += (((k === 'warm' && this.tone === 'bright') || (k === 'cool' && this.tone === 'low') || (k === 'red' && this.tone === 'tense') ? 1 : 0) - this.toneK[k]) * Math.min(1, dt * 0.5);
     this.hemi.color.setHex(0xbcd8ff).lerp(new THREE.Color(0xffe0b0), this.toneK.warm * 0.6).lerp(new THREE.Color(0x7f93c4), this.toneK.cool * 0.7).lerp(new THREE.Color(0xffa090), this.toneK.red * 0.5);
     const hc = { low: 0x7a8fc8, calm: 0x6ed1b9, bright: 0xffd36a, tense: 0xff6a5a }[this.tone]; const hm = this.halo.material as THREE.MeshBasicMaterial; hm.color.setHex(hc);
