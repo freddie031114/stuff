@@ -49,9 +49,10 @@ export function kamiSide(r: Resident, other: string, said: string, tag: NbTag, r
   const seen = new Set(recent.map(norm));
   const make = (): string => {
     const a = rng.pick(state), b = rng.pick(react), k = rng.next();
-    if (k < 0.4) return `${a} ${rng.chance(0.4) ? rng.pick(ASKS) : ''}`.trim();
+    const ask = (t: string) => (/\?\s*$/.test(t) ? '' : rng.pick(ASKS));
+    if (k < 0.4) return `${a} ${rng.chance(0.4) ? ask(a) : ''}`.trim();
     if (k < 0.75) return `${b} ${a}`;
-    return `${other}, ${lc(b)} ${rng.chance(0.5) ? rng.pick(ASKS) : ''}`.trim();
+    return `${other}, ${lc(b)} ${rng.chance(0.5) ? ask(b) : ''}`.trim();
   };
   for (let n = 0; n < 40; n++) { const t = make().replace(/\s+/g, ' ').trim(); if (t.length < 200 && !seen.has(norm(t)) && !/\bundefined\b/.test(t)) return t; }
   return `${rng.pick(react)} (Day ${r.engine.time.day + 1}, ${r.engine.time.label}.)`;
