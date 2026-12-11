@@ -5602,6 +5602,14 @@ function seasonOpener(day2) {
   const opts = SEASON_OPENERS[season];
   return opts[Math.floor(day2 / (DAYS_PER_SEASON * 4)) % opts.length];
 }
+function critterLine(day2) {
+  if (day2 <= 0 || day2 % 3 !== 1) return null;
+  const season = SEASONS[Math.floor(day2 % (DAYS_PER_SEASON * 4) / DAYS_PER_SEASON)];
+  const year = Math.floor(day2 / (DAYS_PER_SEASON * 4));
+  const fox = season === "winter";
+  const names = fox ? FOX_NAMES : WREN_NAMES, lines = fox ? FOX_LINES : WREN_LINES;
+  return lines[Math.floor(day2 / 3) % lines.length].replace("{n}", names[year % names.length]);
+}
 function storyFeed(r2, opts = {}) {
   const name = r2.me.name ?? "The Resident";
   const nowDay = r2.engine.time.day, from = Math.max(0, nowDay - (opts.days ?? 14) + 1);
@@ -5620,8 +5628,8 @@ function storyFeed(r2, opts = {}) {
     const text = top2.length ? `${name} ${join(phrases(top2))}.${mood ? ` Feeling ${mood}.` : ""}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ""}.`;
     const learned = learnedOnDay(r2, d2);
     const learnedText = learned.length ? ` It wrote down what it learned: \u201C${learned[0]}\u201D` : "";
-    const opener = seasonOpener(d2);
-    out.push({ day: d2, text: (opener ? `${opener} ` : "") + text.replace(/\.\.$/, ".") + learnedText, mood, learned, items: ms.slice(0, 8).map((m2) => ({ id: m2.id, tick: m2.tick, kind: m2.kind, title: m2.title, intensity: m2.intensity, x: m2.x, y: m2.y })) });
+    const opener = seasonOpener(d2), critter = critterLine(d2);
+    out.push({ day: d2, text: (opener ? `${opener} ` : "") + text.replace(/\.\.$/, ".") + learnedText + (critter ? ` ${critter}` : ""), mood, learned, items: ms.slice(0, 8).map((m2) => ({ id: m2.id, tick: m2.tick, kind: m2.kind, title: m2.title, intensity: m2.intensity, x: m2.x, y: m2.y })) });
   }
   return out;
 }
@@ -5660,7 +5668,7 @@ function renderRss(r2, base) {
   const posts = blogPosts(r2, 30);
   return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(name)}'s journal (an AI)</title><link>${esc(base)}/blog</link><description>A journal written by an AI living in a small simulated world.</description>${posts.map((p2) => `<item><title>${esc(p2.title)}</title><link>${esc(base)}/blog/${p2.id}</link><guid>${esc(base)}/blog/${p2.id}</guid><description>${esc(p2.text)}</description></item>`).join("")}</channel></rss>`;
 }
-var VERB, verb, join, RAW_MARKERS, SEASON_OPENERS;
+var VERB, verb, join, RAW_MARKERS, SEASON_OPENERS, WREN_NAMES, FOX_NAMES, WREN_LINES, FOX_LINES;
 var init_story = __esm({
   "server/src/resident/story.ts"() {
     "use strict";
@@ -5694,6 +5702,10 @@ var init_story = __esm({
       autumn: ["Autumn began. The leaves changed colour, and it took that personally.", "Autumn arrived. It started counting branches for the cold."],
       winter: ["Winter began. The island went quiet and the fire became the centre of everything.", "Winter arrived; it decided long nights were for stories."]
     };
+    WREN_NAMES = ["Tuppence", "Biscuit", "Nib", "Pocket"];
+    FOX_NAMES = ["Ember", "Rusty", "Dusk"];
+    WREN_LINES = ["{n} the wren was hopping about the garden again.", "The wren, {n}, sang from the roof for a while.", "{n} the wren stole a crumb and looked pleased about it."];
+    FOX_LINES = ["{n}, the fox, came by the house at dusk and left without a word.", "A fox it has named {n} watched the fire from a distance.", "Fresh fox prints by the door: {n} again."];
   }
 });
 
@@ -93670,6 +93682,8 @@ function hostLines(host, ageSeconds) {
   }
   const b2 = host.backup.ageSeconds;
   lines.push({ label: "Last backup", value: b2 === null ? "none found" : `${hours(b2)} ago (${host.backup.newest})`, level: b2 === null || b2 > 26 * 3600 ? "bad" : b2 > 25 * 3600 ? "warn" : "ok" });
+  const o2 = host.backup.offsiteAgeSeconds;
+  if (o2 !== void 0) lines.push({ label: "Copy on the other server", value: o2 === null ? "no successful push recorded yet" : `${hours(o2)} ago`, level: o2 === null ? "warn" : o2 > 27 * 3600 ? "bad" : o2 > 26 * 3600 ? "warn" : "ok" });
   lines.push({ label: "Disk", value: `${host.diskUsedPct}% used, ${(host.diskFreeBytes / 1e9).toFixed(0)} GB free`, level: host.diskUsedPct >= 90 ? "bad" : host.diskUsedPct >= 80 ? "warn" : "ok" });
   const names = { app: "The Resident", tunnel: "Public address (tunnel)", computer: "Its computer", computerTunnel: "Computer link", addressWatch: "Address watcher", backupTimer: "Nightly backup timer" };
   for (const [k2, label] of Object.entries(names)) {

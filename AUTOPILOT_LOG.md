@@ -106,3 +106,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DONE: verified message 9 items 1-6 all committed; 480 tests pass, typecheck clean; deployed 921d81f (backup taken, healthy, public URL 200, no errors); OUTBOX and MORNING_REPORT updated.
 - NEXT: winter thought loop, offsite age in Health view, daily timelapse (BACKLOG).
 - BROKEN: nothing known. Note: `/opt/resident/bin/tunnel-url.sh` does not exist on this box; use `ops/resident/run.sh url`.
+
+## 2026-12-11 (round 13, autopilot run ~10:05 UTC)
+- DONE: live check healthy (flash-lite carrying, Gemma on breaker, public URL 200). Health view now shows the age of the copy on the other server (`backup.sh` writes `data/offsite-ok` after a good push; snapshot script reports it; new test). The garden wren (fox in winter) now has a name per year and appears in the story feed about one day in three (`critterLine`, new test). Suite 505 pass, typecheck clean.
+- DEPLOYED locally (e3d7cd5 via `ops/resident/deploy.sh`): app active, `/api/health` ok and not resting, public URL 200, no error lines.
+- NEXT: daily timelapse clip; light theme / smoother camera measurement; layer 3 of inventions waits for the owner's decision; thoughts still lean on hunger/cold/branches in winter (watch `/api/thoughts`).
+- BROKEN: nothing new.

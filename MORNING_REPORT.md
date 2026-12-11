@@ -4,6 +4,8 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 
 ## Read this first
 
+**Newest (11 Dec, ~10 UTC), live:** Panel > Health now also shows how old the backup copy on the other server is. The little garden animal (a wren, a fox in winter) now has a name and shows up in the story feed every few days. **Needs you:** nothing.
+
 **Newest (2026-12-11, Taiwan afternoon):** it now has interests, boldness and adventures, a wondering self-image (it does not call itself an AI), any public website on by default for its machine, a set of wider-world verbs (explore past the edge, dig, fish, boat, carve/paint, tame, beacon, trap, shrine, climb, machines, time capsules), and a way to invent things (items, creatures, machines, and small sandboxed scripts). The owner panel has a new Inventions tab to switch things off or roll back. Details: docs/WORLD_GROWTH.md.
 
 **Public address:** https://most-described-kenneth-elderly.trycloudflare.com (a free quick tunnel; it changes if the tunnel restarts: you get an ntfy message with the new one, it is also in `~/resident-public-url` on the ops box, and `ops/resident/run.sh url` prints it).
