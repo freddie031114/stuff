@@ -226,6 +226,12 @@ export class WorldVerbs {
       regions: s.regions.slice(-14).reverse(), marks: s.marks.slice(-20).reverse(), creatures: s.creatures.slice(-12), specimens: s.specimens.slice(-20).reverse(),
       beacons: s.beacons, machines: s.machines, shrines: s.shrines.length, raft: s.raft, visitors: s.visitors.slice(-6).reverse(),
       capsules: s.capsules.map((c) => ({ id: c.id, buriedDay: c.buriedDay, openDay: c.openDay, opened: !!c.opened, text: c.opened ? c.text : null })),
+      /** what the 3D scene draws: only places and kinds (no private text) */
+      scene: {
+        marks: s.marks.slice(-24).map((m) => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, hue: [...m.text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7) })),
+        beacons: s.beacons.map((b) => ({ x: b.x, y: b.y })), machines: s.machines.map((m) => ({ kind: m.kind, x: m.x, y: m.y })), shrines: s.shrines.map((h) => ({ x: h.x, y: h.y, gifts: h.gifts })),
+        traps: s.traps.map((t) => ({ x: t.x, y: t.y })), capsules: s.capsules.filter((c) => !c.opened).map((c) => ({ x: c.x, y: c.y })), specimens: s.specimens.length,
+      },
     };
   }
   promptLines(): string[] {

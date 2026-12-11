@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, jumpTo, shareLink, type RState } from './net';
-import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, NowStrip } from './watch';
+import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, NowStrip, TodayStrip } from './watch';
 import { AppLinks } from './pwa';
 import { Talk } from './talk';
 import { ResidentScene } from './scene';
@@ -43,9 +43,9 @@ export function App() {
   useEffect(() => {
     connect();
     const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc; sc.onMode = setMode;
-    const pollWorld = () => api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); pollWorld(); const wid = setInterval(pollWorld, 20000);
+    const pollWorld = () => { api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); }; pollWorld(); const wid = setInterval(pollWorld, 20000);
     const pollPoll = () => api('/api/poll').then((p) => setPollOpen(!!p.poll)).catch(() => {}); pollPoll(); const pid = setInterval(pollPoll, 20000);
-    const refresh = async () => { try { sc.setWorld(await api('/api/world')); } catch { /* retry on next state */ } };
+    const refresh = async () => { try { sc.setWorld(await api('/api/world')); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); } catch { /* retry on next state */ } };
     const off = onState((st: RState) => { sc.update(st); if (st.rev !== lastRev.current) { lastRev.current = st.rev; refresh(); } });
     api<RState>('/api/resident').then((st) => { state.value = st; sc.update(st); lastRev.current = st.rev; refresh(); }).catch(() => {});
     return () => { off(); clearInterval(wid); clearInterval(pid); sc.dispose(); };
@@ -77,6 +77,7 @@ export function App() {
         <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">living alone, building a world from nothing</span></div>
         <div class="clock"><b>{s?.time.label ?? '…'}</b><span>{s?.time.season} · {s?.weather}</span></div>
         <NowStrip />
+        <TodayStrip onTab={(t) => setTab(t as any)} />
       </header>
       {s?.resting && <div class="banner rest" role="status">Resting: {s.restReason}. It will only do what keeps it well until this passes.</div>}
       {!on && <div class="banner off" role="status">Reconnecting…</div>}

@@ -6,7 +6,7 @@ const useApi = <T,>(path: string, every = 0, dep: unknown = 0): T | null => {
   useEffect(() => { let alive = true; const go = () => api<T>(path).then((d) => alive && set(d)).catch(() => {}); go(); const t = every ? setInterval(go, every) : 0; return () => { alive = false; if (t) clearInterval(t); }; }, [path, every, dep]);
   return v;
 };
-const ICON: Record<string, string> = { discovery: '💡', build: '🔨', collapse: '😵', sick: '🤢', find: '🧭', clue: '🔎', mystery: '🗝️', sky: '🌌', goal: '🎯', creation: '🎨', place: '📍', design: '📐', harvest: '🌾', visit: '👋', gift: '🎁', chat: '💬', poll: '🗳️', sale: '🪙', learned: '📖' };
+const ICON: Record<string, string> = { discovery: '💡', adventure: '🧭', invention: '💡', build: '🔨', collapse: '😵', sick: '🤢', find: '🧭', clue: '🔎', mystery: '🗝️', sky: '🌌', goal: '🎯', creation: '🎨', place: '📍', design: '📐', harvest: '🌾', visit: '👋', gift: '🎁', chat: '💬', poll: '🗳️', sale: '🪙', learned: '📖' };
 export const icon = (k: string) => ICON[k] ?? '✨';
 const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -41,6 +41,20 @@ export function NowStrip() {
   return (<div class="now" role="status" aria-live="polite">
     <span class="nowline"><span class="nowico" aria-hidden="true">{s.sky ? '🌌' : DOING[kind] ?? '✨'}</span><b>{cap(doing)}</b></span>
     <span class="nowsub">{WEATHER[s.weather] ?? ''} {night ? 'night' : s.weather} · feeling {s.mood}{s.ff ? ' · ⏩ night passing faster' : ''}{goal ? ` · goal ${Math.round(goal.progress * 100)}%` : ''}</span>
+  </div>);
+}
+
+/** What is eventful today, one line at a time (rotates), with a replay of its last adventure. Tap a line to open where it lives. */
+export function TodayStrip({ onTab }: { onTab: (t: string) => void }) {
+  const t = useApi<any>('/api/today', 30000);
+  const [i, setI] = useState(0);
+  const n = t?.items?.length ?? 0;
+  useEffect(() => { if (n < 2 || reduce) return; const id = setInterval(() => setI((v) => v + 1), 7000); return () => clearInterval(id); }, [n]);
+  if (!n) return null;
+  const it = t.items[i % n];
+  return (<div class="today" role="region" aria-label="Today">
+    <button class="todayline" onClick={() => it.tab ? onTab(it.tab) : setI(i + 1)} aria-label={`${it.label}: ${it.text}`}><span aria-hidden="true">{it.icon}</span><b>{it.label}</b><span class="tt">{it.text}</span>{n > 1 && <span class="dots" aria-hidden="true">{t.items.map((_: any, k: number) => <i key={k} class={k === i % n ? 'on' : ''} />)}</span>}</button>
+    {it.momentId && <button class="replay" onClick={() => jumpTo(it.momentId)} aria-label="Replay this adventure">▶</button>}
   </div>);
 }
 

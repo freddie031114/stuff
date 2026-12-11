@@ -1,6 +1,6 @@
 // Usage: node scripts/shot.mjs <url> <out.png> [width] [height] [waitMs] [js-to-eval]
 import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+const require = createRequire(process.env.PW_DIR ? process.env.PW_DIR + '/x.js' : import.meta.url);
 const { chromium } = require('playwright');
 const [url, out, w = '1280', h = '800', wait = '2500', js] = process.argv.slice(2);
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

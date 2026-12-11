@@ -11,7 +11,7 @@ import { compose, titleFor, type TellCtx } from './tellings.js';
  * scraped, lost or embarrassed, but never beyond recovery (health never goes below 25 here). Every outing becomes a short telling in
  * its journal. Nothing here touches the real world; a visitor's dare is just text it may accept or refuse.
  */
-export interface Adventure { id: number; day: number; label: string; title: string; telling: string; outcome: 'triumph' | 'strange' | 'scrape' | 'lost' | 'oops'; place: string }
+export interface Adventure { id: number; day: number; label: string; title: string; telling: string; outcome: 'triumph' | 'strange' | 'scrape' | 'lost' | 'oops'; place: string; momentId?: number }
 export interface Dare { id: number; from: string; text: string; at: number; status: 'queued' | 'accepted' | 'refused' | 'done'; reply?: string }
 interface Pending { kind: string; title: string; x: number; y: number; start: number; until: number; dare?: number; text?: string }
 export interface AdvState { boldness: number; pending: Pending | null; log: Adventure[]; dares: Dare[]; nextId: number; day: number; today: number; nextDare: number }
@@ -129,6 +129,7 @@ export class Adventures {
     else if (outcome === 'oops' || outcome === 'scrape') s.boldness = Math.max(0.15, s.boldness - 0.015);
     if (outcome === 'triumph' || outcome === 'strange') r.interests.notice(telling, t.day, 'saw');
     const a: Adventure = { id: s.nextId++, day: t.day, label: t.label, title: p.title, telling, outcome, place };
+    try { a.momentId = r.moments.add({ kind: 'adventure', title: p.title.slice(0, 78), text: telling, intensity: outcome === 'triumph' || outcome === 'strange' ? 7 : 5, x: me.x, y: me.y }).id; } catch { /* a missing highlight never stops a life */ }
     s.log.push(a); if (s.log.length > 40) s.log.shift();
     s.pending = null;
     r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title: `Adventure: ${p.title.length > 70 ? p.title.slice(0, 68) + '…' : p.title}`, text: telling });

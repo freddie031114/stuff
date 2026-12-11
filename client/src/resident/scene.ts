@@ -92,6 +92,7 @@ export class ResidentScene {
   private tone: 'low' | 'tense' | 'calm' | 'bright' = 'calm'; private toneK = { warm: 0, cool: 0, red: 0 }; private halo: THREE.Mesh; private haloLight: THREE.PointLight;
   private sky: string | null = null; private skyA = 0; private skyKind = ''; private skyGroup = new THREE.Group(); private skyBits: Record<string, any> = {};
   private critter = new THREE.Group(); private critterBody!: THREE.Mesh; private critterHead!: THREE.Mesh;
+  private extras = new THREE.Group(); private spinners: Array<{ o: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }> = []; private beaconLights: THREE.Mesh[] = []; private extrasKey = '';
   private foundGroup = new THREE.Group(); private foundKey = ''; private replayS: { pts: THREE.Vector3[]; t0: number; ghost: THREE.Mesh; ring: THREE.Mesh; line: THREE.Line; end: number } | null = null;
   reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -127,7 +128,7 @@ export class ResidentScene {
     this.resize(); window.addEventListener('resize', this.resize);
     this.halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.halo.rotation.x = -Math.PI / 2; this.scene.add(this.halo);
     this.haloLight = new THREE.PointLight(0xffffff, 0, 6, 1.5); this.scene.add(this.haloLight);
-    this.scene.add(this.skyGroup, this.foundGroup, this.critter); this.critter.visible = false; this.buildCritter(); this.buildSky();
+    this.scene.add(this.skyGroup, this.foundGroup, this.extras, this.critter); this.critter.visible = false; this.buildCritter(); this.buildSky();
     this.bodyKey = ''; this.rebuildBody(null);
     this.loop();
   }
@@ -191,6 +192,40 @@ export class ResidentScene {
   }
 
   dispose() { cancelAnimationFrame(this.raf); window.removeEventListener('resize', this.resize); this.renderer.dispose(); this.renderer.domElement.remove(); }
+  /**
+   * What it has made out in the world: carvings and paintings (standing slabs), beacons (a tall post with a lamp that pulses), machines
+   * (a windmill and a water wheel turn, a kite hangs on a pole, a music box sits on a stone), shrines (a cairn), traps (a ring of sticks),
+   * time capsules (a mound), and the specimen cabinet near the home. All small, instanced-free meshes (a few dozen at most).
+   */
+  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number } | null) {
+    if (!x || !this.terrain) return;
+    const key = JSON.stringify(x); if (key === this.extrasKey) return; this.extrasKey = key;
+    this.extras.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
+    this.extras.clear(); this.spinners = []; this.beaconLights = [];
+    const inside = (a: number, b: number) => a >= 0 && b >= 0 && a < this.W && b < this.H;
+    const std = (c: THREE.ColorRepresentation, o: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number, parent: THREE.Object3D = this.extras) => { const me = new THREE.Mesh(g, m); me.position.set(px, py, pz); me.castShadow = true; parent.add(me); return me; };
+    const at = (o: { x: number; y: number }) => ({ x: o.x + 0.5, z: o.y + 0.5, y: inside(o.x, o.y) ? this.h(o.x, o.y) : 0 });
+    for (const m of x.marks) { if (!inside(m.x, m.y)) continue; const p = at(m); const rot = hash(m.id, 4) * Math.PI;
+      if (m.kind === 'carving') { const slab = add(new THREE.BoxGeometry(0.5, 0.7, 0.14), std('#8d8a82'), p.x, p.y + 0.35, p.z); slab.rotation.y = rot; const notch = add(new THREE.BoxGeometry(0.28, 0.04, 0.02), std('#4f4c46'), 0, 0.1, 0.075, slab); add(new THREE.BoxGeometry(0.04, 0.26, 0.02), std('#4f4c46'), -0.08, 0.0, 0.075, slab); void notch; }
+      else { const c = new THREE.Color().setHSL(m.hue / 360, 0.6, 0.55); const g = new THREE.Group(); g.position.set(p.x, p.y, p.z); g.rotation.y = rot; this.extras.add(g); add(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 5), std('#6b4a2b'), -0.3, 0.4, 0, g); add(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 5), std('#6b4a2b'), 0.3, 0.4, 0, g); add(new THREE.BoxGeometry(0.7, 0.5, 0.03), std('#efe6d2'), 0, 0.55, 0, g); add(new THREE.SphereGeometry(0.12, 8, 6), std(c), -0.1, 0.58, 0.03, g); add(new THREE.SphereGeometry(0.09, 8, 6), std(c.clone().offsetHSL(0.3, 0, 0)), 0.14, 0.5, 0.03, g); } }
+    for (const b of x.beacons) { if (!inside(b.x, b.y)) continue; const p = at(b); add(new THREE.CylinderGeometry(0.05, 0.08, 1.8, 6), std('#5b4630'), p.x, p.y + 0.9, p.z); const lamp = add(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd36a }), p.x, p.y + 1.9, p.z); lamp.castShadow = false; this.beaconLights.push(lamp); }
+    for (const m of x.machines) { if (!inside(m.x, m.y)) continue; const p = at(m); const g = new THREE.Group(); g.position.set(p.x, p.y, p.z); this.extras.add(g);
+      if (m.kind === 'windmill') { add(new THREE.CylinderGeometry(0.2, 0.34, 1.4, 8), std('#cdbb94'), 0, 0.7, 0, g); add(new THREE.ConeGeometry(0.3, 0.4, 8), std('#8a4b34'), 0, 1.6, 0, g); const hub = new THREE.Group(); hub.position.set(0, 1.35, 0.3); g.add(hub); for (let i = 0; i < 4; i++) { const bl = add(new THREE.BoxGeometry(0.08, 0.7, 0.02), std('#efe6d2'), 0, 0, 0, hub); const a = (i * Math.PI) / 2; bl.position.set(Math.sin(a) * 0.36, Math.cos(a) * 0.36, 0); bl.rotation.z = -a; } this.spinners.push({ o: hub, axis: 'z', speed: 1.2 }); }
+      else if (m.kind === 'water wheel') { add(new THREE.BoxGeometry(0.5, 0.5, 0.3), std('#8a6a45'), 0, 0.25, -0.4, g); const hub = new THREE.Group(); hub.position.set(0, 0.5, 0); g.add(hub); const ring = add(new THREE.TorusGeometry(0.42, 0.04, 6, 16), std('#6b4a2b'), 0, 0, 0, hub); void ring; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; const pd = add(new THREE.BoxGeometry(0.1, 0.18, 0.12), std('#7a5636'), Math.sin(a) * 0.42, Math.cos(a) * 0.42, 0, hub); pd.rotation.z = -a; } this.spinners.push({ o: hub, axis: 'z', speed: 0.8 }); }
+      else if (m.kind === 'kite') { add(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 5), std('#6b4a2b'), 0, 0.9, 0, g); const k = add(new THREE.OctahedronGeometry(0.3), std('#e0553c', { side: THREE.DoubleSide }), 0.2, 1.9, 0, g); k.scale.set(1, 1.4, 0.15); this.spinners.push({ o: k, axis: 'z', speed: 0.15 }); }
+      else { add(new THREE.DodecahedronGeometry(0.35), std('#8b8b86'), 0, 0.25, 0, g); add(new THREE.BoxGeometry(0.34, 0.2, 0.26), std('#a0703c'), 0, 0.6, 0, g); add(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 5), std('#d9c9a0'), 0.22, 0.62, 0, g); } }
+    for (const h of x.shrines) { if (!inside(h.x, h.y)) continue; const p = at(h); for (let i = 0; i < Math.min(5, 2 + Math.floor(h.gifts / 2)); i++) add(new THREE.DodecahedronGeometry(0.28 - i * 0.04), std('#9a978f'), p.x + (hash(h.x, i) - 0.5) * 0.1, p.y + 0.12 + i * 0.2, p.z); add(new THREE.SphereGeometry(0.06, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), p.x, p.y + 0.15 + Math.min(5, 2 + Math.floor(h.gifts / 2)) * 0.2, p.z); }
+    for (const t of x.traps) { if (!inside(t.x, t.y)) continue; const p = at(t); const r = add(new THREE.TorusGeometry(0.3, 0.025, 5, 12), std('#6b4a2b'), p.x, p.y + 0.04, p.z); r.rotation.x = Math.PI / 2; }
+    for (const c of x.capsules) { if (!inside(c.x, c.y)) continue; const p = at(c); const m = add(new THREE.SphereGeometry(0.3, 8, 6), std('#6b5236'), p.x, p.y, p.z); m.scale.set(1, 0.3, 1); add(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4), std('#8a6a45'), p.x + 0.2, p.y + 0.15, p.z); }
+    const home = this.world?.places?.home;
+    if (home && x.specimens > 0) { const hx = home.x + 3.5, hz = home.y - 1.5; const hh = inside(Math.floor(hx), Math.floor(hz)) ? this.h(Math.floor(hx), Math.floor(hz)) : 0; add(new THREE.BoxGeometry(0.7, 1.1, 0.35), std('#7a5a3a'), hx, hh + 0.55, hz); for (let i = 0; i < Math.min(12, x.specimens); i++) add(new THREE.SphereGeometry(0.06, 6, 5), std(new THREE.Color().setHSL((i * 0.13) % 1, 0.5, 0.6)), hx - 0.22 + (i % 4) * 0.15, hh + 0.3 + Math.floor(i / 4) * 0.3, hz + 0.19); }
+  }
+  private tickExtras(t: number) {
+    if (this.reduceMotion) return;
+    for (const s of this.spinners) s.o.rotation[s.axis] = s.speed === 0.15 ? Math.sin(t * 1.3) * 0.25 : t * s.speed;
+    this.beaconLights.forEach((m, i) => { const k = 0.75 + 0.25 * Math.sin(t * 2 + i); m.scale.setScalar(k); });
+  }
   private h(x: number, y: number) { return H_OF(this.terrain[y * this.W + x]); }
 
   // ------------------------------------------------------------ world
@@ -374,7 +409,7 @@ export class ResidentScene {
       const c = this.controls.target, want = new THREE.Vector3(c.x + Math.sin(this.camAngle) * this.camDist * Math.cos(elev), c.y + this.camDist * Math.sin(elev), c.z + Math.cos(this.camAngle) * this.camDist * Math.cos(elev));
       this.camera.position.lerp(want, Math.min(1, dt * 1.4));
     }
-    this.tickSky(dt, t); this.tickCritter(t);
+    this.tickSky(dt, t); this.tickCritter(t); this.tickExtras(t);
     // time of day
     const daylight = s?.time.daylight ?? 1, hour = s ? s.time.hour + s.time.minute / 60 : 12;
     const sunA = ((hour - 6) / 12) * Math.PI;

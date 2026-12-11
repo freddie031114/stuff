@@ -18,6 +18,13 @@ afterAll(async () => { await app.close(); });
 const get = async (url: string) => JSON.parse((await app.inject({ url })).body);
 
 describe('resident API', () => {
+  it('today strip: concrete lines, in its own words, an adventure carries a replayable highlight', async () => {
+    r.adventures.s.pending = null; r.adventures.s.log.push({ id: 99, day: r.engine.time.day, label: 'x', title: 'Climb the highest thing I can find', telling: 'From the top, my whole world is a handful of colour.', outcome: 'triumph', place: 'hills', momentId: 7 });
+    const t = await get('/api/today');
+    expect(t.items.length).toBeGreaterThan(0); expect(t.items.length).toBeLessThanOrEqual(4);
+    expect(t.items.some((i: any) => i.kind === 'adventure' && i.momentId === 7)).toBe(true);
+    expect(JSON.stringify(t)).not.toMatch(/\b(AI|simulation|owner|server)\b/);
+  });
   it('serves state, world, journal, changes, self versions, growth, tastes, beliefs, skills, wonder, timelapse', async () => {
     const st = await get('/api/resident');
     expect(st.name).toBeTruthy();

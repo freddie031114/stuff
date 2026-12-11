@@ -1,0 +1,24 @@
+import type { Resident } from './resident.js';
+
+/**
+ * "Today": the short list a watcher reads first. What it is in the middle of (an adventure or a dare), what it last made up, what it
+ * is into, and the last adventure with a replay. Built only from its own state, in its own words.
+ */
+export interface TodayItem { kind: 'adventure' | 'dare' | 'invention' | 'interest' | 'project'; icon: string; label: string; text: string; tab?: string; momentId?: number }
+
+export function todayView(r: Resident) {
+  const e = r.engine, day = e.time.day, items: TodayItem[] = [];
+  const adv = r.adventures.s, last = adv.log[adv.log.length - 1];
+  if (adv.pending) items.push({ kind: 'adventure', icon: '🧭', label: 'Right now', text: adv.pending.title, tab: 'world' });
+  else if (last && day - last.day <= 2) items.push({ kind: 'adventure', icon: '🧭', label: day === last.day ? 'Today' : 'Yesterday', text: `${last.title}: ${last.telling}`.slice(0, 160), tab: 'world', momentId: last.momentId });
+  const accepted = adv.dares.find((d) => d.status === 'accepted');
+  const queued = adv.dares.filter((d) => d.status === 'queued');
+  if (accepted) items.push({ kind: 'dare', icon: '🎲', label: 'Dare', text: `${accepted.from} dared it: ${accepted.text}`, tab: 'cheer' });
+  else if (queued.length) items.push({ kind: 'dare', icon: '🎲', label: 'Dare waiting', text: `${queued[0].from} dared it: ${queued[0].text}`, tab: 'cheer' });
+  const inv = r.inventions.s.list.filter((i) => i.status !== 'discarded' && i.status !== 'disabled').slice(-1)[0];
+  if (inv && day - inv.day <= 6) items.push({ kind: 'invention', icon: '💡', label: inv.status === 'trial' ? 'Trying out' : 'Made up', text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: 'world' });
+  const top = r.interests.top();
+  if (top) items.push({ kind: 'interest', icon: '🔍', label: 'Into', text: `${top.name}${top.depth >= 2 ? ' (deep down the rabbit hole)' : ''}: ${top.blurb}`, tab: 'inner' });
+  if (items.length < 4) { const w = r.workshop.publicView().project; if (w) items.push({ kind: 'project', icon: '🛠️', label: 'Making', text: w.title, tab: 'world' }); }
+  return { day: day + 1, items: items.slice(0, 4), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
+}

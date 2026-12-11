@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import { renderMomentCard, renderDayCard, renderWorkCard, baseUrl, momentImageHtml, dayImageHtml } from './share.js';
 import { ROOT } from '../config.js';
 import type { Resident } from './resident.js';
+import { todayView } from './today.js';
 import { RateLimiter } from './safety.js';
 import type { ResidentRunner } from './runner.js';
 import type { VisitorDesk } from './visitors.js';
@@ -180,6 +181,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   // ---------------------------------------------------------------- dares from watchers: data it may accept or refuse, with cooldowns
   const dareHits = new Map<string, number[]>(); let dareDay = ''; let dareToday = 0;
   app.get('/api/adventures', async () => r.adventures.publicView());
+  app.get('/api/today', async () => todayView(r));
   app.get('/api/inventions', async () => r.inventions.publicView());
   app.get('/api/wider', async () => r.verbs.publicView());
   app.get('/api/interests', async () => r.interests.publicView());

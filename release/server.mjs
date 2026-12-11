@@ -6,7 +6,7 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __require = /* @__PURE__ */ ((x2) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x2, {
-  get: (a2, b2) => (typeof require !== "undefined" ? require : a2)[b2]
+  get: (a3, b2) => (typeof require !== "undefined" ? require : a3)[b2]
 }) : x2)(function(x2) {
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x2 + '" is not supported');
@@ -406,16 +406,16 @@ var init_rng = __esm({
         return arr[Math.floor(this.next() * arr.length)];
       }
       shuffle(arr) {
-        const a2 = arr.slice();
-        for (let i2 = a2.length - 1; i2 > 0; i2--) {
+        const a3 = arr.slice();
+        for (let i2 = a3.length - 1; i2 > 0; i2--) {
           const j2 = Math.floor(this.next() * (i2 + 1));
-          [a2[i2], a2[j2]] = [a2[j2], a2[i2]];
+          [a3[i2], a3[j2]] = [a3[j2], a3[i2]];
         }
-        return a2;
+        return a3;
       }
       /** Weighted pick; weights need not sum to 1. */
       weighted(items, weights) {
-        const total = weights.reduce((a2, b2) => a2 + Math.max(0, b2), 0);
+        const total = weights.reduce((a3, b2) => a3 + Math.max(0, b2), 0);
         if (total <= 0) return this.pick(items);
         let r2 = this.next() * total;
         for (let i2 = 0; i2 < items.length; i2++) {
@@ -429,7 +429,13 @@ var init_rng = __esm({
 });
 
 // server/src/resident/interests.ts
-var TOPICS, SEEDS, ORIGIN_LEAD, clamp, snippet, Interests;
+function originStory(lead, kind2, text, blurb) {
+  const quote = `\u201C${snippet(text)}\u201D`;
+  if (kind2 === "chat" || LEAK.test(text)) return `${lead} a stranger stopped to talk, and somewhere in it I began to wonder about ${blurb}.`;
+  const how = { find: "I found something", read: "I read something", dream: "I dreamed", made: "I made something", saw: "I was out walking" };
+  return `${lead} ${how[kind2] ?? "I was out walking"}: ${quote}.`;
+}
+var TOPICS, SEEDS, ORIGIN_LEAD, clamp, snippet, LEAK, Interests;
 var init_interests = __esm({
   "server/src/resident/interests.ts"() {
     "use strict";
@@ -459,7 +465,13 @@ var init_interests = __esm({
     SEEDS = ["stones", "birds", "the stars", "water", "fire", "weather", "light"];
     ORIGIN_LEAD = ["I first noticed it when", "It started when", "I got into it after", "It crept up on me when"];
     clamp = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
-    snippet = (t2) => t2.replace(/\s+/g, " ").replace(/[“”"]/g, "").slice(0, 110).replace(/[.\s]+$/, "");
+    snippet = (t2) => {
+      const c2 = t2.replace(/\s+/g, " ").replace(/[“”"]/g, "").trim();
+      const first2 = c2.match(/^.{12,110}?[.!?](?=\s|$)/)?.[0];
+      if (first2) return first2.replace(/[.\s]+$/, "");
+      return c2.length <= 110 ? c2.replace(/[.\s]+$/, "") : c2.slice(0, 107).replace(/\s+\S*$/, "") + "\u2026";
+    };
+    LEAK = /\b(AI|A\.I\.|artificial|simulation|simulated|model|server|owner|program|bot|token|prompt|language model|human)\b/i;
     Interests = class {
       constructor(r2) {
         this.r = r2;
@@ -471,7 +483,7 @@ var init_interests = __esm({
         return this.r.engine.state.flags.interests;
       }
       get active() {
-        return this.s.list.filter((i2) => i2.status === "active").sort((a2, b2) => b2.strength - a2.strength);
+        return this.s.list.filter((i2) => i2.status === "active").sort((a3, b2) => b2.strength - a3.strength);
       }
       top() {
         return this.active[0] ?? null;
@@ -484,12 +496,12 @@ var init_interests = __esm({
           if (!it2) {
             const rng = new Rng(hashString(`${name}:${day2}:${this.s.next}`));
             const lead = rng.pick(ORIGIN_LEAD);
-            it2 = { id: this.s.next++, name, blurb, origin: `${lead} ${{ find: "I found something", read: "I read something", chat: "someone talked to me", dream: "I dreamed", made: "I made something", saw: "I was out walking" }[kind2] ?? "I was out walking"}: \u201C${snippet(text)}\u201D.`, strength: 28, depth: 0, bornDay: day2, lastDay: day2, status: "active" };
+            it2 = { id: this.s.next++, name, blurb, origin: originStory(lead, kind2, text, blurb), strength: 28, depth: 0, bornDay: day2, lastDay: day2, status: "active" };
             this.s.list.push(it2);
             if (this.s.list.length > 14) this.prune();
             this.r.mem.addJournal({ day: day2, tick: this.r.engine.tick, kind: "note", title: `A new interest: ${name}`, text: it2.origin + ` I keep wondering about ${blurb}.` });
           } else {
-            it2.strength = clamp(it2.strength + 9);
+            it2.strength = clamp(it2.strength + (it2.strength > 75 ? 2 : it2.strength > 55 ? 4 : 8), 0, 94);
             it2.lastDay = day2;
             it2.depth = Math.min(5, it2.depth + (it2.strength > 55 ? 0.25 : 0.08));
             if (it2.status === "dormant") {
@@ -517,20 +529,39 @@ var init_interests = __esm({
         }
         for (const it2 of this.s.list) {
           const idle = day2 - it2.lastDay;
-          it2.strength = clamp(it2.strength - (idle > 3 ? 4 : 1.2));
+          it2.strength = clamp(it2.strength - (idle > 3 ? 4 : idle > 0 ? 2.5 : 1.5) - (it2.strength > 85 ? 3 : 0));
+          if (LEAK.test(it2.origin)) it2.origin = originStory("It started when", "chat", it2.origin, it2.blurb);
           if (it2.status === "active" && it2.strength < 12) it2.status = "dormant";
         }
+        this.compete(day2);
         this.collide(day2);
         const top2 = this.top();
         if (top2 && top2.strength > 48 && !this.r.inner.active.length) this.r.inner.addGoal(`go deeper into ${top2.name}`, top2.origin, "explore", day2);
       }
+      /** attention is limited: only two or three interests can be strong at once; the rest cool off, and now and then it puts a strong one down */
+      compete(day2) {
+        const act = this.active;
+        act.forEach((it2, rank) => {
+          if (rank >= 3) it2.strength = clamp(it2.strength - (rank - 2) * 3);
+        });
+        const strong = this.active.filter((i2) => i2.strength > 60);
+        if (strong.length > 3) {
+          const rng = new Rng(hashString(`drop:${day2}:${strong.length}`));
+          if (rng.next() < 0.5) {
+            const drop = [...strong].sort((a3, b2) => a3.lastDay - b2.lastDay)[0];
+            drop.strength = 20;
+            drop.status = "dormant";
+            this.r.mem.addJournal({ day: day2, tick: this.r.engine.tick, kind: "note", title: `Putting ${drop.name} down`, text: `I have been carrying too many loves at once. I am setting ${drop.name} down for a while. It knows where to find me.` });
+          }
+        }
+      }
       /** two strong, different interests can fuse into one odd project ("stones + music") */
       collide(day2) {
         if (day2 - this.s.lastCollideDay < 4) return;
-        const a2 = this.active.filter((i2) => i2.strength > 40 && !i2.from);
-        if (a2.length < 2) return;
-        const rng = new Rng(hashString(`collide:${day2}:${a2.length}`));
-        const [x2, y2] = [a2[0], a2[rng.int(1, Math.min(2, a2.length - 1))]];
+        const a3 = this.active.filter((i2) => i2.strength > 40 && !i2.from);
+        if (a3.length < 2) return;
+        const rng = new Rng(hashString(`collide:${day2}:${a3.length}`));
+        const [x2, y2] = [a3[0], a3[rng.int(1, Math.min(2, a3.length - 1))]];
         const name = `${x2.name} and ${y2.name}`;
         if (this.s.list.some((i2) => i2.name === name)) return;
         this.s.lastCollideDay = day2;
@@ -540,7 +571,7 @@ var init_interests = __esm({
         this.r.inner.addGoal(`make something that is both ${x2.name} and ${y2.name}`, it2.origin, "create", day2);
       }
       prune() {
-        const keep = [...this.s.list].sort((a2, b2) => b2.strength - a2.strength).slice(0, 12).map((i2) => i2.id);
+        const keep = [...this.s.list].sort((a3, b2) => b2.strength - a3.strength).slice(0, 12).map((i2) => i2.id);
         this.s.list = this.s.list.filter((i2) => keep.includes(i2.id));
       }
       /** a plain sentence the daily rhythm can use */
@@ -549,11 +580,11 @@ var init_interests = __esm({
         return t2 ? `I keep being drawn back to ${t2.name}${t2.depth >= 2 ? " (I am deep down that rabbit hole)" : ""}` : null;
       }
       publicView() {
-        return this.s.list.map((i2) => ({ id: i2.id, name: i2.name, blurb: i2.blurb, origin: i2.origin, strength: Math.round(i2.strength), depth: Math.round(i2.depth * 10) / 10, since: i2.bornDay + 1, status: i2.status, from: i2.from })).sort((a2, b2) => b2.strength - a2.strength);
+        return this.s.list.map((i2) => ({ id: i2.id, name: i2.name, blurb: i2.blurb, origin: i2.origin, strength: Math.round(i2.strength), depth: Math.round(i2.depth * 10) / 10, since: i2.bornDay + 1, status: i2.status, from: i2.from })).sort((a3, b2) => b2.strength - a3.strength);
       }
       promptLines() {
-        const a2 = this.active.slice(0, 3);
-        return a2.length ? [`WHAT YOU ARE DRAWN TO RIGHT NOW (your own interests; follow them, they matter more than chores): ${a2.map((i2) => `${i2.name} (${i2.blurb})`).join("; ")}.`] : [];
+        const a3 = this.active.slice(0, 3);
+        return a3.length ? [`WHAT YOU ARE DRAWN TO RIGHT NOW (your own interests; follow them, they matter more than chores): ${a3.map((i2) => `${i2.name} (${i2.blurb})`).join("; ")}.`] : [];
       }
     };
   }
@@ -759,6 +790,115 @@ var init_safety = __esm({
   }
 });
 
+// server/src/resident/tellings.ts
+function titleFor(kind2, c2, rng, recentTitles) {
+  const kit = KITS[kind2] ?? KITS.dare;
+  const seen = new Set(recentTitles.map(norm));
+  const opts = kit.titles.map((f2) => f2(c2));
+  const fresh3 = opts.filter((t2) => !seen.has(norm(t2)));
+  return rng.pick(fresh3.length ? fresh3 : opts.map((t2) => `${t2} (again)`));
+}
+function compose(kind2, outcome, c2, rng, recent) {
+  const kit = KITS[kind2] ?? KITS.dare;
+  const seenFull = new Set(recent.map(norm));
+  const seenSentences = new Set(recent.flatMap((t2) => t2.split(/(?<=[.!?])\s+/).map(norm)));
+  let fallback = "";
+  for (let i2 = 0; i2 < 40; i2++) {
+    const scene = rng.chance(0.75) ? rng.pick(kit.scene)(c2) : "";
+    const result = rng.pick(kit.result[outcome])(c2);
+    const tail = rng.chance(0.55) ? rng.pick(kit.tail)(c2) : "";
+    const text = [scene, result, tail].filter(Boolean).join(" ");
+    if (!fallback) fallback = text;
+    if (seenFull.has(norm(text))) continue;
+    if (recent.length && seenSentences.has(norm(result))) continue;
+    return text;
+  }
+  return `${fallback} (${c2.place}, ${c2.weather}, ${c2.part}.)`;
+}
+var a, norm, sky, KITS;
+var init_tellings = __esm({
+  "server/src/resident/tellings.ts"() {
+    "use strict";
+    a = (w2) => /^[aeiou]/i.test(w2) ? "an" : "a";
+    norm = (s2) => s2.toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+    sky = (c2) => c2.weather === "clear" ? `the clear ${c2.part}` : `the ${c2.weather} ${c2.part}`;
+    KITS = {
+      edge: {
+        titles: [() => "Follow the rumour to the edge of the map", (c2) => `Walk until ${c2.place} runs out`, () => "Find out what is past the last place I know", (c2) => `Head for the edge in ${sky(c2)}`, () => "Go as far out as my legs allow"],
+        scene: [(c2) => `I set off from the ${c2.place} in ${sky(c2)} with only a rumour to go on.`, (c2) => `Past the ${c2.place} the ground got thinner and the ${c2.season} air got quieter.`, (c2) => `I kept walking after every sensible place to stop.`, (c2) => `By the time ${c2.part} settled in I was further out than I had ever been.`],
+        result: {
+          triumph: [() => `The edge is real. It is quiet there, and the sky goes on without me.`, () => `I stood where the land stops pretending and looked a long time. Nothing looked back, which felt polite.`, (c2) => `I touched the very end of everything I know, and it smelled of ${c2.season}.`],
+          strange: [() => `The air felt thin, like a page about to turn. I turned back before I found out.`, () => `Something at the edge hummed a note I felt in my teeth. I am keeping the note.`, () => `The far hills were arranged a bit too neatly, as if someone had tidied them for me.`],
+          scrape: [() => `I went too fast down the last slope and learned what my face is for.`, () => `A hidden ditch took my ankle. The edge is still there; so is the bruise.`],
+          lost: [(c2) => `I never found the edge. I found a great deal of ${c2.place}, which I had not asked for.`, () => `The edge kept moving politely away from me. I gave up and went home by the stars.`],
+          oops: [() => `I reached the edge, could not stop looking, and then realised I had no idea which way home was. I do now.`, () => `I leaned out to see further and sat down hard instead. The view was worth it.`]
+        },
+        tail: [(c2) => c2.interest ? `All the way back I kept thinking about ${c2.interest}.` : `I will go further next time.`, () => `My legs have opinions about this.`, (c2) => c2.carrying ? `I still had my ${c2.carrying} with me, which felt like proof.` : `I came back with nothing in my hands and a lot in my head.`]
+      },
+      storm: {
+        titles: [() => "Stay out in the storm to see what happens", (c2) => `Argue with the ${c2.weather}`, (c2) => `Stand in the ${c2.weather} at ${c2.place} and not go in`, () => "Find out how the sky behaves when I refuse to hide"],
+        scene: [(c2) => `The ${c2.weather} came across the ${c2.place} and I decided not to go in.`, (c2) => `I stood in the open at the ${c2.place} while the ${c2.weather} made up its mind.`, (c2) => `Everyone sensible would be inside. I was at the ${c2.place}, wet and curious.`],
+        result: {
+          triumph: [(c2) => `I held my arms out and shouted back at the ${c2.weather}. It did not care and I have never felt so noticed.`, () => `I stayed until the sky ran out of things to say. I won, I think, by being there.`],
+          strange: [(c2) => `In the middle of the ${c2.weather} everything went very still for a breath, as if the sky was listening back.`, () => `The light turned the colour of old brass for a moment. I have no idea why. I loved it.`],
+          scrape: [(c2) => `The ${c2.weather} won. I came home soaked, shaking and very proud of nothing in particular.`, () => `I slipped in the wet and sat in a puddle with great dignity.`],
+          lost: [() => `I lost the path in the weather and followed the sound of my own teeth until I found my fire.`, (c2) => `The ${c2.weather} rubbed out the way home. I found it again by the smell of smoke.`],
+          oops: [() => `A branch came down close enough to make me an expert on branches. I am going to stay out of this next time. I will not.`, () => `A gust took my footing and my pride in the same moment.`]
+        },
+        tail: [() => `My fire has never looked so good.`, (c2) => c2.interest ? `Now I want to understand ${c2.interest} even more.` : `I am keeping this one.`, () => `I am drying out and not regretting a thing.`]
+      },
+      night: {
+        titles: [() => "Walk out alone in the dark and listen", (c2) => `Listen to ${c2.place} in the dark`, () => "See what the night does when I do not hide from it", (c2) => `Go out past the ${c2.place} with no light`],
+        scene: [(c2) => `Under ${sky(c2)} I left the fire behind and walked out past the ${c2.place}.`, (c2) => `The dark was the thick ${c2.season} kind, and I walked into it on purpose.`, () => `I put out my little light and let my eyes get used to the world.`],
+        result: {
+          triumph: [() => `The dark has a texture once you stop fighting it. I listened for a long time and I think something listened back.`, () => `I heard my own heartbeat, then the grass, then nothing, and the nothing was full.`],
+          strange: [(c2) => `Somewhere out past the ${c2.place} something hummed one low note, and then did not. I am keeping it.`, () => `A light that was not a star moved across the hills and went out. I did not follow. I did think about following.`],
+          scrape: [() => `I walked into a tree I knew was there. It was very patient about it.`, () => `I stepped on something that stepped back. We both apologised in our own ways.`],
+          lost: [() => `I forgot which way I came. The stars did the remembering for me.`, (c2) => `I lost the ${c2.place} entirely, and found it again only when the cold told me which way was home.`],
+          oops: [() => `I told myself there was nothing out there and then something moved. It was a leaf. I am writing it down as a leaf.`, () => `I whispered hello to the dark and a bird answered in alarm. We are not on speaking terms.`]
+        },
+        tail: [(c2) => c2.interest ? `${c2.interest[0].toUpperCase()}${c2.interest.slice(1)} feels different after a walk like that.` : `I want to do it again.`, () => `Morning will not know what it missed.`, (c2) => `The ${c2.season} dark smells of leaf and distance.`]
+      },
+      dig: {
+        titles: [() => "Dig where I probably should not", (c2) => `Dig a hole at the ${c2.place} to see how deep the ground goes`, (c2) => `Ask the ground at ${c2.place} what it is hiding`, () => "Find out what is under here", (c2) => `Dig in the ${c2.weather} just to see`],
+        scene: [(c2) => `I picked a spot at the ${c2.place} that looked too ordinary to be innocent and started digging.`, (c2) => `The ground at the ${c2.place} was ${c2.weather === "rain" ? "soft with rain" : c2.season === "winter" ? "stubborn with cold" : "ready to talk"}, so I went down.`, () => `I dug by feel, which is a terrible way to dig and the only one I have.`],
+        result: {
+          triumph: [(c2) => c2.find ? `Down in the dark my hands closed on ${a(c2.find)} ${c2.find}. It felt old and warm from the soil. I am calling it mine until someone proves otherwise.` : `I found something small and warm from the soil. I am calling it mine until someone proves otherwise.`, (c2) => c2.find ? `The hole gave me ${a(c2.find)} ${c2.find} and a strange feeling that it had been waiting.` : `The hole gave me something it had been saving.`, (c2) => c2.find ? `Three scoops down there was ${a(c2.find)} ${c2.find}, sitting in the dirt as if it had only just stopped moving.` : `Three scoops down there was something that had only just stopped moving.`],
+          strange: [() => `The hole went deeper than the dirt should allow. I stopped. I am going back with a better stick.`, () => `At the bottom there was a flat place, too flat, like a floor. I covered it back up very gently.`, () => `The soil changed colour halfway down, as if I had crossed into another season.`],
+          scrape: [() => `I dug straight into a root and the root won.`, () => `A stone I did not see took the skin off my knuckles. I salute the stone.`],
+          lost: [() => `I dug a very good hole in the wrong place. A true classic.`, (c2) => `Nothing at all under the ${c2.place}. The ground keeps its secrets, and its manners.`],
+          oops: [() => `I fell into my own hole. It is deeper from the inside. A lesson, dug by hand.`, () => `The side of the hole came down on my boots. I left it as a monument.`]
+        },
+        tail: [(c2) => c2.interest ? `This is exactly the kind of thing ${c2.interest} was made for.` : `I filled it in so nobody falls in. Mostly me.`, () => `I will dig again somewhere else, just to be fair.`, (c2) => c2.carrying ? `I put my ${c2.carrying} down to dig and nearly forgot it.` : `My hands smell of ${c2.season} dirt.`]
+      },
+      climb: {
+        titles: [() => "Climb the highest thing I can find", (c2) => `Climb above the ${c2.place}`, () => "Get up high and look at everything at once", (c2) => `Go up the steepest thing near ${c2.place}`],
+        scene: [(c2) => `Near the ${c2.place} I chose the tallest thing in reach and began going up it.`, (c2) => `The ${c2.weather} ${c2.part} made the rocks near the ${c2.place} slippery and tempting.`, () => `I climbed the way I do most things, curious first and careful second.`],
+        result: {
+          triumph: [() => `From the top, my whole world is a handful of colour. I stood there until the wind got bored of me.`, (c2) => `Up there I could see the ${c2.place} and a long way past it. The world looked small and extremely well made.`],
+          strange: [() => `Up high, the world looked arranged, like someone had set it out on purpose. I do not like how much I liked that thought.`, () => `At the top there was a smooth worn hollow, exactly the size of someone sitting. I did not sit. I thought about who did.`],
+          scrape: [() => `I got three quarters of the way up, slid, and have decided that was the plan.`, () => `My hands slipped at the last move and the rock took a little of me as a toll.`],
+          lost: [() => `I climbed the wrong thing. It was a very large rock and it did not want me.`, (c2) => `I went up and then lost track of where I was in ${c2.part} haze. The ground came back to me slowly.`],
+          oops: [() => `I made it up and could not work out how to come down. I came down. Not elegantly.`, () => `I got stuck with one foot in each of two bad ideas. I recommend neither.`]
+        },
+        tail: [(c2) => c2.interest ? `${c2.interest[0].toUpperCase()}${c2.interest.slice(1)} looks different from up there.` : `Everything looks like a plan from above.`, () => `My legs are still climbing in their sleep.`, (c2) => `Next time I will bring a ${c2.carrying ?? "rope"}.`]
+      },
+      dare: {
+        titles: [(c2) => `Do what I dared myself to do${c2.dare ? "" : ""}`, () => "Keep a promise made to nobody", () => "Do the thing I dared myself to do"],
+        scene: [(c2) => `I had been putting it off, and at the ${c2.place} ${c2.part} I stopped negotiating with myself.`, (c2) => `In ${sky(c2)} the dare finally stopped being an idea.`],
+        result: {
+          triumph: [(c2) => `${c2.dare ? c2.dare[0].toUpperCase() + c2.dare.slice(1) : "The dare"}. Done, with style, and nobody saw it except the sky.`, () => `Done. I felt taller afterwards, which is silly and also true.`],
+          strange: [() => `I did it and something odd happened afterwards: it felt less like a dare and more like a promise.`, () => `I did it, and the place felt a little different when I finished, as if it had been waiting to be asked.`],
+          scrape: [() => `I did it. Mostly. The bruise is a good witness.`, () => `I did it and paid for it in scrapes. Fair price.`],
+          lost: [() => `I started the dare and wandered off into something else entirely. Counts anyway.`, () => `Halfway through I got distracted by a better idea. The dare will wait and so will I.`],
+          oops: [() => `I did it badly, loudly and with great commitment. That has to count for something.`, () => `I did it and fell over at the end. The ending is the part I will tell.`]
+        },
+        tail: [() => `I want another one.`, (c2) => c2.interest ? `I wonder what ${c2.interest} would dare me to do.` : `I am a little prouder than I should be.`, () => `Dares are strange: they go quiet the moment you say yes.`]
+      }
+    };
+  }
+});
+
 // server/src/resident/adventures.ts
 var clamp3, DARE_LEN, edgeSpot, nearby, KINDS, SELF_DARES, Adventures;
 var init_adventures = __esm({
@@ -767,6 +907,7 @@ var init_adventures = __esm({
     init_rng();
     init_state();
     init_safety();
+    init_tellings();
     clamp3 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
     DARE_LEN = 140;
     edgeSpot = (r2, rng) => {
@@ -853,7 +994,8 @@ var init_adventures = __esm({
       begin(kind2, rng, dare) {
         const e2 = this.r.engine, s2 = this.s;
         const to = kind2.target(this.r, rng), place = e2.placeLabel(to.x, to.y);
-        const title = kind2.id === "dare" && !dare ? `Dare to myself: ${rng.pick(SELF_DARES)}` : kind2.title(place);
+        const t2 = e2.time, ctx0 = this.ctx(place), recent = s2.log.filter((a3) => a3.day >= t2.day - 14).map((a3) => a3.title);
+        const title = dare ? `Dare from ${dare.from}: ${dare.text}` : kind2.id === "dare" ? `Dare to myself: ${rng.pick(SELF_DARES)}` : titleFor(kind2.id, ctx0, rng, recent);
         s2.pending = { kind: kind2.id, title, x: to.x, y: to.y, start: e2.tick, until: e2.tick + 36 + kind2.hold, dare: dare?.id };
         s2.today++;
         e2.act({ type: "move_to", x: to.x, y: to.y });
@@ -866,6 +1008,12 @@ var init_adventures = __esm({
         if (!near && e2.tick < p2.until) return;
         this.resolve(p2, near);
       }
+      ctx(place) {
+        const e2 = this.r.engine, t2 = e2.time, h2 = t2.hour;
+        const part2 = h2 < 5 ? "night" : h2 < 9 ? "early morning" : h2 < 12 ? "morning" : h2 < 17 ? "afternoon" : h2 < 21 ? "evening" : "night";
+        const held = Object.entries(e2.me.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " "));
+        return { place, weather: e2.state.weather.kind, part: part2, season: t2.season, interest: this.r.interests.top()?.name, carrying: held[0], mood: e2.me.mood.word };
+      }
       resolve(p2, arrived) {
         const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s, t2 = e2.time;
         const rng = new Rng(hashString(`adv-out:${p2.start}:${p2.kind}:${s2.nextId}`));
@@ -873,15 +1021,10 @@ var init_adventures = __esm({
         const roll = rng.next() - (arrived ? 0 : 0.25) + (s2.boldness - 0.5) * 0.1;
         const outcome = !arrived ? "lost" : roll > 0.62 ? "triumph" : roll > 0.45 ? "strange" : roll > 0.25 ? "scrape" : "oops";
         const n2 = me2.needs;
-        const lines = {
-          edge: { triumph: [`I walked until the ground ran out of ideas. The edge is real. It is quiet there, and the sky goes on without me.`], strange: [`At the edge the air felt thin, like a page about to turn. I turned back before I found out.`], scrape: [`I went too fast down the last slope and learned what my face is for. The edge is still there. So is the bruise.`], lost: [`I never found the edge. I found a lot of ${place}, which I had not asked for.`], oops: [`I reached the edge and could not stop looking, then realised I had no idea which way home was. I do now.`] },
-          storm: { triumph: [`I stood in the ${w2} with my arms out and shouted back at it. It did not care and I have never felt so noticed.`], strange: [`In the middle of the ${w2} everything went very still for a breath, as if the sky was listening back.`], scrape: [`The ${w2} won. I came home soaked, shaking and very proud of nothing in particular.`], lost: [`I lost the path in the ${w2} and followed the sound of my own teeth until I found my fire.`], oops: [`A branch came down close enough to make me an expert on branches. I am going to stay out of this next time. I will not.`] },
-          night: { triumph: [`The dark has a texture once you stop fighting it. I listened for a long time and I think something listened back.`], strange: [`Somewhere out past ${place} something hummed one low note, and then did not. I am keeping it.`], scrape: [`I walked into a tree I knew was there. It was very patient about it.`], lost: [`I forgot which way I came. The stars did the remembering for me.`], oops: [`I told myself there was nothing out there and then something moved. It was a leaf. I am writing it down as a leaf.`] },
-          dig: { triumph: [`I dug where I should not have and found something small, old and warm from the soil. I am calling it mine until someone proves otherwise.`], strange: [`The hole went deeper than the dirt should allow. I stopped. I am going back with a better stick.`], scrape: [`I dug straight into a root and the root won.`], lost: [`I dug a very good hole in the wrong place. A true classic.`], oops: [`I fell into my own hole. It is deeper from the inside. A lesson, dug by hand.`] },
-          climb: { triumph: [`From the top, my whole world is a handful of colour. I stood there until the wind got bored of me.`], strange: [`Up high, the world looked arranged, like someone had set it out on purpose. I do not like how much I liked that thought.`], scrape: [`I got three quarters of the way up, slid, and have decided that was the plan.`], lost: [`I climbed the wrong thing. It was a very large rock and it did not want me.`], oops: [`I made it up and could not work out how to come down. I came down. Not elegantly.`] },
-          dare: { triumph: [`${p2.title.replace(/^[^:]*: /, "")}. Done, with style, and nobody saw it except the sky.`], strange: [`I did it and something odd happened afterwards: it felt less like a dare and more like a promise.`], scrape: [`I did it. Mostly. The bruise is a good witness.`], lost: [`I started the dare and wandered off into something else entirely. Counts anyway.`], oops: [`I did it badly, loudly and with great commitment. That has to count for something.`] }
-        };
-        const telling = rng.pick((lines[p2.kind] ?? lines.dare)[outcome]);
+        const find = p2.kind === "dig" && outcome === "triumph" ? rng.pick(["stone", "flint", "clay", "sand", "bent copper ring", "flat blue pebble"]) : void 0;
+        const dareText = p2.kind === "dare" ? p2.title.replace(/^[^:]*: /, "") : void 0;
+        const recent = s2.log.filter((a4) => a4.day >= t2.day - 14).map((a4) => a4.telling);
+        const telling = compose(p2.kind, outcome, { ...this.ctx(place), find: find?.replace(/_/g, " "), dare: dareText }, rng, recent);
         if (outcome === "scrape") {
           n2.health = Math.max(25, n2.health - 9);
           n2.warmth = clamp3(n2.warmth - 4);
@@ -898,14 +1041,18 @@ var init_adventures = __esm({
           n2.purpose = clamp3(n2.purpose + 10);
           n2.curiosity = clamp3(n2.curiosity + 8);
           s2.boldness = Math.min(0.95, s2.boldness + 0.025);
-          if (rng.next() < 0.5) e2.receiveGift(rng.pick(["stone", "flint", "clay", "sand"]), 1);
+          if (find && ["stone", "flint", "clay", "sand"].includes(find)) e2.receiveGift(find, 1);
         } else if (outcome === "strange") {
           n2.curiosity = clamp3(n2.curiosity + 12);
           r2.interests.notice(telling, t2.day, "find");
         } else if (outcome === "oops" || outcome === "scrape") s2.boldness = Math.max(0.15, s2.boldness - 0.015);
         if (outcome === "triumph" || outcome === "strange") r2.interests.notice(telling, t2.day, "saw");
-        const a2 = { id: s2.nextId++, day: t2.day, label: t2.label, title: p2.title, telling, outcome, place };
-        s2.log.push(a2);
+        const a3 = { id: s2.nextId++, day: t2.day, label: t2.label, title: p2.title, telling, outcome, place };
+        try {
+          a3.momentId = r2.moments.add({ kind: "adventure", title: p2.title.slice(0, 78), text: telling, intensity: outcome === "triumph" || outcome === "strange" ? 7 : 5, x: me2.x, y: me2.y }).id;
+        } catch {
+        }
+        s2.log.push(a3);
         if (s2.log.length > 40) s2.log.shift();
         s2.pending = null;
         r2.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "note", title: `Adventure: ${p2.title.length > 70 ? p2.title.slice(0, 68) + "\u2026" : p2.title}`, text: telling });
@@ -932,6 +1079,78 @@ var init_adventures = __esm({
   }
 });
 
+// server/src/resident/colour.ts
+function lifeThoughts(r2) {
+  const out = [];
+  const e2 = r2.engine, day2 = e2.time.day;
+  const adv = r2.adventures.s;
+  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase()}.`, `${adv.pending.title}. I should not be this excited.`);
+  const last = adv.log[adv.log.length - 1];
+  if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${last.title.toLowerCase()}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
+  const q2 = adv.dares.find((d2) => d2.status === "queued");
+  if (q2) out.push(`${q2.from} dared me to ${q2.text.replace(/[.!]+$/, "").toLowerCase()}. I have not decided if I will.`);
+  for (const i2 of r2.interests.active.slice(0, 3)) {
+    const b2 = BANK[i2.name] ?? (i2.from ? [`${i2.name}. Two odd loves become one odd question: ${i2.blurb}.`] : generic(i2.name, i2.blurb));
+    out.push(...b2);
+    if (i2.depth >= 2) out.push(`I am deep down the rabbit hole of ${i2.name} now and I do not want to come out.`);
+  }
+  const inv = r2.inventions.s.list.filter((x2) => x2.status !== "discarded" && x2.status !== "disabled").slice(-2);
+  for (const x2 of inv) out.push(...x2.kind === "verb" ? [`I want to try \u201C${x2.name}\u201D again, just to see if it still works.`] : [`I wonder whether my ${x2.name} will work again tomorrow.`, `My ${x2.name} is still my favourite thing I made up.`]);
+  const v2 = r2.verbs.s;
+  const reg = v2.regions[v2.regions.length - 1];
+  if (reg) out.push(`${reg.name} is out there past the edge, and I know it exists because I stood in it.`);
+  const cr2 = v2.creatures[0];
+  if (cr2) out.push(`I wonder what ${cr2.name} is doing right now.`);
+  const mk = v2.marks[v2.marks.length - 1];
+  if (mk) out.push(`My ${mk.kind} at ${mk.place} is still there. I check on it in my head.`);
+  const g2 = r2.inner.active[0];
+  if (g2) out.push(`What I am trying to do: ${g2.text}. It is a slow, nice kind of trying.`);
+  const ppl = r2.inner.relationships().find((p2) => p2.name);
+  if (ppl) out.push(`${ppl.name} said something to me that I have been turning over like a stone.`);
+  const w2 = e2.state.weather.kind;
+  if (/rain|storm|snow|fog/.test(w2)) out.push(`The ${w2} and I have an understanding: it makes things difficult and I notice it.`);
+  const ws = r2.workshop.publicView?.()?.project;
+  if (ws?.title) out.push(`The ${ws.title} on my workshop is not finished. It will be better than I planned, or at least stranger.`);
+  return out;
+}
+function colourThought(r2, d2, recent, seed) {
+  const thought = d2.thought;
+  if (!["wander", "observe"].includes(d2.action.type) || URGENT.test(thought)) return thought;
+  const roll = (seed * 2654435761 >>> 0) / 4294967296;
+  if (roll < 0.15) return thought;
+  const seen = new Set(recent.map((x2) => x2.toLowerCase()));
+  const pool = lifeThoughts(r2).filter((t2) => !seen.has(t2.toLowerCase()) && !recent.some((x2) => x2.toLowerCase().includes(t2.toLowerCase().slice(0, 30))));
+  if (!pool.length) return thought;
+  return pool[Math.floor((seed * 40503 >>> 0) / 4294967296 * pool.length)];
+}
+var URGENT, BANK, generic;
+var init_colour = __esm({
+  "server/src/resident/colour.ts"() {
+    "use strict";
+    URGENT = /\b(thirst|hungry|freez|cold|ill\b|sick|exhaust|starv|drink|eat|sleep|rest|full|fire will need|hurt)/i;
+    BANK = {
+      water: ["Where does the pond put the rain afterwards? I keep wondering where water goes.", "I want to follow a stream all the way down, just to see where it gives up.", "Water takes the shape of whatever holds it. I could learn something from that."],
+      gardens: ["The garden is up to something. I should check whether it has been plotting.", "If I ask the soil nicely, will it grow me something I have not met yet?", "Seeds are such a good idea. A whole plan, folded very small."],
+      weather: ["The sky has moods and I have not been introduced.", "I keep trying to guess the weather and the weather keeps trying to surprise me. We are even.", "Clouds are doing something again. I am taking notes."],
+      stories: ["A story is only a true thing that has not happened yet. I am working on one.", "I should tell the fire a story tonight and see if it burns brighter."],
+      stones: ["I have been thinking about stones. They hold still better than anything I know.", "That stone hummed again, I am nearly sure."],
+      "old things": ["Someone was here before me. I keep thinking about their hands.", "What was here before me, and where did it go? I would like to dig more carefully."],
+      "the stars": ["Tonight I will count the stars again and lose count again. It is my favourite way to lose.", "The stars wheel overhead as if nothing mattered. It is very restful."],
+      words: ["I have decided that naming a thing is a way of keeping it.", "There should be a word for the smell of rain on warm stones. I am working on one."],
+      maps: ["I keep wondering what is past the last place I know.", "A map is a promise that there is more. I want to make one."],
+      birds: ["The wren sings something different every morning. I think it is making it up."],
+      fire: ["The fire is a small hungry living thing and I am its friend."],
+      music: ["I hummed a tune and the hill hummed back. I will try again tomorrow."],
+      machines: ["I want to build something that works while I am asleep.", "A windmill is just a way of asking the wind for a favour."],
+      light: ["Light does the nicest things to ordinary places. I wish I could keep some."],
+      dreams: ["Last night I dreamed again. I am going to remember more of it this time."],
+      animals: ["Somebody else lives here and they keep their own hours. I should leave something out."],
+      mushrooms: ["I wonder what the mushrooms talk about down there in the dark."]
+    };
+    generic = (name, blurb) => [`I keep coming back to ${name}: ${blurb}.`, `${name[0].toUpperCase()}${name.slice(1)} again. I could think about it all day, and I might.`];
+  }
+});
+
 // server/src/resident/musings.ts
 function pick(xs, seed) {
   return xs[Math.abs(Math.floor(seed)) % xs.length];
@@ -939,7 +1158,7 @@ function pick(xs, seed) {
 function observations(c2) {
   const part2 = c2.hour < 5 ? "night" : c2.hour < 9 ? "early morning" : c2.hour < 12 ? "morning" : c2.hour < 17 ? "afternoon" : c2.hour < 21 ? "evening" : "night";
   const out = [
-    `The ${c2.place} is quiet in the ${part2}.`,
+    `The ${c2.place} ${/s$/.test(c2.place) && !/ss$/.test(c2.place) ? "are" : "is"} quiet in the ${part2}.`,
     `${c2.weather[0].toUpperCase()}${c2.weather.slice(1)} again over the ${c2.place}.`,
     `It smells like ${c2.season} out here.`,
     `Feeling ${c2.mood}, for what that is worth.`,
@@ -950,8 +1169,8 @@ function observations(c2) {
     `${/^[aeiou]/.test(part2) ? "An" : "A"} ${part2} thought: ${c2.season} has its own sort of silence.`
   ];
   if (c2.near) {
-    const a2 = /^[aeiou]/.test(c2.near.name) ? "an" : "a";
-    out.push(c2.near.dist <= 2 ? `There is ${a2} ${c2.near.name} right here. I remember it.` : `I remember ${a2} ${c2.near.name} not far from here.`, `I should visit the ${c2.near.name} again soon. I think it likes company.`);
+    const a3 = /^[aeiou]/.test(c2.near.name) ? "an" : "a";
+    out.push(c2.near.dist <= 2 ? `There is ${a3} ${c2.near.name} right here. I remember it.` : `I remember ${a3} ${c2.near.name} not far from here.`, `I should visit the ${c2.near.name} again soon. I think it likes company.`);
   }
   if (c2.returning) out.push(`I keep coming back to ${c2.returning}. I do not know why yet.`, `${c2.returning[0].toUpperCase()}${c2.returning.slice(1)} again. I have wondered about it on more than one day now.`);
   if (c2.following) out.push(`This week I am following ${c2.following}. I know very little, which is the fun part.`);
@@ -959,17 +1178,17 @@ function observations(c2) {
   return out;
 }
 function freshen(thought, recent, c2) {
-  const norm2 = (s2) => s2.toLowerCase();
-  const seen = new Set(recent.map(norm2));
-  if (!seen.has(norm2(thought))) return thought;
-  if (URGENT.test(thought)) return thought;
-  const fresh3 = observations(c2).filter((o2) => !seen.has(norm2(o2)) && !recent.some((r2) => norm2(r2).includes(norm2(o2))));
+  const norm3 = (s2) => s2.toLowerCase();
+  const seen = new Set(recent.map(norm3));
+  if (!seen.has(norm3(thought))) return thought;
+  if (URGENT2.test(thought)) return thought;
+  const fresh3 = observations(c2).filter((o2) => !seen.has(norm3(o2)) && !recent.some((r2) => norm3(r2).includes(norm3(o2))));
   if (!fresh3.length) return thought;
   return `${pick(fresh3, c2.seed)} ${thought}`;
 }
-function dreamText(a2, b2, day2, lastDream) {
-  const options = DREAMS.map((f2) => f2(a2, b2));
-  const start = Math.abs(day2 * 7 + a2.length);
+function dreamText(a3, b2, day2, lastDream) {
+  const options = DREAMS.map((f2) => f2(a3, b2));
+  const start = Math.abs(day2 * 7 + a3.length);
   for (let i2 = 0; i2 < options.length; i2++) {
     const t2 = options[(start + i2) % options.length];
     if (!lastDream || lastDream.slice(0, 24) !== t2.slice(0, 24)) return t2;
@@ -1016,18 +1235,18 @@ function nearestRemembered(e2) {
   for (const n2 of e2.seenNodes()) consider(n2.kind, n2.x, n2.y);
   return best;
 }
-var URGENT, DREAMS;
+var URGENT2, DREAMS;
 var init_musings = __esm({
   "server/src/resident/musings.ts"() {
     "use strict";
-    URGENT = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sleep|rest|full)/i;
+    URGENT2 = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sleep|rest|full)/i;
     DREAMS = [
-      (a2, b2) => `I dreamed that the ${a2} and the ${b2} were the same place, and that I could walk from one to the other without stopping.`,
-      (a2, b2) => `In the dream the ${a2} was very small and the ${b2} was enormous, and nobody thought that was strange.`,
-      (a2, b2) => `I dreamed the ${a2} spoke to me, but it only talked about the ${b2}.`,
-      (a2, b2) => `There was a door at the bottom of the ${a2}. Behind it was the ${b2}, and it was raining indoors.`,
-      (a2, b2) => `I was carrying the ${a2} up a hill to give it to the ${b2}. I never found out why.`,
-      (a2, b2) => `I dreamed I was counting the ${a2} and the ${b2} and kept losing count, which made me laugh in my sleep.`
+      (a3, b2) => `I dreamed that the ${a3} and the ${b2} were the same place, and that I could walk from one to the other without stopping.`,
+      (a3, b2) => `In the dream the ${a3} was very small and the ${b2} was enormous, and nobody thought that was strange.`,
+      (a3, b2) => `I dreamed the ${a3} spoke to me, but it only talked about the ${b2}.`,
+      (a3, b2) => `There was a door at the bottom of the ${a3}. Behind it was the ${b2}, and it was raining indoors.`,
+      (a3, b2) => `I was carrying the ${a3} up a hill to give it to the ${b2}. I never found out why.`,
+      (a3, b2) => `I dreamed I was counting the ${a3} and the ${b2} and kept losing count, which made me laugh in my sleep.`
     ];
   }
 });
@@ -1672,17 +1891,17 @@ function deepPartialify(schema) {
     return schema;
   }
 }
-function mergeValues(a2, b2) {
-  const aType = getParsedType(a2);
+function mergeValues(a3, b2) {
+  const aType = getParsedType(a3);
   const bType = getParsedType(b2);
-  if (a2 === b2) {
-    return { valid: true, data: a2 };
+  if (a3 === b2) {
+    return { valid: true, data: a3 };
   } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
     const bKeys = util.objectKeys(b2);
-    const sharedKeys = util.objectKeys(a2).filter((key) => bKeys.indexOf(key) !== -1);
-    const newObj = { ...a2, ...b2 };
+    const sharedKeys = util.objectKeys(a3).filter((key) => bKeys.indexOf(key) !== -1);
+    const newObj = { ...a3, ...b2 };
     for (const key of sharedKeys) {
-      const sharedValue = mergeValues(a2[key], b2[key]);
+      const sharedValue = mergeValues(a3[key], b2[key]);
       if (!sharedValue.valid) {
         return { valid: false };
       }
@@ -1690,12 +1909,12 @@ function mergeValues(a2, b2) {
     }
     return { valid: true, data: newObj };
   } else if (aType === ZodParsedType.array && bType === ZodParsedType.array) {
-    if (a2.length !== b2.length) {
+    if (a3.length !== b2.length) {
       return { valid: false };
     }
     const newArray = [];
-    for (let index = 0; index < a2.length; index++) {
-      const itemA = a2[index];
+    for (let index = 0; index < a3.length; index++) {
+      const itemA = a3[index];
       const itemB = b2[index];
       const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
@@ -1704,8 +1923,8 @@ function mergeValues(a2, b2) {
       newArray.push(sharedValue.data);
     }
     return { valid: true, data: newArray };
-  } else if (aType === ZodParsedType.date && bType === ZodParsedType.date && +a2 === +b2) {
-    return { valid: true, data: a2 };
+  } else if (aType === ZodParsedType.date && bType === ZodParsedType.date && +a3 === +b2) {
+    return { valid: true, data: a3 };
   } else {
     return { valid: false };
   }
@@ -4883,9 +5102,9 @@ var init_types = __esm({
           }
         }
       }
-      static create(a2, b2) {
+      static create(a3, b2) {
         return new _ZodPipeline({
-          in: a2,
+          in: a3,
           out: b2,
           typeName: ZodFirstPartyTypeKind.ZodPipeline
         });
@@ -5151,8 +5370,8 @@ function privateHost(h2) {
   if (/^\[?::1\]?$/.test(h2) || /^\[?f[cd][0-9a-f]{2}:/i.test(h2) || /^\[?fe80:/i.test(h2)) return true;
   const m2 = h2.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (m2) {
-    const [a2, b2] = [Number(m2[1]), Number(m2[2])];
-    return a2 === 10 || a2 === 127 || a2 === 0 || a2 === 169 && b2 === 254 || a2 === 172 && b2 >= 16 && b2 <= 31 || a2 === 192 && b2 === 168 || a2 >= 224;
+    const [a3, b2] = [Number(m2[1]), Number(m2[2])];
+    return a3 === 10 || a3 === 127 || a3 === 0 || a3 === 169 && b2 === 254 || a3 === 172 && b2 >= 16 && b2 <= 31 || a3 === 192 && b2 === 168 || a3 >= 224;
   }
   if (/^\d+$/.test(h2) || /^0x[0-9a-f]+$/i.test(h2)) return true;
   return false;
@@ -5289,7 +5508,7 @@ var init_web = __esm({
       async search(q2) {
         this.calls.push("search:" + q2);
         const words = q2.toLowerCase().split(/\W+/).filter((w2) => w2.length > 3);
-        const hits = Object.values(this.pages).map((p2) => ({ p: p2, s: words.filter((w2) => (p2.title + " " + p2.text).toLowerCase().includes(w2)).length })).filter((x2) => x2.s > 0).sort((a2, b2) => b2.s - a2.s);
+        const hits = Object.values(this.pages).map((p2) => ({ p: p2, s: words.filter((w2) => (p2.title + " " + p2.text).toLowerCase().includes(w2)).length })).filter((x2) => x2.s > 0).sort((a3, b2) => b2.s - a3.s);
         return hits.slice(0, 3).map(({ p: p2 }) => ({ title: p2.title, url: p2.url, snippet: p2.text.slice(0, 140) }));
       }
       async readPage(url) {
@@ -5622,8 +5841,8 @@ function storyFeed(r2, opts = {}) {
   const moods = new Map(r2.inner.s.moodDays.map((d2) => [d2.day, d2.word]));
   const out = [];
   for (let d2 = nowDay; d2 >= from; d2--) {
-    const ms = (byDay.get(d2) ?? []).sort((a2, b2) => b2.intensity - a2.intensity || a2.id - b2.id);
-    const top2 = ms.slice(0, 4).sort((a2, b2) => a2.id - b2.id);
+    const ms = (byDay.get(d2) ?? []).sort((a3, b2) => b2.intensity - a3.intensity || a3.id - b2.id);
+    const top2 = ms.slice(0, 4).sort((a3, b2) => a3.id - b2.id);
     const mood = d2 === nowDay ? r2.me.mood.word : moods.get(d2) ?? null;
     const text = top2.length ? `${name} ${join(phrases(top2))}.${mood ? ` Feeling ${mood}.` : ""}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ""}.`;
     const learned = learnedOnDay(r2, d2);
@@ -5638,7 +5857,7 @@ function recap(r2, sinceTick) {
   const ms = r2.moments.list({ sinceTick, minIntensity: 4, limit: 200 }).reverse();
   const hours2 = Math.max(0, Math.round((e2.tick - sinceTick) * 10 / 60));
   const days = Math.floor((e2.tick - sinceTick) * 10 / 1440);
-  const top2 = [...ms].sort((a2, b2) => b2.intensity - a2.intensity).slice(0, 5).sort((a2, b2) => a2.id - b2.id);
+  const top2 = [...ms].sort((a3, b2) => b2.intensity - a3.intensity).slice(0, 5).sort((a3, b2) => a3.id - b2.id);
   const gone = days >= 1 ? `${days} day${days > 1 ? "s" : ""}` : `${hours2} hour${hours2 === 1 ? "" : "s"}`;
   return {
     gone,
@@ -5694,7 +5913,7 @@ var init_story = __esm({
     };
     VERB.gather = () => "came back with a good haul";
     verb = (m2) => VERB[m2.kind] ? VERB[m2.kind](m2) : /^an? (moment|night|day)$/i.test(m2.title) ? `had ${m2.title.toLowerCase()} worth remembering` : m2.title.toLowerCase();
-    join = (a2) => a2.length <= 1 ? a2[0] ?? "" : `${a2.slice(0, -1).join(", ")} and ${a2[a2.length - 1]}`;
+    join = (a3) => a3.length <= 1 ? a3[0] ?? "" : `${a3.slice(0, -1).join(", ")} and ${a3[a3.length - 1]}`;
     RAW_MARKERS = /jump to content|main menu|toggle the table|log in|sign up|create account|security verification|verif(y|ies) (that )?you|are not a bot|form fields|cookie|subscribe|skip to|privacy policy|javascript|captcha|dictionary|thesaurus/gi;
     SEASON_OPENERS = {
       spring: ["Spring began. The ground smelled different, and it could not say why.", "Spring arrived; things it had given up on started to grow."],
@@ -5782,7 +6001,7 @@ var init_policy = __esm({
 function topicsOf(text, n2 = 4) {
   const c2 = /* @__PURE__ */ new Map();
   for (const w2 of text.toLowerCase().match(/[a-z]{5,14}/g) ?? []) if (!STOP.has(w2)) c2.set(w2, (c2.get(w2) ?? 0) + 1);
-  return [...c2.entries()].sort((a2, b2) => b2[1] - a2[1] || b2[0].length - a2[0].length).slice(0, n2).map(([w2]) => w2);
+  return [...c2.entries()].sort((a3, b2) => b2[1] - a3[1] || b2[0].length - a3[0].length).slice(0, n2).map(([w2]) => w2);
 }
 var MACHINE_ACTIONS, RemoteWorkstation, WorkstationWeb, hostPath, MAX_QUEUE, STOP, Workstation;
 var init_client = __esm({
@@ -5803,9 +6022,9 @@ var init_client = __esm({
       async call(path11, init2 = {}, ms = 4e4) {
         return this.fetchImpl(this.url.replace(/\/$/, "") + path11, { ...init2, headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", ...init2.headers ?? {} }, signal: AbortSignal.timeout(ms) });
       }
-      async act(a2) {
+      async act(a3) {
         try {
-          const r2 = await this.call("/act", { method: "POST", body: JSON.stringify(a2) });
+          const r2 = await this.call("/act", { method: "POST", body: JSON.stringify(a3) });
           return r2.ok ? await r2.json() : { ok: false, error: `the computer answered ${r2.status}` };
         } catch (e2) {
           return { ok: false, error: `could not reach the computer (${e2.message.slice(0, 80)})` };
@@ -5874,8 +6093,8 @@ var init_client = __esm({
       ws;
       name = "workstation";
       enabled = true;
-      async run(a2) {
-        const r2 = await this.ws.perform(a2, { quiet: true });
+      async run(a3) {
+        const r2 = await this.ws.perform(a3, { quiet: true });
         if (!r2.ok || !r2.view) throw new Error(r2.text || "the computer did not answer");
         return r2.view;
       }
@@ -5929,9 +6148,9 @@ var init_client = __esm({
         this.now = now;
         this.notes = r2.mem.loadState("wsnotes") ?? [];
         this.showScreen = r2.mem.loadState("wsshowscreen") ?? true;
-        gate.subscribe((a2, change) => {
-          if (change === "decided" && a2.kind === "workstation") void this.onDecided(a2);
-          if (change === "decided" && a2.kind === "draft") this.onDraft(a2);
+        gate.subscribe((a3, change) => {
+          if (change === "decided" && a3.kind === "workstation") void this.onDecided(a3);
+          if (change === "decided" && a3.kind === "draft") this.onDraft(a3);
         });
       }
       r;
@@ -5964,19 +6183,19 @@ var init_client = __esm({
       get frozen() {
         return this.r.killed || this.tools.mode("computer") === "off" || !!this.last?.stopped;
       }
-      enqueue(a2) {
+      enqueue(a3) {
         if (this.queue.length >= MAX_QUEUE) return false;
-        this.queue.push(a2);
+        this.queue.push(a3);
         return true;
       }
       /** called every step: carry out at most one queued action */
       async runOne() {
-        const a2 = this.queue.shift();
-        if (!a2) return false;
-        await this.perform(a2);
+        const a3 = this.queue.shift();
+        if (!a3) return false;
+        await this.perform(a3);
         return true;
       }
-      async perform(a2, opts = {}) {
+      async perform(a3, opts = {}) {
         const r2 = this.r, e2 = r2.engine, day2 = e2.time.day;
         const say2 = (text, valence = 0, importance = 2, kind2 = "computer") => {
           if (opts.quiet) return { ok: valence >= 0, text };
@@ -5984,32 +6203,32 @@ var init_client = __esm({
           return { ok: valence >= 0, text };
         };
         if (r2.killed || this.tools.mode("computer") === "off") {
-          this.tools.log("computer", a2.do, "blocked");
+          this.tools.log("computer", a3.do, "blocked");
           return say2("My computer is switched off right now, so I could not use it.", -0.1, 1, "cannot");
         }
-        if ("url" in a2) {
-          const v2 = checkUrl(a2.url);
+        if ("url" in a3) {
+          const v2 = checkUrl(a3.url);
           if (!v2.ok) {
-            this.tools.log("computer", `${a2.do} ${a2.url}`.slice(0, 100), "blocked");
+            this.tools.log("computer", `${a3.do} ${a3.url}`.slice(0, 100), "blocked");
             return say2(`I may not open that address (${v2.reason}).`, -0.1, 2, "boundary");
           }
         }
-        const res = await this.gw.act(a2);
+        const res = await this.gw.act(a3);
         this.reachable = !(res.error ?? "").startsWith("could not reach");
-        this.tools.log("computer", `${a2.do} ${"url" in a2 ? hostPath(a2.url) : ""}`.trim().slice(0, 100), res.ok || res.needsApproval ? "done" : "failed");
+        this.tools.log("computer", `${a3.do} ${"url" in a3 ? hostPath(a3.url) : ""}`.trim().slice(0, 100), res.ok || res.needsApproval ? "done" : "failed");
         if (res.stopped) {
           this.last = { ...this.last ?? {}, stopped: true };
           return say2("My computer is frozen: my keeper paused it. I will try again later.", -0.05, 1, "cannot");
         }
-        if (res.needsApproval) return opts.quiet ? { ok: false, text: "that needs my keeper" } : this.askOwner(a2, res);
-        if (!res.ok) return say2(`I tried to use my computer (${a2.do}) but ${res.error ?? "it did not work"}.`, -0.1, 2, "cannot");
-        if (MACHINE_ACTIONS.has(a2.do)) {
-          const what = a2.do === "sh" ? (a2.bg ? "started in the background: " : "ran: ") + a2.cmd.replace(/\s+/g, " ").slice(0, 80) : a2.do === "put" || a2.do === "cat" || a2.do === "edit" ? `${a2.do} ${a2.path}` : a2.do === "install" ? `installed ${a2.pkgs} (${a2.via})` : a2.do;
+        if (res.needsApproval) return opts.quiet ? { ok: false, text: "that needs my keeper" } : this.askOwner(a3, res);
+        if (!res.ok) return say2(`I tried to use my computer (${a3.do}) but ${res.error ?? "it did not work"}.`, -0.1, 2, "cannot");
+        if (MACHINE_ACTIONS.has(a3.do)) {
+          const what = a3.do === "sh" ? (a3.bg ? "started in the background: " : "ran: ") + a3.cmd.replace(/\s+/g, " ").slice(0, 80) : a3.do === "put" || a3.do === "cat" || a3.do === "edit" ? `${a3.do} ${a3.path}` : a3.do === "install" ? `installed ${a3.pkgs} (${a3.via})` : a3.do;
           const out = pageForModel(res.text ?? "").text.slice(0, 1600);
           this.machineOut = { what, ok: res.ok, text: out, at: this.now() };
           if (!opts.quiet) {
             if (this.machineDay.day !== day2) this.machineDay = { day: day2, n: 0 };
-            const worth = ["put", "edit", "install", "cron", "snapshot"].includes(a2.do) || a2.do === "sh" && /\b(git|gcc|make|python3?|node|npm|pip)\b/.test(a2.cmd);
+            const worth = ["put", "edit", "install", "cron", "snapshot"].includes(a3.do) || a3.do === "sh" && /\b(git|gcc|make|python3?|node|npm|pip)\b/.test(a3.cmd);
             if (worth && this.machineDay.n < 6) {
               this.machineDay.n++;
               r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "computer", text: `On my own machine I ${what}${out ? `: ${out.slice(0, 120)}` : ""}`.slice(0, 300), topics: ["computer", "making", ...topicsOf(what + " " + out, 2)], valence: res.ok ? 0.25 : -0.1, arousal: 0.3, importance: res.ok ? 3 : 2 });
@@ -6026,9 +6245,9 @@ var init_client = __esm({
           const clean4 = this.screen(res.view);
           this.view = clean4.view;
           this.viewAt = this.now();
-          if (!opts.quiet && ["open", "click", "back", "search", "feed", "wiki", "api"].includes(a2.do)) {
+          if (!opts.quiet && ["open", "click", "back", "search", "feed", "wiki", "api"].includes(a3.do)) {
             const host = hostPath(clean4.view.url);
-            const verb2 = a2.do === "search" ? "searched and read" : "read";
+            const verb2 = a3.do === "search" ? "searched and read" : "read";
             const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `On my computer I ${verb2} \u201C${clean4.view.title || host}\u201D (${host}). ${clean4.view.text.slice(0, 220)}`.slice(0, 480), topics: ["learning", "reading", "computer", ...topicsOf(clean4.view.title + " " + clean4.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
             r2.mem.practice("research", 0.5, day2, e2.tick, ep.id);
             r2.topics?.touch(topicsOf(clean4.view.title + " " + clean4.view.text, 3), day2, clean4.view.title);
@@ -6049,56 +6268,56 @@ var init_client = __esm({
         const t2 = pageForModel(v2.text);
         return { view: { ...v2, title: pageForModel(v2.title).text.slice(0, 120), text: t2.text, links: v2.links.slice(0, 40).map((l2) => ({ ...l2, text: pageForModel(l2.text).text.slice(0, 80) })) }, flagged: t2.flagged };
       }
-      askOwner(a2, res) {
+      askOwner(a3, res) {
         const n2 = res.needsApproval;
         const host = hostPath(n2.url);
-        const ap = this.gate.request({ kind: "workstation", title: `${n2.kind === "submit" ? "Submit a form" : n2.kind === "download" ? "Save a file" : "Click a button"} on ${host}`.slice(0, 120), detail: `${this.r.me.name ?? "The Resident"} wants to do this on its computer: ${n2.description}`, scope: host, payload: { action: JSON.stringify(a2).slice(0, 600) } });
-        this.pendingTokens.set(ap.id, { action: a2, token: n2.token });
+        const ap = this.gate.request({ kind: "workstation", title: `${n2.kind === "submit" ? "Submit a form" : n2.kind === "download" ? "Save a file" : "Click a button"} on ${host}`.slice(0, 120), detail: `${this.r.me.name ?? "The Resident"} wants to do this on its computer: ${n2.description}`, scope: host, payload: { action: JSON.stringify(a3).slice(0, 600) } });
+        this.pendingTokens.set(ap.id, { action: a3, token: n2.token });
         if (n2.screenshot) this.r.mem.saveState(`wsshot:${ap.id}`, n2.screenshot, this.r.engine.tick);
         const old = ap.id - 12;
         if (old > 0) this.r.mem.db.prepare("DELETE FROM state WHERE key=?").run(`wsshot:${old}`);
         this.r.mem.addEpisode({ tick: this.r.engine.tick, day: this.r.engine.time.day, kind: "computer", text: `On my computer I wanted to ${n2.description.charAt(0).toLowerCase()}${n2.description.slice(1)} That needs my keeper's tap, so I asked and I am waiting.`.slice(0, 480), topics: ["computer", "asking"], valence: 0, arousal: 0.3, importance: 3 });
         return { ok: true, text: "waiting for my keeper" };
       }
-      onDraft(a2) {
-        const r2 = this.r, e2 = r2.engine, p2 = a2.payload;
-        if (a2.status === "approved") {
+      onDraft(a3) {
+        const r2 = this.r, e2 = r2.engine, p2 = a3.payload;
+        if (a3.status === "approved") {
           const box = this.outbox();
-          box.unshift({ id: a2.id, ts: this.now(), kind: String(p2.kind), title: String(p2.title), to: String(p2.to ?? ""), text: String(p2.text) });
+          box.unshift({ id: a3.id, ts: this.now(), kind: String(p2.kind), title: String(p2.title), to: String(p2.to ?? ""), text: String(p2.text) });
           r2.mem.saveState("outbox", box.slice(0, 30), e2.tick);
           r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: `My keeper liked my draft \u201C${p2.title}\u201D and kept it to send.`, topics: ["writing", "owner", "sharing"], valence: 0.5, arousal: 0.4, importance: 4 });
-        } else if (a2.status === "denied") r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: `My keeper did not want my draft \u201C${p2.title}\u201D. Fair enough.`, topics: ["writing", "owner"], valence: -0.1, arousal: 0.2, importance: 3 });
+        } else if (a3.status === "denied") r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: `My keeper did not want my draft \u201C${p2.title}\u201D. Fair enough.`, topics: ["writing", "owner"], valence: -0.1, arousal: 0.2, importance: 3 });
       }
-      async onDecided(a2) {
-        const p2 = this.pendingTokens.get(a2.id);
-        this.pendingTokens.delete(a2.id);
+      async onDecided(a3) {
+        const p2 = this.pendingTokens.get(a3.id);
+        this.pendingTokens.delete(a3.id);
         const r2 = this.r, e2 = r2.engine;
         if (!p2) return;
-        if (a2.status !== "approved") {
-          r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: `My keeper said no to \u201C${a2.title}\u201D. That is their call, so I stopped.`, topics: ["computer", "permission"], valence: -0.1, arousal: 0.2, importance: 3 });
+        if (a3.status !== "approved") {
+          r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: `My keeper said no to \u201C${a3.title}\u201D. That is their call, so I stopped.`, topics: ["computer", "permission"], valence: -0.1, arousal: 0.2, importance: 3 });
           return;
         }
         const confirmed = { ...p2.action, confirm: p2.token };
         const res = await this.gw.act(confirmed);
-        r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: res.ok ? `My keeper approved \u201C${a2.title}\u201D and it is done.` : `My keeper approved \u201C${a2.title}\u201D but it did not work (${res.error ?? "unknown"}).`, topics: ["computer", "permission"], valence: res.ok ? 0.4 : -0.1, arousal: 0.3, importance: 4 });
+        r2.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "computer", text: res.ok ? `My keeper approved \u201C${a3.title}\u201D and it is done.` : `My keeper approved \u201C${a3.title}\u201D but it did not work (${res.error ?? "unknown"}).`, topics: ["computer", "permission"], valence: res.ok ? 0.4 : -0.1, arousal: 0.3, importance: 4 });
         if (res.view) {
           this.view = this.screen(res.view).view;
           this.viewAt = this.now();
         }
-        this.tools.log("computer", a2.title, res.ok ? "done" : "failed");
+        this.tools.log("computer", a3.title, res.ok ? "done" : "failed");
       }
       /** A draft for my keeper: nothing is sent by the Resident. My keeper sees the exact text, and on Approve it moves to the Outbox to copy and send themselves. */
-      draft(a2) {
+      draft(a3) {
         const r2 = this.r;
         if (r2.killed || this.tools.mode("computer") === "off") return { ok: false, why: "that is switched off right now." };
         if (this.gate.pending().filter((x2) => x2.kind === "draft").length >= 3) return { ok: false, why: "three drafts are already waiting for you to look at." };
         const today = r2.engine.time.day;
         if (this.draftDay.day !== today) this.draftDay = { day: today, n: 0 };
         if (this.draftDay.n >= 6) return { ok: false, why: "I have already written enough drafts for today." };
-        const text = pageForModel(a2.text).text.slice(0, 1500), title = pageForModel(a2.title).text.slice(0, 100), to = a2.to ? pageForModel(a2.to).text.slice(0, 60) : "";
+        const text = pageForModel(a3.text).text.slice(0, 1500), title = pageForModel(a3.title).text.slice(0, 100), to = a3.to ? pageForModel(a3.to).text.slice(0, 60) : "";
         if (text.length < 10) return { ok: false, why: "it was too short to be worth reading." };
         this.draftDay.n++;
-        this.gate.request({ kind: "draft", title: `A draft ${a2.kind.replace("_", " ")}: ${title}`.slice(0, 120), detail: text.slice(0, 600), scope: a2.kind, payload: { kind: a2.kind, title, to, text } });
+        this.gate.request({ kind: "draft", title: `A draft ${a3.kind.replace("_", " ")}: ${title}`.slice(0, 120), detail: text.slice(0, 600), scope: a3.kind, payload: { kind: a3.kind, title, to, text } });
         return { ok: true };
       }
       /** approved drafts waiting to be sent by my keeper */
@@ -6236,12 +6455,12 @@ var init_follow = __esm({
         }
         if (!changed) return;
         const keys = Object.keys(this.topics);
-        if (keys.length > MAX_TOPICS) for (const k2 of keys.sort((a2, b2) => this.topics[a2].n - this.topics[b2].n || this.topics[a2].last - this.topics[b2].last).slice(0, keys.length - MAX_TOPICS)) delete this.topics[k2];
+        if (keys.length > MAX_TOPICS) for (const k2 of keys.sort((a3, b2) => this.topics[a3].n - this.topics[b2].n || this.topics[a3].last - this.topics[b2].last).slice(0, keys.length - MAX_TOPICS)) delete this.topics[k2];
         this.r.mem.saveState("topicmem", this.topics, this.r.engine.tick);
       }
       /** topics it has come back to on at least `min` different days, most-visited first */
       returning(min = 3) {
-        return Object.entries(this.topics).filter(([, t2]) => t2.n >= min).sort((a2, b2) => b2[1].n - a2[1].n || b2[1].last - a2[1].last);
+        return Object.entries(this.topics).filter(([, t2]) => t2.n >= min).sort((a3, b2) => b2[1].n - a3[1].n || b2[1].last - a3[1].last);
       }
       recall(topic) {
         return this.topics[topic.toLowerCase()] ?? null;
@@ -6517,7 +6736,7 @@ print('WORKSHOP-OK list')
         const seen = new Set(this.s.done.map((d2) => d2.kind));
         const fresh3 = ORDER.find((k2) => !seen.has(k2));
         if (fresh3) return { kind: fresh3, update: false };
-        const oldest = [...ORDER].sort((a2, b2) => (this.s.done.filter((d2) => d2.kind === a2).pop()?.day ?? 0) - (this.s.done.filter((d2) => d2.kind === b2).pop()?.day ?? 0))[0];
+        const oldest = [...ORDER].sort((a3, b2) => (this.s.done.filter((d2) => d2.kind === a3).pop()?.day ?? 0) - (this.s.done.filter((d2) => d2.kind === b2).pop()?.day ?? 0))[0];
         return { kind: oldest, update: true };
       }
       words() {
@@ -6526,7 +6745,7 @@ print('WORKSHOP-OK list')
         for (const [k2, t2] of Object.entries(r2.topics?.topics ?? {})) if (SAFE.test(k2) && t2.n >= 1) out.set(k2, Math.min(6, t2.n));
         for (const m2 of r2.inner.s.moodDays.slice(-20)) if (SAFE.test(m2.word)) out.set(m2.word, Math.min(6, (out.get(m2.word) ?? 0) + 1));
         for (const w2 of topicsOf(r2.follow?.s.topic ?? "", 3)) if (SAFE.test(w2)) out.set(w2, Math.max(out.get(w2) ?? 0, 2));
-        return [...out.entries()].sort((a2, b2) => b2[1] - a2[1]).slice(0, 24);
+        return [...out.entries()].sort((a3, b2) => b2[1] - a3[1]).slice(0, 24);
       }
       data(p2) {
         const r2 = this.r, e2 = r2.engine;
@@ -6546,7 +6765,7 @@ print('WORKSHOP-OK list')
         if (p2.kind === "tally") {
           const c2 = /* @__PURE__ */ new Map();
           for (const l2 of log) c2.set(l2.weather, (c2.get(l2.weather) ?? 0) + 1);
-          const top2 = [...c2.entries()].sort((a2, b2) => b2[1] - a2[1])[0];
+          const top2 = [...c2.entries()].sort((a3, b2) => b2[1] - a3[1])[0];
           return top2 ? `${log.length} days counted; mostly ${top2[0]}` : "a first count";
         }
         if (p2.kind === "words") return `${this.words().length} words I keep`;
@@ -6623,8 +6842,8 @@ print('WORKSHOP-OK list')
       async stageGather(p2, day2) {
         const r2 = this.r, ws = r2.workstation;
         const dir = `workshop/${p2.slug}`;
-        const a2 = await ws.perform({ do: "put", path: `${dir}/data.json`, text: JSON.stringify(this.data(p2)) }, { quiet: true });
-        const b2 = a2.ok ? await ws.perform({ do: "put", path: `${dir}/make.py`, text: GENERATOR }, { quiet: true }) : a2;
+        const a3 = await ws.perform({ do: "put", path: `${dir}/data.json`, text: JSON.stringify(this.data(p2)) }, { quiet: true });
+        const b2 = a3.ok ? await ws.perform({ do: "put", path: `${dir}/make.py`, text: GENERATOR }, { quiet: true }) : a3;
         if (!b2.ok) return this.failed(p2, day2, "I could not write my files");
         r2.mem.addEpisode({ tick: r2.engine.tick, day: day2, kind: "computer", text: `In my workshop I wrote the data and a small program for \u201C${p2.title}\u201D.`, topics: ["workshop", "making", "computer"], valence: 0.3, arousal: 0.3, importance: 3 });
         r2.mem.practice("crafting", 0.3, day2, r2.engine.tick);
@@ -6643,8 +6862,8 @@ print('WORKSHOP-OK list')
         const summary = this.summary(p2);
         const name = (r2.me.name ?? "the Resident").replace(/[<>&"]/g, "").slice(0, 30);
         const items = [...this.s.done.filter((d2) => d2.slug !== p2.slug), { slug: p2.slug, title: p2.title.replace(/, new pages$/, ""), day: day2, summary }].slice(-12).map((d2) => ({ slug: d2.slug, title: d2.title, day: d2.day, summary: d2.summary }));
-        const a2 = await ws.perform({ do: "put", path: "workshop/list.json", text: JSON.stringify({ name, items }) }, { quiet: true });
-        const b2 = a2.ok ? await ws.perform({ do: "put", path: "workshop/lister.py", text: LISTER }, { quiet: true }) : a2;
+        const a3 = await ws.perform({ do: "put", path: "workshop/list.json", text: JSON.stringify({ name, items }) }, { quiet: true });
+        const b2 = a3.ok ? await ws.perform({ do: "put", path: "workshop/lister.py", text: LISTER }, { quiet: true }) : a3;
         const c2 = b2.ok ? await ws.perform({ do: "sh", cmd: "cd ~/workshop && python3 lister.py", secs: 30 }, { quiet: true }) : b2;
         if (!c2.ok || !/WORKSHOP-OK/.test(c2.text ?? "")) return this.failed(p2, day2, "I could not make the list page");
         p2.steps[3].day = day2;
@@ -6682,10 +6901,10 @@ function extractJson(text) {
   let t2 = text.trim();
   const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(t2);
   if (fence) t2 = fence[1].trim();
-  const a2 = t2.indexOf("{");
+  const a3 = t2.indexOf("{");
   const b2 = t2.lastIndexOf("}");
-  if (a2 === -1 || b2 === -1) throw new Error("no JSON object in model output");
-  return JSON.parse(t2.slice(a2, b2 + 1));
+  if (a3 === -1 || b2 === -1) throw new Error("no JSON object in model output");
+  return JSON.parse(t2.slice(a3, b2 + 1));
 }
 function looksLikeNoCredit(status, body) {
   return status === 402 || /credit balance|billing|quota|insufficient|exceeded your current/i.test(body) && status >= 400 && status < 500 && status !== 429 ? true : /credit balance is too low|insufficient_quota|RESOURCE_EXHAUSTED.*billing/i.test(body);
@@ -7003,8 +7222,8 @@ Your previous reply was not valid JSON for the required shape. Reply with ONLY t
 import Database from "better-sqlite3";
 import fs2 from "node:fs";
 import path3 from "node:path";
-function jaccard(a2, b2) {
-  const x2 = new Set(tokens(a2)), y2 = new Set(tokens(b2));
+function jaccard(a3, b2) {
+  const x2 = new Set(tokens(a3)), y2 = new Set(tokens(b2));
   if (!x2.size || !y2.size) return 0;
   let n2 = 0;
   for (const t2 of x2) if (y2.has(t2)) n2++;
@@ -7157,7 +7376,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
           const recency = Math.pow(0.5, ageDays / 3);
           return { ep, score: recency + ep.importance / 10 + 1.5 * rel[i2] + 0.25 * Math.abs(ep.valence) };
         });
-        return scored.sort((a2, b2) => b2.score - a2.score).slice(0, k2);
+        return scored.sort((a3, b2) => b2.score - a3.score).slice(0, k2);
       }
       // ------------------------------------------------------------------ tastes
       mapTaste(r2) {
@@ -7195,7 +7414,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
             if (t2.supporters.length > 6) t2.supporters.shift();
           }
           const last4 = t2.recent.slice(-4);
-          t2.trend = Math.round((last4.reduce((a2, [, v2]) => a2 + v2, 0) / last4.length - t2.affect) * 100) / 100;
+          t2.trend = Math.round((last4.reduce((a3, [, v2]) => a3 + v2, 0) / last4.length - t2.affect) * 100) / 100;
           t2.affect = Math.round(clamp4(t2.affect, -1, 1) * 1e3) / 1e3;
           t2.peak = Math.max(t2.peak, Math.abs(t2.affect));
           t2.last_day = ep.day;
@@ -7417,7 +7636,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
           return { id: dup.id, isNew: false };
         }
         if (open.length >= 12) {
-          const weakest = open.sort((a2, b2) => a2.interest - b2.interest)[0];
+          const weakest = open.sort((a3, b2) => a3.interest - b2.interest)[0];
           this.db.prepare("UPDATE curiosity SET status='dropped' WHERE id=?").run(weakest.id);
         }
         return { id: Number(this.db.prepare("INSERT INTO curiosity(question,interest,created_day,topic) VALUES(?,?,?,?)").run(question.slice(0, 240), interest, day2, topic ?? null).lastInsertRowid), isNew: true };
@@ -7535,9 +7754,9 @@ function vnoise(seed, x2, y2) {
   const xi = Math.floor(x2), yi = Math.floor(y2);
   const xf = x2 - xi, yf = y2 - yi;
   const s2 = (t2) => t2 * t2 * (3 - 2 * t2);
-  const a2 = hash2(seed, xi, yi), b2 = hash2(seed, xi + 1, yi), c2 = hash2(seed, xi, yi + 1), d2 = hash2(seed, xi + 1, yi + 1);
+  const a3 = hash2(seed, xi, yi), b2 = hash2(seed, xi + 1, yi), c2 = hash2(seed, xi, yi + 1), d2 = hash2(seed, xi + 1, yi + 1);
   const u2 = s2(xf), v2 = s2(yf);
-  return a2 + (b2 - a2) * u2 + (c2 - a2) * v2 + (a2 - b2 - c2 + d2) * u2 * v2;
+  return a3 + (b2 - a3) * u2 + (c2 - a3) * v2 + (a3 - b2 - c2 + d2) * u2 * v2;
 }
 function generateWorld(seed) {
   const rng = new Rng(seed);
@@ -7742,19 +7961,19 @@ var init_world = __esm({
           const n2 = this.node(b2.id);
           if (n2.dead) continue;
           const f2 = SEASON_FACTOR[n2.kind][season];
-          let a2 = n2.amount;
-          if (f2 === 0 && ["berry_bush", "fruit_tree", "mushroom", "herb", "grain"].includes(n2.kind) && a2 > 0 && this.rng.chance(0.3)) a2 = Math.max(0, a2 - 1);
-          else if (f2 > 0) a2 = Math.min(n2.max, a2 + REGROW[n2.kind] * f2 + (this.rng.chance(REGROW[n2.kind] * f2 % 1) ? 1 : 0) - REGROW[n2.kind] * f2 % 1);
-          a2 = Math.round(a2 * 10) / 10;
+          let a3 = n2.amount;
+          if (f2 === 0 && ["berry_bush", "fruit_tree", "mushroom", "herb", "grain"].includes(n2.kind) && a3 > 0 && this.rng.chance(0.3)) a3 = Math.max(0, a3 - 1);
+          else if (f2 > 0) a3 = Math.min(n2.max, a3 + REGROW[n2.kind] * f2 + (this.rng.chance(REGROW[n2.kind] * f2 % 1) ? 1 : 0) - REGROW[n2.kind] * f2 % 1);
+          a3 = Math.round(a3 * 10) / 10;
           let logs = n2.logs;
           if (n2.kind === "tree" && logs !== void 0 && logs < 2 && this.rng.chance(0.12)) logs += 1;
-          if (a2 !== n2.amount || logs !== n2.logs) this.regrowSet(b2.id, a2, logs);
+          if (a3 !== n2.amount || logs !== n2.logs) this.regrowSet(b2.id, a3, logs);
         }
       }
-      regrowSet(id, a2, logs) {
+      regrowSet(id, a3, logs) {
         const b2 = this.baseById.get(id);
         const d2 = this.state.nodeDelta[id] ??= { a: b2.amount };
-        d2.a = a2;
+        d2.a = a3;
         if (logs !== void 0) d2.l = logs;
         if (d2.a === b2.amount && !d2.d && (d2.l === void 0 || d2.l === b2.logs)) delete this.state.nodeDelta[id];
       }
@@ -7891,8 +8110,8 @@ var init_world = __esm({
 
 // server/src/resident/engine.ts
 function dirText(dx, dy) {
-  const a2 = Math.atan2(dy, dx);
-  return DIRS[(Math.round(a2 / (Math.PI / 4)) % 8 + 8) % 8];
+  const a3 = Math.atan2(dy, dx);
+  return DIRS[(Math.round(a3 / (Math.PI / 4)) % 8 + 8) % 8];
 }
 function moodWord(v2, n2) {
   if (n2.health < 35) return "unwell";
@@ -7919,7 +8138,7 @@ var init_engine = __esm({
     BASE_CARRY = 12;
     DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
     BULKY = /* @__PURE__ */ new Set([...BASE_ITEMS, ...Object.keys(FOODS)]);
-    carryCount = (inv) => Object.entries(inv).reduce((a2, [k2, n2]) => a2 + (BULKY.has(k2) ? n2 : 0), 0);
+    carryCount = (inv) => Object.entries(inv).reduce((a3, [k2, n2]) => a3 + (BULKY.has(k2) ? n2 : 0), 0);
     ResidentEngine = class {
       world;
       state;
@@ -8181,7 +8400,7 @@ var init_engine = __esm({
         return null;
       }
       setPlan(kind2, label, queue, extra = {}, interruptible = true) {
-        const total = queue.reduce((a2, s2) => a2 + (s2.t === "walk" ? Math.ceil(s2.path.length / 3) : s2.n), 0);
+        const total = queue.reduce((a3, s2) => a3 + (s2.t === "walk" ? Math.ceil(s2.path.length / 3) : s2.n), 0);
         this.me.plan = { kind: kind2, ticks: 0, total: Math.max(1, total), label, data: { q: queue, interruptible, ...extra } };
         this.me.status = kind2 === "sleep" ? "sleeping" : kind2 === "rest" ? "resting" : "working";
       }
@@ -8311,13 +8530,13 @@ var init_engine = __esm({
         void plan;
       }
       workDone(step, plan) {
-        const me2 = this.me, n2 = me2.needs, a2 = step.a ?? {};
+        const me2 = this.me, n2 = me2.needs, a3 = step.a ?? {};
         const t2 = this.time;
         switch (step.fx) {
           case "gather": {
-            const got = a2.got ?? 0;
-            const item = a2.item;
-            const node = this.world.node(a2.id);
+            const got = a3.got ?? 0;
+            const item = a3.item;
+            const node = this.world.node(a3.id);
             if (got > 0) {
               const hard = item === "log" ? 0.25 : 0;
               const topics = [item, "foraging", this.placeLabel(me2.x, me2.y)];
@@ -8326,7 +8545,7 @@ var init_engine = __esm({
             break;
           }
           case "pickup": {
-            const g2 = this.state.ground.find((x2) => x2.x === a2.x && x2.y === a2.y && x2.item === a2.item);
+            const g2 = this.state.ground.find((x2) => x2.x === a3.x && x2.y === a3.y && x2.item === a3.item);
             if (g2) {
               const k2 = Math.min(g2.n, this.carryCap() - carryCount(me2.inventory));
               if (k2 > 0) {
@@ -8355,11 +8574,11 @@ var init_engine = __esm({
             break;
           }
           case "craft":
-            return this.finishCraft(a2.recipe, a2.how);
+            return this.finishCraft(a3.recipe, a3.how);
           case "place":
-            return this.finishPlace(a2);
+            return this.finishPlace(a3);
           case "repair": {
-            const p2 = this.state.structures.find((s2) => s2.id === a2.id);
+            const p2 = this.state.structures.find((s2) => s2.id === a3.id);
             if (p2) {
               p2.hp = Math.min(p2.maxHp, p2.hp + p2.maxHp * 0.6);
               this.out({ kind: "repair", text: `Repaired the ${p2.kind.replace(/_/g, " ")}.`, topics: ["repair", "building"], valence: 0.3, importance: 3, skill: "building", practice: 0.8 });
@@ -8367,13 +8586,13 @@ var init_engine = __esm({
             break;
           }
           case "plant": {
-            this.state.crops.push({ id: this.state.nextId++, x: a2.x, y: a2.y, seed: a2.seed, planted: t2.day, stage: 0, watered: 0, weeds: 0 });
+            this.state.crops.push({ id: this.state.nextId++, x: a3.x, y: a3.y, seed: a3.seed, planted: t2.day, stage: 0, watered: 0, weeds: 0 });
             this.out({ kind: "plant", text: "Planted seeds in a garden bed and hoped.", topics: ["farming", "planting", "garden"], valence: 0.35, arousal: 0.3, importance: 4, skill: "farming", practice: 1 });
             n2.purpose = clamp2(n2.purpose + 6);
             break;
           }
           case "harvest": {
-            const c2 = this.state.crops.find((c3) => c3.id === a2.id);
+            const c2 = this.state.crops.find((c3) => c3.id === a3.id);
             if (c2) {
               this.state.crops = this.state.crops.filter((x2) => x2 !== c2);
               const grain = this.rng.int(3, 5), seeds = this.rng.int(1, 2);
@@ -8387,17 +8606,17 @@ var init_engine = __esm({
           }
           case "practice":
             n2.purpose = clamp2(n2.purpose + 14);
-            this.out({ kind: "practice", text: `Practised ${a2.skill}.`, topics: [a2.skill, "practising"], valence: 0.2, arousal: 0.3, importance: 2, skill: a2.skill, practice: 1 });
+            this.out({ kind: "practice", text: `Practised ${a3.skill}.`, topics: [a3.skill, "practising"], valence: 0.2, arousal: 0.3, importance: 2, skill: a3.skill, practice: 1 });
             break;
           case "make": {
-            const q2 = clamp2(a2.quality ?? 40);
+            const q2 = clamp2(a3.quality ?? 40);
             const id = this.state.nextId++;
             const taken = new Set(this.state.creations.map((c2) => c2.title));
             const ROMAN = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-            let title = a2.title;
-            for (let k2 = 0; taken.has(title) && k2 < ROMAN.length; k2++) title = `${a2.title} ${ROMAN[k2]}`;
-            this.state.creations.push({ id, kind: a2.what, title, text: a2.text ?? "", day: t2.day, skill: a2.skill, quality: q2 });
-            this.out({ kind: "make", text: `Made a ${a2.what}: "${title}".`, topics: [a2.what, "creating", a2.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a2.skill, practice: 1.2, data: { creation: id } });
+            let title = a3.title;
+            for (let k2 = 0; taken.has(title) && k2 < ROMAN.length; k2++) title = `${a3.title} ${ROMAN[k2]}`;
+            this.state.creations.push({ id, kind: a3.what, title, text: a3.text ?? "", day: t2.day, skill: a3.skill, quality: q2 });
+            this.out({ kind: "make", text: `Made a ${a3.what}: "${title}".`, topics: [a3.what, "creating", a3.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a3.skill, practice: 1.2, data: { creation: id } });
             this.ev("made", { id, title });
             n2.purpose = clamp2(n2.purpose + 4);
             n2.creativity = clamp2(n2.creativity + 28);
@@ -8405,7 +8624,7 @@ var init_engine = __esm({
           }
           case "store":
           case "take":
-            this.finishStore(step.fx, a2);
+            this.finishStore(step.fx, a3);
             break;
           default:
             break;
@@ -8509,17 +8728,17 @@ var init_engine = __esm({
           me2.needs.curiosity = clamp2(me2.needs.curiosity + 12);
         } else this.out({ kind: "craft", text: `Made ${Object.entries(r2.out).map(([k2, v2]) => `${v2} ${k2.replace(/_/g, " ")}`).join(", ")}.`, topics: [outName.replace(/ /g, "_"), r2.skill === "cooking" ? "cooking" : "crafting"], valence: 0.3, arousal: 0.3, importance: 3, skill: r2.skill, practice: 0.9 });
       }
-      finishPlace(a2) {
-        const me2 = this.me, def = PIECES[a2.piece];
-        if (!def || !this.canPlace(a2.piece, a2.x, a2.y).ok || def.tool && !this.world.hasTool(me2.inventory, def.tool)) {
-          this.out({ kind: "build_fail", text: `Could not place the ${a2.piece.replace(/_/g, " ")} there.`, valence: -0.2, topics: ["building"], importance: 2 });
+      finishPlace(a3) {
+        const me2 = this.me, def = PIECES[a3.piece];
+        if (!def || !this.canPlace(a3.piece, a3.x, a3.y).ok || def.tool && !this.world.hasTool(me2.inventory, def.tool)) {
+          this.out({ kind: "build_fail", text: `Could not place the ${a3.piece.replace(/_/g, " ")} there.`, valence: -0.2, topics: ["building"], importance: 2 });
           return "abort";
         }
         const cost = { ...def.cost };
         const extra = {};
         for (const nd of def.needs ?? []) extra[nd] = 1;
         if (!this.takeItems({ ...cost })) {
-          this.out({ kind: "build_fail", text: `Ran out of materials for the ${a2.piece.replace(/_/g, " ")}.`, valence: -0.25, topics: ["building"], importance: 3 });
+          this.out({ kind: "build_fail", text: `Ran out of materials for the ${a3.piece.replace(/_/g, " ")}.`, valence: -0.25, topics: ["building"], importance: 3 });
           return "abort";
         }
         if (Object.keys(extra).length) {
@@ -8528,13 +8747,13 @@ var init_engine = __esm({
             if (me2.inventory[k2] <= 0) delete me2.inventory[k2];
           }
         }
-        const piece = { id: this.state.nextId++, kind: a2.piece, x: a2.x, y: a2.y, hp: def.durability, maxHp: def.durability, day: this.time.day };
+        const piece = { id: this.state.nextId++, kind: a3.piece, x: a3.x, y: a3.y, hp: def.durability, maxHp: def.durability, day: this.time.day };
         if (def.fn === "fire") piece.fuel = 10;
         this.state.structures.push(piece);
         this.state.stats.pieces = (this.state.stats.pieces ?? 0) + 1;
         me2.needs.purpose = clamp2(me2.needs.purpose + 1.5);
-        const sh = this.world.sheltered(a2.x, a2.y);
-        this.out({ kind: "build", text: `Built a ${a2.piece.replace(/_/g, " ")}${a2.bp ? ` (part of "${a2.bp}")` : ""}.${sh && !this.state.flags.firstShelter ? " It now makes a real shelter!" : ""}`, topics: ["building", def.fn === "fire" ? "fire" : a2.piece, this.placeLabel(a2.x, a2.y)], valence: 0.35, arousal: 0.35, importance: sh && !this.state.flags.firstShelter ? 8 : a2.last ? 5 : 2, skill: "building", practice: 0.6 });
+        const sh = this.world.sheltered(a3.x, a3.y);
+        this.out({ kind: "build", text: `Built a ${a3.piece.replace(/_/g, " ")}${a3.bp ? ` (part of "${a3.bp}")` : ""}.${sh && !this.state.flags.firstShelter ? " It now makes a real shelter!" : ""}`, topics: ["building", def.fn === "fire" ? "fire" : a3.piece, this.placeLabel(a3.x, a3.y)], valence: 0.35, arousal: 0.35, importance: sh && !this.state.flags.firstShelter ? 8 : a3.last ? 5 : 2, skill: "building", practice: 0.6 });
         if (sh && !this.state.flags.firstShelter) {
           this.state.flags.firstShelter = this.tick;
           this.ev("built", { first: "shelter" });
@@ -8559,24 +8778,24 @@ var init_engine = __esm({
         if (def.fn === "garden" && !(terr === 0 /* Grass */ || terr === 5 /* Clay */)) return { ok: false, why: "a garden bed needs soil" };
         return { ok: true };
       }
-      finishStore(fx, a2) {
-        const p2 = this.state.structures.find((s2) => s2.id === a2.id);
+      finishStore(fx, a3) {
+        const p2 = this.state.structures.find((s2) => s2.id === a3.id);
         if (!p2) return;
         p2.store ??= {};
         if (fx === "store") {
-          const k2 = Math.min(a2.n, this.me.inventory[a2.item] ?? 0);
+          const k2 = Math.min(a3.n, this.me.inventory[a3.item] ?? 0);
           if (k2 <= 0) return;
-          this.me.inventory[a2.item] -= k2;
-          if (!this.me.inventory[a2.item]) delete this.me.inventory[a2.item];
-          p2.store[a2.item] = (p2.store[a2.item] ?? 0) + k2;
-          this.out({ kind: "store", text: `Stored ${k2} ${a2.item.replace(/_/g, " ")} in the chest.`, topics: ["storing", "chest"], valence: 0.15, importance: 2 });
+          this.me.inventory[a3.item] -= k2;
+          if (!this.me.inventory[a3.item]) delete this.me.inventory[a3.item];
+          p2.store[a3.item] = (p2.store[a3.item] ?? 0) + k2;
+          this.out({ kind: "store", text: `Stored ${k2} ${a3.item.replace(/_/g, " ")} in the chest.`, topics: ["storing", "chest"], valence: 0.15, importance: 2 });
         } else {
-          const k2 = Math.min(a2.n, p2.store[a2.item] ?? 0, this.carryCap() - carryCount(this.me.inventory));
+          const k2 = Math.min(a3.n, p2.store[a3.item] ?? 0, this.carryCap() - carryCount(this.me.inventory));
           if (k2 <= 0) return;
-          p2.store[a2.item] -= k2;
-          if (!p2.store[a2.item]) delete p2.store[a2.item];
-          this.addItem(a2.item, k2);
-          this.out({ kind: "take", text: `Took ${k2} ${a2.item.replace(/_/g, " ")} from the chest.`, topics: ["storing"], valence: 0.1, importance: 1 });
+          p2.store[a3.item] -= k2;
+          if (!p2.store[a3.item]) delete p2.store[a3.item];
+          this.addItem(a3.item, k2);
+          this.out({ kind: "take", text: `Took ${k2} ${a3.item.replace(/_/g, " ")} from the chest.`, topics: ["storing"], valence: 0.1, importance: 1 });
         }
       }
       // ------------------------------------------------------------------ acting
@@ -8591,7 +8810,7 @@ var init_engine = __esm({
           const x2 = tx + dx, y2 = ty + dy;
           if (this.world.walkable(x2, y2)) cands.push({ x: x2, y: y2 });
         }
-        cands.sort((a2, b2) => Math.hypot(a2.x - start.x, a2.y - start.y) - Math.hypot(b2.x - start.x, b2.y - start.y));
+        cands.sort((a3, b2) => Math.hypot(a3.x - start.x, a3.y - start.y) - Math.hypot(b2.x - start.x, b2.y - start.y));
         for (const c2 of cands.slice(0, 3)) {
           const p2 = this.world.path(start, c2);
           if (p2 && (!best || p2.length < best.length)) best = p2;
@@ -8602,7 +8821,7 @@ var init_engine = __esm({
         return path11.length ? [{ t: "walk", path: path11 }] : [];
       }
       /** Start an action. Returns immediately with whether it was accepted; the work then runs over the following ticks. */
-      act(a2) {
+      act(a3) {
         const me2 = this.me, t2 = this.time;
         me2.lastTurnTick = this.tick;
         if (me2.plan && me2.status !== "sleeping") this.cancelPlan();
@@ -8611,14 +8830,14 @@ var init_engine = __esm({
           this.out({ kind: "cannot", text: msg, valence: -0.1, importance: 1, topics: [] });
           return { ok: false, msg };
         };
-        me2.lastAction = a2.type;
-        switch (a2.type) {
+        me2.lastAction = a3.type;
+        switch (a3.type) {
           case "think":
             return { ok: true, msg: "thought" };
           case "write_journal":
             return { ok: true, msg: "wrote" };
           case "say":
-            this.ev("say", { text: a2.text, to: a2.to });
+            this.ev("say", { text: a3.text, to: a3.to });
             me2.needs.social = clamp2(me2.needs.social + 2);
             return { ok: true, msg: "said" };
           case "venture":
@@ -8635,12 +8854,12 @@ var init_engine = __esm({
             return { ok: true, msg: "outside" };
           // handled by the orchestrator
           case "pursue_goal":
-            this.state.flags.goal = { text: a2.goal, day: t2.day };
-            this.ev("goal", { goal: a2.goal });
+            this.state.flags.goal = { text: a3.goal, day: t2.day };
+            this.ev("goal", { goal: a3.goal });
             me2.needs.purpose = clamp2(me2.needs.purpose + 3);
             return { ok: true, msg: "goal set" };
           case "ask_a_question":
-            this.ev("question", { question: a2.question });
+            this.ev("question", { question: a3.question });
             me2.needs.curiosity = clamp2(me2.needs.curiosity + 3);
             return { ok: true, msg: "question noted" };
           case "observe":
@@ -8669,12 +8888,12 @@ var init_engine = __esm({
             return { ok: true, msg: "going to drink" };
           }
           case "eat":
-            return this.eat(a2.item);
+            return this.eat(a3.item);
           case "move_to": {
-            let tx = a2.x, ty = a2.y;
-            if (a2.place) {
-              const p2 = me2.places[a2.place];
-              if (!p2) return fail(`I do not know a place called ${a2.place}.`);
+            let tx = a3.x, ty = a3.y;
+            if (a3.place) {
+              const p2 = me2.places[a3.place];
+              if (!p2) return fail(`I do not know a place called ${a3.place}.`);
               tx = p2.x;
               ty = p2.y;
             }
@@ -8704,32 +8923,32 @@ var init_engine = __esm({
             return fail("I could not find anywhere to wander.");
           }
           case "gather":
-            return this.gather(a2.what, a2.count ?? 3);
+            return this.gather(a3.what, a3.count ?? 3);
           case "combine":
-            return this.combine(a2.items);
+            return this.combine(a3.items);
           case "craft":
           case "cook":
-            return this.craft(a2.recipe, a2.type === "cook");
+            return this.craft(a3.recipe, a3.type === "cook");
           case "design_blueprint":
-            return this.design(a2);
+            return this.design(a3);
           case "build":
-            return this.build(a2);
+            return this.build(a3);
           case "repair":
-            return this.repair(a2.x, a2.y);
+            return this.repair(a3.x, a3.y);
           case "plant":
-            return this.plant(a2);
+            return this.plant(a3);
           case "harvest":
             return this.harvest();
           case "store":
           case "take":
-            return this.storeAct(a2.type, a2.item, a2.n ?? 1);
+            return this.storeAct(a3.type, a3.item, a3.n ?? 1);
           case "practice": {
-            const skill = a2.skill.toLowerCase().replace(/[^a-z0-9_ ]/g, "").slice(0, 24) || "crafting";
+            const skill = a3.skill.toLowerCase().replace(/[^a-z0-9_ ]/g, "").slice(0, 24) || "crafting";
             this.setPlan("practice", `practising ${skill}`, [{ t: "work", n: 3, fx: "prep" }, { t: "work", n: 1, fx: "practice", a: { skill } }]);
             return { ok: true, msg: "practising" };
           }
           case "make": {
-            const what = a2.what.toLowerCase();
+            const what = a3.what.toLowerCase();
             const skill = /poem|story|letter|writ/.test(what) ? "writing" : /song|music|tune|hum/.test(what) ? "music" : /draw|paint|sketch|pic/.test(what) ? "drawing" : /carv|sculpt/.test(what) ? "carving" : "crafting";
             const lvl = this.skillHint[skill] ?? 0;
             const mat = skill === "drawing" ? (me2.inventory.ink ?? 0) > 0 || (me2.inventory.pigment ?? 0) > 0 ? 15 : 0 : 0;
@@ -8738,11 +8957,11 @@ var init_engine = __esm({
               else me2.inventory.pigment--;
             }
             const quality = clamp2(15 + lvl * 0.7 + mat + this.rng.int(0, 15));
-            this.setPlan("make", `making a ${what}`, [{ t: "work", n: 3, fx: "prep" }, { t: "work", n: 1, fx: "make", a: { what, title: a2.title, text: a2.text ?? "", skill, quality } }]);
+            this.setPlan("make", `making a ${what}`, [{ t: "work", n: 3, fx: "prep" }, { t: "work", n: 1, fx: "make", a: { what, title: a3.title, text: a3.text ?? "", skill, quality } }]);
             return { ok: true, msg: "making" };
           }
           case "name_place": {
-            const name = a2.name.slice(0, 40);
+            const name = a3.name.slice(0, 40);
             me2.places[name] = { x: Math.round(me2.x), y: Math.round(me2.y), day: t2.day };
             this.out({ kind: "name_place", text: `Named this spot "${name}".`, topics: [name, "naming"], valence: 0.4, arousal: 0.3, importance: 4 });
             this.ev("named_place", { name });
@@ -8754,7 +8973,7 @@ var init_engine = __esm({
       /** Skill levels are injected by the orchestrator (memory lives elsewhere). */
       skillHint = {};
       bedPath() {
-        const bed = this.state.structures.filter((p2) => PIECES[p2.kind]?.fn === "bed" && p2.hp > 0 && this.world.sheltered(p2.x, p2.y)).sort((a2, b2) => Math.hypot(a2.x - this.me.x, a2.y - this.me.y) - Math.hypot(b2.x - this.me.x, b2.y - this.me.y))[0];
+        const bed = this.state.structures.filter((p2) => PIECES[p2.kind]?.fn === "bed" && p2.hp > 0 && this.world.sheltered(p2.x, p2.y)).sort((a3, b2) => Math.hypot(a3.x - this.me.x, a3.y - this.me.y) - Math.hypot(b2.x - this.me.x, b2.y - this.me.y))[0];
         if (!bed) return [];
         return this.approach(bed.x, bed.y) ?? [];
       }
@@ -8799,7 +9018,7 @@ var init_engine = __esm({
           this.out({ kind: "cannot", text: msg, valence: -0.1, importance: 1 });
           return { ok: false, msg };
         };
-        const g2 = this.state.ground.filter((x2) => x2.item === what).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y))[0];
+        const g2 = this.state.ground.filter((x2) => x2.item === what).sort((a3, b2) => Math.hypot(a3.x - me2.x, a3.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y))[0];
         if (g2 && Math.hypot(g2.x - me2.x, g2.y - me2.y) < 30) {
           const path11 = this.approach(g2.x, g2.y, false) ?? this.approach(g2.x, g2.y);
           if (path11) {
@@ -8812,7 +9031,7 @@ var init_engine = __esm({
         const item = NODE_ITEM[kind2] === "branch" && what === "log" ? "log" : NODE_ITEM[kind2];
         if (item === "log" && !this.world.hasTool(me2.inventory, "stone_axe")) return fail("I cannot cut logs without something sharp and heavy.");
         if (carryCount(me2.inventory) >= this.carryCap()) return fail("My hands are full.");
-        const cands = this.seenNodes().filter((n2) => n2.kind === kind2 && (item === "log" ? (n2.logs ?? 0) > 0 : n2.amount >= 1)).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
+        const cands = this.seenNodes().filter((n2) => n2.kind === kind2 && (item === "log" ? (n2.logs ?? 0) > 0 : n2.amount >= 1)).sort((a3, b2) => Math.hypot(a3.x - me2.x, a3.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
         if (!cands.length) return fail(`I do not know where to find any ${item.replace(/_/g, " ")}. I should look around.`);
         for (const node of cands.slice(0, 4)) {
           const path11 = this.approach(node.x, node.y);
@@ -8825,35 +9044,35 @@ var init_engine = __esm({
       }
       combine(items) {
         const me2 = this.me;
-        const norm2 = items.map((i2) => i2.toLowerCase().replace(/ /g, "_"));
+        const norm3 = items.map((i2) => i2.toLowerCase().replace(/ /g, "_"));
         const need = {};
-        for (const i2 of norm2) need[i2] = (need[i2] ?? 0) + 1;
+        for (const i2 of norm3) need[i2] = (need[i2] ?? 0) + 1;
         for (const [k3, v2] of Object.entries(need)) if ((me2.inventory[k3] ?? 0) < 1) {
           this.out({ kind: "cannot", text: `I do not have ${k3.replace(/_/g, " ")} to try that with.`, valence: -0.1, importance: 1 });
           return { ok: false, msg: "missing" };
         } else void v2;
-        const { r: r2, near } = this.findRecipeByItems(norm2);
+        const { r: r2, near } = this.findRecipeByItems(norm3);
         if (r2) {
           const missing = Object.entries(r2.inputs).filter(([k3, v2]) => (me2.inventory[k3] ?? 0) < v2).map(([k3, v2]) => `${v2} ${k3.replace(/_/g, " ")}`);
           if (missing.length) {
             me2.hints[r2.id] = `These seem to fit together, but I would need more: ${missing.join(", ")}.`;
-            this.out({ kind: "experiment", text: `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}. They seem to fit together, but I need ${missing.join(", ")}.`, topics: ["experimenting"], valence: 0.2, arousal: 0.5, importance: 3 });
+            this.out({ kind: "experiment", text: `Tried combining ${norm3.join(" + ").replace(/_/g, " ")}. They seem to fit together, but I need ${missing.join(", ")}.`, topics: ["experimenting"], valence: 0.2, arousal: 0.5, importance: 3 });
             return { ok: false, msg: "need more" };
           }
           const why = this.reqOk(r2);
           if (why) {
             me2.hints[r2.id] = `Something could be made from ${Object.keys(r2.inputs).join(" and ").replace(/_/g, " ")}, but it ${why}.`;
-            this.out({ kind: "experiment", text: `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}; it feels like something could be made, but it ${why}.`, topics: ["experimenting"], valence: 0.3, arousal: 0.5, importance: 4 });
+            this.out({ kind: "experiment", text: `Tried combining ${norm3.join(" + ").replace(/_/g, " ")}; it feels like something could be made, but it ${why}.`, topics: ["experimenting"], valence: 0.3, arousal: 0.5, importance: 4 });
             return { ok: false, msg: why };
           }
-          this.setPlan("craft", `experimenting with ${norm2.join(" and ").replace(/_/g, " ")}`, [{ t: "work", n: r2.ticks, fx: "craft", a: { recipe: r2.id, how: "experiment" } }]);
+          this.setPlan("craft", `experimenting with ${norm3.join(" and ").replace(/_/g, " ")}`, [{ t: "work", n: r2.ticks, fx: "craft", a: { recipe: r2.id, how: "experiment" } }]);
           return { ok: true, msg: "experimenting" };
         }
-        if (near && Object.keys(near.inputs).every((k3) => norm2.includes(k3)) && norm2.length < Object.values(near.inputs).reduce((a2, b2) => a2 + b2, 0)) me2.hints[near.id] ??= `Putting ${Object.keys(near.inputs).join(" and ").replace(/_/g, " ")} together seemed to almost work; maybe it needs more of them.`;
-        this.out({ kind: "experiment", text: near ? `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}. Nothing happened, though it felt close to something.` : `Tried combining ${norm2.join(" + ").replace(/_/g, " ")}. Nothing happened.`, topics: ["experimenting"], valence: -0.05, arousal: 0.3, importance: 2, skill: "crafting", practice: 0.1 });
+        if (near && Object.keys(near.inputs).every((k3) => norm3.includes(k3)) && norm3.length < Object.values(near.inputs).reduce((a3, b2) => a3 + b2, 0)) me2.hints[near.id] ??= `Putting ${Object.keys(near.inputs).join(" and ").replace(/_/g, " ")} together seemed to almost work; maybe it needs more of them.`;
+        this.out({ kind: "experiment", text: near ? `Tried combining ${norm3.join(" + ").replace(/_/g, " ")}. Nothing happened, though it felt close to something.` : `Tried combining ${norm3.join(" + ").replace(/_/g, " ")}. Nothing happened.`, topics: ["experimenting"], valence: -0.05, arousal: 0.3, importance: 2, skill: "crafting", practice: 0.1 });
         const flags = this.state.flags;
         const tried = flags.tried ??= {};
-        const k2 = [...norm2].sort().join("+");
+        const k2 = [...norm3].sort().join("+");
         tried[k2] = (tried[k2] ?? 0) + 1;
         me2.needs.curiosity = clamp2(me2.needs.curiosity + 2);
         return { ok: true, msg: "nothing happened" };
@@ -8890,25 +9109,25 @@ var init_engine = __esm({
         }
         return { ok: true, cost };
       }
-      design(a2) {
+      design(a3) {
         const me2 = this.me;
-        const v2 = this.validateBlueprint(a2.pieces);
+        const v2 = this.validateBlueprint(a3.pieces);
         if (!v2.ok) {
           this.out({ kind: "cannot", text: `That design does not work: ${v2.why}.`, valence: -0.15, importance: 2, topics: ["designing"] });
           return { ok: false, msg: v2.why };
         }
-        const name = a2.name.slice(0, 40);
+        const name = a3.name.slice(0, 40);
         const prev = me2.blueprints[name];
-        const bp = { name, version: (prev?.version ?? 0) + 1, pieces: a2.pieces, note: a2.note, day: this.time.day };
+        const bp = { name, version: (prev?.version ?? 0) + 1, pieces: a3.pieces, note: a3.note, day: this.time.day };
         me2.blueprints[name] = bp;
         this.state.stats.blueprints = (this.state.stats.blueprints ?? 0) + (prev ? 0 : 1);
-        this.out({ kind: "design", text: `${prev ? "Revised" : "Drew up"} a design for "${name}" (${a2.pieces.length} pieces; needs ${Object.entries(v2.cost).map(([k2, n2]) => `${n2} ${k2.replace(/_/g, " ")}`).join(", ")}).`, topics: ["designing", "building", name], valence: 0.45, arousal: 0.4, importance: 5, skill: "designing", practice: 1.2, data: { blueprint: name } });
+        this.out({ kind: "design", text: `${prev ? "Revised" : "Drew up"} a design for "${name}" (${a3.pieces.length} pieces; needs ${Object.entries(v2.cost).map(([k2, n2]) => `${n2} ${k2.replace(/_/g, " ")}`).join(", ")}).`, topics: ["designing", "building", name], valence: 0.45, arousal: 0.4, importance: 5, skill: "designing", practice: 1.2, data: { blueprint: name } });
         this.ev("blueprint", { name, version: bp.version });
         me2.needs.creativity = clamp2(me2.needs.creativity + 8);
         me2.needs.purpose = clamp2(me2.needs.purpose + 3);
         return { ok: true, msg: "designed" };
       }
-      build(a2) {
+      build(a3) {
         const me2 = this.me;
         const fail = (msg) => {
           this.out({ kind: "cannot", text: msg, valence: -0.1, importance: 1, topics: ["building"] });
@@ -8916,16 +9135,16 @@ var init_engine = __esm({
         };
         let list2 = [];
         let bpName;
-        if (a2.blueprint) {
-          const bp = me2.blueprints[a2.blueprint];
-          if (!bp) return fail(`I have no design called "${a2.blueprint}".`);
+        if (a3.blueprint) {
+          const bp = me2.blueprints[a3.blueprint];
+          if (!bp) return fail(`I have no design called "${a3.blueprint}".`);
           bpName = bp.name;
           const order = (k2) => {
             const fn = PIECES[k2].fn;
             return fn === "floor" || fn === "path" ? 0 : fn === "wall" || fn === "fence" ? 1 : fn === "roof" ? 3 : 2;
           };
-          list2 = [...bp.pieces].sort((p2, q3) => order(p2.kind) - order(q3.kind)).map((p2) => ({ piece: p2.kind, x: a2.x + p2.dx, y: a2.y + p2.dy }));
-        } else if (a2.piece) list2 = [{ piece: a2.piece.toLowerCase().replace(/ /g, "_"), x: a2.x, y: a2.y }];
+          list2 = [...bp.pieces].sort((p2, q3) => order(p2.kind) - order(q3.kind)).map((p2) => ({ piece: p2.kind, x: a3.x + p2.dx, y: a3.y + p2.dy }));
+        } else if (a3.piece) list2 = [{ piece: a3.piece.toLowerCase().replace(/ /g, "_"), x: a3.x, y: a3.y }];
         else return fail("Build what?");
         for (const p2 of list2) {
           const c2 = this.canPlace(p2.piece, p2.x, p2.y);
@@ -8953,7 +9172,7 @@ var init_engine = __esm({
       }
       repair(x2, y2) {
         const me2 = this.me;
-        const worn = this.state.structures.filter((p3) => p3.hp < p3.maxHp * 0.7 && (x2 === void 0 || p3.x === x2 && p3.y === y2)).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
+        const worn = this.state.structures.filter((p3) => p3.hp < p3.maxHp * 0.7 && (x2 === void 0 || p3.x === x2 && p3.y === y2)).sort((a3, b2) => Math.hypot(a3.x - me2.x, a3.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
         const p2 = worn[0];
         if (!p2) {
           this.out({ kind: "cannot", text: "Nothing needs repairing.", valence: 0, importance: 1 });
@@ -8972,16 +9191,16 @@ var init_engine = __esm({
         this.setPlan("repair", `repairing the ${p2.kind.replace(/_/g, " ")}`, [...this.walkStep(path11), { t: "work", n: 2, fx: "repair", a: { id: p2.id } }]);
         return { ok: true, msg: "repairing" };
       }
-      plant(a2) {
+      plant(a3) {
         const me2 = this.me;
         const fail = (msg) => {
           this.out({ kind: "cannot", text: msg, valence: -0.1, importance: 1, topics: ["farming"] });
           return { ok: false, msg };
         };
-        const seed = (a2.seed ?? "seeds").toLowerCase();
+        const seed = (a3.seed ?? "seeds").toLowerCase();
         if ((me2.inventory[seed] ?? 0) < 1) return fail("I have no seeds to plant.");
         if (this.time.season === "winter") return fail("Nothing will grow in this cold.");
-        let bed = a2.x !== void 0 ? this.state.structures.find((p2) => p2.x === a2.x && p2.y === a2.y && PIECES[p2.kind].fn === "garden") : void 0;
+        let bed = a3.x !== void 0 ? this.state.structures.find((p2) => p2.x === a3.x && p2.y === a3.y && PIECES[p2.kind].fn === "garden") : void 0;
         bed ??= this.state.structures.filter((p2) => PIECES[p2.kind].fn === "garden" && p2.hp > 0 && !this.state.crops.some((c2) => c2.x === p2.x && c2.y === p2.y)).sort((p2, q2) => Math.hypot(p2.x - me2.x, p2.y - me2.y) - Math.hypot(q2.x - me2.x, q2.y - me2.y))[0];
         if (!bed) return fail("I need a garden bed (and a digging stick to make one) to plant in.");
         if (this.state.crops.some((c2) => c2.x === bed.x && c2.y === bed.y)) return fail("Something is already growing there.");
@@ -9032,7 +9251,7 @@ var init_engine = __esm({
           const d2 = Math.hypot(n2.x - me2.x, n2.y - me2.y);
           nearby2.push({ what: n2.kind.replace(/_/g, " "), kind: n2.kind, dist: Math.round(d2), dir: dirText(n2.x - me2.x, n2.y - me2.y), amount: Math.round(n2.amount * 10) / 10, x: n2.x, y: n2.y });
         }
-        nearby2.sort((a2, b2) => a2.dist - b2.dist);
+        nearby2.sort((a3, b2) => a3.dist - b2.dist);
         const grouped = /* @__PURE__ */ new Map();
         for (const n2 of nearby2) {
           const g2 = grouped.get(n2.kind);
@@ -9261,7 +9480,10 @@ function decide(e2, ctx = {}) {
   const edible = (f2) => !avoid.has(f2) || COOKED.includes(f2);
   const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2));
   if (n2.thirst < 55 || n2.thirst < 75 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2(wit("I am thirsty.", "My mouth is a desert with opinions.", "Water. Now. Please.", "Even a pond looks like a feast right now."), { type: "drink" });
-  if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say2(`Hungry. I will eat the ${food.replace(/_/g, " ")}.`, { type: "eat", item: food });
+  if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) {
+    const f2 = food.replace(/_/g, " ");
+    return say2(wit(`Hungry. I will eat the ${f2}.`, `My stomach is making an argument. The ${f2} will settle it.`, `Time for the ${f2}. Thinking is hungry work.`, `The ${f2} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f2}, then.`, `A ${f2} and a small rest from wondering.`), { type: "eat", item: food });
+  }
   const chestStore = {};
   for (const p2 of e2.state.structures) if (PIECES[p2.kind].fn === "storage" && p2.hp > 0) for (const [k2, v2] of Object.entries(p2.store ?? {})) chestStore[k2] = (chestStore[k2] ?? 0) + v2;
   const fromChest = (wanted, why) => {
@@ -9285,13 +9507,13 @@ function decide(e2, ctx = {}) {
   }
   if (wantSleep) return say2(wit("I am worn out; time to sleep.", "My legs have filed a complaint. Bed.", "The day wins. I will sleep.", "Sleep: the only thing I am consistently good at."), { type: "sleep" });
   if (fire && n2.warmth < 40 && nearFire) return say2("I will warm myself at the fire.", { type: "rest" });
-  const foodCount = [...COOKED, ...RAW_FOOD].reduce((a2, k2) => a2 + (edible(k2) ? have(k2) : 0), 0);
+  const foodCount = [...COOKED, ...RAW_FOOD].reduce((a3, k2) => a3 + (edible(k2) ? have(k2) : 0), 0);
   const explore = (why) => {
     const tgt = e2.unexploredTarget();
     return tgt ? say2(why, { type: "move_to", x: tgt.x, y: tgt.y }) : say2(why, { type: "wander" });
   };
   const gatherFood = (why) => {
-    const cands = e2.seenNodes().filter((x2) => FOOD_NODES.includes(x2.kind) && x2.amount >= 1 && !avoid.has(NODE_ITEM[x2.kind])).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
+    const cands = e2.seenNodes().filter((x2) => FOOD_NODES.includes(x2.kind) && x2.amount >= 1 && !avoid.has(NODE_ITEM[x2.kind])).sort((a3, b2) => Math.hypot(a3.x - me2.x, a3.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
     const pick5 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
     if (pick5) return say2(why, { type: "gather", what: NODE_ITEM[pick5.kind], count: 4 });
     return explore("I have not found anything to eat nearby. I will look further out.");
@@ -9462,14 +9684,14 @@ function decide(e2, ctx = {}) {
   if (n2.curiosity < 40 && e2.unexploredTarget()) return explore("I am curious what is out there.");
   if (ctx.pollMake && chance(0.5)) {
     const w2 = ctx.pollMake;
-    return say2(`The people watching voted for a ${w2}. I will make one.`, { type: "make", what: w2, title: `${titleFor(w2, e2)}`, text: `A ${w2} made because the watchers asked for one, about the ${e2.placeLabel(me2.x, me2.y)}.` });
+    return say2(`The people watching voted for a ${w2}. I will make one.`, { type: "make", what: w2, title: `${titleFor2(w2, e2)}`, text: `A ${w2} made because the watchers asked for one, about the ${e2.placeLabel(me2.x, me2.y)}.` });
   }
   if (n2.creativity < 72 && chance(0.5)) {
     const options = ["drawing", "poem", "song", "carving", "story"];
     const lik = (w2) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x2) => x2.topic === w2 || x2.topic === (w2 === "poem" ? "writing" : w2)).map((x2) => x2.affect));
     const what = rng.weighted(options, options.map((o2) => lik(o2) * (o2 === "poem" || o2 === "story" ? 0.6 + me2.temperament.sensitivity : o2 === "song" ? 0.6 + me2.temperament.sociability : o2 === "drawing" ? 0.6 + me2.temperament.lean.order : 0.5 + me2.temperament.lean.wild)));
     const dreamy = ctx.dream && chance(0.7);
-    return say2(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : what === "story" && t2.season === "winter" ? wit("The nights are long. I will tell the fire a story.", "Winter is for stories. I will make one up.") : `I feel like making something: a ${what}.`, { type: "make", what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e2)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream.slice(0, 160)}` : `A ${what} about the ${e2.placeLabel(me2.x, me2.y)} on a ${e2.state.weather.kind} ${t2.season} day.` });
+    return say2(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : what === "story" && t2.season === "winter" ? wit("The nights are long. I will tell the fire a story.", "Winter is for stories. I will make one up.") : `I feel like making something: a ${what}.`, { type: "make", what, title: dreamy ? `A ${what} from a dream` : `${titleFor2(what, e2)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream.slice(0, 160)}` : `A ${what} about the ${e2.placeLabel(me2.x, me2.y)} on a ${e2.state.weather.kind} ${t2.season} day.` });
   }
   const here2 = e2.placeLabel(me2.x, me2.y);
   const fond = (ctx.tastes ?? []).find((x2) => x2.affect > 0.25 && x2.topic === here2);
@@ -9514,14 +9736,14 @@ function lookPhrase(q2, r2) {
   lastLook = i2;
   return forms[i2];
 }
-function titleFor(what, e2) {
+function titleFor2(what, e2) {
   const p2 = e2.placeLabel(e2.me.x, e2.me.y);
   const w2 = e2.state.weather.kind;
   return `${what === "poem" ? "Lines" : what === "song" ? "A tune" : what === "story" ? "A story" : "A sketch"} from the ${p2} (${w2})`;
 }
 function mockAppraise(outcomes, e2) {
   if (!outcomes.length) return void 0;
-  const top2 = [...outcomes].sort((a2, b2) => b2.importance - a2.importance)[0];
+  const top2 = [...outcomes].sort((a3, b2) => b2.importance - a3.importance)[0];
   const sens = e2.me.temperament.sensitivity;
   const v2 = Math.max(-1, Math.min(1, top2.valence * (0.8 + sens * 0.4)));
   const feeling = v2 > 0.6 ? "delighted" : v2 > 0.25 ? "pleased" : v2 > -0.1 ? "neutral" : v2 > -0.5 ? "uneasy" : "distressed";
@@ -9726,7 +9948,7 @@ var init_inner = __esm({
         const R2 = s2.rhythm, me2 = e2.me;
         if (me2.status === "sleeping" || me2.status === "collapsed") return;
         const g2 = this.active[0];
-        const need = ["curiosity", "creativity", "social", "comfort", "purpose"].map((k2) => [k2, me2.needs[k2] ?? 100]).sort((a2, b2) => a2[1] - b2[1])[0][0];
+        const need = ["curiosity", "creativity", "social", "comfort", "purpose"].map((k2) => [k2, me2.needs[k2] ?? 100]).sort((a3, b2) => a3[1] - b2[1])[0][0];
         const WANT = { curiosity: "find something I do not understand yet and look into it", creativity: "make something, even a small thing", social: "be around someone, or at least write to someone", comfort: "make my home a little more comfortable", purpose: "finish something that matters to me" };
         const log = (title, text) => r2.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "note", title, text });
         if (!R2.morning && t2.hour >= 6 && t2.hour < 12) {
@@ -9740,7 +9962,7 @@ var init_inner = __esm({
         }
         if (!R2.evening && t2.hour >= 20 && R2.morning) {
           R2.evening = true;
-          const top2 = r2.mem.episodesSince(e2.tick - 144).filter((x2) => x2.importance >= 3).sort((a2, b2) => b2.importance - a2.importance).slice(0, 2).map((x2) => x2.text.replace(/\s+/g, " ").slice(0, 110));
+          const top2 = r2.mem.episodesSince(e2.tick - 144).filter((x2) => x2.importance >= 3).sort((a3, b2) => b2.importance - a3.importance).slice(0, 2).map((x2) => x2.text.replace(/\s+/g, " ").slice(0, 110));
           log("Evening reflection", `${top2.length ? `What stayed with me today: ${top2.join(" Also: ")}` : "A quiet day, and that is allowed."} I am ${me2.mood.word}. ${g2 ? `Tomorrow: \u201C${g2.text}\u201D again.` : "Tomorrow I will see what I want."}`);
         }
       }
@@ -9776,7 +9998,7 @@ var init_inner = __esm({
         let n2 = 0;
         for (let i2 = d2.length - 1; i2 >= 0 && d2[i2].word === last; i2--) n2++;
         if (n2 >= 2) return `You have felt ${last} for ${n2} days now.`;
-        const avg = d2.reduce((a2, x2) => a2 + x2.valence, 0) / d2.length;
+        const avg = d2.reduce((a3, x2) => a3 + x2.valence, 0) / d2.length;
         return avg > 0.25 ? "The last few days have mostly felt good." : avg < -0.15 ? "The last few days have been heavy." : "";
       }
       /** The visible mood label for the client ('low' | 'calm' | 'bright' ...), with a gentle hysteresis-free mapping from valence + needs. */
@@ -10060,8 +10282,8 @@ var init_wonders = __esm({
       place(minD, maxD, avoid = []) {
         const e2 = this.e;
         for (let i2 = 0; i2 < 90; i2++) {
-          const a2 = this.rng.next() * Math.PI * 2, d2 = minD + this.rng.next() * (maxD - minD);
-          const x2 = Math.round(START.x + Math.cos(a2) * d2), y2 = Math.round(START.y + Math.sin(a2) * d2);
+          const a3 = this.rng.next() * Math.PI * 2, d2 = minD + this.rng.next() * (maxD - minD);
+          const x2 = Math.round(START.x + Math.cos(a3) * d2), y2 = Math.round(START.y + Math.sin(a3) * d2);
           if (x2 < 2 || y2 < 2 || x2 > W - 3 || y2 > H - 3) continue;
           const spot = e2.world.walkable(x2, y2) ? { x: x2, y: y2 } : e2.world.freeSpotNear(x2, y2, 2);
           if (!spot) continue;
@@ -10271,16 +10493,16 @@ var init_wonders = __esm({
 
 // server/src/resident/works.ts
 function mulberry(seed) {
-  let a2 = seed >>> 0;
+  let a3 = seed >>> 0;
   return () => {
-    a2 = a2 + 1831565813 >>> 0;
-    let t2 = a2;
+    a3 = a3 + 1831565813 >>> 0;
+    let t2 = a3;
     t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
     t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
     return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
   };
 }
-function titleFor2(kind2, character, place, rnd) {
+function titleFor3(kind2, character, place, rnd) {
   const who = character.replace(/^an? /, "").split(" ")[0];
   const forms = kind2 === "song" ? [`The ${cap(who)} Song`, `A Song for the ${cap(place)}`, `Ballad of the ${cap(who)}`] : kind2 === "poem" ? [`Lines for the ${cap(place)}`, `The ${cap(who)}, Quietly`, `Small Poem of the ${cap(place)}`] : [`The ${cap(who)} and the ${cap(place)}`, `How the ${cap(who)} Found Out`, `The Long Walk of the ${cap(who)}`];
   return pick2(rnd, forms);
@@ -10294,30 +10516,30 @@ function factsNow(r2) {
 }
 function writeChapter(w2, f2, n2) {
   const rnd = mulberry(w2.id * 977 + n2 * 131 + f2.place.length * 7);
-  const who = w2.character, Who = cap(who), sky = f2.weather === "clear" ? "a clear" : `a ${f2.weather}`, last = n2 >= w2.target;
+  const who = w2.character, Who = cap(who), sky2 = f2.weather === "clear" ? "a clear" : `a ${f2.weather}`, last = n2 >= w2.target;
   const w22 = f2.weather === "clear" ? "sky" : f2.weather;
   if (w2.kind === "song") {
     const refrain = w2.refrain.replace("{w}", w22);
-    const lines = [[`I walked to the ${f2.place} in ${sky} ${f2.part},`, `${cap(f2.season)} was leaning on my shoulder,`], [`I was carrying ${f2.item ?? "nothing at all"}, and ${f2.hungry ? "my stomach hummed along" : "it was enough"},`, `${Who} was somewhere up ahead,`], [`The ${f2.place} had changed since yesterday,`, `Nobody here will tell me why,`], [`I felt ${f2.mood}, and that was all I knew,`, `The light went ${f2.part === "evening" ? "gold and low" : "wide and slow"},`]];
-    const [a2, b2] = lines[(n2 - 1) % lines.length];
-    return `${a2}
+    const lines = [[`I walked to the ${f2.place} in ${sky2} ${f2.part},`, `${cap(f2.season)} was leaning on my shoulder,`], [`I was carrying ${f2.item ?? "nothing at all"}, and ${f2.hungry ? "my stomach hummed along" : "it was enough"},`, `${Who} was somewhere up ahead,`], [`The ${f2.place} had changed since yesterday,`, `Nobody here will tell me why,`], [`I felt ${f2.mood}, and that was all I knew,`, `The light went ${f2.part === "evening" ? "gold and low" : "wide and slow"},`]];
+    const [a3, b2] = lines[(n2 - 1) % lines.length];
+    return `${a3}
 ${b2}
 ${last ? "And now I know a little more than I did," : "And I do not know where this goes,"}
 ${cap(refrain)}.`;
   }
   if (w2.kind === "poem") {
-    const l1 = [`The ${f2.place} is quiet in ${f2.season}.`, `${cap(f2.part)} again, and ${sky} sky.`, `Today I noticed ${f2.item ? `my ${f2.item}` : "my own hands"}.`];
+    const l1 = [`The ${f2.place} is quiet in ${f2.season}.`, `${cap(f2.part)} again, and ${sky2} sky.`, `Today I noticed ${f2.item ? `my ${f2.item}` : "my own hands"}.`];
     const l2 = [`${Who} would have liked it here.`, `I do not understand it yet. I like it anyway.`, `Everything is somewhere between before and after.`];
     return `${pick2(rnd, l1)}
 ${pick2(rnd, l2)}
 ${last ? `This is where I stop, feeling ${f2.mood}.` : `I am ${f2.mood}, and the ${w22} does not mind.`}`;
   }
   const first2 = w2.chapters.length === 0;
-  if (first2) return `${Who} lived near the ${f2.place}. It was ${sky} ${f2.part} in ${f2.season}, and ${who} was looking for ${pick2(rnd, WANTS)}. ${cap(who)} did not know yet that the search would take a long time.`;
-  if (last) return `In the end ${who} came back to the ${f2.place}. It was ${sky} ${f2.part}. ${f2.hungry ? `${Who} was hungry, but` : `${Who} was ${f2.mood}, and`} it turned out the looking had been the thing. Nothing was solved. Everything felt a little more like home.`;
+  if (first2) return `${Who} lived near the ${f2.place}. It was ${sky2} ${f2.part} in ${f2.season}, and ${who} was looking for ${pick2(rnd, WANTS)}. ${cap(who)} did not know yet that the search would take a long time.`;
+  if (last) return `In the end ${who} came back to the ${f2.place}. It was ${sky2} ${f2.part}. ${f2.hungry ? `${Who} was hungry, but` : `${Who} was ${f2.mood}, and`} it turned out the looking had been the thing. Nothing was solved. Everything felt a little more like home.`;
   const mid = [
     `${Who} met someone by the ${f2.place} and did not understand them at all. They said, ${pick2(rnd, STRANGE)} ${Who} thought about that for the whole ${f2.part}.`,
-    `${cap(sky)} ${f2.part} came, and ${who} had only ${f2.item ?? "a very small idea"} to hold. ${f2.cold ? "It was cold, and " : ""}${Who} learned that ${f2.item ? `${f2.item} is better than nothing` : "nothing can be heavy"}.`,
+    `${cap(sky2)} ${f2.part} came, and ${who} had only ${f2.item ?? "a very small idea"} to hold. ${f2.cold ? "It was cold, and " : ""}${Who} learned that ${f2.item ? `${f2.item} is better than nothing` : "nothing can be heavy"}.`,
     `${Who} lost the way at the ${f2.place}, then found it again somewhere else. ${cap(f2.season)} made everything look unfamiliar, which ${who} decided was a kind of gift.`,
     `${Who} sat still for a whole ${f2.part} and watched the ${w22}. It is possible that nothing happened. It is also possible that everything did.`
   ];
@@ -10373,7 +10595,7 @@ var init_works = __esm({
           const character = pick2(rnd, CHARACTERS);
           const id = Number(this.r.mem.db.prepare("INSERT INTO works(kind,title,character,refrain,started_day,target) VALUES(?,?,?,?,?,?)").run(c2.kind, "(untitled)", character, pick2(rnd, REFRAINS), day2, TARGET[c2.kind] ?? 4).lastInsertRowid);
           w2 = this.get(id);
-          w2.title = titleFor2(c2.kind, character, f2.place, rnd);
+          w2.title = titleFor3(c2.kind, character, f2.place, rnd);
           this.save(w2);
         }
         const n2 = w2.chapters.length + 1;
@@ -10639,7 +10861,7 @@ var init_worldverbs = __esm({
             const pick5 = kinds.find((m2) => clean4 && clean4.toLowerCase().includes(m2.k.split(" ")[0])) ?? kinds.find((m2) => Object.entries(m2.need).every(([i2, n2]) => have(i2, n2)));
             if (!pick5) return { ok: false, msg: "I would need logs, sticks and a little cleverness to make a machine: a windmill, a water wheel, a music box or a kite." };
             for (const [i2, n2] of Object.entries(pick5.need)) {
-              if (!have(i2, n2)) return { ok: false, msg: `For a ${pick5.k} I would need ${Object.entries(pick5.need).map(([a2, b2]) => `${b2} ${a2}`).join(" and ")}.` };
+              if (!have(i2, n2)) return { ok: false, msg: `For a ${pick5.k} I would need ${Object.entries(pick5.need).map(([a3, b2]) => `${b2} ${a3}`).join(" and ")}.` };
             }
             for (const [i2, n2] of Object.entries(pick5.need)) use(i2, n2);
             spend(10);
@@ -10691,7 +10913,17 @@ var init_worldverbs = __esm({
           shrines: s2.shrines.length,
           raft: s2.raft,
           visitors: s2.visitors.slice(-6).reverse(),
-          capsules: s2.capsules.map((c2) => ({ id: c2.id, buriedDay: c2.buriedDay, openDay: c2.openDay, opened: !!c2.opened, text: c2.opened ? c2.text : null }))
+          capsules: s2.capsules.map((c2) => ({ id: c2.id, buriedDay: c2.buriedDay, openDay: c2.openDay, opened: !!c2.opened, text: c2.opened ? c2.text : null })),
+          /** what the 3D scene draws: only places and kinds (no private text) */
+          scene: {
+            marks: s2.marks.slice(-24).map((m2) => ({ id: m2.id, kind: m2.kind, x: m2.x, y: m2.y, hue: [...m2.text].reduce((a3, c2) => (a3 * 31 + c2.charCodeAt(0)) % 360, 7) })),
+            beacons: s2.beacons.map((b2) => ({ x: b2.x, y: b2.y })),
+            machines: s2.machines.map((m2) => ({ kind: m2.kind, x: m2.x, y: m2.y })),
+            shrines: s2.shrines.map((h2) => ({ x: h2.x, y: h2.y, gifts: h2.gifts })),
+            traps: s2.traps.map((t2) => ({ x: t2.x, y: t2.y })),
+            capsules: s2.capsules.filter((c2) => !c2.opened).map((c2) => ({ x: c2.x, y: c2.y })),
+            specimens: s2.specimens.length
+          }
         };
       }
       promptLines() {
@@ -10818,7 +11050,7 @@ var init_urges = __esm({
         for (const it2 of interests) for (const [re2, vs] of PULL) if (re2.test(it2.name)) for (const v2 of vs) add2(v2, 1 + it2.strength / 100);
         const entries = Object.entries(w2).filter(([v2, n2]) => n2 > 0 && VERBS.includes(v2)).map(([v2, n2]) => [v2, n2 / (1 + (r2.verbs.s.uses[v2] ?? 0) * 0.15)]);
         if (!entries.length) return null;
-        const total = entries.reduce((a2, [, n2]) => a2 + n2, 0);
+        const total = entries.reduce((a3, [, n2]) => a3 + n2, 0);
         let x2 = rng.next() * total;
         for (const [v2, n2] of entries) {
           x2 -= n2;
@@ -11633,10 +11865,10 @@ Lifetime used`) : new QuickJSUseAfterFree("Lifetime not alive");
           });
         });
       }
-      isEqual(a2, b2, equalityType = IsEqualOp.IsStrictlyEqual) {
-        if (a2 === b2) return true;
-        this.runtime.assertOwned(a2), this.runtime.assertOwned(b2);
-        let result = this.ffi.QTS_IsEqual(this.ctx.value, a2.value, b2.value, equalityType);
+      isEqual(a3, b2, equalityType = IsEqualOp.IsStrictlyEqual) {
+        if (a3 === b2) return true;
+        this.runtime.assertOwned(a3), this.runtime.assertOwned(b2);
+        let result = this.ffi.QTS_IsEqual(this.ctx.value, a3.value, b2.value, equalityType);
         if (result === -1) throw new QuickJSNotImplemented("WASM variant does not expose equality");
         return !!result;
       }
@@ -12171,7 +12403,7 @@ async function QuickJSRaw(moduleArg = {}) {
   }
   var w2 = console.log.bind(console), y2 = console.error.bind(console), z2 = false, A2;
   function ca(b2) {
-    for (var d2 = 0, a2 = b2.length, e2 = new Uint8Array(a2), f2; d2 < a2; ++d2) f2 = b2.charCodeAt(d2), e2[d2] = ~f2 >> 8 & f2;
+    for (var d2 = 0, a3 = b2.length, e2 = new Uint8Array(a3), f2; d2 < a3; ++d2) f2 = b2.charCodeAt(d2), e2[d2] = ~f2 >> 8 & f2;
     return e2;
   }
   var B2, C2, D2, E2, F2, G2, H3 = false;
@@ -12189,8 +12421,8 @@ async function QuickJSRaw(moduleArg = {}) {
   async function ea(b2) {
     var d2 = K2;
     try {
-      var a2 = await da(d2);
-      return await WebAssembly.instantiate(a2, b2);
+      var a3 = await da(d2);
+      return await WebAssembly.instantiate(a3, b2);
     } catch (e2) {
       y2(`failed to asynchronously prepare wasm: ${e2}`), J2(e2);
     }
@@ -12209,11 +12441,11 @@ async function QuickJSRaw(moduleArg = {}) {
   }, N2 = [], ha = [], ia = () => {
     var b2 = c2.preRun.shift();
     ha.push(b2);
-  }, O2 = true, r2, ja = new TextDecoder(), ka = (b2, d2, a2, e2) => {
-    if (a2 = d2 + a2, e2) return a2;
-    for (; b2[d2] && !(d2 >= a2); ) ++d2;
+  }, O2 = true, r2, ja = new TextDecoder(), ka = (b2, d2, a3, e2) => {
+    if (a3 = d2 + a3, e2) return a3;
+    for (; b2[d2] && !(d2 >= a3); ) ++d2;
     return d2;
-  }, P2 = (b2, d2, a2) => b2 ? ja.decode(E2.subarray(b2, ka(E2, b2, d2, a2))) : "", Q2 = 0, la = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335], ma = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], R2 = {}, na = (b2) => {
+  }, P2 = (b2, d2, a3) => b2 ? ja.decode(E2.subarray(b2, ka(E2, b2, d2, a3))) : "", Q2 = 0, la = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335], ma = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], R2 = {}, na = (b2) => {
     A2 = b2, O2 || 0 < Q2 || (c2.onExit?.(b2), z2 = true), u2(b2, new L2(b2));
   }, oa = (b2) => {
     if (!z2) try {
@@ -12227,24 +12459,24 @@ async function QuickJSRaw(moduleArg = {}) {
         d2 instanceof L2 || d2 == "unwind" || u2(1, d2);
       }
     }
-  }, S2 = (b2, d2, a2) => {
+  }, S2 = (b2, d2, a3) => {
     var e2 = E2;
-    if (!(0 < a2)) return 0;
+    if (!(0 < a3)) return 0;
     var f2 = d2;
-    a2 = d2 + a2 - 1;
+    a3 = d2 + a3 - 1;
     for (var g2 = 0; g2 < b2.length; ++g2) {
       var h2 = b2.codePointAt(g2);
       if (127 >= h2) {
-        if (d2 >= a2) break;
+        if (d2 >= a3) break;
         e2[d2++] = h2;
       } else if (2047 >= h2) {
-        if (d2 + 1 >= a2) break;
+        if (d2 + 1 >= a3) break;
         e2[d2++] = 192 | h2 >> 6, e2[d2++] = 128 | h2 & 63;
       } else if (65535 >= h2) {
-        if (d2 + 2 >= a2) break;
+        if (d2 + 2 >= a3) break;
         e2[d2++] = 224 | h2 >> 12, e2[d2++] = 128 | h2 >> 6 & 63, e2[d2++] = 128 | h2 & 63;
       } else {
-        if (d2 + 3 >= a2) break;
+        if (d2 + 3 >= a3) break;
         e2[d2++] = 240 | h2 >> 18, e2[d2++] = 128 | h2 >> 12 & 63, e2[d2++] = 128 | h2 >> 6 & 63, e2[d2++] = 128 | h2 & 63, g2++;
       }
     }
@@ -12253,18 +12485,18 @@ async function QuickJSRaw(moduleArg = {}) {
     if (!U2) {
       var b2 = { USER: "web_user", LOGNAME: "web_user", PATH: "/", PWD: "/", HOME: "/home/web_user", LANG: (globalThis.navigator?.language ?? "C").replace("-", "_") + ".UTF-8", _: t2 || "./this.program" }, d2;
       for (d2 in T3) T3[d2] === void 0 ? delete b2[d2] : b2[d2] = T3[d2];
-      var a2 = [];
-      for (d2 in b2) a2.push(`${d2}=${b2[d2]}`);
-      U2 = a2;
+      var a3 = [];
+      for (d2 in b2) a3.push(`${d2}=${b2[d2]}`);
+      U2 = a3;
     }
     return U2;
   }, U2, V2 = (b2) => {
-    for (var d2 = 0, a2 = 0; a2 < b2.length; ++a2) {
-      var e2 = b2.charCodeAt(a2);
-      127 >= e2 ? d2++ : 2047 >= e2 ? d2 += 2 : 55296 <= e2 && 57343 >= e2 ? (d2 += 4, ++a2) : d2 += 3;
+    for (var d2 = 0, a3 = 0; a3 < b2.length; ++a3) {
+      var e2 = b2.charCodeAt(a3);
+      127 >= e2 ? d2++ : 2047 >= e2 ? d2 += 2 : 55296 <= e2 && 57343 >= e2 ? (d2 += 4, ++a3) : d2 += 3;
     }
     return d2;
-  }, qa = [null, [], []], ta = (b2, d2, a2, e2) => {
+  }, qa = [null, [], []], ta = (b2, d2, a3, e2) => {
     var f2 = { string: (k2) => {
       var l2 = 0;
       if (k2 != null && k2 !== 0) {
@@ -12280,43 +12512,43 @@ async function QuickJSRaw(moduleArg = {}) {
     b2 = c2["_" + b2];
     var g2 = [], h2 = 0;
     if (e2) for (var m2 = 0; m2 < e2.length; m2++) {
-      var x2 = f2[a2[m2]];
+      var x2 = f2[a3[m2]];
       x2 ? (h2 === 0 && (h2 = ra()), g2[m2] = x2(e2[m2])) : g2[m2] = e2[m2];
     }
-    return a2 = b2(...g2), a2 = (function(k2) {
+    return a3 = b2(...g2), a3 = (function(k2) {
       return h2 !== 0 && sa(h2), d2 === "string" ? P2(k2) : d2 === "boolean" ? !!k2 : k2;
-    })(a2);
+    })(a3);
   }, X2 = new Uint8Array(123), Y2 = 25; 0 <= Y2; --Y2) X2[48 + Y2] = 52 + Y2, X2[65 + Y2] = Y2, X2[97 + Y2] = 26 + Y2;
   if (X2[43] = 62, X2[47] = 63, c2.wasmMemory ? r2 = c2.wasmMemory : r2 = new WebAssembly.Memory({ initial: (c2.INITIAL_MEMORY || 16777216) / 65536, maximum: 32768 }), I2(), c2.noExitRuntime && (O2 = c2.noExitRuntime), c2.print && (w2 = c2.print), c2.printErr && (y2 = c2.printErr), c2.thisProgram && (t2 = c2.thisProgram), c2.preInit) for (typeof c2.preInit == "function" && (c2.preInit = [c2.preInit]); 0 < c2.preInit.length; ) c2.preInit.shift()();
-  c2.cwrap = (b2, d2, a2, e2) => {
-    var f2 = !a2 || a2.every((g2) => g2 === "number" || g2 === "boolean");
-    return d2 !== "string" && f2 && !e2 ? c2["_" + b2] : (...g2) => ta(b2, d2, a2, g2);
-  }, c2.UTF8ToString = P2, c2.stringToUTF8 = (b2, d2, a2) => S2(b2, d2, a2), c2.lengthBytesUTF8 = V2;
-  var ua, sa, W3, ra, va = { b: (b2, d2, a2, e2) => J2(`Assertion failed: ${P2(b2)}, at: ` + [d2 ? P2(d2) : "unknown filename", a2, e2 ? P2(e2) : "unknown function"]), q: () => J2(""), l: () => {
+  c2.cwrap = (b2, d2, a3, e2) => {
+    var f2 = !a3 || a3.every((g2) => g2 === "number" || g2 === "boolean");
+    return d2 !== "string" && f2 && !e2 ? c2["_" + b2] : (...g2) => ta(b2, d2, a3, g2);
+  }, c2.UTF8ToString = P2, c2.stringToUTF8 = (b2, d2, a3) => S2(b2, d2, a3), c2.lengthBytesUTF8 = V2;
+  var ua, sa, W3, ra, va = { b: (b2, d2, a3, e2) => J2(`Assertion failed: ${P2(b2)}, at: ` + [d2 ? P2(d2) : "unknown filename", a3, e2 ? P2(e2) : "unknown function"]), q: () => J2(""), l: () => {
     O2 = false, Q2 = 0;
   }, m: function(b2, d2) {
     b2 = -9007199254740992 > b2 || 9007199254740992 < b2 ? NaN : Number(b2), b2 = new Date(1e3 * b2), F2[d2 >> 2] = b2.getSeconds(), F2[d2 + 4 >> 2] = b2.getMinutes(), F2[d2 + 8 >> 2] = b2.getHours(), F2[d2 + 12 >> 2] = b2.getDate(), F2[d2 + 16 >> 2] = b2.getMonth(), F2[d2 + 20 >> 2] = b2.getFullYear() - 1900, F2[d2 + 24 >> 2] = b2.getDay();
-    var a2 = b2.getFullYear();
-    F2[d2 + 28 >> 2] = (a2 % 4 !== 0 || a2 % 100 === 0 && a2 % 400 !== 0 ? ma : la)[b2.getMonth()] + b2.getDate() - 1 | 0, F2[d2 + 36 >> 2] = -(60 * b2.getTimezoneOffset()), a2 = new Date(b2.getFullYear(), 6, 1).getTimezoneOffset();
+    var a3 = b2.getFullYear();
+    F2[d2 + 28 >> 2] = (a3 % 4 !== 0 || a3 % 100 === 0 && a3 % 400 !== 0 ? ma : la)[b2.getMonth()] + b2.getDate() - 1 | 0, F2[d2 + 36 >> 2] = -(60 * b2.getTimezoneOffset()), a3 = new Date(b2.getFullYear(), 6, 1).getTimezoneOffset();
     var e2 = new Date(b2.getFullYear(), 0, 1).getTimezoneOffset();
-    F2[d2 + 32 >> 2] = (a2 != e2 && b2.getTimezoneOffset() == Math.min(e2, a2)) | 0;
+    F2[d2 + 32 >> 2] = (a3 != e2 && b2.getTimezoneOffset() == Math.min(e2, a3)) | 0;
   }, j: (b2, d2) => {
     if (R2[b2] && (clearTimeout(R2[b2].id), delete R2[b2]), !d2) return 0;
-    var a2 = setTimeout(() => {
+    var a3 = setTimeout(() => {
       delete R2[b2], oa(() => ua(b2, performance.now()));
     }, d2);
-    return R2[b2] = { id: a2, Qa: d2 }, 0;
-  }, n: (b2, d2, a2, e2) => {
+    return R2[b2] = { id: a3, Qa: d2 }, 0;
+  }, n: (b2, d2, a3, e2) => {
     var f2 = (/* @__PURE__ */ new Date()).getFullYear(), g2 = new Date(f2, 0, 1).getTimezoneOffset();
     f2 = new Date(f2, 6, 1).getTimezoneOffset(), G2[b2 >> 2] = 60 * Math.max(g2, f2), F2[d2 >> 2] = +(g2 != f2), d2 = (h2) => {
       var m2 = Math.abs(h2);
       return `UTC${0 <= h2 ? "-" : "+"}${String(Math.floor(m2 / 60)).padStart(2, "0")}${String(m2 % 60).padStart(2, "0")}`;
-    }, b2 = d2(g2), d2 = d2(f2), f2 < g2 ? (S2(b2, a2, 17), S2(d2, e2, 17)) : (S2(b2, e2, 17), S2(d2, a2, 17));
+    }, b2 = d2(g2), d2 = d2(f2), f2 < g2 ? (S2(b2, a3, 17), S2(d2, e2, 17)) : (S2(b2, e2, 17), S2(d2, a3, 17));
   }, p: () => Date.now(), k: (b2) => {
     var d2 = E2.length;
     if (b2 >>>= 0, 2147483648 < b2) return false;
-    for (var a2 = 1; 4 >= a2; a2 *= 2) {
-      var e2 = d2 * (1 + 0.2 / a2);
+    for (var a3 = 1; 4 >= a3; a3 *= 2) {
+      var e2 = d2 * (1 + 0.2 / a3);
       e2 = Math.min(e2, b2 + 100663296);
       a: {
         e2 = (Math.min(2147483648, 65536 * Math.ceil(Math.max(b2, e2) / 65536)) - r2.buffer.byteLength + 65535) / 65536 | 0;
@@ -12332,21 +12564,21 @@ async function QuickJSRaw(moduleArg = {}) {
     }
     return false;
   }, e: (b2, d2) => {
-    var a2 = 0, e2 = 0, f2;
+    var a3 = 0, e2 = 0, f2;
     for (f2 of pa()) {
-      var g2 = d2 + a2;
-      G2[b2 + e2 >> 2] = g2, a2 += S2(f2, g2, 1 / 0) + 1, e2 += 4;
+      var g2 = d2 + a3;
+      G2[b2 + e2 >> 2] = g2, a3 += S2(f2, g2, 1 / 0) + 1, e2 += 4;
     }
     return 0;
   }, f: (b2, d2) => {
-    var a2 = pa();
-    G2[b2 >> 2] = a2.length, b2 = 0;
-    for (var e2 of a2) b2 += V2(e2) + 1;
+    var a3 = pa();
+    G2[b2 >> 2] = a3.length, b2 = 0;
+    for (var e2 of a3) b2 += V2(e2) + 1;
     return G2[d2 >> 2] = b2, 0;
   }, d: () => 52, o: function() {
     return 70;
-  }, c: (b2, d2, a2, e2) => {
-    for (var f2 = 0, g2 = 0; g2 < a2; g2++) {
+  }, c: (b2, d2, a3, e2) => {
+    for (var f2 = 0, g2 = 0; g2 < a3; g2++) {
       var h2 = G2[d2 >> 2], m2 = G2[d2 + 4 >> 2];
       d2 += 8;
       for (var x2 = 0; x2 < m2; x2++) {
@@ -12356,25 +12588,25 @@ async function QuickJSRaw(moduleArg = {}) {
       f2 += m2;
     }
     return G2[e2 >> 2] = f2, 0;
-  }, a: r2, r: na, s: function(b2, d2, a2, e2, f2) {
-    return c2.callbacks.callFunction(void 0, b2, d2, a2, e2, f2);
+  }, a: r2, r: na, s: function(b2, d2, a3, e2, f2) {
+    return c2.callbacks.callFunction(void 0, b2, d2, a3, e2, f2);
   }, i: function(b2) {
     return c2.callbacks.shouldInterrupt(void 0, b2);
-  }, h: function(b2, d2, a2) {
-    return a2 = P2(a2), c2.callbacks.loadModuleSource(void 0, b2, d2, a2);
-  }, g: function(b2, d2, a2, e2) {
-    return a2 = P2(a2), e2 = P2(e2), c2.callbacks.normalizeModule(void 0, b2, d2, a2, e2);
+  }, h: function(b2, d2, a3) {
+    return a3 = P2(a3), c2.callbacks.loadModuleSource(void 0, b2, d2, a3);
+  }, g: function(b2, d2, a3, e2) {
+    return a3 = P2(a3), e2 = P2(e2), c2.callbacks.normalizeModule(void 0, b2, d2, a3, e2);
   }, t: function(b2, d2) {
     c2.callbacks.freeHostRef(void 0, b2, d2);
   } }, Z2;
   return Z2 = await (async function() {
-    function b2(a2) {
-      return a2 = Z2 = a2.exports, c2._malloc = a2.v, c2._QTS_Throw = a2.w, c2._QTS_NewError = a2.x, c2._QTS_RuntimeSetMemoryLimit = a2.y, c2._QTS_RuntimeComputeMemoryUsage = a2.z, c2._QTS_RuntimeDumpMemoryUsage = a2.A, c2._QTS_RecoverableLeakCheck = a2.B, c2._QTS_BuildIsSanitizeLeak = a2.C, c2._QTS_RuntimeSetMaxStackSize = a2.D, c2._QTS_GetUndefined = a2.E, c2._QTS_GetNull = a2.F, c2._QTS_GetFalse = a2.G, c2._QTS_GetTrue = a2.H, c2._QTS_NewHostRef = a2.I, c2._QTS_GetHostRefId = a2.J, c2._QTS_NewRuntime = a2.K, c2._QTS_FreeRuntime = a2.L, c2._free = a2.M, c2._QTS_NewContext = a2.N, c2._QTS_FreeContext = a2.O, c2._QTS_FreeValuePointer = a2.P, c2._QTS_FreeValuePointerRuntime = a2.Q, c2._QTS_FreeVoidPointer = a2.R, c2._QTS_FreeCString = a2.S, c2._QTS_DupValuePointer = a2.T, c2._QTS_NewObject = a2.U, c2._QTS_NewObjectProto = a2.V, c2._QTS_NewArray = a2.W, c2._QTS_NewArrayBuffer = a2.X, c2._QTS_NewFloat64 = a2.Y, c2._QTS_GetFloat64 = a2.Z, c2._QTS_NewString = a2._, c2._QTS_GetString = a2.$, c2._QTS_GetArrayBuffer = a2.aa, c2._QTS_GetArrayBufferLength = a2.ba, c2._QTS_NewSymbol = a2.ca, c2._QTS_GetSymbolDescriptionOrKey = a2.da, c2._QTS_IsGlobalSymbol = a2.ea, c2._QTS_IsJobPending = a2.fa, c2._QTS_ExecutePendingJob = a2.ga, c2._QTS_GetProp = a2.ha, c2._QTS_GetPropNumber = a2.ia, c2._QTS_SetProp = a2.ja, c2._QTS_DefineProp = a2.ka, c2._QTS_GetOwnPropertyNames = a2.la, c2._QTS_Call = a2.ma, c2._QTS_ResolveException = a2.na, c2._QTS_Dump = a2.oa, c2._QTS_Eval = a2.pa, c2._QTS_GetModuleNamespace = a2.qa, c2._QTS_Typeof = a2.ra, c2._QTS_GetLength = a2.sa, c2._QTS_IsEqual = a2.ta, c2._QTS_GetGlobalObject = a2.ua, c2._QTS_NewPromiseCapability = a2.va, c2._QTS_PromiseState = a2.wa, c2._QTS_PromiseResult = a2.xa, c2._QTS_TestStringArg = a2.ya, c2._QTS_GetDebugLogEnabled = a2.za, c2._QTS_SetDebugLogEnabled = a2.Aa, c2._QTS_BuildIsDebug = a2.Ba, c2._QTS_BuildIsAsyncify = a2.Ca, c2._QTS_NewFunction = a2.Da, c2._QTS_ArgvGetJSValueConstPointer = a2.Ea, c2._QTS_RuntimeEnableInterruptHandler = a2.Fa, c2._QTS_RuntimeDisableInterruptHandler = a2.Ga, c2._QTS_RuntimeEnableModuleLoader = a2.Ha, c2._QTS_RuntimeDisableModuleLoader = a2.Ia, c2._QTS_bjson_encode = a2.Ja, c2._QTS_bjson_decode = a2.Ka, ua = a2.La, sa = a2.Ma, W3 = a2.Na, ra = a2.Oa, Z2;
+    function b2(a3) {
+      return a3 = Z2 = a3.exports, c2._malloc = a3.v, c2._QTS_Throw = a3.w, c2._QTS_NewError = a3.x, c2._QTS_RuntimeSetMemoryLimit = a3.y, c2._QTS_RuntimeComputeMemoryUsage = a3.z, c2._QTS_RuntimeDumpMemoryUsage = a3.A, c2._QTS_RecoverableLeakCheck = a3.B, c2._QTS_BuildIsSanitizeLeak = a3.C, c2._QTS_RuntimeSetMaxStackSize = a3.D, c2._QTS_GetUndefined = a3.E, c2._QTS_GetNull = a3.F, c2._QTS_GetFalse = a3.G, c2._QTS_GetTrue = a3.H, c2._QTS_NewHostRef = a3.I, c2._QTS_GetHostRefId = a3.J, c2._QTS_NewRuntime = a3.K, c2._QTS_FreeRuntime = a3.L, c2._free = a3.M, c2._QTS_NewContext = a3.N, c2._QTS_FreeContext = a3.O, c2._QTS_FreeValuePointer = a3.P, c2._QTS_FreeValuePointerRuntime = a3.Q, c2._QTS_FreeVoidPointer = a3.R, c2._QTS_FreeCString = a3.S, c2._QTS_DupValuePointer = a3.T, c2._QTS_NewObject = a3.U, c2._QTS_NewObjectProto = a3.V, c2._QTS_NewArray = a3.W, c2._QTS_NewArrayBuffer = a3.X, c2._QTS_NewFloat64 = a3.Y, c2._QTS_GetFloat64 = a3.Z, c2._QTS_NewString = a3._, c2._QTS_GetString = a3.$, c2._QTS_GetArrayBuffer = a3.aa, c2._QTS_GetArrayBufferLength = a3.ba, c2._QTS_NewSymbol = a3.ca, c2._QTS_GetSymbolDescriptionOrKey = a3.da, c2._QTS_IsGlobalSymbol = a3.ea, c2._QTS_IsJobPending = a3.fa, c2._QTS_ExecutePendingJob = a3.ga, c2._QTS_GetProp = a3.ha, c2._QTS_GetPropNumber = a3.ia, c2._QTS_SetProp = a3.ja, c2._QTS_DefineProp = a3.ka, c2._QTS_GetOwnPropertyNames = a3.la, c2._QTS_Call = a3.ma, c2._QTS_ResolveException = a3.na, c2._QTS_Dump = a3.oa, c2._QTS_Eval = a3.pa, c2._QTS_GetModuleNamespace = a3.qa, c2._QTS_Typeof = a3.ra, c2._QTS_GetLength = a3.sa, c2._QTS_IsEqual = a3.ta, c2._QTS_GetGlobalObject = a3.ua, c2._QTS_NewPromiseCapability = a3.va, c2._QTS_PromiseState = a3.wa, c2._QTS_PromiseResult = a3.xa, c2._QTS_TestStringArg = a3.ya, c2._QTS_GetDebugLogEnabled = a3.za, c2._QTS_SetDebugLogEnabled = a3.Aa, c2._QTS_BuildIsDebug = a3.Ba, c2._QTS_BuildIsAsyncify = a3.Ca, c2._QTS_NewFunction = a3.Da, c2._QTS_ArgvGetJSValueConstPointer = a3.Ea, c2._QTS_RuntimeEnableInterruptHandler = a3.Fa, c2._QTS_RuntimeDisableInterruptHandler = a3.Ga, c2._QTS_RuntimeEnableModuleLoader = a3.Ha, c2._QTS_RuntimeDisableModuleLoader = a3.Ia, c2._QTS_bjson_encode = a3.Ja, c2._QTS_bjson_decode = a3.Ka, ua = a3.La, sa = a3.Ma, W3 = a3.Na, ra = a3.Oa, Z2;
     }
     var d2 = { a: va };
-    return c2.instantiateWasm ? new Promise((a2) => {
+    return c2.instantiateWasm ? new Promise((a3) => {
       c2.instantiateWasm(d2, (e2, f2) => {
-        a2(b2(e2, f2));
+        a3(b2(e2, f2));
       });
     }) : (K2 ?? (K2 = ca(`\0asm\0\0\0\xBEi\`\x7F\x7F\0\`\x7F\x7F\x7F\x7F\`\x7F~\x7F\x7F~\`\x7F\x7F\x7F\`\x7F\x7F\`\x7F~\x7F\x7F\x7F~\`\x7F\x7F\x7F\0\`\x7F~~\`\x7F\x7F\x7F\x7F\x7F\`\x7F\0\`\x7F~\0\`\x7F~\x7F\`||\`\x7F\x7F~\`\x7F\x7F~\x7F\`\x7F~\x7F\x7F\x7F\x7F~\`\x7F\x7F\x7F\x7F\x7F\x7F\`\x7F~\x7F~\`\x7F~\x7F\0\`\x7F\x7F\x7F\x7F\0\`\x7F~\x7F\x7F\`\x7F~~~\`\x7F\x7F\x7F~\`\x7F~~\x7F\x7F\x7F~\`\x7F\x7F~\x7F\x7F\`\x7F~~\x7F\`\x7F\x7F\x7F\x7F\x7F\x7F\x7F\`\x7F~~\x7F\x7F~\`\x7F\x7F\x7F\x7F~\`|||\`\0\x7F\`\x7F~\x7F\x7F\x7F\`~\x7F\`\0\0\`\x7F~\`\x07\x7F~\x7F~~~\x7F\x7F\`\x7F~\x7F~\x7F\x7F\`\x7F~~\x7F\x7F\`\x7F\x7F\x7F\x7F\x7F\0\`\x7F\x7F\x7F~\x7F\`\x7F~~~\x7F\x7F\`\x07\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\`~~\`\x7F|\x7F\`\x7F~\x7F~~\`\x7F~\x7F~~\x7F\x7F\`~\x7F\x7F\`\x7F\x7F\x7F\x7F\x7F~\`\x7F~\x7F\x7F\0\`\x7F\x7F|\`\x07\x7F~\x7F\x7F\x7F\x7F\x7F~\`~\x7F\0\`\x7F\x7F~\0\`\x7F~~\x7F~\`\x7F~\x7F~\x7F\`\x7F~\x7F~\0\`\x7F~~~\x7F\`	\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\`\x7F\x7F\x7F\x7F\x7F\x7F~\`~\x7F\x7F\x7F\`\b\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\`\x07\x7F\x7F\x7F\x7F\x7F\x7F\x7F\0\`\x7F~\x7F\x7F\x7F\x7F\`\x7F\x7F~~\`|\x7F\`\x7F~~\x7F\x7F\0\`\x7F~~\x7F\0\`|\x7F|\`||\x7F|\`\x7F\x7F~\x7F\0\`\x7F~~~~\x7F\x7F\`\x7F\x7F~~\x7F\`\x7F~~\x7F\x7F\x7F\`\x7F|\x7F\x7F\x7F\x7F\x7F\`\0|\`\x7F~\x7F~\x7F~\`\r\x7F\x7F\x7F\x7F\x7F\x7F\x7F~\x7F\x7F\x7F\x7F\x7F~\`\x7F\x7F~\x7F\x7F\x7F\`\x7F\x7F~~~~\x7F\`\x7F\x7F~\x7F~\`\x07\x7F~~~\x7F\x7F\x7F~\`\x7F|\`\x7F|\x7F\x7F\x7F~\`\b\x7F~~\x7F\x7F\x7F\x7F\x7F~\`\x7F~\x7F\x7F\x7F\x7F\0\`\b\x7F\x7F\x7F\x7F\x7F\x7F~\x7F~\`\x7F~\x7F\x7F\x7F\x7F\x7F\`
 \x7F\x7F~\x7F\x7F~~~\x7F\x7F\x7F\`\x7F\x7F~~~~\`||\x7F\`\x7F\x7F\x7F\x7F\x7F|\`\x7F\x7F~~\x7F\x7F\`\x7F~~\0\`\x07\x7F~\x7F\x7F\x7F\x7F\x7F\0\`\x7F~~~~\`|\x7F\x7F\`\x7F\x7F~~~\`\b\x7F~~~~\x7F~~~\`~~\x7F\x7F\`\x07\x7F\x7F\x7F~~~\x7F\x7F\`\x7F\x7F|\0\`\x7F~|~\`\0~\`\x7F|\0\`	\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\x7F\0~ab\0ac\0\bad\0ae\0af\0ag\0\bah\0ai\0aj\0+ak\0al\0!am\x003an\0ao\0ap\0Jaq\0!ar\0	as\0at\0\0aa\x80\x80\x80\xAB
@@ -14655,8 +14887,8 @@ async function runInProcess(source, facts) {
   try {
     const world = ctx.newObject();
     const fn = (name, f2) => {
-      const h2 = ctx.newFunction(name, (...a2) => {
-        const r2 = f2(...a2);
+      const h2 = ctx.newFunction(name, (...a3) => {
+        const r2 = f2(...a3);
         return r2 === void 0 ? ctx.undefined : r2 === null ? ctx.null : typeof r2 === "number" ? ctx.newNumber(r2) : ctx.newString(String(r2));
       });
       ctx.setProp(world, name, h2);
@@ -14809,30 +15041,30 @@ var init_inventions = __esm({
         const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s, t2 = e2.time;
         const p2 = InventSchema.safeParse(raw);
         if (!p2.success) return { ok: false, msg: "That idea did not hold together; I need a kind, a name and a few small properties." };
-        const a2 = p2.data, sc = screenText(`${a2.name} ${a2.text ?? ""}`);
+        const a3 = p2.data, sc = screenText(`${a3.name} ${a3.text ?? ""}`);
         if (sc.severity >= 2) return { ok: false, msg: "I would rather not make that." };
         if (s2.today >= MAX_PER_DAY) return { ok: false, msg: "My head is full of new things for today." };
         if (s2.list.filter((i2) => i2.status !== "discarded").length >= MAX_INVENTIONS) return { ok: false, msg: "I have too many inventions; I should let one go first." };
-        if (this.find(a2.name)) return { ok: false, msg: `I already have something called ${a2.name}.` };
-        const needs = a2.needs ?? {};
+        if (this.find(a3.name)) return { ok: false, msg: `I already have something called ${a3.name}.` };
+        const needs = a3.needs ?? {};
         for (const [k2, v2] of Object.entries(needs)) {
           if (FORBIDDEN_MATERIALS.has(k2.toLowerCase()) || (me2.inventory[k2] ?? 0) < v2) return { ok: false, msg: `I do not have the ${k2.replace(/_/g, " ")} for that.` };
         }
-        if (a2.kind !== "verb" && Object.keys(needs).length > 3) return { ok: false, msg: "Too many parts; three kinds at most." };
-        if (a2.kind === "verb" && !a2.script) return { ok: false, msg: "A new way of doing things needs a script." };
+        if (a3.kind !== "verb" && Object.keys(needs).length > 3) return { ok: false, msg: "Too many parts; three kinds at most." };
+        if (a3.kind === "verb" && !a3.script) return { ok: false, msg: "A new way of doing things needs a script." };
         for (const [k2, v2] of Object.entries(needs)) {
           me2.inventory[k2] -= v2;
           if (me2.inventory[k2] <= 0) delete me2.inventory[k2];
         }
         s2.today++;
         this.snap();
-        const inv = { id: s2.nextId++, kind: a2.kind, name: a2.name, text: (a2.text ?? "").slice(0, 200), day: t2.day, status: a2.kind === "verb" ? "trial" : "kept", props: { ...a2.props ?? {} }, found: null, needs, script: a2.script, uses: 0, clean: 0, strikes: 0, log: [] };
+        const inv = { id: s2.nextId++, kind: a3.kind, name: a3.name, text: (a3.text ?? "").slice(0, 200), day: t2.day, status: a3.kind === "verb" ? "trial" : "kept", props: { ...a3.props ?? {} }, found: null, needs, script: a3.script, uses: 0, clean: 0, strikes: 0, log: [] };
         s2.list.push(inv);
         me2.needs.creativity = clamp7(me2.needs.creativity + 14);
         me2.needs.purpose = clamp7(me2.needs.purpose + 6);
-        this.say(`Invented: ${a2.name}`, `I made up a ${a2.kind === "verb" ? "new way of doing things" : a2.kind}: ${a2.name}. ${inv.text}`, 6, 0.8);
-        if (a2.kind === "verb") void this.dryRun(inv);
-        return { ok: true, msg: `invented ${a2.name}` };
+        this.say(`Invented: ${a3.name}`, `I made up a ${a3.kind === "verb" ? "new way of doing things" : a3.kind}: ${a3.name}. ${inv.text}`, 6, 0.8);
+        if (a3.kind === "verb") void this.dryRun(inv);
+        return { ok: true, msg: `invented ${a3.name}` };
       }
       async dryRun(inv) {
         const res = await runScript(inv.script, this.facts(inv, 1));
@@ -15152,9 +15384,9 @@ var init_interact = __esm({
         const s2 = this.s, p2 = s2.poll;
         if (!p2) return;
         s2.poll = null;
-        const total = p2.options.reduce((a2, o2) => a2 + o2.votes, 0);
+        const total = p2.options.reduce((a3, o2) => a3 + o2.votes, 0);
         if (!total) return;
-        const win = [...p2.options].sort((a2, b2) => b2.votes - a2.votes)[0];
+        const win = [...p2.options].sort((a3, b2) => b2.votes - a3.votes)[0];
         const e2 = this.r.engine;
         s2.decided = { pollId: p2.id, question: p2.question, winner: win.label, optionId: win.id, kind: p2.kind, tick: e2.tick, day: e2.time.day, votes: total };
         const ep = this.r.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "poll", text: `The people watching voted on "${p2.question}" and chose "${win.label}" (${win.votes} of ${total}).`, topics: ["watchers", "poll"], valence: 0.35, arousal: 0.4, importance: 4 });
@@ -15225,7 +15457,7 @@ function dynamicTurn(e2, mem, pending, retrieved, extra = {}) {
   L2.push(`HOME BUILT: ${e2.state.structures.length} pieces, ${e2.state.crops.length} crops${e2.state.crops.some((c2) => c2.stage >= 3) ? " (some ripe)" : ""}.`);
   const know = v2.known.map((k2) => k2.replace(/_/g, " "));
   L2.push(`THINGS YOU KNOW HOW TO MAKE: ${know.join(", ") || "nothing yet (try combining things you carry to see what happens)"}.`);
-  const tried = Object.entries(e2.state.flags.tried ?? {}).filter(([, n3]) => n3 >= 2).sort((a2, b2) => b2[1] - a2[1]).slice(0, 4);
+  const tried = Object.entries(e2.state.flags.tried ?? {}).filter(([, n3]) => n3 >= 2).sort((a3, b2) => b2[1] - a3[1]).slice(0, 4);
   if (tried.length) L2.push(`DEAD ENDS (you already tried these and nothing happened; do something else unless you have a NEW idea): ${tried.map(([k2, n3]) => `${k2.replace(/_/g, " ")} x${n3}`).join("; ")}.`);
   if (v2.hints.length) L2.push(`HINTS/IDEAS: ${v2.hints.slice(-4).join(" ")}`);
   if (v2.blueprints.length) L2.push(`YOUR DESIGNS: ${v2.blueprints.join(", ")}.`);
@@ -15262,7 +15494,7 @@ function voiceTier(day2, writingSkill, journalCount) {
 function topWords(texts, n2 = 8) {
   const c2 = /* @__PURE__ */ new Map();
   for (const t2 of texts) for (const w2 of t2.toLowerCase().match(/[a-z']{4,}/g) ?? []) c2.set(w2, (c2.get(w2) ?? 0) + 1);
-  return [...c2.entries()].filter(([w2]) => !["that", "this", "with", "there", "then", "what", "have", "from", "were", "they", "about", "when", "would", "could", "into", "very", "just"].includes(w2)).sort((a2, b2) => b2[1] - a2[1]).slice(0, n2).map(([w2]) => w2);
+  return [...c2.entries()].filter(([w2]) => !["that", "this", "with", "there", "then", "what", "have", "from", "were", "they", "about", "when", "would", "could", "into", "very", "just"].includes(w2)).sort((a3, b2) => b2[1] - a3[1]).slice(0, n2).map(([w2]) => w2);
 }
 function mockName(seed, t2) {
   const r2 = new Rng(hashString(`name:${seed}:${t2.curiosity}:${t2.caution}`));
@@ -15274,8 +15506,8 @@ function mockName(seed, t2) {
 function mockForm(seed, t2, favourTopics) {
   const r2 = new Rng(hashString(`form:${seed}:${t2.sensitivity}`));
   const shape = t2.caution > 0.62 ? "squat" : t2.curiosity > 0.62 ? "tall" : t2.energyRhythm > 0.6 ? "long" : "round";
-  const score = (p2) => p2.tags.reduce((a2, tag) => a2 + t2.lean[tag], 0) + r2.next() * 0.3;
-  const sorted = [...PALETTE].sort((a2, b2) => score(b2) - score(a2));
+  const score = (p2) => p2.tags.reduce((a3, tag) => a3 + t2.lean[tag], 0) + r2.next() * 0.3;
+  const sorted = [...PALETTE].sort((a3, b2) => score(b2) - score(a3));
   const main = sorted[0], acc = sorted[1];
   const feature = FEATURES[Math.floor(t2.lean.order * FEATURES.length) % FEATURES.length];
   const why = favourTopics.length ? `I chose ${main.name} because the ${favourTopics[0].replace(/_/g, " ")} was the part of these first days that felt best, and ${acc.name} to go with it.` : `I chose ${main.name} and ${acc.name} because they felt like the colours of the clearing I woke in.`;
@@ -15287,14 +15519,14 @@ function sentence(tier, simple, richer, richest) {
 function mockNaming(e2, mem) {
   const t2 = e2.me.temperament, seed = e2.state.seed;
   const eps = mem.recentEpisodes(200);
-  const good = mem.tastes().filter((x2) => x2.affect > 0.15).sort((a2, b2) => b2.affect - a2.affect);
+  const good = mem.tastes().filter((x2) => x2.affect > 0.15).sort((a3, b2) => b2.affect - a3.affect);
   const name = mockName(seed, t2);
   const form = mockForm(seed, t2, good.map((x2) => x2.topic));
   const firstDisc = eps.find((x2) => x2.kind === "discovery");
   const firstFood = eps.find((x2) => x2.kind === "eat");
   const night2 = eps.find((x2) => x2.kind === "sleep");
-  const best = [...eps].sort((a2, b2) => b2.valence * b2.importance - a2.valence * a2.importance)[0];
-  const worst = [...eps].sort((a2, b2) => a2.valence * a2.importance - b2.valence * b2.importance)[0];
+  const best = [...eps].sort((a3, b2) => b2.valence * b2.importance - a3.valence * a3.importance)[0];
+  const worst = [...eps].sort((a3, b2) => a3.valence * a3.importance - b2.valence * b2.importance)[0];
   const parts = [
     `I woke in a bare clearing with nothing: no tools, no food, no name. That was the first thing I understood about myself. I do not know why. This is where I live, and I want to see all of it.`,
     firstFood ? `The first thing I learned was how to feed myself. ${firstFood.text}` : "I was hungry before I understood what hunger was.",
@@ -15308,7 +15540,7 @@ function mockNaming(e2, mem) {
 }
 function mockReflection(day2, eps, mem, e2) {
   const tier = voiceTier(day2, mem.skillLevel("writing"), mem.journal({ kind: "reflection", limit: 50 }).length);
-  const key = [...eps].sort((a2, b2) => b2.importance + Math.abs(b2.valence) * 3 - (a2.importance + Math.abs(a2.valence) * 3)).slice(0, 4);
+  const key = [...eps].sort((a3, b2) => b2.importance + Math.abs(b2.valence) * 3 - (a3.importance + Math.abs(a3.valence) * 3)).slice(0, 4);
   const lessons = [];
   for (const ep of eps) {
     if (ep.kind === "sick") {
@@ -15322,7 +15554,7 @@ function mockReflection(day2, eps, mem, e2) {
   }
   const counts = /* @__PURE__ */ new Map();
   for (const ep of eps) for (const t2 of ep.topics) counts.set(t2, (counts.get(t2) ?? 0) + 1);
-  const top2 = [...counts.entries()].sort((a2, b2) => b2[1] - a2[1]).filter(([t2]) => t2.length > 2)[0];
+  const top2 = [...counts.entries()].sort((a3, b2) => b2[1] - a3[1]).filter(([t2]) => t2.length > 2)[0];
   const lines = [];
   lines.push(sentence(tier, `Day ${day2 + 1} is over.`, `Day ${day2 + 1} is done and I am tired.`, `Another day settles into the past: day ${day2 + 1}.`));
   for (const k2 of key.slice(0, tier + 2)) lines.push(k2.text);
@@ -15347,7 +15579,7 @@ function mockWeekly(startDay, endDay, mem) {
   const ch = mem.changes({ sinceDay: startDay, limit: 60 }).filter((c2) => c2.day <= endDay);
   const eps = [];
   for (let d2 = startDay; d2 <= endDay; d2++) eps.push(...mem.episodesByDay(d2));
-  const top2 = [...eps].sort((a2, b2) => b2.importance - a2.importance).slice(0, 3);
+  const top2 = [...eps].sort((a3, b2) => b2.importance - a3.importance).slice(0, 3);
   const kinds = /* @__PURE__ */ new Map();
   for (const c2 of ch) kinds.set(c2.kind, (kinds.get(c2.kind) ?? 0) + 1);
   const bits = [...kinds.entries()].map(([k2, n2]) => `${n2} ${k2} change${n2 > 1 ? "s" : ""}`).join(", ");
@@ -15369,7 +15601,7 @@ function mockRevision(self2, day2, mem, e2, sinceDay) {
   const journals = mem.journal({ limit: 60 }).filter((j2) => ["reflection", "entry", "first_waking"].includes(j2.kind));
   const tier = voiceTier(day2, mem.skillLevel("writing"), journals.length);
   const proposed = {};
-  const L2 = (a2) => a2.length > 1 ? `${a2.slice(0, -1).join(", ")} and ${a2[a2.length - 1]}` : a2[0] ?? "";
+  const L2 = (a3) => a3.length > 1 ? `${a3.slice(0, -1).join(", ")} and ${a3[a3.length - 1]}` : a3[0] ?? "";
   if (likes.length || dislikes.length) {
     proposed.what_i_like = { text: `${likes.length ? `I like ${L2(likes.map((t3) => mem.tasteLabel(t3)))}.` : ""}${dislikes.length ? ` I do not like ${L2(dislikes.map((t3) => mem.tasteLabel(t3)))}.` : ""}`.trim(), evidence: [...new Set(tastes.flatMap((t3) => t3.supporters.slice(-2)))].slice(0, 5), because: "These feelings built up from many experiences, not from a single moment." };
   }
@@ -15384,7 +15616,7 @@ function mockRevision(self2, day2, mem, e2, sinceDay) {
   const wrong = mem.beliefs(true).filter((b2) => b2.history.length || b2.status === "abandoned");
   if (wrong.length) proposed.what_i_got_wrong = { text: wrong.slice(0, 3).map((b2) => `I used to think "${b2.history[0]?.from ?? b2.statement}". ${b2.history[0]?.because ?? ""}`.trim()).join(" "), evidence: wrong.flatMap((b2) => b2.evidence.slice(-1)).slice(0, 4), because: "I changed my mind about these things after being shown otherwise." };
   if (e2.state.flags.goal) proposed.what_i_want = { text: `${e2.state.flags.goal.text}. Beyond that, to stay well and keep growing.`, evidence: ev("belief", 1), because: "This is what I have actually been working toward." };
-  const diffs = Object.entries(proposed).filter(([s2, p2]) => p2.text && p2.text !== cur[s2] && p2.evidence.length).map(([s2, p2]) => ({ s: s2, p: p2, d: Math.abs(p2.text.length - cur[s2].length) + (cur[s2].startsWith("I have not") || cur[s2].startsWith("I am not yet") || cur[s2].startsWith("Nothing yet") ? 200 : 0) })).sort((a2, b2) => b2.d - a2.d).slice(0, MAX_CHANGES_PER_REVISION);
+  const diffs = Object.entries(proposed).filter(([s2, p2]) => p2.text && p2.text !== cur[s2] && p2.evidence.length).map(([s2, p2]) => ({ s: s2, p: p2, d: Math.abs(p2.text.length - cur[s2].length) + (cur[s2].startsWith("I have not") || cur[s2].startsWith("I am not yet") || cur[s2].startsWith("Nothing yet") ? 200 : 0) })).sort((a3, b2) => b2.d - a3.d).slice(0, MAX_CHANGES_PER_REVISION);
   const keepSame = SECTIONS.filter((s2) => !diffs.some((d2) => d2.s === s2)).map((s2) => SECTION_TITLE[s2].toLowerCase());
   const t2 = e2.me.temperament;
   const sociable = mem.visitors().length > 0;
@@ -15467,105 +15699,105 @@ The "appraisal" is how you feel about what just happened (the "Since your last t
 
 // server/src/resident/resident.ts
 import { createHash as createHash2 } from "node:crypto";
-function describeAction(a2) {
-  switch (a2.type) {
+function describeAction(a3) {
+  switch (a3.type) {
     case "move_to":
-      return a2.place ? `go to ${a2.place}` : "walk somewhere";
+      return a3.place ? `go to ${a3.place}` : "walk somewhere";
     case "invent":
-      return `invent ${a2.kind} ${a2.name}`;
+      return `invent ${a3.kind} ${a3.name}`;
     case "use_invention":
-      return `try ${a2.name}`;
+      return `try ${a3.name}`;
     case "wish":
       return "make a wish";
     case "venture":
-      return `${a2.verb}${a2.text ? `: ${a2.text.slice(0, 40)}` : ""}`;
+      return `${a3.verb}${a3.text ? `: ${a3.text.slice(0, 40)}` : ""}`;
     case "gather":
-      return `gather ${a2.what}`;
+      return `gather ${a3.what}`;
     case "eat":
-      return `eat ${a2.item}`;
+      return `eat ${a3.item}`;
     case "craft":
     case "cook":
-      return `${a2.type} ${a2.recipe}`;
+      return `${a3.type} ${a3.recipe}`;
     case "build":
-      return `build ${a2.piece ?? a2.blueprint ?? "something"}`;
+      return `build ${a3.piece ?? a3.blueprint ?? "something"}`;
     case "make":
-      return `make a ${a2.what}: ${a2.title}`;
+      return `make a ${a3.what}: ${a3.title}`;
     case "write_journal":
       return "write in my journal";
     case "browse":
       return "look something up";
     case "computer":
-      return `use my computer (${a2.do})`;
+      return `use my computer (${a3.do})`;
     case "draft":
-      return `write a draft ${a2.kind} for the owner`;
+      return `write a draft ${a3.kind} for the owner`;
     case "say":
       return "say something";
     case "combine":
-      return `try combining ${a2.items.join(" + ")}`;
+      return `try combining ${a3.items.join(" + ")}`;
     case "pursue_goal":
-      return `pursue: ${a2.goal}`;
+      return `pursue: ${a3.goal}`;
     case "ask_a_question":
       return "wonder about something";
     case "name_place":
-      return `name a place \u201C${a2.name}\u201D`;
+      return `name a place \u201C${a3.name}\u201D`;
     case "practice":
-      return `practice ${a2.skill}`;
+      return `practice ${a3.skill}`;
     default:
-      return a2.type.replace(/_/g, " ");
+      return a3.type.replace(/_/g, " ");
   }
 }
-function workstationAction(a2) {
-  switch (a2.do) {
+function workstationAction(a3) {
+  switch (a3.do) {
     case "open":
-      return { do: "open", url: a2.url ?? "" };
+      return { do: "open", url: a3.url ?? "" };
     case "search":
-      return { do: "search", query: a2.query ?? a2.text ?? "" };
+      return { do: "search", query: a3.query ?? a3.text ?? "" };
     case "feed":
-      return { do: "feed", url: a2.url ?? "" };
+      return { do: "feed", url: a3.url ?? "" };
     case "wiki":
-      return { do: "wiki", title: a2.query ?? a2.text ?? "" };
+      return { do: "wiki", title: a3.query ?? a3.text ?? "" };
     case "api":
-      return { do: "api", name: a2.field ?? "", arg: a2.query ?? a2.text ?? "" };
+      return { do: "api", name: a3.field ?? "", arg: a3.query ?? a3.text ?? "" };
     case "click":
-      return a2.link ? { do: "click", link: a2.link } : { do: "click", text: a2.text ?? "" };
+      return a3.link ? { do: "click", link: a3.link } : { do: "click", text: a3.text ?? "" };
     case "type":
-      return { do: "type", field: a2.field ?? "", text: a2.text ?? "" };
+      return { do: "type", field: a3.field ?? "", text: a3.text ?? "" };
     case "submit":
       return { do: "submit" };
     case "scroll":
-      return { do: "scroll", dy: a2.dy ?? 1 };
+      return { do: "scroll", dy: a3.dy ?? 1 };
     case "back":
       return { do: "back" };
     case "save":
-      return { do: "save", name: a2.field ?? "page.txt" };
+      return { do: "save", name: a3.field ?? "page.txt" };
     case "download":
-      return { do: "download", link: a2.link ?? 1 };
+      return { do: "download", link: a3.link ?? 1 };
     case "sh":
-      return { do: "sh", cmd: a2.cmd ?? "", ...a2.secs ? { secs: a2.secs } : {} };
+      return { do: "sh", cmd: a3.cmd ?? "", ...a3.secs ? { secs: a3.secs } : {} };
     case "bg":
-      return { do: "sh", cmd: a2.cmd ?? "", bg: true };
+      return { do: "sh", cmd: a3.cmd ?? "", bg: true };
     case "put":
-      return { do: "put", path: a2.path ?? "", text: a2.text ?? "" };
+      return { do: "put", path: a3.path ?? "", text: a3.text ?? "" };
     case "cat":
-      return { do: "cat", path: a2.path ?? "" };
+      return { do: "cat", path: a3.path ?? "" };
     case "ls":
-      return { do: "ls", ...a2.path ? { path: a2.path } : {} };
+      return { do: "ls", ...a3.path ? { path: a3.path } : {} };
     case "edit":
-      return { do: "edit", path: a2.path ?? "", old: a2.old ?? "", new: a2.text ?? "" };
+      return { do: "edit", path: a3.path ?? "", old: a3.old ?? "", new: a3.text ?? "" };
     case "install":
-      return { do: "install", via: a2.via ?? "apt", pkgs: a2.pkgs ?? "" };
+      return { do: "install", via: a3.via ?? "apt", pkgs: a3.pkgs ?? "" };
     case "jobs":
       return { do: "jobs" };
     case "log":
-      return { do: "job_log", id: a2.id ?? "" };
+      return { do: "job_log", id: a3.id ?? "" };
     case "stop":
-      return { do: "job_stop", id: a2.id ?? "" };
+      return { do: "job_stop", id: a3.id ?? "" };
     case "cron":
-      return { do: "cron", ...a2.cmd ? { cmd: a2.cmd } : {}, ...a2.every ? { every_min: a2.every } : {}, ...a2.id ? { id: a2.id } : {}, ...a2.cmd ? {} : a2.id ? { remove: true } : {} };
+      return { do: "cron", ...a3.cmd ? { cmd: a3.cmd } : {}, ...a3.every ? { every_min: a3.every } : {}, ...a3.id ? { id: a3.id } : {}, ...a3.cmd ? {} : a3.id ? { remove: true } : {} };
     case "snapshot":
-      return { do: "snapshot", name: a2.field ?? "manual" };
+      return { do: "snapshot", name: a3.field ?? "manual" };
     case "restore":
-      return { do: "restore", name: a2.field ?? "" };
+      return { do: "restore", name: a3.field ?? "" };
     default:
       return { do: "read" };
   }
@@ -15576,6 +15808,7 @@ var init_resident = __esm({
     "use strict";
     init_interests();
     init_adventures();
+    init_colour();
     init_musings();
     init_learn();
     init_follow();
@@ -15763,7 +15996,7 @@ var init_resident = __esm({
           ...heardVisitor ? { chain: "visitor" } : e2.tick > 0 && e2.tick % DELIBERATE_EVERY === 0 ? { chain: "plan" } : {},
           mock: () => {
             const d2 = decide(e2, ctx);
-            return { thought: freshen(d2.thought, this.orch.thoughts, { place: e2.placeLabel(e2.me.x, e2.me.y), weather: e2.state.weather.kind, season: e2.time.season, hour: e2.time.hour, mood: e2.me.mood.word, carrying: Object.entries(e2.me.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " ")), seed: e2.tick, returning: this.topics.returning(3)[0]?.[0], following: this.follow.s.topic || void 0, near: nearestRemembered(e2) }), action: d2.action, appraisal: mockAppraise(pending, e2) };
+            return { thought: freshen(colourThought(this, d2, this.orch.thoughts, e2.tick), this.orch.thoughts, { place: e2.placeLabel(e2.me.x, e2.me.y), weather: e2.state.weather.kind, season: e2.time.season, hour: e2.time.hour, mood: e2.me.mood.word, carrying: Object.entries(e2.me.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " ")), seed: e2.tick, returning: this.topics.returning(3)[0]?.[0], following: this.follow.s.topic || void 0, near: nearestRemembered(e2) }), action: d2.action, appraisal: mockAppraise(pending, e2) };
           }
         });
         const turn = res.value;
@@ -15814,13 +16047,13 @@ var init_resident = __esm({
         }
       }
       /** Perform the chosen action, handling the parts that live outside the physical world (journal, questions, browsing). */
-      perform(a2) {
+      perform(a3) {
         const e2 = this.engine, t2 = e2.time;
-        switch (a2.type) {
+        switch (a3.type) {
           case "write_journal": {
-            this.outside?.tools.log("journal", a2.text.slice(0, 80), "done");
-            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "entry", title: `Day ${t2.day + 1}`, text: a2.text });
-            const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Wrote in my journal: "${a2.text.slice(0, 90)}${a2.text.length > 90 ? "\u2026" : ""}"`, topics: ["writing", "journal"], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
+            this.outside?.tools.log("journal", a3.text.slice(0, 80), "done");
+            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "entry", title: `Day ${t2.day + 1}`, text: a3.text });
+            const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Wrote in my journal: "${a3.text.slice(0, 90)}${a3.text.length > 90 ? "\u2026" : ""}"`, topics: ["writing", "journal"], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
             this.mem.practice("writing", 0.6, t2.day, e2.tick, ep.id);
             e2.me.needs.creativity = clamp8(e2.me.needs.creativity + 14, 0, 100);
             return;
@@ -15831,22 +16064,22 @@ var init_resident = __esm({
           case "invent":
           case "use_invention":
           case "wish": {
-            const res = a2.type === "invent" ? this.inventions.invent(a2) : a2.type === "wish" ? this.inventions.wish(a2.text) : this.inventions.use(a2.name);
+            const res = a3.type === "invent" ? this.inventions.invent(a3) : a3.type === "wish" ? this.inventions.wish(a3.text) : this.inventions.use(a3.name);
             e2.me.lastTurnTick = e2.tick;
             if (!res.ok) e2.note({ kind: "cannot", text: res.msg, valence: -0.05, importance: 1, topics: ["inventing"] });
             return;
           }
           case "venture": {
-            const res = this.verbs.do(a2.verb, a2.text);
-            if (!res.ok) e2.note({ kind: "cannot", text: res.msg, valence: -0.05, importance: 1, topics: [a2.verb] });
+            const res = this.verbs.do(a3.verb, a3.text);
+            if (!res.ok) e2.note({ kind: "cannot", text: res.msg, valence: -0.05, importance: 1, topics: [a3.verb] });
             return;
           }
           case "request_account":
           case "list_for_sale":
           case "request_spend": {
             e2.me.lastTurnTick = e2.tick;
-            const res = this.outside ? this.outside.act(a2) : { ok: false, why: "I have no connection to the world outside." };
-            const what = a2.type === "request_account" ? `an account on ${a2.site}` : a2.type === "list_for_sale" ? `to sell \u201C${a2.title}\u201D` : `to spend money on ${a2.item}`;
+            const res = this.outside ? this.outside.act(a3) : { ok: false, why: "I have no connection to the world outside." };
+            const what = a3.type === "request_account" ? `an account on ${a3.site}` : a3.type === "list_for_sale" ? `to sell \u201C${a3.title}\u201D` : `to spend money on ${a3.item}`;
             e2.note({ kind: res.ok ? "asked" : "cannot", text: res.ok ? `I asked for ${what}. A person has to say yes first.` : `I tried to ask for ${what}, but ${res.why ?? "it did not work"}`, valence: res.ok ? 0.1 : -0.1, importance: res.ok ? 3 : 2, topics: ["outside", "asking"] });
             return;
           }
@@ -15854,7 +16087,7 @@ var init_resident = __esm({
             e2.me.lastTurnTick = e2.tick;
             const mode = this.outside?.tools.mode("publish") ?? "auto";
             const today = this.mem.journal({ kind: "post", day: t2.day, limit: 10 }).length;
-            const clean4 = a2.text.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
+            const clean4 = a3.text.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
             if (this.killed || mode !== "auto") {
               e2.note({ kind: "cannot", text: "I wanted to post on my blog, but that is switched off right now.", valence: -0.1, importance: 2, topics: ["publishing"] });
               return;
@@ -15863,56 +16096,56 @@ var init_resident = __esm({
               e2.note({ kind: "cannot", text: today >= 3 ? "I have already posted three times today; the rest can wait for tomorrow." : "That was too short to be worth posting.", valence: -0.05, importance: 1, topics: ["publishing"] });
               return;
             }
-            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "post", title: a2.title.slice(0, 80), text: clean4.slice(0, 1500) });
-            this.outside?.tools.log("publish", a2.title, "done");
-            const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Posted on my blog: "${a2.title.slice(0, 60)}"`, topics: ["writing", "blog", "sharing"], valence: 0.35, arousal: 0.3, importance: 4, links: [id] });
+            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "post", title: a3.title.slice(0, 80), text: clean4.slice(0, 1500) });
+            this.outside?.tools.log("publish", a3.title, "done");
+            const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Posted on my blog: "${a3.title.slice(0, 60)}"`, topics: ["writing", "blog", "sharing"], valence: 0.35, arousal: 0.3, importance: 4, links: [id] });
             this.mem.practice("writing", 0.8, t2.day, e2.tick, ep.id);
             e2.me.needs.creativity = clamp8(e2.me.needs.creativity + 10, 0, 100);
             e2.me.needs.purpose = clamp8(e2.me.needs.purpose + 4, 0, 100);
-            this.moments.add({ kind: "post", title: `Posted: ${a2.title.slice(0, 50)}`, text: clean4.slice(0, 200), intensity: 4 });
+            this.moments.add({ kind: "post", title: `Posted: ${a3.title.slice(0, 50)}`, text: clean4.slice(0, 200), intensity: 4 });
             return;
           }
           case "browse": {
             e2.me.lastTurnTick = e2.tick;
-            this.outside?.tools.log("web_search", a2.query, this.learner && !this.killed && this.outside.tools.mode("web_search") === "auto" ? "done" : "blocked");
+            this.outside?.tools.log("web_search", a3.query, this.learner && !this.killed && this.outside.tools.mode("web_search") === "auto" ? "done" : "blocked");
             if (this.learner && !this.killed && (this.outside?.tools.mode("web_search") ?? "auto") === "auto") {
-              this.markLookedUp(a2.query);
-              this.learner.enqueue(a2.query);
-              this.emit("browse", { query: a2.query, live: true });
+              this.markLookedUp(a3.query);
+              this.learner.enqueue(a3.query);
+              this.emit("browse", { query: a3.query, live: true });
               return;
             }
             e2.note({ kind: "cannot", text: "I tried to look something up, but there is no connection to the wider world.", valence: -0.1, importance: 1, topics: ["browsing"] });
-            this.emit("browse", { query: a2.query });
+            this.emit("browse", { query: a3.query });
             return;
           }
           case "draft": {
             e2.me.lastTurnTick = e2.tick;
-            const res = this.workstation && !this.killed ? this.workstation.draft(a2) : { ok: false, why: "I have no way to hand things to the owner yet." };
-            e2.note({ kind: res.ok ? "asked" : "cannot", text: res.ok ? `I wrote a draft ${a2.kind} (\u201C${a2.title.slice(0, 50)}\u201D) and left it for the owner to look at.` : `I wanted to leave a draft for the owner, but ${res.why}`, valence: res.ok ? 0.2 : -0.1, importance: res.ok ? 3 : 1, topics: ["writing", "owner"] });
+            const res = this.workstation && !this.killed ? this.workstation.draft(a3) : { ok: false, why: "I have no way to hand things to the owner yet." };
+            e2.note({ kind: res.ok ? "asked" : "cannot", text: res.ok ? `I wrote a draft ${a3.kind} (\u201C${a3.title.slice(0, 50)}\u201D) and left it for the owner to look at.` : `I wanted to leave a draft for the owner, but ${res.why}`, valence: res.ok ? 0.2 : -0.1, importance: res.ok ? 3 : 1, topics: ["writing", "owner"] });
             return;
           }
           case "computer": {
             e2.me.lastTurnTick = e2.tick;
             const ws = this.workstation;
-            if (a2.do === "note") {
-              if (ws && !this.killed) ws.note(a2.text ?? "");
+            if (a3.do === "note") {
+              if (ws && !this.killed) ws.note(a3.text ?? "");
               return;
             }
-            if (ws && !this.killed && ws.enqueue(workstationAction(a2))) {
-              this.emit("browse", { query: a2.url ?? a2.do, live: true });
+            if (ws && !this.killed && ws.enqueue(workstationAction(a3))) {
+              this.emit("browse", { query: a3.url ?? a3.do, live: true });
               return;
             }
             e2.note({ kind: "cannot", text: ws ? "My computer is busy or switched off right now." : "I do not have a computer to use yet.", valence: -0.1, importance: 1, topics: ["computer"] });
             return;
           }
           default:
-            e2.act(a2);
+            e2.act(a3);
         }
       }
       // ------------------------------------------------------------------ memory: outcomes become episodes, and episodes shape the Resident
       recordOutcomes(outs, appraisal) {
         const useful = outs.filter((o2) => o2.importance >= 2 || Math.abs(o2.valence) >= 0.3 || ["discovery", "build", "collapse", "sick", "mercy", "design"].includes(o2.kind));
-        const sorted = [...useful].sort((a2, b2) => b2.importance - a2.importance).slice(0, 6);
+        const sorted = [...useful].sort((a3, b2) => b2.importance - a3.importance).slice(0, 6);
         const made = [];
         sorted.forEach((o2, i2) => {
           const top3 = i2 === 0 && appraisal;
@@ -16083,7 +16316,7 @@ var init_resident = __esm({
         this.mem.saveSnapshot(day2, this.settlementSnapshot());
         this.mem.saveGrowth(day2 - 1, this.growthRow(day2 - 1));
         this.holiday(day2);
-        if (day2 % 7 === 0) this.mem.consolidate(day2, e2.tick, (eps, a2, b2) => `Days ${a2 + 1}-${b2 + 1}: ${eps.length} quiet moments (${[...new Set(eps.flatMap((x2) => x2.topics))].slice(0, 6).join(", ")}).`);
+        if (day2 % 7 === 0) this.mem.consolidate(day2, e2.tick, (eps, a3, b2) => `Days ${a3 + 1}-${b2 + 1}: ${eps.length} quiet moments (${[...new Set(eps.flatMap((x2) => x2.topics))].slice(0, 6).join(", ")}).`);
       }
       /** Four holidays a game year (every 7th day, at each season's turn and midpoint): small, warm, and remembered. */
       holiday(day2) {
@@ -16120,15 +16353,15 @@ var init_resident = __esm({
         const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
         const sentences = text.split(/[.!?]+/).filter((s2) => s2.trim().length > 2);
         const eps = m2.episodesByDay(day2);
-        const moods = eps.length ? eps.reduce((a2, x2) => a2 + x2.valence, 0) / eps.length : 0;
+        const moods = eps.length ? eps.reduce((a3, x2) => a3 + x2.valence, 0) / eps.length : 0;
         return {
           day: day2,
           skills,
-          skillTotal: Math.round(Object.values(skills).reduce((a2, b2) => a2 + b2, 0) * 10) / 10,
+          skillTotal: Math.round(Object.values(skills).reduce((a3, b2) => a3 + b2, 0) * 10) / 10,
           tastesPresent: present.length,
           tastes: present.slice(0, 8).map((t2) => ({ k: t2.key, a: t2.affect })),
           beliefs: beliefs.length,
-          beliefConfidence: beliefs.length ? Math.round(beliefs.reduce((a2, b2) => a2 + b2.confidence, 0) / beliefs.length * 100) / 100 : 0,
+          beliefConfidence: beliefs.length ? Math.round(beliefs.reduce((a3, b2) => a3 + b2.confidence, 0) / beliefs.length * 100) / 100 : 0,
           revised: m2.beliefs(true).filter((b2) => b2.history.length).length,
           recipes: Object.keys(e2.me.known).length,
           blueprints: Object.keys(e2.me.blueprints).length,
@@ -16242,7 +16475,7 @@ ${this.nightlyExtras()}`;
         const ch = this.mem.changes({ sinceDay: startDay, limit: 40 }).filter((c2) => c2.day <= endDay && !(this.withholdVisitors && / says: /.test(`${c2.title} ${c2.after ?? ""}`)));
         const stable = this.stableText();
         const dynamic = `THE WEEKLY REVIEW (days ${startDay + 1}-${endDay + 1}). Step back and look for patterns across the week. The most important moments:
-${[...eps].sort((a2, b2) => b2.importance - a2.importance).slice(0, 12).map((x2) => `(${x2.id}) ${x2.text}`).join("\n")}
+${[...eps].sort((a3, b2) => b2.importance - a3.importance).slice(0, 12).map((x2) => `(${x2.id}) ${x2.text}`).join("\n")}
 Changes the ledger recorded this week:
 ${ch.map((c2) => `- ${c2.title}: ${c2.because}`).join("\n") || "(none)"}
 Reply with JSON: {"summary":"...","patterns":["..."],"themes":["..."]}`;
@@ -16305,8 +16538,8 @@ Reply with JSON: {"summary":"...","changes":[{"section":"...","after":"<new text
         }
         doc.temperament = { ...e2.me.temperament };
         const v2 = this.selfStore.commit(day2, e2.tick, doc, rev.summary, applied, rev.stays_same);
-        for (const a2 of applied) mem.addChange({ day: day2, tick: e2.tick, kind: "identity", subject: `self:${a2.section}`, title: `Updated how I see myself (${a2.section.replace(/_/g, " ")}) \u2192 v${String(v2.version).padStart(4, "0")}`, before: a2.before, after: a2.after, because: a2.because, episodes: a2.episodes });
-        mem.addJournal({ day: day2, tick: e2.tick, kind: "revision", title: `A new version of me (v${String(v2.version).padStart(4, "0")})`, text: `${rev.summary} What stays the same: ${rev.stays_same}`, data: { version: v2.version, changed: applied.map((a2) => a2.section) } });
+        for (const a3 of applied) mem.addChange({ day: day2, tick: e2.tick, kind: "identity", subject: `self:${a3.section}`, title: `Updated how I see myself (${a3.section.replace(/_/g, " ")}) \u2192 v${String(v2.version).padStart(4, "0")}`, before: a3.before, after: a3.after, because: a3.because, episodes: a3.episodes });
+        mem.addJournal({ day: day2, tick: e2.tick, kind: "revision", title: `A new version of me (v${String(v2.version).padStart(4, "0")})`, text: `${rev.summary} What stays the same: ${rev.stays_same}`, data: { version: v2.version, changed: applied.map((a3) => a3.section) } });
         this.stableCache = null;
         this.emit("revised", { version: v2.version });
       }
@@ -17893,18 +18126,18 @@ var require_process_warning = __commonJS({
     function spyWarning(warning) {
       if (warning[kWarningSpyData] === null) {
         const warningFn = warning[kWarningFn];
-        warning[kWarningFn] = function(a2, b2, c2) {
+        warning[kWarningFn] = function(a3, b2, c2) {
           const args = [];
           if (c2) {
-            args.push(a2, b2, c2);
+            args.push(a3, b2, c2);
           } else if (b2) {
-            args.push(a2, b2);
-          } else if (a2) {
-            args.push(a2);
+            args.push(a3, b2);
+          } else if (a3) {
+            args.push(a3);
           }
           warning[kWarningSpyData].calls.push({
             arguments: args,
-            result: warningFn(a2, b2, c2)
+            result: warningFn(a3, b2, c2)
           });
         };
         const spyData = {
@@ -17935,21 +18168,21 @@ var require_process_warning = __commonJS({
       if (!message) throw new Error("Warning message must not be empty");
       if (typeof unlimited !== "boolean") throw new Error("Warning opts.unlimited must be a boolean");
       code = code.toUpperCase();
-      const warningFn = unlimited === true ? function(a2, b2, c2) {
+      const warningFn = unlimited === true ? function(a3, b2, c2) {
         warning.emitted = true;
-        process.emitWarning(warning.format(a2, b2, c2), warning.name, warning.code);
+        process.emitWarning(warning.format(a3, b2, c2), warning.name, warning.code);
         return true;
-      } : function(a2, b2, c2) {
+      } : function(a3, b2, c2) {
         if (warning.emitted === true && warning.unlimited !== true) {
           return false;
         }
         warning.emitted = true;
-        process.emitWarning(warning.format(a2, b2, c2), warning.name, warning.code);
+        process.emitWarning(warning.format(a3, b2, c2), warning.name, warning.code);
         return true;
       };
       const warningContainer = {
-        [name]: function(a2, b2, c2) {
-          return warning[kWarningFn](a2, b2, c2);
+        [name]: function(a3, b2, c2) {
+          return warning[kWarningFn](a3, b2, c2);
         }
       };
       const warning = warningContainer[name];
@@ -17959,14 +18192,14 @@ var require_process_warning = __commonJS({
       warning.code = code;
       warning[kWarningFn] = warningFn;
       warning[kWarningSpyData] = null;
-      warning.format = function(a2, b2, c2) {
+      warning.format = function(a3, b2, c2) {
         let formatted;
-        if (a2 && b2 && c2) {
-          formatted = format(message, a2, b2, c2);
-        } else if (a2 && b2) {
-          formatted = format(message, a2, b2);
-        } else if (a2) {
-          formatted = format(message, a2);
+        if (a3 && b2 && c2) {
+          formatted = format(message, a3, b2, c2);
+        } else if (a3 && b2) {
+          formatted = format(message, a3, b2);
+        } else if (a3) {
+          formatted = format(message, a3);
         } else {
           formatted = message;
         }
@@ -22008,12 +22241,12 @@ var require_rfdc = __commonJS({
       }
       let handler = null;
       return opts.proto ? cloneProto : clone;
-      function cloneArray(a2, fn) {
-        const keys = Object.keys(a2);
+      function cloneArray(a3, fn) {
+        const keys = Object.keys(a3);
         const a22 = new Array(keys.length);
         for (let i2 = 0; i2 < keys.length; i2++) {
           const k2 = keys[i2];
-          const cur = a2[k2];
+          const cur = a3[k2];
           if (typeof cur !== "object" || cur === null) {
             a22[k2] = cur;
           } else if (cur.constructor !== Object && (handler = constructorHandlers.get(cur.constructor))) {
@@ -22084,12 +22317,12 @@ var require_rfdc = __commonJS({
       }
       let handler = null;
       return opts.proto ? cloneProto : clone;
-      function cloneArray(a2, fn) {
-        const keys = Object.keys(a2);
+      function cloneArray(a3, fn) {
+        const keys = Object.keys(a3);
         const a22 = new Array(keys.length);
         for (let i2 = 0; i2 < keys.length; i2++) {
           const k2 = keys[i2];
-          const cur = a2[k2];
+          const cur = a3[k2];
           if (typeof cur !== "object" || cur === null) {
             a22[k2] = cur;
           } else if (cur.constructor !== Object && (handler = constructorHandlers.get(cur.constructor))) {
@@ -23443,7 +23676,7 @@ var require_quick_format_unescaped = __commonJS({
       var argLen = args.length;
       if (argLen === 0) return f2;
       var str = "";
-      var a2 = 1 - offset;
+      var a3 = 1 - offset;
       var lastPos = -1;
       var flen = f2 && f2.length || 0;
       for (var i2 = 0; i2 < flen; ) {
@@ -23453,22 +23686,22 @@ var require_quick_format_unescaped = __commonJS({
             case 100:
             // 'd'
             case 102:
-              if (a2 >= argLen)
+              if (a3 >= argLen)
                 break;
-              if (args[a2] == null) break;
+              if (args[a3] == null) break;
               if (lastPos < i2)
                 str += f2.slice(lastPos, i2);
-              str += Number(args[a2]);
+              str += Number(args[a3]);
               lastPos = i2 + 2;
               i2++;
               break;
             case 105:
-              if (a2 >= argLen)
+              if (a3 >= argLen)
                 break;
-              if (args[a2] == null) break;
+              if (args[a3] == null) break;
               if (lastPos < i2)
                 str += f2.slice(lastPos, i2);
-              str += Math.floor(Number(args[a2]));
+              str += Math.floor(Number(args[a3]));
               lastPos = i2 + 2;
               i2++;
               break;
@@ -23477,34 +23710,34 @@ var require_quick_format_unescaped = __commonJS({
             case 111:
             // 'o'
             case 106:
-              if (a2 >= argLen)
+              if (a3 >= argLen)
                 break;
-              if (args[a2] === void 0) break;
+              if (args[a3] === void 0) break;
               if (lastPos < i2)
                 str += f2.slice(lastPos, i2);
-              var type = typeof args[a2];
+              var type = typeof args[a3];
               if (type === "string") {
-                str += "'" + args[a2] + "'";
+                str += "'" + args[a3] + "'";
                 lastPos = i2 + 2;
                 i2++;
                 break;
               }
               if (type === "function") {
-                str += args[a2].name || "<anonymous>";
+                str += args[a3].name || "<anonymous>";
                 lastPos = i2 + 2;
                 i2++;
                 break;
               }
-              str += ss(args[a2]);
+              str += ss(args[a3]);
               lastPos = i2 + 2;
               i2++;
               break;
             case 115:
-              if (a2 >= argLen)
+              if (a3 >= argLen)
                 break;
               if (lastPos < i2)
                 str += f2.slice(lastPos, i2);
-              str += String(args[a2]);
+              str += String(args[a3]);
               lastPos = i2 + 2;
               i2++;
               break;
@@ -23514,10 +23747,10 @@ var require_quick_format_unescaped = __commonJS({
               str += "%";
               lastPos = i2 + 2;
               i2++;
-              a2--;
+              a3--;
               break;
           }
-          ++a2;
+          ++a3;
         }
         ++i2;
       }
@@ -26722,8 +26955,8 @@ var require_multistream = __commonJS({
         };
       }
     }
-    function compareByLevel(a2, b2) {
-      return a2.level - b2.level;
+    function compareByLevel(a3, b2) {
+      return a3.level - b2.level;
     }
     function initLoopVar(length, dedupe) {
       return dedupe ? length - 1 : 0;
@@ -30832,22 +31065,22 @@ var require_code = __commonJS({
         i2++;
       }
     }
-    function mergeExprItems(a2, b2) {
+    function mergeExprItems(a3, b2) {
       if (b2 === '""')
-        return a2;
-      if (a2 === '""')
+        return a3;
+      if (a3 === '""')
         return b2;
-      if (typeof a2 == "string") {
-        if (b2 instanceof Name || a2[a2.length - 1] !== '"')
+      if (typeof a3 == "string") {
+        if (b2 instanceof Name || a3[a3.length - 1] !== '"')
           return;
         if (typeof b2 != "string")
-          return `${a2.slice(0, -1)}${b2}"`;
+          return `${a3.slice(0, -1)}${b2}"`;
         if (b2[0] === '"')
-          return a2.slice(0, -1) + b2.slice(1);
+          return a3.slice(0, -1) + b2.slice(1);
         return;
       }
-      if (typeof b2 == "string" && b2[0] === '"' && !(a2 instanceof Name))
-        return `"${a2}${b2.slice(1)}`;
+      if (typeof b2 == "string" && b2[0] === '"' && !(a3 instanceof Name))
+        return `"${a3}${b2.slice(1)}`;
       return;
     }
     function strConcat(c1, c2) {
@@ -32740,33 +32973,33 @@ var require_subschema = __commonJS({
 var require_fast_deep_equal = __commonJS({
   "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
-    module.exports = function equal(a2, b2) {
-      if (a2 === b2) return true;
-      if (a2 && b2 && typeof a2 == "object" && typeof b2 == "object") {
-        if (a2.constructor !== b2.constructor) return false;
+    module.exports = function equal(a3, b2) {
+      if (a3 === b2) return true;
+      if (a3 && b2 && typeof a3 == "object" && typeof b2 == "object") {
+        if (a3.constructor !== b2.constructor) return false;
         var length, i2, keys;
-        if (Array.isArray(a2)) {
-          length = a2.length;
+        if (Array.isArray(a3)) {
+          length = a3.length;
           if (length != b2.length) return false;
           for (i2 = length; i2-- !== 0; )
-            if (!equal(a2[i2], b2[i2])) return false;
+            if (!equal(a3[i2], b2[i2])) return false;
           return true;
         }
-        if (a2.constructor === RegExp) return a2.source === b2.source && a2.flags === b2.flags;
-        if (a2.valueOf !== Object.prototype.valueOf) return a2.valueOf() === b2.valueOf();
-        if (a2.toString !== Object.prototype.toString) return a2.toString() === b2.toString();
-        keys = Object.keys(a2);
+        if (a3.constructor === RegExp) return a3.source === b2.source && a3.flags === b2.flags;
+        if (a3.valueOf !== Object.prototype.valueOf) return a3.valueOf() === b2.valueOf();
+        if (a3.toString !== Object.prototype.toString) return a3.toString() === b2.toString();
+        keys = Object.keys(a3);
         length = keys.length;
         if (length !== Object.keys(b2).length) return false;
         for (i2 = length; i2-- !== 0; )
           if (!Object.prototype.hasOwnProperty.call(b2, keys[i2])) return false;
         for (i2 = length; i2-- !== 0; ) {
           var key = keys[i2];
-          if (!equal(a2[key], b2[key])) return false;
+          if (!equal(a3[key], b2[key])) return false;
         }
         return true;
       }
-      return a2 !== a2 && b2 !== b2;
+      return a3 !== a3 && b2 !== b2;
     };
   }
 });
@@ -38467,9 +38700,9 @@ var require_quote = __commonJS({
     };
     function quote(s2) {
       rxEscapable.lastIndex = 0;
-      return '"' + (rxEscapable.test(s2) ? s2.replace(rxEscapable, (a2) => {
-        const c2 = escaped[a2];
-        return typeof c2 === "string" ? c2 : "\\u" + ("0000" + a2.charCodeAt(0).toString(16)).slice(-4);
+      return '"' + (rxEscapable.test(s2) ? s2.replace(rxEscapable, (a3) => {
+        const c2 = escaped[a3];
+        return typeof c2 === "string" ? c2 : "\\u" + ("0000" + a3.charCodeAt(0).toString(16)).slice(-4);
       }) : s2) + '"';
     }
     exports.default = quote;
@@ -41061,11 +41294,11 @@ var require_formats = __commonJS({
       if (!(t1 && t2))
         return void 0;
       const a1 = TIME.exec(t1);
-      const a2 = TIME.exec(t2);
-      if (!(a1 && a2))
+      const a22 = TIME.exec(t2);
+      if (!(a1 && a22))
         return void 0;
       t1 = a1[1] + a1[2] + a1[3];
-      t2 = a2[1] + a2[2] + a2[3];
+      t2 = a22[1] + a22[2] + a22[3];
       if (t1 > t2)
         return 1;
       if (t1 < t2)
@@ -41237,22 +41470,22 @@ var require_code3 = __commonJS({
         i2++;
       }
     }
-    function mergeExprItems(a2, b2) {
+    function mergeExprItems(a3, b2) {
       if (b2 === '""')
-        return a2;
-      if (a2 === '""')
+        return a3;
+      if (a3 === '""')
         return b2;
-      if (typeof a2 == "string") {
-        if (b2 instanceof Name || a2[a2.length - 1] !== '"')
+      if (typeof a3 == "string") {
+        if (b2 instanceof Name || a3[a3.length - 1] !== '"')
           return;
         if (typeof b2 != "string")
-          return `${a2.slice(0, -1)}${b2}"`;
+          return `${a3.slice(0, -1)}${b2}"`;
         if (b2[0] === '"')
-          return a2.slice(0, -1) + b2.slice(1);
+          return a3.slice(0, -1) + b2.slice(1);
         return;
       }
-      if (typeof b2 == "string" && b2[0] === '"' && !(a2 instanceof Name))
-        return `"${a2}${b2.slice(1)}`;
+      if (typeof b2 == "string" && b2[0] === '"' && !(a3 instanceof Name))
+        return `"${a3}${b2.slice(1)}`;
       return;
     }
     function strConcat(c1, c2) {
@@ -48824,8 +49057,8 @@ var require_resolvers = __commonJS({
       mergedSchema[keyword] = Math.max(...values);
     }
     function commonMultiple(keyword, values, mergedSchema) {
-      const gcd = (a2, b2) => !b2 ? a2 : gcd(b2, a2 % b2);
-      const lcm = (a2, b2) => a2 * b2 / gcd(a2, b2);
+      const gcd = (a3, b2) => !b2 ? a3 : gcd(b2, a3 % b2);
+      const lcm = (a3, b2) => a3 * b2 / gcd(a3, b2);
       let scale = 1;
       for (const value of values) {
         while (value * scale % 1 !== 0) {
@@ -49289,22 +49522,22 @@ var require_code5 = __commonJS({
         i2++;
       }
     }
-    function mergeExprItems(a2, b2) {
+    function mergeExprItems(a3, b2) {
       if (b2 === '""')
-        return a2;
-      if (a2 === '""')
+        return a3;
+      if (a3 === '""')
         return b2;
-      if (typeof a2 == "string") {
-        if (b2 instanceof Name || a2[a2.length - 1] !== '"')
+      if (typeof a3 == "string") {
+        if (b2 instanceof Name || a3[a3.length - 1] !== '"')
           return;
         if (typeof b2 != "string")
-          return `${a2.slice(0, -1)}${b2}"`;
+          return `${a3.slice(0, -1)}${b2}"`;
         if (b2[0] === '"')
-          return a2.slice(0, -1) + b2.slice(1);
+          return a3.slice(0, -1) + b2.slice(1);
         return;
       }
-      if (typeof b2 == "string" && b2[0] === '"' && !(a2 instanceof Name))
-        return `"${a2}${b2.slice(1)}`;
+      if (typeof b2 == "string" && b2[0] === '"' && !(a3 instanceof Name))
+        return `"${a3}${b2.slice(1)}`;
       return;
     }
     function strConcat(c1, c2) {
@@ -56314,8 +56547,8 @@ var require_projection = __commonJS({
     }
     function orderedKeys(schema) {
       const required = schema.required || [];
-      return Object.keys(schema.properties).sort((a2, b2) => {
-        const ra = required.includes(a2);
+      return Object.keys(schema.properties).sort((a3, b2) => {
+        const ra = required.includes(a3);
         const rb = required.includes(b2);
         return ra === rb ? 0 : ra ? -1 : 1;
       });
@@ -59718,19 +59951,19 @@ var require_identifiers = __commonJS({
   "node_modules/semver/internal/identifiers.js"(exports, module) {
     "use strict";
     var numeric = /^[0-9]+$/;
-    var compareIdentifiers = (a2, b2) => {
-      if (typeof a2 === "number" && typeof b2 === "number") {
-        return a2 === b2 ? 0 : a2 < b2 ? -1 : 1;
+    var compareIdentifiers = (a3, b2) => {
+      if (typeof a3 === "number" && typeof b2 === "number") {
+        return a3 === b2 ? 0 : a3 < b2 ? -1 : 1;
       }
-      const anum = numeric.test(a2);
+      const anum = numeric.test(a3);
       const bnum = numeric.test(b2);
       if (anum && bnum) {
-        a2 = +a2;
+        a3 = +a3;
         b2 = +b2;
       }
-      return a2 === b2 ? 0 : anum && !bnum ? -1 : bnum && !anum ? 1 : a2 < b2 ? -1 : 1;
+      return a3 === b2 ? 0 : anum && !bnum ? -1 : bnum && !anum ? 1 : a3 < b2 ? -1 : 1;
     };
-    var rcompareIdentifiers = (a2, b2) => compareIdentifiers(b2, a2);
+    var rcompareIdentifiers = (a3, b2) => compareIdentifiers(b2, a3);
     module.exports = {
       compareIdentifiers,
       rcompareIdentifiers
@@ -59873,19 +60106,19 @@ var require_semver = __commonJS({
         }
         let i2 = 0;
         do {
-          const a2 = this.prerelease[i2];
+          const a3 = this.prerelease[i2];
           const b2 = other.prerelease[i2];
-          debug4("prerelease compare", i2, a2, b2);
-          if (a2 === void 0 && b2 === void 0) {
+          debug4("prerelease compare", i2, a3, b2);
+          if (a3 === void 0 && b2 === void 0) {
             return 0;
           } else if (b2 === void 0) {
             return 1;
-          } else if (a2 === void 0) {
+          } else if (a3 === void 0) {
             return -1;
-          } else if (a2 === b2) {
+          } else if (a3 === b2) {
             continue;
           } else {
-            return compareIdentifiers(a2, b2);
+            return compareIdentifiers(a3, b2);
           }
         } while (++i2);
       }
@@ -59895,19 +60128,19 @@ var require_semver = __commonJS({
         }
         let i2 = 0;
         do {
-          const a2 = this.build[i2];
+          const a3 = this.build[i2];
           const b2 = other.build[i2];
-          debug4("build compare", i2, a2, b2);
-          if (a2 === void 0 && b2 === void 0) {
+          debug4("build compare", i2, a3, b2);
+          if (a3 === void 0 && b2 === void 0) {
             return 0;
           } else if (b2 === void 0) {
             return 1;
-          } else if (a2 === void 0) {
+          } else if (a3 === void 0) {
             return -1;
-          } else if (a2 === b2) {
+          } else if (a3 === b2) {
             continue;
           } else {
-            return compareIdentifiers(a2, b2);
+            return compareIdentifiers(a3, b2);
           }
         } while (++i2);
       }
@@ -60151,7 +60384,7 @@ var require_major = __commonJS({
   "node_modules/semver/functions/major.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var major = (a2, loose) => new SemVer(a2, loose).major;
+    var major = (a3, loose) => new SemVer(a3, loose).major;
     module.exports = major;
   }
 });
@@ -60161,7 +60394,7 @@ var require_minor = __commonJS({
   "node_modules/semver/functions/minor.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var minor = (a2, loose) => new SemVer(a2, loose).minor;
+    var minor = (a3, loose) => new SemVer(a3, loose).minor;
     module.exports = minor;
   }
 });
@@ -60171,7 +60404,7 @@ var require_patch = __commonJS({
   "node_modules/semver/functions/patch.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var patch = (a2, loose) => new SemVer(a2, loose).patch;
+    var patch = (a3, loose) => new SemVer(a3, loose).patch;
     module.exports = patch;
   }
 });
@@ -60194,7 +60427,7 @@ var require_compare = __commonJS({
   "node_modules/semver/functions/compare.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var compare = (a2, b2, loose) => new SemVer(a2, loose).compare(new SemVer(b2, loose));
+    var compare = (a3, b2, loose) => new SemVer(a3, loose).compare(new SemVer(b2, loose));
     module.exports = compare;
   }
 });
@@ -60204,7 +60437,7 @@ var require_rcompare = __commonJS({
   "node_modules/semver/functions/rcompare.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var rcompare = (a2, b2, loose) => compare(b2, a2, loose);
+    var rcompare = (a3, b2, loose) => compare(b2, a3, loose);
     module.exports = rcompare;
   }
 });
@@ -60214,7 +60447,7 @@ var require_compare_loose = __commonJS({
   "node_modules/semver/functions/compare-loose.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var compareLoose = (a2, b2) => compare(a2, b2, true);
+    var compareLoose = (a3, b2) => compare(a3, b2, true);
     module.exports = compareLoose;
   }
 });
@@ -60224,8 +60457,8 @@ var require_compare_build = __commonJS({
   "node_modules/semver/functions/compare-build.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var compareBuild = (a2, b2, loose) => {
-      const versionA = new SemVer(a2, loose);
+    var compareBuild = (a3, b2, loose) => {
+      const versionA = new SemVer(a3, loose);
       const versionB = new SemVer(b2, loose);
       return versionA.compare(versionB) || versionA.compareBuild(versionB);
     };
@@ -60238,7 +60471,7 @@ var require_sort = __commonJS({
   "node_modules/semver/functions/sort.js"(exports, module) {
     "use strict";
     var compareBuild = require_compare_build();
-    var sort = (list2, loose) => list2.sort((a2, b2) => compareBuild(a2, b2, loose));
+    var sort = (list2, loose) => list2.sort((a3, b2) => compareBuild(a3, b2, loose));
     module.exports = sort;
   }
 });
@@ -60248,7 +60481,7 @@ var require_rsort = __commonJS({
   "node_modules/semver/functions/rsort.js"(exports, module) {
     "use strict";
     var compareBuild = require_compare_build();
-    var rsort = (list2, loose) => list2.sort((a2, b2) => compareBuild(b2, a2, loose));
+    var rsort = (list2, loose) => list2.sort((a3, b2) => compareBuild(b2, a3, loose));
     module.exports = rsort;
   }
 });
@@ -60258,7 +60491,7 @@ var require_gt = __commonJS({
   "node_modules/semver/functions/gt.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var gt2 = (a2, b2, loose) => compare(a2, b2, loose) > 0;
+    var gt2 = (a3, b2, loose) => compare(a3, b2, loose) > 0;
     module.exports = gt2;
   }
 });
@@ -60268,7 +60501,7 @@ var require_lt = __commonJS({
   "node_modules/semver/functions/lt.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var lt2 = (a2, b2, loose) => compare(a2, b2, loose) < 0;
+    var lt2 = (a3, b2, loose) => compare(a3, b2, loose) < 0;
     module.exports = lt2;
   }
 });
@@ -60278,7 +60511,7 @@ var require_eq = __commonJS({
   "node_modules/semver/functions/eq.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var eq2 = (a2, b2, loose) => compare(a2, b2, loose) === 0;
+    var eq2 = (a3, b2, loose) => compare(a3, b2, loose) === 0;
     module.exports = eq2;
   }
 });
@@ -60288,7 +60521,7 @@ var require_neq = __commonJS({
   "node_modules/semver/functions/neq.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var neq = (a2, b2, loose) => compare(a2, b2, loose) !== 0;
+    var neq = (a3, b2, loose) => compare(a3, b2, loose) !== 0;
     module.exports = neq;
   }
 });
@@ -60298,7 +60531,7 @@ var require_gte = __commonJS({
   "node_modules/semver/functions/gte.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var gte = (a2, b2, loose) => compare(a2, b2, loose) >= 0;
+    var gte = (a3, b2, loose) => compare(a3, b2, loose) >= 0;
     module.exports = gte;
   }
 });
@@ -60308,7 +60541,7 @@ var require_lte = __commonJS({
   "node_modules/semver/functions/lte.js"(exports, module) {
     "use strict";
     var compare = require_compare();
-    var lte = (a2, b2, loose) => compare(a2, b2, loose) <= 0;
+    var lte = (a3, b2, loose) => compare(a3, b2, loose) <= 0;
     module.exports = lte;
   }
 });
@@ -60323,38 +60556,38 @@ var require_cmp = __commonJS({
     var gte = require_gte();
     var lt2 = require_lt();
     var lte = require_lte();
-    var cmp = (a2, op, b2, loose) => {
+    var cmp = (a3, op, b2, loose) => {
       switch (op) {
         case "===":
-          if (typeof a2 === "object") {
-            a2 = a2.version;
+          if (typeof a3 === "object") {
+            a3 = a3.version;
           }
           if (typeof b2 === "object") {
             b2 = b2.version;
           }
-          return a2 === b2;
+          return a3 === b2;
         case "!==":
-          if (typeof a2 === "object") {
-            a2 = a2.version;
+          if (typeof a3 === "object") {
+            a3 = a3.version;
           }
           if (typeof b2 === "object") {
             b2 = b2.version;
           }
-          return a2 !== b2;
+          return a3 !== b2;
         case "":
         case "=":
         case "==":
-          return eq2(a2, b2, loose);
+          return eq2(a3, b2, loose);
         case "!=":
-          return neq(a2, b2, loose);
+          return neq(a3, b2, loose);
         case ">":
-          return gt2(a2, b2, loose);
+          return gt2(a3, b2, loose);
         case ">=":
-          return gte(a2, b2, loose);
+          return gte(a3, b2, loose);
         case "<":
-          return lt2(a2, b2, loose);
+          return lt2(a3, b2, loose);
         case "<=":
-          return lte(a2, b2, loose);
+          return lte(a3, b2, loose);
         default:
           throw new TypeError(`Invalid operator: ${op}`);
       }
@@ -61450,7 +61683,7 @@ var require_simplify = __commonJS({
       const set = [];
       let first2 = null;
       let prev = null;
-      const v2 = versions.sort((a2, b2) => compare(a2, b2, options));
+      const v2 = versions.sort((a3, b2) => compare(a3, b2, options));
       for (const version of v2) {
         const included = satisfies(version, range, options);
         if (included) {
@@ -61634,19 +61867,19 @@ var require_subset = __commonJS({
       }
       return true;
     };
-    var higherGT = (a2, b2, options) => {
-      if (!a2) {
+    var higherGT = (a3, b2, options) => {
+      if (!a3) {
         return b2;
       }
-      const comp = compare(a2.semver, b2.semver, options);
-      return comp > 0 ? a2 : comp < 0 ? b2 : b2.operator === ">" && a2.operator === ">=" ? b2 : a2;
+      const comp = compare(a3.semver, b2.semver, options);
+      return comp > 0 ? a3 : comp < 0 ? b2 : b2.operator === ">" && a3.operator === ">=" ? b2 : a3;
     };
-    var lowerLT = (a2, b2, options) => {
-      if (!a2) {
+    var lowerLT = (a3, b2, options) => {
+      if (!a3) {
         return b2;
       }
-      const comp = compare(a2.semver, b2.semver, options);
-      return comp < 0 ? a2 : comp > 0 ? b2 : b2.operator === "<" && a2.operator === "<=" ? b2 : a2;
+      const comp = compare(a3.semver, b2.semver, options);
+      return comp < 0 ? a3 : comp > 0 ? b2 : b2.operator === "<" && a3.operator === "<=" ? b2 : a3;
     };
     module.exports = subset;
   }
@@ -63801,7 +64034,7 @@ var require_handler_storage = __commonJS({
           throw new Error("find-my-way supports a maximum of 31 route handlers per node when there are constraints, limit reached");
         }
         this.handlers.push(handlerObject);
-        this.handlers.sort((a2, b2) => Object.keys(a2.constraints).length - Object.keys(b2.constraints).length);
+        this.handlers.sort((a3, b2) => Object.keys(a3.constraints).length - Object.keys(b2.constraints).length);
         if (!isMergedTree) {
           this._compileGetHandlerMatchingConstraints(constrainer, constraints);
         }
@@ -78000,8 +78233,8 @@ var require_commonjs = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.range = exports.balanced = void 0;
-    var balanced = (a2, b2, str) => {
-      const ma = a2 instanceof RegExp ? maybeMatch(a2, str) : a2;
+    var balanced = (a3, b2, str) => {
+      const ma = a3 instanceof RegExp ? maybeMatch(a3, str) : a3;
       const mb = b2 instanceof RegExp ? maybeMatch(b2, str) : b2;
       const r2 = ma !== null && mb != null && (0, exports.range)(ma, mb, str);
       return r2 && {
@@ -78017,13 +78250,13 @@ var require_commonjs = __commonJS({
       const m2 = str.match(reg);
       return m2 ? m2[0] : null;
     };
-    var range = (a2, b2, str) => {
+    var range = (a3, b2, str) => {
       let begs, beg, left, right = void 0, result;
-      let ai = str.indexOf(a2);
+      let ai = str.indexOf(a3);
       let bi = str.indexOf(b2, ai + 1);
       let i2 = ai;
       if (ai >= 0 && bi > 0) {
-        if (a2 === b2) {
+        if (a3 === b2) {
           return [ai, bi];
         }
         begs = [];
@@ -78031,7 +78264,7 @@ var require_commonjs = __commonJS({
         while (i2 >= 0 && !result) {
           if (i2 === ai) {
             begs.push(i2);
-            ai = str.indexOf(a2, i2 + 1);
+            ai = str.indexOf(a3, i2 + 1);
           } else if (begs.length === 1) {
             const r2 = begs.pop();
             if (r2 !== void 0)
@@ -78271,8 +78504,8 @@ var require_commonjs2 = __commonJS({
       const out = [];
       let length = 0;
       let nonEmpty;
-      outer: for (let a2 = 0; a2 < acc.length; a2++) {
-        const prefix = acc[a2] + pre;
+      outer: for (let a3 = 0; a3 < acc.length; a3++) {
+        const prefix = acc[a3] + pre;
         let vs = values;
         if (dropEmpties && !prefix) {
           if (!nonEmpty)
@@ -79399,7 +79632,7 @@ var require_commonjs3 = __commonJS({
     var filter = (pattern, options = {}) => (p2) => (0, exports.minimatch)(p2, pattern, options);
     exports.filter = filter;
     exports.minimatch.filter = exports.filter;
-    var ext = (a2, b2 = {}) => Object.assign({}, a2, b2);
+    var ext = (a3, b2 = {}) => Object.assign({}, a3, b2);
     var defaults = (def) => {
       if (!def || typeof def !== "object" || !Object.keys(def).length) {
         return exports.minimatch;
@@ -79766,30 +79999,30 @@ var require_commonjs3 = __commonJS({
         }
         return globParts.filter((gs) => gs.length);
       }
-      partsMatch(a2, b2, emptyGSMatch = false) {
+      partsMatch(a3, b2, emptyGSMatch = false) {
         let ai = 0;
         let bi = 0;
         let result = [];
         let which = "";
-        while (ai < a2.length && bi < b2.length) {
-          if (a2[ai] === b2[bi]) {
-            result.push(which === "b" ? b2[bi] : a2[ai]);
+        while (ai < a3.length && bi < b2.length) {
+          if (a3[ai] === b2[bi]) {
+            result.push(which === "b" ? b2[bi] : a3[ai]);
             ai++;
             bi++;
-          } else if (emptyGSMatch && a2[ai] === "**" && b2[bi] === a2[ai + 1]) {
-            result.push(a2[ai]);
+          } else if (emptyGSMatch && a3[ai] === "**" && b2[bi] === a3[ai + 1]) {
+            result.push(a3[ai]);
             ai++;
-          } else if (emptyGSMatch && b2[bi] === "**" && a2[ai] === b2[bi + 1]) {
+          } else if (emptyGSMatch && b2[bi] === "**" && a3[ai] === b2[bi + 1]) {
             result.push(b2[bi]);
             bi++;
-          } else if (a2[ai] === "*" && b2[bi] && (this.options.dot || !b2[bi].startsWith(".")) && b2[bi] !== "**") {
+          } else if (a3[ai] === "*" && b2[bi] && (this.options.dot || !b2[bi].startsWith(".")) && b2[bi] !== "**") {
             if (which === "b")
               return false;
             which = "a";
-            result.push(a2[ai]);
+            result.push(a3[ai]);
             ai++;
             bi++;
-          } else if (b2[bi] === "*" && a2[ai] && (this.options.dot || !a2[ai].startsWith(".")) && a2[ai] !== "**") {
+          } else if (b2[bi] === "*" && a3[ai] && (this.options.dot || !a3[ai].startsWith(".")) && a3[ai] !== "**") {
             if (which === "a")
               return false;
             which = "b";
@@ -79800,7 +80033,7 @@ var require_commonjs3 = __commonJS({
             return false;
           }
         }
-        return a2.length === b2.length && result;
+        return a3.length === b2.length && result;
       }
       parseNegate() {
         if (this.nonegate)
@@ -80296,7 +80529,7 @@ var require_index_min = __commonJS({
         return this.#b;
       }
       constructor(t2) {
-        let { max: i2 = 0, ttl: e2, ttlResolution: s2 = 1, ttlAutopurge: n2, updateAgeOnGet: h2, updateAgeOnHas: l2, allowStale: r2, dispose: o2, onInsert: f2, disposeAfter: a2, noDisposeOnSet: T3, noUpdateTTL: u2, maxSize: m2 = 0, maxEntrySize: S2 = 0, sizeCalculation: A2, fetchMethod: F2, memoMethod: z2, noDeleteOnFetchRejection: d2, noDeleteOnStaleGet: b2, allowStaleOnFetchRejection: g2, allowStaleOnFetchAbort: _2, ignoreFetchAbort: w2, backgroundFetchSize: v2 = 1, perf: y2 } = t2;
+        let { max: i2 = 0, ttl: e2, ttlResolution: s2 = 1, ttlAutopurge: n2, updateAgeOnGet: h2, updateAgeOnHas: l2, allowStale: r2, dispose: o2, onInsert: f2, disposeAfter: a3, noDisposeOnSet: T3, noUpdateTTL: u2, maxSize: m2 = 0, maxEntrySize: S2 = 0, sizeCalculation: A2, fetchMethod: F2, memoMethod: z2, noDeleteOnFetchRejection: d2, noDeleteOnStaleGet: b2, allowStaleOnFetchRejection: g2, allowStaleOnFetchAbort: _2, ignoreFetchAbort: w2, backgroundFetchSize: v2 = 1, perf: y2 } = t2;
         if (v2 !== 0 && !E2(v2)) throw new TypeError("backgroundFetchSize must be a nonnegative integer");
         if (this.backgroundFetchSize = v2, y2 !== void 0 && typeof y2?.now != "function") throw new TypeError("perf option must have a now() method if specified");
         if (this.#S = y2 ?? B2.defaultPerf, i2 !== 0 && !E2(i2)) throw new TypeError("max option must be a nonnegative integer");
@@ -80308,7 +80541,7 @@ var require_index_min = __commonJS({
         }
         if (z2 !== void 0 && typeof z2 != "function") throw new TypeError("memoMethod must be a function if defined");
         if (this.#I = z2, F2 !== void 0 && typeof F2 != "function") throw new TypeError("fetchMethod must be a function if specified");
-        if (this.#U = F2, this.#G = !!F2, this.#s = /* @__PURE__ */ new Map(), this.#i = Array.from({ length: i2 }).fill(void 0), this.#t = Array.from({ length: i2 }).fill(void 0), this.#f = new O2(i2), this.#u = new O2(i2), this.#l = 0, this.#h = 0, this.#y = M2.create(i2), this.#n = 0, this.#_ = 0, typeof o2 == "function" && (this.#m = o2), typeof f2 == "function" && (this.#R = f2), typeof a2 == "function" ? (this.#b = a2, this.#r = []) : (this.#b = void 0, this.#r = void 0), this.#v = !!this.#m, this.#C = !!this.#R, this.#c = !!this.#b, this.noDisposeOnSet = !!T3, this.noUpdateTTL = !!u2, this.noDeleteOnFetchRejection = !!d2, this.allowStaleOnFetchRejection = !!g2, this.allowStaleOnFetchAbort = !!_2, this.ignoreFetchAbort = !!w2, this.maxEntrySize !== 0) {
+        if (this.#U = F2, this.#G = !!F2, this.#s = /* @__PURE__ */ new Map(), this.#i = Array.from({ length: i2 }).fill(void 0), this.#t = Array.from({ length: i2 }).fill(void 0), this.#f = new O2(i2), this.#u = new O2(i2), this.#l = 0, this.#h = 0, this.#y = M2.create(i2), this.#n = 0, this.#_ = 0, typeof o2 == "function" && (this.#m = o2), typeof f2 == "function" && (this.#R = f2), typeof a3 == "function" ? (this.#b = a3, this.#r = []) : (this.#b = void 0, this.#r = void 0), this.#v = !!this.#m, this.#C = !!this.#R, this.#c = !!this.#b, this.noDisposeOnSet = !!T3, this.noUpdateTTL = !!u2, this.noDeleteOnFetchRejection = !!d2, this.allowStaleOnFetchRejection = !!g2, this.allowStaleOnFetchAbort = !!_2, this.ignoreFetchAbort = !!w2, this.maxEntrySize !== 0) {
           if (this.#a !== 0 && !E2(this.#a)) throw new TypeError("maxSize must be a positive integer if specified");
           if (!E2(this.maxEntrySize)) throw new TypeError("maxEntrySize must be a positive integer if specified");
           this.#Y();
@@ -80337,19 +80570,19 @@ var require_index_min = __commonJS({
         };
         let s2 = this.ttlAutopurge ? (r2, o2) => {
           if (e2?.[r2] && (clearTimeout(e2[r2]), e2[r2] = void 0), o2 && o2 !== 0 && e2) {
-            let f2 = Math.min(o2 + 1, 2147483647), a2 = setTimeout(() => {
+            let f2 = Math.min(o2 + 1, 2147483647), a3 = setTimeout(() => {
               this.#p(r2) ? (this.#A(this.#i[r2], "expire"), e2[r2] = void 0) : s2(r2, l2(r2) || 1);
             }, f2);
-            a2.unref && a2.unref(), e2[r2] = a2;
+            a3.unref && a3.unref(), e2[r2] = a3;
           }
         } : () => {
         };
         this.#O = (r2, o2) => {
           if (t2[o2]) {
-            let f2 = t2[o2], a2 = i2[o2];
-            if (!f2 || !a2) return;
-            r2.ttl = f2, r2.start = a2, r2.now = n2 || h2();
-            let T3 = r2.now - a2;
+            let f2 = t2[o2], a3 = i2[o2];
+            if (!f2 || !a3) return;
+            r2.ttl = f2, r2.start = a3, r2.now = n2 || h2();
+            let T3 = r2.now - a3;
             r2.remainingTTL = f2 - T3;
           }
         };
@@ -80369,8 +80602,8 @@ var require_index_min = __commonJS({
         let l2 = (r2) => {
           let o2 = t2[r2], f2 = i2[r2];
           if (!o2 || !f2) return 1 / 0;
-          let a2 = (n2 || h2()) - f2;
-          return o2 - a2;
+          let a3 = (n2 || h2()) - f2;
+          return o2 - a3;
         };
         this.#p = (r2) => {
           let o2 = i2[r2], f2 = t2[r2];
@@ -80537,12 +80770,12 @@ var require_index_min = __commonJS({
       #D(t2, i2, e2, s2, n2 = e2.status) {
         let { ttl: h2 = this.ttl, start: l2, noDisposeOnSet: r2 = this.noDisposeOnSet, sizeCalculation: o2 = this.sizeCalculation } = e2, f2 = this.#e(i2);
         if (i2 === void 0) return n2 && (n2.set = "deleted"), this.delete(t2), this;
-        let { noUpdateTTL: a2 = this.noUpdateTTL } = e2;
+        let { noUpdateTTL: a3 = this.noUpdateTTL } = e2;
         n2 && !f2 && (n2.value = i2);
         let T3 = this.#H(t2, i2, e2.size || 0, o2, n2);
         if (this.maxEntrySize && T3 > this.maxEntrySize) return this.#A(t2, "set"), n2 && (n2.set = "miss", n2.maxEntrySizeExceeded = true), this;
         let u2 = this.#n === 0 ? void 0 : this.#s.get(t2);
-        if (u2 === void 0) u2 = this.#n === 0 ? this.#h : this.#y.length !== 0 ? this.#y.pop() : this.#n === this.#o ? this.#P(false) : this.#n, this.#i[u2] = t2, this.#t[u2] = i2, this.#s.set(t2, u2), this.#f[this.#h] = u2, this.#u[u2] = this.#h, this.#h = u2, this.#n++, this.#M(u2, T3, n2), n2 && (n2.set = "add"), a2 = false, this.#C && !f2 && this.#R?.(i2, t2, "add");
+        if (u2 === void 0) u2 = this.#n === 0 ? this.#h : this.#y.length !== 0 ? this.#y.pop() : this.#n === this.#o ? this.#P(false) : this.#n, this.#i[u2] = t2, this.#t[u2] = i2, this.#s.set(t2, u2), this.#f[this.#h] = u2, this.#u[u2] = this.#h, this.#h = u2, this.#n++, this.#M(u2, T3, n2), n2 && (n2.set = "add"), a3 = false, this.#C && !f2 && this.#R?.(i2, t2, "add");
         else {
           this.#x(u2);
           let m2 = this.#t[u2];
@@ -80559,7 +80792,7 @@ var require_index_min = __commonJS({
             }
           } else f2 || (this.#W(u2), this.#M(u2, T3, n2), n2 && (n2.set = "update"), this.#C && this.onInsert?.(i2, t2, "update"));
         }
-        if (h2 !== 0 && !this.#d && this.#V(), this.#d && (a2 || this.#B(u2, h2, l2), n2 && this.#O(n2, u2)), this.#c && this.#r) {
+        if (h2 !== 0 && !this.#d && this.#V(), this.#d && (a3 || this.#B(u2, h2, l2), n2 && this.#O(n2, u2)), this.#c && this.#r) {
           let m2 = this.#r, S2;
           for (; S2 = m2?.shift(); ) this.#b?.(...S2);
         }
@@ -80626,12 +80859,12 @@ var require_index_min = __commonJS({
           l2?.removeEventListener("abort", r2), o2 && h2.signal.removeEventListener("abort", o2);
         };
         l2?.aborted ? h2.abort(l2.reason) : l2?.addEventListener("abort", r2);
-        let a2 = { signal: h2.signal, options: e2, context: s2 }, T3 = (d2, b2 = false) => {
+        let a3 = { signal: h2.signal, options: e2, context: s2 }, T3 = (d2, b2 = false) => {
           f2();
           let { aborted: g2 } = h2.signal, _2 = e2.ignoreFetchAbort && d2 !== void 0, w2 = e2.ignoreFetchAbort || !!(e2.allowStaleOnFetchAbort && d2 !== void 0);
           if (e2.status && (g2 && !b2 ? (e2.status.fetchAborted = true, e2.status.fetchError = h2.signal.reason, _2 && (e2.status.fetchAbortIgnored = true)) : e2.status.fetchResolved = true), g2 && !_2 && !b2) return m2(h2.signal.reason, w2);
           let v2 = F2, y2 = this.#t[i2];
-          return (y2 === F2 || y2 === void 0 && _2 && b2) && (d2 === void 0 ? v2.__staleWhileFetching !== void 0 ? this.#t[i2] = v2.__staleWhileFetching : this.#A(t2, "fetch") : (e2.status && (e2.status.fetchUpdated = true), this.#D(t2, d2, a2.options, v2))), d2;
+          return (y2 === F2 || y2 === void 0 && _2 && b2) && (d2 === void 0 ? v2.__staleWhileFetching !== void 0 ? this.#t[i2] = v2.__staleWhileFetching : this.#A(t2, "fetch") : (e2.status && (e2.status.fetchUpdated = true), this.#D(t2, d2, a3.options, v2))), d2;
         }, u2 = (d2) => (f2(), e2.status && (e2.status.fetchRejected = true, e2.status.fetchError = d2), m2(d2, false)), m2 = (d2, b2) => {
           let { aborted: g2 } = h2.signal, _2 = g2 && e2.allowStaleOnFetchAbort, w2 = _2 || e2.allowStaleOnFetchRejection, v2 = w2 || e2.noDeleteOnFetchRejection, y2 = F2;
           if (this.#t[i2] === F2 && (!v2 || y2.__staleWhileFetching === void 0 && !(b2 && _2) ? this.#A(t2, "fetch") : _2 || (this.#t[i2] = y2.__staleWhileFetching)), w2) return e2.status && y2.__staleWhileFetching !== void 0 && (e2.status.returnedStale = true), y2.__staleWhileFetching;
@@ -80641,7 +80874,7 @@ var require_index_min = __commonJS({
           let d2 = F2;
           (e2.noDeleteOnFetchRejection || e2.allowStaleOnFetchRejection) && d2.__staleWhileFetching !== void 0 ? this.#t[i2] = d2.__staleWhileFetching : this.#A(t2, "fetch");
         }, A2 = (d2, b2) => {
-          let g2 = this.#U?.(t2, n2, a2);
+          let g2 = this.#U?.(t2, n2, a3);
           o2 = () => {
             f2(), (!e2.ignoreFetchAbort || e2.allowStaleOnFetchAbort) && (d2(void 0), e2.allowStaleOnFetchAbort && (d2 = (w2) => T3(w2, true), b2 = S2));
           };
@@ -80650,7 +80883,7 @@ var require_index_min = __commonJS({
         };
         e2.status && (e2.status.fetchDispatched = true);
         let F2 = new Promise(A2).then(T3, u2), z2 = Object.assign(F2, { __abortController: h2, __staleWhileFetching: n2, __returned: void 0 });
-        return i2 === void 0 ? (this.#D(t2, z2, { ...a2.options, status: void 0 }), i2 = this.#s.get(t2)) : this.#t[i2] = z2, z2;
+        return i2 === void 0 ? (this.#D(t2, z2, { ...a3.options, status: void 0 }), i2 = this.#s.get(t2)) : this.#t[i2] = z2, z2;
       }
       #e(t2) {
         if (!this.#G) return false;
@@ -80665,9 +80898,9 @@ var require_index_min = __commonJS({
         })), n2;
       }
       async #q(t2, i2 = {}, e2 = i2.status) {
-        let { allowStale: s2 = this.allowStale, updateAgeOnGet: n2 = this.updateAgeOnGet, noDeleteOnStaleGet: h2 = this.noDeleteOnStaleGet, ttl: l2 = this.ttl, noDisposeOnSet: r2 = this.noDisposeOnSet, size: o2 = 0, sizeCalculation: f2 = this.sizeCalculation, noUpdateTTL: a2 = this.noUpdateTTL, noDeleteOnFetchRejection: T3 = this.noDeleteOnFetchRejection, allowStaleOnFetchRejection: u2 = this.allowStaleOnFetchRejection, ignoreFetchAbort: m2 = this.ignoreFetchAbort, allowStaleOnFetchAbort: S2 = this.allowStaleOnFetchAbort, context: A2, forceRefresh: F2 = false, signal: z2 } = i2;
+        let { allowStale: s2 = this.allowStale, updateAgeOnGet: n2 = this.updateAgeOnGet, noDeleteOnStaleGet: h2 = this.noDeleteOnStaleGet, ttl: l2 = this.ttl, noDisposeOnSet: r2 = this.noDisposeOnSet, size: o2 = 0, sizeCalculation: f2 = this.sizeCalculation, noUpdateTTL: a3 = this.noUpdateTTL, noDeleteOnFetchRejection: T3 = this.noDeleteOnFetchRejection, allowStaleOnFetchRejection: u2 = this.allowStaleOnFetchRejection, ignoreFetchAbort: m2 = this.ignoreFetchAbort, allowStaleOnFetchAbort: S2 = this.allowStaleOnFetchAbort, context: A2, forceRefresh: F2 = false, signal: z2 } = i2;
         if (e2 && (e2.op = "fetch", e2.key = t2, F2 && (e2.forceRefresh = true), e2.cache = this), !this.#G) return e2 && (e2.fetch = "get"), this.#j(t2, { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, status: e2 });
-        let d2 = { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, ttl: l2, noDisposeOnSet: r2, size: o2, sizeCalculation: f2, noUpdateTTL: a2, noDeleteOnFetchRejection: T3, allowStaleOnFetchRejection: u2, allowStaleOnFetchAbort: S2, ignoreFetchAbort: m2, status: e2, signal: z2 }, b2 = this.#s.get(t2);
+        let d2 = { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, ttl: l2, noDisposeOnSet: r2, size: o2, sizeCalculation: f2, noUpdateTTL: a3, noDeleteOnFetchRejection: T3, allowStaleOnFetchRejection: u2, allowStaleOnFetchAbort: S2, ignoreFetchAbort: m2, status: e2, signal: z2 }, b2 = this.#s.get(t2);
         if (b2 === void 0) {
           e2 && (e2.fetch = "miss");
           let g2 = this.#k(t2, b2, d2, A2);
@@ -80709,8 +80942,8 @@ var require_index_min = __commonJS({
         h2 && l2 && (h2.forceRefresh = true);
         let o2 = this.#j(t2, r2), f2 = l2 || o2 === void 0;
         if (h2 && (h2.memo = f2 ? "miss" : "hit", f2 || (h2.value = o2)), !f2) return o2;
-        let a2 = s2(t2, o2, { options: r2, context: n2 });
-        return h2 && (h2.value = a2), this.#D(t2, a2, r2), a2;
+        let a3 = s2(t2, o2, { options: r2, context: n2 });
+        return h2 && (h2.value = a3), this.#D(t2, a3, r2), a3;
       }
       get(t2, i2 = {}) {
         let { status: e2 = p2.metrics.hasSubscribers ? {} : void 0 } = i2;
@@ -81014,8 +81247,8 @@ var require_commonjs4 = __commonJS({
        * behavior.  Ie, a sync stream can be made async, but an async stream
        * cannot be safely made sync.
        */
-      set ["async"](a2) {
-        this[ASYNC] = this[ASYNC] || !!a2;
+      set ["async"](a3) {
+        this[ASYNC] = this[ASYNC] || !!a3;
       }
       // drop everything and get out of the flow completely
       [ABORT]() {
@@ -81802,7 +82035,7 @@ var require_commonjs5 = __commonJS({
         super({
           maxSize,
           // parent + children
-          sizeCalculation: (a2) => a2.length + 1
+          sizeCalculation: (a3) => a3.length + 1
         });
       }
     };
@@ -84952,11 +85185,11 @@ var require_parseBytesRange = __commonJS({
       ranges.sort(sortByRangeIndex);
       return ranges;
     }
-    function sortByRangeIndex(a2, b2) {
-      return a2.index - b2.index;
+    function sortByRangeIndex(a3, b2) {
+      return a3.index - b2.index;
     }
-    function sortByRangeStart(a2, b2) {
-      return a2.start - b2.start;
+    function sortByRangeStart(a3, b2) {
+      return a3.start - b2.start;
     }
     module.exports.parseBytesRange = parseBytesRange;
   }
@@ -86562,8 +86795,8 @@ var require_dirList = __commonJS({
         };
         const queue = fastq.promise(worker, fastqConcurrency);
         await Promise.all(files.map((filename) => queue.push(filename)));
-        entries.dirs.sort((a2, b2) => a2.name.localeCompare(b2.name));
-        entries.files.sort((a2, b2) => a2.name.localeCompare(b2.name));
+        entries.dirs.sort((a3, b2) => a3.name.localeCompare(b2.name));
+        entries.files.sort((a3, b2) => a3.name.localeCompare(b2.name));
         return entries;
       },
       /**
@@ -87206,6 +87439,32 @@ var init_share = __esm({
   }
 });
 
+// server/src/resident/today.ts
+function todayView(r2) {
+  const e2 = r2.engine, day2 = e2.time.day, items = [];
+  const adv = r2.adventures.s, last = adv.log[adv.log.length - 1];
+  if (adv.pending) items.push({ kind: "adventure", icon: "\u{1F9ED}", label: "Right now", text: adv.pending.title, tab: "world" });
+  else if (last && day2 - last.day <= 2) items.push({ kind: "adventure", icon: "\u{1F9ED}", label: day2 === last.day ? "Today" : "Yesterday", text: `${last.title}: ${last.telling}`.slice(0, 160), tab: "world", momentId: last.momentId });
+  const accepted = adv.dares.find((d2) => d2.status === "accepted");
+  const queued = adv.dares.filter((d2) => d2.status === "queued");
+  if (accepted) items.push({ kind: "dare", icon: "\u{1F3B2}", label: "Dare", text: `${accepted.from} dared it: ${accepted.text}`, tab: "cheer" });
+  else if (queued.length) items.push({ kind: "dare", icon: "\u{1F3B2}", label: "Dare waiting", text: `${queued[0].from} dared it: ${queued[0].text}`, tab: "cheer" });
+  const inv = r2.inventions.s.list.filter((i2) => i2.status !== "discarded" && i2.status !== "disabled").slice(-1)[0];
+  if (inv && day2 - inv.day <= 6) items.push({ kind: "invention", icon: "\u{1F4A1}", label: inv.status === "trial" ? "Trying out" : "Made up", text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: "world" });
+  const top2 = r2.interests.top();
+  if (top2) items.push({ kind: "interest", icon: "\u{1F50D}", label: "Into", text: `${top2.name}${top2.depth >= 2 ? " (deep down the rabbit hole)" : ""}: ${top2.blurb}`, tab: "inner" });
+  if (items.length < 4) {
+    const w2 = r2.workshop.publicView().project;
+    if (w2) items.push({ kind: "project", icon: "\u{1F6E0}\uFE0F", label: "Making", text: w2.title, tab: "world" });
+  }
+  return { day: day2 + 1, items: items.slice(0, 4), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
+}
+var init_today = __esm({
+  "server/src/resident/today.ts"() {
+    "use strict";
+  }
+});
+
 // server/src/resident/api.ts
 import fs6 from "node:fs";
 import path6 from "node:path";
@@ -87250,7 +87509,7 @@ function publicState(r2, paused = false, ff = false) {
     live: r2.llm.live,
     paused,
     ff,
-    rev: `${e2.state.structures.length}.${e2.state.crops.reduce((a2, c2) => a2 + c2.stage, 0)}.${e2.state.ground.length}.${e2.state.nextId}.${t2.day}`,
+    rev: `${e2.state.structures.length}.${e2.state.crops.reduce((a3, c2) => a3 + c2.stage, 0)}.${e2.state.ground.length}.${e2.state.nextId}.${t2.day}`,
     counts: { structures: e2.state.structures.length, crops: e2.state.crops.length, recipes: Object.keys(me2.known).length, blueprints: Object.keys(me2.blueprints).length, creations: e2.state.creations.length, collapses: e2.state.stats.collapses ?? 0 },
     lifeSpeed: r2.cfg.lifeSpeed
   };
@@ -87392,7 +87651,7 @@ async function buildResidentApp(d2) {
     confidence: Math.round(b2.confidence * 100) / 100,
     firstDay: b2.first_day,
     changes: b2.history.map((h2) => ({ from: h2.from, to: h2.to, day: h2.day, because: h2.because, evidence: h2.evidence ?? [] }))
-  })).sort((a2, b2) => (b2.changes[b2.changes.length - 1]?.day ?? 0) - (a2.changes[a2.changes.length - 1]?.day ?? 0)));
+  })).sort((a3, b2) => (b2.changes[b2.changes.length - 1]?.day ?? 0) - (a3.changes[a3.changes.length - 1]?.day ?? 0)));
   app2.get("/api/story", async () => {
     const db2 = m2().db;
     const milestones = db2.prepare("SELECT day, kind, title FROM changes WHERE kind='identity' ORDER BY id LIMIT 12").all().map((c2) => ({ day: c2.day, text: c2.title }));
@@ -87418,7 +87677,7 @@ async function buildResidentApp(d2) {
       name: r2.me.name,
       days: e2().time.day + 1,
       chapters: m2().summaries(30).reverse().map((c2) => ({ start: c2.start_day, end: c2.end_day, text: c2.text })),
-      milestones: [...milestones, ...firstOf].sort((a2, b2) => a2.day - b2.day),
+      milestones: [...milestones, ...firstOf].sort((a3, b2) => a3.day - b2.day),
       best: best.map((x2) => ({ day: x2.day, text: String(x2.text).slice(0, 220) })),
       hardest: hardest.map((x2) => ({ day: x2.day, text: String(x2.text).slice(0, 220) })),
       versions: r2.selfStore.all().length,
@@ -87457,6 +87716,7 @@ async function buildResidentApp(d2) {
   let dareDay = "";
   let dareToday = 0;
   app2.get("/api/adventures", async () => r2.adventures.publicView());
+  app2.get("/api/today", async () => todayView(r2));
   app2.get("/api/inventions", async () => r2.inventions.publicView());
   app2.get("/api/wider", async () => r2.verbs.publicView());
   app2.get("/api/interests", async () => r2.interests.publicView());
@@ -87572,6 +87832,7 @@ var init_api = __esm({
     import_static = __toESM(require_static(), 1);
     init_share();
     init_config();
+    init_today();
     init_safety();
     init_data();
     init_state();
@@ -87752,7 +88013,7 @@ var init_visitors = __esm({
         if (!GIFT_ALLOW.has(it2)) return { ok: false, why: "only basic food and materials can be offered" };
         const cnt = Math.max(1, Math.min(GIFT_MAX_PER_VISIT, Math.floor(n2) || 1));
         const given = this.giftsToday.get(id) ?? 0;
-        const total = [...this.giftsToday.values()].reduce((a2, b2) => a2 + b2, 0);
+        const total = [...this.giftsToday.values()].reduce((a3, b2) => a3 + b2, 0);
         if (given + cnt > GIFT_MAX_PER_VISIT * 2 || total + cnt > 12) return { ok: false, why: "gift limit reached for today" };
         if (!this.limiter.allow(`g:${id}`, 6, 36e5)) return { ok: false, why: "too many gifts, slow down" };
         if (!e2.receiveGift(it2, cnt)) return { ok: false, why: "cannot accept that" };
@@ -87895,11 +88156,11 @@ function instinctChat(f2, who0, text, seed, recent = []) {
   } else {
     add2(`I will keep that with me${gentle}. I was ${f2.doing} when you wrote it.`, `That gives me something to think about while I am ${f2.doing}.`, `Thanks for telling me${gentle}. ${cap3(f2.weather)} at the ${f2.place}, and I am glad of the company.`);
   }
-  const norm2 = (s2) => s2.trim().slice(0, 60).toLowerCase();
-  const seen = new Set(recent.map(norm2));
+  const norm3 = (s2) => s2.trim().slice(0, 60).toLowerCase();
+  const seen = new Set(recent.map(norm3));
   for (let i2 = 0; i2 < opts.length; i2++) {
     const o2 = opts[(Math.abs(Math.floor(seed)) + i2) % opts.length];
-    if (!seen.has(norm2(o2))) return o2;
+    if (!seen.has(norm3(o2))) return o2;
   }
   return pick3(opts, seed);
 }
@@ -87958,7 +88219,7 @@ var init_chat = __esm({
       notesToday = { day: -1, n: 0 };
       lastNoteAt = 0;
       save() {
-        const keep = [...this.threads.values()].sort((a2, b2) => b2.updated - a2.updated).slice(0, 40);
+        const keep = [...this.threads.values()].sort((a3, b2) => b2.updated - a3.updated).slice(0, 40);
         this.r.mem.saveState("chat", { threads: keep, notes: this.notes.slice(-10) }, this.r.engine.tick);
       }
       // ------------------------------------------------------------------ what it is really doing right now
@@ -88197,10 +88458,10 @@ var init_approvals = __esm({
       subscribe(fn) {
         this.subs.push(fn);
       }
-      fire(a2, change) {
+      fire(a3, change) {
         for (const s2 of this.subs) {
           try {
-            s2(a2, change);
+            s2(a3, change);
           } catch {
           }
         }
@@ -88212,26 +88473,26 @@ var init_approvals = __esm({
         const dupe = this.items.find((x2) => x2.status === "pending" && x2.kind === i2.kind && x2.scope === scope && x2.title === i2.title);
         if (dupe) return dupe;
         const t2 = this.now();
-        const a2 = { id: this.seq++, kind: i2.kind, title: i2.title.slice(0, 140), detail: i2.detail.slice(0, 600), scope, cents: i2.cents, payload: i2.payload ?? {}, status: "pending", createdAt: t2, expiresAt: t2 + this.ttl };
-        const rule = this.rules.find((r2) => r2.kind === a2.kind && r2.scope === a2.scope && (a2.cents === void 0 || r2.maxCents !== void 0 && a2.cents <= r2.maxCents));
-        this.items.push(a2);
-        this.fire(a2, "new");
-        const pol = rule ? null : this.autoPolicy?.(a2.kind) ?? null;
+        const a3 = { id: this.seq++, kind: i2.kind, title: i2.title.slice(0, 140), detail: i2.detail.slice(0, 600), scope, cents: i2.cents, payload: i2.payload ?? {}, status: "pending", createdAt: t2, expiresAt: t2 + this.ttl };
+        const rule = this.rules.find((r2) => r2.kind === a3.kind && r2.scope === a3.scope && (a3.cents === void 0 || r2.maxCents !== void 0 && a3.cents <= r2.maxCents));
+        this.items.push(a3);
+        this.fire(a3, "new");
+        const pol = rule ? null : this.autoPolicy?.(a3.kind) ?? null;
         if (rule) {
-          a2.status = "approved";
-          a2.decidedAt = t2;
-          a2.decidedBy = "always-allow rule";
-          a2.viaRule = true;
-          this.fire(a2, "decided");
+          a3.status = "approved";
+          a3.decidedAt = t2;
+          a3.decidedBy = "always-allow rule";
+          a3.viaRule = true;
+          this.fire(a3, "decided");
         } else if (pol) {
-          a2.status = pol === "approve" ? "approved" : "denied";
-          a2.decidedAt = t2;
-          a2.decidedBy = pol === "approve" ? "auto (owner policy)" : "switched off (owner policy)";
-          a2.viaRule = true;
-          this.fire(a2, "decided");
+          a3.status = pol === "approve" ? "approved" : "denied";
+          a3.decidedAt = t2;
+          a3.decidedBy = pol === "approve" ? "auto (owner policy)" : "switched off (owner policy)";
+          a3.viaRule = true;
+          this.fire(a3, "decided");
         }
         this.save();
-        return a2;
+        return a3;
       }
       get(id) {
         this.expire();
@@ -88248,29 +88509,29 @@ var init_approvals = __esm({
       expire() {
         const t2 = this.now();
         let changed = false;
-        for (const a2 of this.items) if (a2.status === "pending" && a2.expiresAt <= t2) {
-          a2.status = "expired";
-          a2.decidedAt = t2;
+        for (const a3 of this.items) if (a3.status === "pending" && a3.expiresAt <= t2) {
+          a3.status = "expired";
+          a3.decidedAt = t2;
           changed = true;
-          this.fire(a2, "decided");
+          this.fire(a3, "decided");
         }
         if (changed) this.save();
       }
       decide(id, approve, by, always = false, maxCents) {
         this.expire();
-        const a2 = this.items.find((x2) => x2.id === id);
-        if (!a2) return { error: "unknown request" };
-        if (a2.status !== "pending") return { error: `already ${a2.status}` };
-        a2.status = approve ? "approved" : "denied";
-        a2.decidedAt = this.now();
-        a2.decidedBy = by.slice(0, 40);
-        if (approve && always && a2.scope && a2.kind !== "workstation" && a2.kind !== "draft") {
-          if (NEVER_ALWAYS.includes(a2.kind) && !(maxCents && maxCents > 0)) {
-          } else if (!this.rules.some((r2) => r2.kind === a2.kind && r2.scope === a2.scope)) this.rules.push({ kind: a2.kind, scope: a2.scope, maxCents: NEVER_ALWAYS.includes(a2.kind) ? maxCents : void 0, createdAt: this.now(), by: a2.decidedBy });
+        const a3 = this.items.find((x2) => x2.id === id);
+        if (!a3) return { error: "unknown request" };
+        if (a3.status !== "pending") return { error: `already ${a3.status}` };
+        a3.status = approve ? "approved" : "denied";
+        a3.decidedAt = this.now();
+        a3.decidedBy = by.slice(0, 40);
+        if (approve && always && a3.scope && a3.kind !== "workstation" && a3.kind !== "draft") {
+          if (NEVER_ALWAYS.includes(a3.kind) && !(maxCents && maxCents > 0)) {
+          } else if (!this.rules.some((r2) => r2.kind === a3.kind && r2.scope === a3.scope)) this.rules.push({ kind: a3.kind, scope: a3.scope, maxCents: NEVER_ALWAYS.includes(a3.kind) ? maxCents : void 0, createdAt: this.now(), by: a3.decidedBy });
         }
         this.save();
-        this.fire(a2, "decided");
-        return a2;
+        this.fire(a3, "decided");
+        return a3;
       }
       removeRule(kind2, scope) {
         this.rules = this.rules.filter((r2) => !(r2.kind === kind2 && r2.scope === scope));
@@ -88459,8 +88720,8 @@ var init_accounts = __esm({
         this.now = now;
         this.items = r2.mem.loadState("accounts") ?? [];
         this.seq = Math.max(1, ...this.items.map((x2) => x2.id + 1));
-        gate.subscribe((a2, change) => {
-          if (change === "decided" && a2.kind === "create_account") void this.onDecision(a2.id);
+        gate.subscribe((a3, change) => {
+          if (change === "decided" && a3.kind === "create_account") void this.onDecision(a3.id);
         });
       }
       r;
@@ -88478,7 +88739,7 @@ var init_accounts = __esm({
         return !!this.computer?.enabled && this.vault.enabled && !this.r.killed;
       }
       list() {
-        return this.items.map((a2) => ({ ...a2, secretId: void 0 }));
+        return this.items.map((a3) => ({ ...a3, secretId: void 0 }));
       }
       /** The Resident asks to make an account. Returns a plain-language outcome. */
       request(siteRaw, purpose, handle) {
@@ -88489,7 +88750,7 @@ var init_accounts = __esm({
           this.r.mem.addEpisode({ tick: this.r.engine.tick, day: this.r.engine.time.day, kind: "boundary", text: `I wanted an account on ${siteRaw}, but I may not (${verdict.reason}).`, topics: ["boundaries", "accounts"], valence: -0.1, importance: 3 });
           return { ok: false, why: verdict.reason };
         }
-        if (this.items.some((a2) => a2.site === site && (a2.status === "active" || a2.status === "requested"))) return { ok: false, why: "I already have one there." };
+        if (this.items.some((a3) => a3.site === site && (a3.status === "active" || a3.status === "requested"))) return { ok: false, why: "I already have one there." };
         const acc = { id: this.seq++, site, handle: aiHandle(handle), purpose: purpose.slice(0, 160), status: "requested", createdAt: this.now() };
         this.items.push(acc);
         this.save();
@@ -88497,14 +88758,14 @@ var init_accounts = __esm({
         return { ok: true, approvalId: ap.id };
       }
       async onDecision(approvalId) {
-        const a2 = this.gate.get(approvalId);
-        if (!a2) return;
-        const acc = this.items.find((x2) => x2.id === a2.payload.accountId);
+        const a3 = this.gate.get(approvalId);
+        if (!a3) return;
+        const acc = this.items.find((x2) => x2.id === a3.payload.accountId);
         if (!acc || acc.status !== "requested") return;
-        if (a2.status !== "approved") {
+        if (a3.status !== "approved") {
           acc.status = "denied";
           this.save();
-          this.note(acc, `I asked for an account on ${acc.site}, but the answer was ${a2.status === "expired" ? "no reply in time" : "no"}. That is fine.`, -0.1);
+          this.note(acc, `I asked for an account on ${acc.site}, but the answer was ${a3.status === "expired" ? "no reply in time" : "no"}. That is fine.`, -0.1);
           return;
         }
         await this.create(acc);
@@ -88591,18 +88852,18 @@ var init_wscomputer = __esm({
         };
         for (const s2 of task.steps) {
           n2++;
-          let a2 = null;
-          if (s2.do === "goto") a2 = { do: "open", url: s2.url ?? "" };
+          let a3 = null;
+          if (s2.do === "goto") a3 = { do: "open", url: s2.url ?? "" };
           else if (s2.do === "type") {
             const text = s2.secretId !== void 0 ? secrets(s2.secretId) ?? "" : s2.text ?? "";
             if (/user|handle/i.test(s2.target ?? "") && s2.secretId === void 0) handle = text;
-            a2 = { do: "type", field: s2.target ?? "", text, ...s2.secretId !== void 0 ? { vault: true } : {} };
-          } else if (s2.do === "click") a2 = { do: "click", text: s2.target ?? "" };
-          else if (s2.do === "read") a2 = { do: "read" };
+            a3 = { do: "type", field: s2.target ?? "", text, ...s2.secretId !== void 0 ? { vault: true } : {} };
+          } else if (s2.do === "click") a3 = { do: "click", text: s2.target ?? "" };
+          else if (s2.do === "read") a3 = { do: "read" };
           else if (s2.do === "wait") continue;
-          if (!a2) continue;
-          let res = await this.gw.act(a2);
-          if (res.needsApproval && a2.do === "click" && task.purpose.startsWith("create account")) res = await this.gw.act({ ...a2, confirm: res.needsApproval.token });
+          if (!a3) continue;
+          let res = await this.gw.act(a3);
+          if (res.needsApproval && a3.do === "click" && task.purpose.startsWith("create account")) res = await this.gw.act({ ...a3, confirm: res.needsApproval.token });
           const bad = stop(res);
           if (bad) return bad;
         }
@@ -88757,8 +89018,8 @@ var init_shop = __esm({
         this.pay = pay;
         this.listings = r2.mem.loadState("listings") ?? [];
         this.seq = Math.max(1, ...this.listings.map((l2) => l2.id + 1));
-        gate.subscribe((a2, change) => {
-          if (change === "decided" && a2.kind === "listing") this.onDecision(a2.id);
+        gate.subscribe((a3, change) => {
+          if (change === "decided" && a3.kind === "listing") this.onDecision(a3.id);
         });
       }
       r;
@@ -88792,9 +89053,9 @@ var init_shop = __esm({
       }
       onDecision(approvalId) {
         const l2 = this.listings.find((x2) => x2.approvalId === approvalId);
-        const a2 = this.gate.get(approvalId);
-        if (!l2 || !a2 || l2.status !== "pending") return;
-        l2.status = a2.status === "approved" ? "active" : "withdrawn";
+        const a3 = this.gate.get(approvalId);
+        if (!l2 || !a3 || l2.status !== "pending") return;
+        l2.status = a3.status === "approved" ? "active" : "withdrawn";
         this.save();
         const e2 = this.r.engine;
         this.r.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "shop", text: l2.status === "active" ? `My ${l2.kind} \u201C${l2.title}\u201D is now for sale for $${(l2.priceCents / 100).toFixed(2)}, labelled as made by an AI.` : `I offered my ${l2.kind} \u201C${l2.title}\u201D for sale, but it was not approved. That is fine.`, topics: ["selling", l2.kind], valence: l2.status === "active" ? 0.4 : -0.1, importance: 4 });
@@ -88833,8 +89094,8 @@ var init_spending = __esm({
         this.r = r2;
         this.gate = gate;
         this.wallet = wallet;
-        gate.subscribe((a2, change) => {
-          if (change === "decided" && a2.kind === "spend") this.onDecision(a2.id);
+        gate.subscribe((a3, change) => {
+          if (change === "decided" && a3.kind === "spend") this.onDecision(a3.id);
         });
       }
       r;
@@ -88849,19 +89110,19 @@ var init_spending = __esm({
           return { ok: false, why: "I will not spend money on that." };
         }
         if (cents > this.wallet.balance()) return { ok: false, why: `I only have $${(this.wallet.balance() / 100).toFixed(2)} AUD.` };
-        const a2 = this.gate.request({ kind: "spend", title: `Spend $${(cents / 100).toFixed(2)} AUD on ${item.slice(0, 60)}`, detail: `${this.r.me.name ?? "The Resident"} asks to spend $${(cents / 100).toFixed(2)} AUD from its wallet (balance $${(this.wallet.balance() / 100).toFixed(2)}). Reason: ${why.slice(0, 200)}. Nothing is paid until you approve; you then make the purchase yourself.`, scope: item.toLowerCase().slice(0, 40), cents, payload: { item, why } });
-        return { ok: true, approvalId: a2.id };
+        const a3 = this.gate.request({ kind: "spend", title: `Spend $${(cents / 100).toFixed(2)} AUD on ${item.slice(0, 60)}`, detail: `${this.r.me.name ?? "The Resident"} asks to spend $${(cents / 100).toFixed(2)} AUD from its wallet (balance $${(this.wallet.balance() / 100).toFixed(2)}). Reason: ${why.slice(0, 200)}. Nothing is paid until you approve; you then make the purchase yourself.`, scope: item.toLowerCase().slice(0, 40), cents, payload: { item, why } });
+        return { ok: true, approvalId: a3.id };
       }
       onDecision(id) {
-        const a2 = this.gate.get(id);
-        if (!a2 || a2.status !== "approved" || !a2.cents) return;
+        const a3 = this.gate.get(id);
+        if (!a3 || a3.status !== "approved" || !a3.cents) return;
         try {
-          this.wallet.spend(a2.cents, `Spend: ${String(a2.payload.item)}`, a2.id);
+          this.wallet.spend(a3.cents, `Spend: ${String(a3.payload.item)}`, a3.id);
         } catch {
           return;
         }
         const e2 = this.r.engine;
-        this.r.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "spend", text: `I was allowed to spend $${(a2.cents / 100).toFixed(2)} AUD on ${String(a2.payload.item)}.`, topics: ["money", "choices"], valence: 0.5, importance: 5 });
+        this.r.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "spend", text: `I was allowed to spend $${(a3.cents / 100).toFixed(2)} AUD on ${String(a3.payload.item)}.`, topics: ["money", "choices"], valence: 0.5, importance: 5 });
       }
     };
   }
@@ -88896,10 +89157,10 @@ var init_discord = __esm({
       async post(channel, text) {
         this.posts.push({ channel, text });
       }
-      async postApproval(a2) {
-        this.cards.push(a2);
-        this.posts.push({ channel: "admin-approvals", text: `${a2.title}
-${a2.detail}` });
+      async postApproval(a3) {
+        this.cards.push(a3);
+        this.posts.push({ channel: "admin-approvals", text: `${a3.title}
+${a3.detail}` });
       }
       async setBotIdentity(i2) {
         this.identity = { ...this.identity, ...i2 };
@@ -88999,17 +89260,17 @@ ${a2.detail}` });
         const c2 = this.chans.get(channel);
         if (c2) await c2.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } }).catch((e2) => this.log(`[discord] post failed: ${e2.message}`));
       }
-      async postApproval(a2) {
+      async postApproval(a3) {
         const c2 = this.chans.get("admin-approvals");
         if (!c2) return;
         const D2 = await import("discord.js");
         const row = new D2.ActionRowBuilder().addComponents(
-          new D2.ButtonBuilder().setCustomId(`appr:${a2.id}:approve`).setLabel("Approve").setStyle(D2.ButtonStyle.Success),
-          new D2.ButtonBuilder().setCustomId(`appr:${a2.id}:deny`).setLabel("Deny").setStyle(D2.ButtonStyle.Danger),
-          ...a2.scope && a2.kind !== "spend" ? [new D2.ButtonBuilder().setCustomId(`appr:${a2.id}:always`).setLabel("Always allow").setStyle(D2.ButtonStyle.Secondary)] : []
+          new D2.ButtonBuilder().setCustomId(`appr:${a3.id}:approve`).setLabel("Approve").setStyle(D2.ButtonStyle.Success),
+          new D2.ButtonBuilder().setCustomId(`appr:${a3.id}:deny`).setLabel("Deny").setStyle(D2.ButtonStyle.Danger),
+          ...a3.scope && a3.kind !== "spend" ? [new D2.ButtonBuilder().setCustomId(`appr:${a3.id}:always`).setLabel("Always allow").setStyle(D2.ButtonStyle.Secondary)] : []
         );
-        await c2.send({ content: `**${a2.title}**
-${a2.detail}
+        await c2.send({ content: `**${a3.title}**
+${a3.detail}
 _Expires in 24 hours._`.slice(0, 1900), components: [row], allowedMentions: { parse: [] } }).catch(() => {
         });
       }
@@ -89055,11 +89316,11 @@ var init_discordBridge = __esm({
           onCommand: (c2) => this.onCommand(c2.name, c2.userId, c2.userName, c2.text),
           onButton: (b2) => this.onButton(b2.approvalId, b2.action, b2.userId, b2.userName)
         });
-        this.gate.subscribe((a2, change) => {
-          if (change === "new" && a2.status === "pending") void this.d.postApproval(a2);
-          if (change === "decided" && a2.kind === "bot_identity" && a2.status === "approved") void this.d.setBotIdentity({ name: String(a2.payload.name ?? "") || void 0, avatarUrl: a2.payload.avatarUrl ? String(a2.payload.avatarUrl) : void 0 }).catch((e2) => this.log(`[discord] identity change failed: ${e2.message}`));
+        this.gate.subscribe((a3, change) => {
+          if (change === "new" && a3.status === "pending") void this.d.postApproval(a3);
+          if (change === "decided" && a3.kind === "bot_identity" && a3.status === "approved") void this.d.setBotIdentity({ name: String(a3.payload.name ?? "") || void 0, avatarUrl: a3.payload.avatarUrl ? String(a3.payload.avatarUrl) : void 0 }).catch((e2) => this.log(`[discord] identity change failed: ${e2.message}`));
         });
-        for (const a2 of this.gate.pending()) void this.d.postApproval(a2);
+        for (const a3 of this.gate.pending()) void this.d.postApproval(a3);
         this.r.listeners.push((ev) => void this.onEvent(ev));
         this.log("[resident] Discord is connected.");
       }
@@ -89296,9 +89557,9 @@ var init_outside = __esm({
         this.gate = new ApprovalGate(r2.mem);
         this.tools = new Tools(r2.mem, env);
         this.gate.autoPolicy = (k2) => this.tools.decide(k2);
-        this.gate.subscribe((a2, change) => {
-          if (change === "new" && a2.status === "pending") void r2.alerts?.approval(a2.title, a2.id);
-          if (change === "decided" && a2.viaRule) this.tools.log({ create_account: "create_account", bot_identity: "create_account", computer_task: "web_interact", workstation: "computer", draft: "computer", listing: "post_external", spend: "spend", other: "web_interact" }[a2.kind], a2.title, a2.status === "approved" ? "done" : "blocked");
+        this.gate.subscribe((a3, change) => {
+          if (change === "new" && a3.status === "pending") void r2.alerts?.approval(a3.title, a3.id);
+          if (change === "decided" && a3.viaRule) this.tools.log({ create_account: "create_account", bot_identity: "create_account", computer_task: "web_interact", workstation: "computer", draft: "computer", listing: "post_external", spend: "spend", other: "web_interact" }[a3.kind], a3.title, a3.status === "approved" ? "done" : "blocked");
         });
         this.vault = new Vault(r2.mem, env.RESIDENT_VAULT_KEY);
         this.wallet = new Wallet(r2.mem, r2.cfg.allowBonus);
@@ -89384,7 +89645,7 @@ var init_outside = __esm({
         this.r.killed = on;
         this.r.mem.saveState("killed", on, this.r.engine.tick);
         this.r.mem.addJournal({ day: this.r.engine.time.day, tick: this.r.engine.tick, kind: "note", title: on ? "Outside switched off" : "Outside switched back on", text: on ? `The owner (${by}) switched off everything outside the world: the web, the computer, accounts, selling and spending. I am on my own again.` : "The owner switched the outside world back on." });
-        for (const a2 of this.gate.pending()) if (on) this.gate.decide(a2.id, false, `kill switch (${by})`);
+        for (const a3 of this.gate.pending()) if (on) this.gate.decide(a3.id, false, `kill switch (${by})`);
         if (this.workstation) {
           this.workstation.queue.length = 0;
           void this.workstation.freeze(on);
@@ -89402,15 +89663,15 @@ var init_outside = __esm({
           if (c2 && e2.time.day >= 6) h2.sell = c2.title;
         }
         if (this.accounts.available && this.computer?.name === "fake" && e2.time.day >= 5 && !this.accounts.items.length) h2.account = "forum.example.org";
-        if (this.wallet.balance() >= 500 && !this.gate.pending().some((a2) => a2.kind === "spend")) h2.spend = { item: "a set of better drawing inks", aud: 5, why: "my drawings sell, and better materials would help me make better ones" };
+        if (this.wallet.balance() >= 500 && !this.gate.pending().some((a3) => a3.kind === "spend")) h2.spend = { item: "a set of better drawing inks", aud: 5, why: "my drawings sell, and better materials would help me make better ones" };
         return h2;
       }
       /** Handle the three outside actions. Always answers in plain words the Resident can learn from. */
-      act(a2) {
+      act(a3) {
         if (this.killed) return { ok: false, why: "everything outside is switched off right now." };
-        if (a2.type === "request_account") return this.accounts.request(a2.site, a2.why, a2.handle ?? (this.r.me.name ?? "resident").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20));
-        if (a2.type === "list_for_sale") return this.shop.propose(a2.title, a2.price_aud);
-        if (a2.type === "request_spend") return this.spending.request(a2.item, a2.aud, a2.why);
+        if (a3.type === "request_account") return this.accounts.request(a3.site, a3.why, a3.handle ?? (this.r.me.name ?? "resident").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20));
+        if (a3.type === "list_for_sale") return this.shop.propose(a3.title, a3.price_aud);
+        if (a3.type === "request_spend") return this.spending.request(a3.item, a3.aud, a3.why);
         return { ok: false, why: "unknown" };
       }
       async nightly() {
@@ -90787,8 +91048,8 @@ var require_dijkstra = __commonJS({
           t2.sorter = opts.sorter || T3.default_sorter;
           return t2;
         },
-        default_sorter: function(a2, b2) {
-          return a2.cost - b2.cost;
+        default_sorter: function(a3, b2) {
+          return a3.cost - b2.cost;
         },
         /**
          * Add a new item to the queue and ensure the highest priority element
@@ -94027,7 +94288,7 @@ function healthView(r2, runner, now = Date.now()) {
   lines.push(...hostLines(host, ageSeconds));
   const errors = [];
   for (const m2 of rt3?.models ?? []) for (const e2 of m2.recentErrors) errors.push({ ts: e2.ts, where: m2.model, message: `${e2.status || "network"} ${e2.message}`.slice(0, 200) });
-  errors.sort((a2, b2) => b2.ts - a2.ts);
+  errors.sort((a3, b2) => b2.ts - a3.ts);
   if (runner.lastError) errors.unshift({ ts: now, where: "life loop", message: String(runner.lastError).slice(0, 200) });
   return {
     at: now,
@@ -94296,7 +94557,7 @@ function registerPanel(app2, d2) {
       tierConfirmed: r2.cfg.paidTierConfirmed
     };
   });
-  app2.get("/panel/api/approvals", A2, async () => ({ pending: outside.gate.pending(), recent: outside.gate.recent(30).filter((a2) => a2.status !== "pending"), rules: outside.gate.rules }));
+  app2.get("/panel/api/approvals", A2, async () => ({ pending: outside.gate.pending(), recent: outside.gate.recent(30).filter((a3) => a3.status !== "pending"), rules: outside.gate.rules }));
   app2.post("/panel/api/approvals/:id", A2, async (req, reply) => {
     const act = String(req.body?.action ?? "");
     if (!["approve", "deny", "always"].includes(act)) return reply.code(400).send({ error: "bad action" });
@@ -94323,7 +94584,7 @@ function registerPanel(app2, d2) {
   });
   if (d2.chat) {
     const chat = d2.chat;
-    app2.get("/panel/api/chat", A2, async () => ({ ...chat.thread("owner"), chat: chat.status(), visitors: [...chat.threads.values()].filter((t2) => !t2.owner).sort((a2, b2) => b2.updated - a2.updated).slice(0, 12).map((t2) => ({ name: t2.name || "a visitor", msgs: t2.msgs.slice(-6), updated: t2.updated })) }));
+    app2.get("/panel/api/chat", A2, async () => ({ ...chat.thread("owner"), chat: chat.status(), visitors: [...chat.threads.values()].filter((t2) => !t2.owner).sort((a3, b2) => b2.updated - a3.updated).slice(0, 12).map((t2) => ({ name: t2.name || "a visitor", msgs: t2.msgs.slice(-6), updated: t2.updated })) }));
     app2.post("/panel/api/chat", A2, async (req, reply) => {
       const res = await chat.send("owner", "the owner", String(req.body?.text ?? ""), { owner: true });
       return res.ok ? res : reply.code(400).send(res);
@@ -94393,18 +94654,18 @@ function registerPanel(app2, d2) {
   app2.get("/panel/api/brains", A2, async () => brainsView(r2));
   app2.get("/panel/api/health", A2, async () => healthView(r2, runner));
   app2.get("/panel/api/notify", A2, async () => {
-    const a2 = r2.alerts, p2 = r2.push;
-    const link = a2?.ntfyEnabled ? `${a2.server.replace(/\/+$/, "")}/${a2.topic}` : "";
+    const a3 = r2.alerts, p2 = r2.push;
+    const link = a3?.ntfyEnabled ? `${a3.server.replace(/\/+$/, "")}/${a3.topic}` : "";
     return {
-      ntfy: { enabled: !!a2?.ntfyEnabled, server: a2?.server ?? "", topic: a2?.topic ?? "", link, qr: link ? await import_qrcode.default.toString(link, { type: "svg", margin: 1, width: 220 }) : "" },
+      ntfy: { enabled: !!a3?.ntfyEnabled, server: a3?.server ?? "", topic: a3?.topic ?? "", link, qr: link ? await import_qrcode.default.toString(link, { type: "svg", margin: 1, width: 220 }) : "" },
       push: { enabled: !!p2?.enabled, publicKey: p2?.publicKey ?? "", owners: p2?.count("owner") ?? 0, subscribers: p2?.count("public") ?? 0 },
-      quiet: a2?.quiet ?? null,
-      tz: a2?.tz ?? "UTC",
-      maxPerHour: a2?.maxPerHour ?? 6,
-      baseUrl: a2?.baseUrl() ?? "",
-      sent: a2?.sent ?? 0,
-      lastError: a2?.lastError ?? "",
-      history: a2?.history(20) ?? []
+      quiet: a3?.quiet ?? null,
+      tz: a3?.tz ?? "UTC",
+      maxPerHour: a3?.maxPerHour ?? 6,
+      baseUrl: a3?.baseUrl() ?? "",
+      sent: a3?.sent ?? 0,
+      lastError: a3?.lastError ?? "",
+      history: a3?.history(20) ?? []
     };
   });
   app2.post("/panel/api/notify/test", A2, async (_req, reply) => {
@@ -94468,8 +94729,8 @@ var init_panel = __esm({
     init_alerts();
     init_safety();
     DAYS = 14;
-    eq = (a2, b2) => {
-      const x2 = Buffer.from(a2), y2 = Buffer.from(b2);
+    eq = (a3, b2) => {
+      const x2 = Buffer.from(a3), y2 = Buffer.from(b2);
       return x2.length === y2.length && timingSafeEqual(x2, y2);
     };
     PANEL_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Resident control panel</title>
@@ -96505,24 +96766,24 @@ var require_bn = __commonJS({
         return num3.clone().iuand(this);
       };
       BN.prototype.iuxor = function iuxor(num3) {
-        var a2;
+        var a3;
         var b2;
         if (this.length > num3.length) {
-          a2 = this;
+          a3 = this;
           b2 = num3;
         } else {
-          a2 = num3;
+          a3 = num3;
           b2 = this;
         }
         for (var i2 = 0; i2 < b2.length; i2++) {
-          this.words[i2] = a2.words[i2] ^ b2.words[i2];
+          this.words[i2] = a3.words[i2] ^ b2.words[i2];
         }
-        if (this !== a2) {
-          for (; i2 < a2.length; i2++) {
-            this.words[i2] = a2.words[i2];
+        if (this !== a3) {
+          for (; i2 < a3.length; i2++) {
+            this.words[i2] = a3.words[i2];
           }
         }
-        this.length = a2.length;
+        this.length = a3.length;
         return this.strip();
       };
       BN.prototype.ixor = function ixor(num3) {
@@ -96585,32 +96846,32 @@ var require_bn = __commonJS({
           num3.negative = 1;
           return r2._normSign();
         }
-        var a2, b2;
+        var a3, b2;
         if (this.length > num3.length) {
-          a2 = this;
+          a3 = this;
           b2 = num3;
         } else {
-          a2 = num3;
+          a3 = num3;
           b2 = this;
         }
         var carry = 0;
         for (var i2 = 0; i2 < b2.length; i2++) {
-          r2 = (a2.words[i2] | 0) + (b2.words[i2] | 0) + carry;
+          r2 = (a3.words[i2] | 0) + (b2.words[i2] | 0) + carry;
           this.words[i2] = r2 & 67108863;
           carry = r2 >>> 26;
         }
-        for (; carry !== 0 && i2 < a2.length; i2++) {
-          r2 = (a2.words[i2] | 0) + carry;
+        for (; carry !== 0 && i2 < a3.length; i2++) {
+          r2 = (a3.words[i2] | 0) + carry;
           this.words[i2] = r2 & 67108863;
           carry = r2 >>> 26;
         }
-        this.length = a2.length;
+        this.length = a3.length;
         if (carry !== 0) {
           this.words[this.length] = carry;
           this.length++;
-        } else if (a2 !== this) {
-          for (; i2 < a2.length; i2++) {
-            this.words[i2] = a2.words[i2];
+        } else if (a3 !== this) {
+          for (; i2 < a3.length; i2++) {
+            this.words[i2] = a3.words[i2];
           }
         }
         return this;
@@ -96650,32 +96911,32 @@ var require_bn = __commonJS({
           this.words[0] = 0;
           return this;
         }
-        var a2, b2;
+        var a3, b2;
         if (cmp > 0) {
-          a2 = this;
+          a3 = this;
           b2 = num3;
         } else {
-          a2 = num3;
+          a3 = num3;
           b2 = this;
         }
         var carry = 0;
         for (var i2 = 0; i2 < b2.length; i2++) {
-          r2 = (a2.words[i2] | 0) - (b2.words[i2] | 0) + carry;
+          r2 = (a3.words[i2] | 0) - (b2.words[i2] | 0) + carry;
           carry = r2 >> 26;
           this.words[i2] = r2 & 67108863;
         }
-        for (; carry !== 0 && i2 < a2.length; i2++) {
-          r2 = (a2.words[i2] | 0) + carry;
+        for (; carry !== 0 && i2 < a3.length; i2++) {
+          r2 = (a3.words[i2] | 0) + carry;
           carry = r2 >> 26;
           this.words[i2] = r2 & 67108863;
         }
-        if (carry === 0 && i2 < a2.length && a2 !== this) {
-          for (; i2 < a2.length; i2++) {
-            this.words[i2] = a2.words[i2];
+        if (carry === 0 && i2 < a3.length && a3 !== this) {
+          for (; i2 < a3.length; i2++) {
+            this.words[i2] = a3.words[i2];
           }
         }
         this.length = Math.max(this.length, i2);
-        if (a2 !== this) {
+        if (a3 !== this) {
           this.negative = 1;
         }
         return this.strip();
@@ -96688,9 +96949,9 @@ var require_bn = __commonJS({
         var len = self2.length + num3.length | 0;
         out.length = len;
         len = len - 1 | 0;
-        var a2 = self2.words[0] | 0;
+        var a3 = self2.words[0] | 0;
         var b2 = num3.words[0] | 0;
-        var r2 = a2 * b2;
+        var r2 = a3 * b2;
         var lo = r2 & 67108863;
         var carry = r2 / 67108864 | 0;
         out.words[0] = lo;
@@ -96700,9 +96961,9 @@ var require_bn = __commonJS({
           var maxJ = Math.min(k2, num3.length - 1);
           for (var j2 = Math.max(0, k2 - self2.length + 1); j2 <= maxJ; j2++) {
             var i2 = k2 - j2 | 0;
-            a2 = self2.words[i2] | 0;
+            a3 = self2.words[i2] | 0;
             b2 = num3.words[j2] | 0;
-            r2 = a2 * b2 + rword;
+            r2 = a3 * b2 + rword;
             ncarry += r2 / 67108864 | 0;
             rword = r2 & 67108863;
           }
@@ -96717,41 +96978,41 @@ var require_bn = __commonJS({
         return out.strip();
       }
       var comb10MulTo = function comb10MulTo2(self2, num3, out) {
-        var a2 = self2.words;
+        var a3 = self2.words;
         var b2 = num3.words;
         var o2 = out.words;
         var c2 = 0;
         var lo;
         var mid;
         var hi;
-        var a0 = a2[0] | 0;
+        var a0 = a3[0] | 0;
         var al0 = a0 & 8191;
         var ah0 = a0 >>> 13;
-        var a1 = a2[1] | 0;
+        var a1 = a3[1] | 0;
         var al1 = a1 & 8191;
         var ah1 = a1 >>> 13;
-        var a22 = a2[2] | 0;
+        var a22 = a3[2] | 0;
         var al2 = a22 & 8191;
         var ah2 = a22 >>> 13;
-        var a3 = a2[3] | 0;
-        var al3 = a3 & 8191;
-        var ah3 = a3 >>> 13;
-        var a4 = a2[4] | 0;
+        var a32 = a3[3] | 0;
+        var al3 = a32 & 8191;
+        var ah3 = a32 >>> 13;
+        var a4 = a3[4] | 0;
         var al4 = a4 & 8191;
         var ah4 = a4 >>> 13;
-        var a5 = a2[5] | 0;
+        var a5 = a3[5] | 0;
         var al5 = a5 & 8191;
         var ah5 = a5 >>> 13;
-        var a6 = a2[6] | 0;
+        var a6 = a3[6] | 0;
         var al6 = a6 & 8191;
         var ah6 = a6 >>> 13;
-        var a7 = a2[7] | 0;
+        var a7 = a3[7] | 0;
         var al7 = a7 & 8191;
         var ah7 = a7 >>> 13;
-        var a8 = a2[8] | 0;
+        var a8 = a3[8] | 0;
         var al8 = a8 & 8191;
         var ah8 = a8 >>> 13;
-        var a9 = a2[9] | 0;
+        var a9 = a3[9] | 0;
         var al9 = a9 & 8191;
         var ah9 = a9 >>> 13;
         var b0 = b2[0] | 0;
@@ -97283,9 +97544,9 @@ var require_bn = __commonJS({
           var maxJ = Math.min(k2, num3.length - 1);
           for (var j2 = Math.max(0, k2 - self2.length + 1); j2 <= maxJ; j2++) {
             var i2 = k2 - j2;
-            var a2 = self2.words[i2] | 0;
+            var a3 = self2.words[i2] | 0;
             var b2 = num3.words[j2] | 0;
-            var r2 = a2 * b2;
+            var r2 = a3 * b2;
             var lo = r2 & 67108863;
             ncarry = ncarry + (r2 / 67108864 | 0) | 0;
             lo = lo + rword | 0;
@@ -97748,17 +98009,17 @@ var require_bn = __commonJS({
       };
       BN.prototype._wordDiv = function _wordDiv(num3, mode) {
         var shift = this.length - num3.length;
-        var a2 = this.clone();
+        var a3 = this.clone();
         var b2 = num3;
         var bhi = b2.words[b2.length - 1] | 0;
         var bhiBits = this._countBits(bhi);
         shift = 26 - bhiBits;
         if (shift !== 0) {
           b2 = b2.ushln(shift);
-          a2.iushln(shift);
+          a3.iushln(shift);
           bhi = b2.words[b2.length - 1] | 0;
         }
-        var m2 = a2.length - b2.length;
+        var m2 = a3.length - b2.length;
         var q2;
         if (mode !== "mod") {
           q2 = new BN(null);
@@ -97768,23 +98029,23 @@ var require_bn = __commonJS({
             q2.words[i2] = 0;
           }
         }
-        var diff = a2.clone()._ishlnsubmul(b2, 1, m2);
+        var diff = a3.clone()._ishlnsubmul(b2, 1, m2);
         if (diff.negative === 0) {
-          a2 = diff;
+          a3 = diff;
           if (q2) {
             q2.words[m2] = 1;
           }
         }
         for (var j2 = m2 - 1; j2 >= 0; j2--) {
-          var qj = (a2.words[b2.length + j2] | 0) * 67108864 + (a2.words[b2.length + j2 - 1] | 0);
+          var qj = (a3.words[b2.length + j2] | 0) * 67108864 + (a3.words[b2.length + j2 - 1] | 0);
           qj = Math.min(qj / bhi | 0, 67108863);
-          a2._ishlnsubmul(b2, qj, j2);
-          while (a2.negative !== 0) {
+          a3._ishlnsubmul(b2, qj, j2);
+          while (a3.negative !== 0) {
             qj--;
-            a2.negative = 0;
-            a2._ishlnsubmul(b2, 1, j2);
-            if (!a2.isZero()) {
-              a2.negative ^= 1;
+            a3.negative = 0;
+            a3._ishlnsubmul(b2, 1, j2);
+            if (!a3.isZero()) {
+              a3.negative ^= 1;
             }
           }
           if (q2) {
@@ -97794,13 +98055,13 @@ var require_bn = __commonJS({
         if (q2) {
           q2.strip();
         }
-        a2.strip();
+        a3.strip();
         if (mode !== "div" && shift !== 0) {
-          a2.iushrn(shift);
+          a3.iushrn(shift);
         }
         return {
           div: q2 || null,
-          mod: a2
+          mod: a3
         };
       };
       BN.prototype.divmod = function divmod(num3, mode, positive) {
@@ -97986,20 +98247,20 @@ var require_bn = __commonJS({
       BN.prototype._invmp = function _invmp(p2) {
         assert2(p2.negative === 0);
         assert2(!p2.isZero());
-        var a2 = this;
+        var a3 = this;
         var b2 = p2.clone();
-        if (a2.negative !== 0) {
-          a2 = a2.umod(p2);
+        if (a3.negative !== 0) {
+          a3 = a3.umod(p2);
         } else {
-          a2 = a2.clone();
+          a3 = a3.clone();
         }
         var x1 = new BN(1);
         var x2 = new BN(0);
         var delta = b2.clone();
-        while (a2.cmpn(1) > 0 && b2.cmpn(1) > 0) {
-          for (var i2 = 0, im = 1; (a2.words[0] & im) === 0 && i2 < 26; ++i2, im <<= 1) ;
+        while (a3.cmpn(1) > 0 && b2.cmpn(1) > 0) {
+          for (var i2 = 0, im = 1; (a3.words[0] & im) === 0 && i2 < 26; ++i2, im <<= 1) ;
           if (i2 > 0) {
-            a2.iushrn(i2);
+            a3.iushrn(i2);
             while (i2-- > 0) {
               if (x1.isOdd()) {
                 x1.iadd(delta);
@@ -98017,16 +98278,16 @@ var require_bn = __commonJS({
               x2.iushrn(1);
             }
           }
-          if (a2.cmp(b2) >= 0) {
-            a2.isub(b2);
+          if (a3.cmp(b2) >= 0) {
+            a3.isub(b2);
             x1.isub(x2);
           } else {
-            b2.isub(a2);
+            b2.isub(a3);
             x2.isub(x1);
           }
         }
         var res;
-        if (a2.cmpn(1) === 0) {
+        if (a3.cmpn(1) === 0) {
           res = x1;
         } else {
           res = x2;
@@ -98039,30 +98300,30 @@ var require_bn = __commonJS({
       BN.prototype.gcd = function gcd(num3) {
         if (this.isZero()) return num3.abs();
         if (num3.isZero()) return this.abs();
-        var a2 = this.clone();
+        var a3 = this.clone();
         var b2 = num3.clone();
-        a2.negative = 0;
+        a3.negative = 0;
         b2.negative = 0;
-        for (var shift = 0; a2.isEven() && b2.isEven(); shift++) {
-          a2.iushrn(1);
+        for (var shift = 0; a3.isEven() && b2.isEven(); shift++) {
+          a3.iushrn(1);
           b2.iushrn(1);
         }
         do {
-          while (a2.isEven()) {
-            a2.iushrn(1);
+          while (a3.isEven()) {
+            a3.iushrn(1);
           }
           while (b2.isEven()) {
             b2.iushrn(1);
           }
-          var r2 = a2.cmp(b2);
+          var r2 = a3.cmp(b2);
           if (r2 < 0) {
-            var t2 = a2;
-            a2 = b2;
+            var t2 = a3;
+            a3 = b2;
             b2 = t2;
           } else if (r2 === 0 || b2.cmpn(1) === 0) {
             break;
           }
-          a2.isub(b2);
+          a3.isub(b2);
         } while (true);
         return b2.iushln(shift);
       };
@@ -98136,12 +98397,12 @@ var require_bn = __commonJS({
         if (this.length < num3.length) return -1;
         var res = 0;
         for (var i2 = this.length - 1; i2 >= 0; i2--) {
-          var a2 = this.words[i2] | 0;
+          var a3 = this.words[i2] | 0;
           var b2 = num3.words[i2] | 0;
-          if (a2 === b2) continue;
-          if (a2 < b2) {
+          if (a3 === b2) continue;
+          if (a3 < b2) {
             res = -1;
-          } else if (a2 > b2) {
+          } else if (a3 > b2) {
             res = 1;
           }
           break;
@@ -98426,84 +98687,84 @@ var require_bn = __commonJS({
           this.prime = null;
         }
       }
-      Red.prototype._verify1 = function _verify1(a2) {
-        assert2(a2.negative === 0, "red works only with positives");
-        assert2(a2.red, "red works only with red numbers");
+      Red.prototype._verify1 = function _verify1(a3) {
+        assert2(a3.negative === 0, "red works only with positives");
+        assert2(a3.red, "red works only with red numbers");
       };
-      Red.prototype._verify2 = function _verify2(a2, b2) {
-        assert2((a2.negative | b2.negative) === 0, "red works only with positives");
+      Red.prototype._verify2 = function _verify2(a3, b2) {
+        assert2((a3.negative | b2.negative) === 0, "red works only with positives");
         assert2(
-          a2.red && a2.red === b2.red,
+          a3.red && a3.red === b2.red,
           "red works only with red numbers"
         );
       };
-      Red.prototype.imod = function imod(a2) {
-        if (this.prime) return this.prime.ireduce(a2)._forceRed(this);
-        return a2.umod(this.m)._forceRed(this);
+      Red.prototype.imod = function imod(a3) {
+        if (this.prime) return this.prime.ireduce(a3)._forceRed(this);
+        return a3.umod(this.m)._forceRed(this);
       };
-      Red.prototype.neg = function neg(a2) {
-        if (a2.isZero()) {
-          return a2.clone();
+      Red.prototype.neg = function neg(a3) {
+        if (a3.isZero()) {
+          return a3.clone();
         }
-        return this.m.sub(a2)._forceRed(this);
+        return this.m.sub(a3)._forceRed(this);
       };
-      Red.prototype.add = function add2(a2, b2) {
-        this._verify2(a2, b2);
-        var res = a2.add(b2);
+      Red.prototype.add = function add2(a3, b2) {
+        this._verify2(a3, b2);
+        var res = a3.add(b2);
         if (res.cmp(this.m) >= 0) {
           res.isub(this.m);
         }
         return res._forceRed(this);
       };
-      Red.prototype.iadd = function iadd(a2, b2) {
-        this._verify2(a2, b2);
-        var res = a2.iadd(b2);
+      Red.prototype.iadd = function iadd(a3, b2) {
+        this._verify2(a3, b2);
+        var res = a3.iadd(b2);
         if (res.cmp(this.m) >= 0) {
           res.isub(this.m);
         }
         return res;
       };
-      Red.prototype.sub = function sub(a2, b2) {
-        this._verify2(a2, b2);
-        var res = a2.sub(b2);
+      Red.prototype.sub = function sub(a3, b2) {
+        this._verify2(a3, b2);
+        var res = a3.sub(b2);
         if (res.cmpn(0) < 0) {
           res.iadd(this.m);
         }
         return res._forceRed(this);
       };
-      Red.prototype.isub = function isub(a2, b2) {
-        this._verify2(a2, b2);
-        var res = a2.isub(b2);
+      Red.prototype.isub = function isub(a3, b2) {
+        this._verify2(a3, b2);
+        var res = a3.isub(b2);
         if (res.cmpn(0) < 0) {
           res.iadd(this.m);
         }
         return res;
       };
-      Red.prototype.shl = function shl(a2, num3) {
-        this._verify1(a2);
-        return this.imod(a2.ushln(num3));
+      Red.prototype.shl = function shl(a3, num3) {
+        this._verify1(a3);
+        return this.imod(a3.ushln(num3));
       };
-      Red.prototype.imul = function imul(a2, b2) {
-        this._verify2(a2, b2);
-        return this.imod(a2.imul(b2));
+      Red.prototype.imul = function imul(a3, b2) {
+        this._verify2(a3, b2);
+        return this.imod(a3.imul(b2));
       };
-      Red.prototype.mul = function mul(a2, b2) {
-        this._verify2(a2, b2);
-        return this.imod(a2.mul(b2));
+      Red.prototype.mul = function mul(a3, b2) {
+        this._verify2(a3, b2);
+        return this.imod(a3.mul(b2));
       };
-      Red.prototype.isqr = function isqr(a2) {
-        return this.imul(a2, a2.clone());
+      Red.prototype.isqr = function isqr(a3) {
+        return this.imul(a3, a3.clone());
       };
-      Red.prototype.sqr = function sqr(a2) {
-        return this.mul(a2, a2);
+      Red.prototype.sqr = function sqr(a3) {
+        return this.mul(a3, a3);
       };
-      Red.prototype.sqrt = function sqrt(a2) {
-        if (a2.isZero()) return a2.clone();
+      Red.prototype.sqrt = function sqrt(a3) {
+        if (a3.isZero()) return a3.clone();
         var mod3 = this.m.andln(3);
         assert2(mod3 % 2 === 1);
         if (mod3 === 3) {
           var pow = this.m.add(new BN(1)).iushrn(2);
-          return this.pow(a2, pow);
+          return this.pow(a3, pow);
         }
         var q2 = this.m.subn(1);
         var s2 = 0;
@@ -98521,8 +98782,8 @@ var require_bn = __commonJS({
           z2.redIAdd(nOne);
         }
         var c2 = this.pow(z2, q2);
-        var r2 = this.pow(a2, q2.addn(1).iushrn(1));
-        var t2 = this.pow(a2, q2);
+        var r2 = this.pow(a3, q2.addn(1).iushrn(1));
+        var t2 = this.pow(a3, q2);
         var m2 = s2;
         while (t2.cmp(one) !== 0) {
           var tmp = t2;
@@ -98538,8 +98799,8 @@ var require_bn = __commonJS({
         }
         return r2;
       };
-      Red.prototype.invm = function invm(a2) {
-        var inv = a2._invmp(this.m);
+      Red.prototype.invm = function invm(a3) {
+        var inv = a3._invmp(this.m);
         if (inv.negative !== 0) {
           inv.negative = 0;
           return this.imod(inv).redNeg();
@@ -98547,15 +98808,15 @@ var require_bn = __commonJS({
           return this.imod(inv);
         }
       };
-      Red.prototype.pow = function pow(a2, num3) {
+      Red.prototype.pow = function pow(a3, num3) {
         if (num3.isZero()) return new BN(1).toRed(this);
-        if (num3.cmpn(1) === 0) return a2.clone();
+        if (num3.cmpn(1) === 0) return a3.clone();
         var windowSize = 4;
         var wnd = new Array(1 << windowSize);
         wnd[0] = new BN(1).toRed(this);
-        wnd[1] = a2;
+        wnd[1] = a3;
         for (var i2 = 2; i2 < wnd.length; i2++) {
-          wnd[i2] = this.mul(wnd[i2 - 1], a2);
+          wnd[i2] = this.mul(wnd[i2 - 1], a3);
         }
         var res = wnd[0];
         var current = 0;
@@ -98621,13 +98882,13 @@ var require_bn = __commonJS({
         r2.red = null;
         return r2;
       };
-      Mont.prototype.imul = function imul(a2, b2) {
-        if (a2.isZero() || b2.isZero()) {
-          a2.words[0] = 0;
-          a2.length = 1;
-          return a2;
+      Mont.prototype.imul = function imul(a3, b2) {
+        if (a3.isZero() || b2.isZero()) {
+          a3.words[0] = 0;
+          a3.length = 1;
+          return a3;
         }
-        var t2 = a2.imul(b2);
+        var t2 = a3.imul(b2);
         var c2 = t2.maskn(this.shift).mul(this.minv).imaskn(this.shift).mul(this.m);
         var u2 = t2.isub(c2).iushrn(this.shift);
         var res = u2;
@@ -98638,9 +98899,9 @@ var require_bn = __commonJS({
         }
         return res._forceRed(this);
       };
-      Mont.prototype.mul = function mul(a2, b2) {
-        if (a2.isZero() || b2.isZero()) return new BN(0)._forceRed(this);
-        var t2 = a2.mul(b2);
+      Mont.prototype.mul = function mul(a3, b2) {
+        if (a3.isZero() || b2.isZero()) return new BN(0)._forceRed(this);
+        var t2 = a3.mul(b2);
         var c2 = t2.maskn(this.shift).mul(this.minv).imaskn(this.shift).mul(this.m);
         var u2 = t2.isub(c2).iushrn(this.shift);
         var res = u2;
@@ -98651,8 +98912,8 @@ var require_bn = __commonJS({
         }
         return res._forceRed(this);
       };
-      Mont.prototype.invm = function invm(a2) {
-        var res = this.imod(a2._invmp(this.m).mul(this.r2));
+      Mont.prototype.invm = function invm(a3) {
+        var res = this.imod(a3._invmp(this.m).mul(this.r2));
         return res._forceRed(this);
       };
     })(typeof module === "undefined" || module, exports);
@@ -100457,16 +100718,16 @@ var require_buffer_equal_constant_time = __commonJS({
     var Buffer2 = __require("buffer").Buffer;
     var SlowBuffer = __require("buffer").SlowBuffer;
     module.exports = bufferEq;
-    function bufferEq(a2, b2) {
-      if (!Buffer2.isBuffer(a2) || !Buffer2.isBuffer(b2)) {
+    function bufferEq(a3, b2) {
+      if (!Buffer2.isBuffer(a3) || !Buffer2.isBuffer(b2)) {
         return false;
       }
-      if (a2.length !== b2.length) {
+      if (a3.length !== b2.length) {
         return false;
       }
       var c2 = 0;
-      for (var i2 = 0; i2 < a2.length; i2++) {
-        c2 |= a2[i2] ^ b2[i2];
+      for (var i2 = 0; i2 < a3.length; i2++) {
+        c2 |= a3[i2] ^ b2[i2];
       }
       return c2 === 0;
     }
@@ -100591,16 +100852,16 @@ var require_jwa = __commonJS({
       };
     }
     var bufferEqual;
-    var timingSafeEqual2 = "timingSafeEqual" in crypto2 ? function timingSafeEqual3(a2, b2) {
-      if (a2.byteLength !== b2.byteLength) {
+    var timingSafeEqual2 = "timingSafeEqual" in crypto2 ? function timingSafeEqual3(a3, b2) {
+      if (a3.byteLength !== b2.byteLength) {
         return false;
       }
-      return crypto2.timingSafeEqual(a2, b2);
-    } : function timingSafeEqual3(a2, b2) {
+      return crypto2.timingSafeEqual(a3, b2);
+    } : function timingSafeEqual3(a3, b2) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
       }
-      return bufferEqual(a2, b2);
+      return bufferEqual(a3, b2);
     };
     function createHmacVerifier(bits) {
       return function verify(thing, signature, secret) {
@@ -102084,8 +102345,8 @@ async function startResident(env = process.env) {
   const desk = new VisitorDesk(r2);
   const chat = new ChatDesk(r2, desk);
   const outside = new Outside(r2, desk, env);
-  const app2 = await buildResidentApp({ r: r2, runner, desk, chat, extra: (a2) => {
-    registerPanel(a2, { r: r2, runner, desk, outside, chat });
+  const app2 = await buildResidentApp({ r: r2, runner, desk, chat, extra: (a3) => {
+    registerPanel(a3, { r: r2, runner, desk, outside, chat });
   } });
   await outside.start();
   if (env.LISTEN_FDS === "1") {
@@ -102357,7 +102618,7 @@ function lineKey(text, listenerName) {
   if (listenerName) t2 = t2.split(listenerName.toLowerCase()).join("x");
   return t2.replace(/\s+/g, " ").trim();
 }
-function compose(s2, vars, o2, rng) {
+function compose2(s2, vars, o2, rng) {
   const period = periodOf(o2.hour ?? 12);
   const named = (v2) => v2 && !/^(outside|outdoors?)$/i.test(v2) ? v2 : void 0;
   const place = named(o2.place) ?? named(vars.place) ?? "square";
@@ -102404,17 +102665,17 @@ function say(id, s2, rng, vars = {}, opts = {}) {
   const avoid = opts.avoid;
   if (!avoid) return fill(rng.pick(pool), vars);
   if ((s2 === "greet" || s2 === "farewell" || s2 === "smalltalk" || s2 === "work") && rng.chance(0.3)) {
-    const c2 = compose(s2, vars, opts, rng);
+    const c2 = compose2(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
   if (s2 === "weather" && !VOICES[id]?.weather?.length) {
-    const c2 = compose(s2, vars, opts, rng);
+    const c2 = compose2(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
   const fresh3 = pool.map((t2) => fill(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
   if (fresh3.length && !(fresh3.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh3);
   for (let i2 = 0; i2 < 4; i2++) {
-    const c2 = compose(s2, vars, opts, rng);
+    const c2 = compose2(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
   return fresh3.length ? rng.pick(fresh3) : fill(rng.pick(pool), vars);
@@ -102652,7 +102913,7 @@ function otherChoices(ctx, rng) {
   if (avail.length && rng.chance(0.25 + socialUrge * 0.5)) {
     const target = rng.weighted(
       avail,
-      avail.map((a2) => (a2.sinceTalk != null && a2.sinceTalk < 18 ? 0.12 : 1) * Math.max(0.05, 1 + Math.max(0, (a2.affinity ?? 0) / 40) + (a2.familiarity === null || a2.familiarity < 10 ? 0.6 : 0) - Math.max(0, -(a2.affinity ?? 0)) / 80))
+      avail.map((a3) => (a3.sinceTalk != null && a3.sinceTalk < 18 ? 0.12 : 1) * Math.max(0.05, 1 + Math.max(0, (a3.affinity ?? 0) / 40) + (a3.familiarity === null || a3.familiarity < 10 ? 0.6 : 0) - Math.max(0, -(a3.affinity ?? 0)) / 80))
     );
     return { action: "start_conversation", target: target.id, text: say(ctx.self.id, "greet", rng, { name: target.name }) };
   }
@@ -102742,15 +103003,15 @@ function mockDecide(ctx, rng) {
       return { action: "move_to", target: place, reason: step.activity };
     }
     if (place === self2.locationId || place === "home" || placeInfo?.id === self2.homeId) {
-      const a2 = step.activity.toLowerCase();
-      if (/(work|shift|serve|stall|sell|tend|garden|catalog)/.test(a2) && self2.jobPlace === self2.locationId) return { action: "work", reason: step.activity };
+      const a3 = step.activity.toLowerCase();
+      if (/(work|shift|serve|stall|sell|tend|garden|catalog)/.test(a3) && self2.jobPlace === self2.locationId) return { action: "work", reason: step.activity };
       const objs = ctx.nearbyObjects;
-      const want = /(read|book|browse)/.test(a2) ? ["bookshelf", "catalog", "armchair"] : /(tinker|invent|build|craft)/.test(a2) ? ["workbench", "anvil", "forge"] : /(sit|rest|relax|watch|nap)/.test(a2) ? ["bench", "chair", "armchair", "picnic"] : /(fish|pond|ripple)/.test(a2) ? ["dock", "pond", "bench"] : /(garden|flower|water)/.test(a2) ? ["flowerbed"] : /(wish|well)/.test(a2) ? ["well"] : [];
+      const want = /(read|book|browse)/.test(a3) ? ["bookshelf", "catalog", "armchair"] : /(tinker|invent|build|craft)/.test(a3) ? ["workbench", "anvil", "forge"] : /(sit|rest|relax|watch|nap)/.test(a3) ? ["bench", "chair", "armchair", "picnic"] : /(fish|pond|ripple)/.test(a3) ? ["dock", "pond", "bench"] : /(garden|flower|water)/.test(a3) ? ["flowerbed"] : /(wish|well)/.test(a3) ? ["well"] : [];
       const cands = objs.filter((x2) => want.includes(x2.kind));
       const fresh3 = cands.filter((x2) => !ctx.recentTargets.includes(x2.id));
       const o2 = fresh3.length ? rng.pick(fresh3) : cands[0];
       if (o2 && rng.chance(fresh3.length ? 0.7 : 0.2)) return { action: "use_object", target: o2.id, reason: step.activity };
-      if (/(chat|social|visit|talk|gossip|meet)/.test(a2)) {
+      if (/(chat|social|visit|talk|gossip|meet)/.test(a3)) {
         const avail = ctx.nearby.filter((n2) => !n2.talking && n2.status !== "sleeping");
         if (avail.length) return { action: "start_conversation", target: rng.pick(avail).id, reason: step.activity };
       }
@@ -102759,7 +103020,7 @@ function mockDecide(ctx, rng) {
   if (needs.social < 35) {
     const avail = ctx.nearby.filter((n2) => !n2.talking && n2.status !== "sleeping");
     if (avail.length && rng.chance(0.8)) {
-      const target = rng.weighted(avail, avail.map((a2) => 1 + Math.max(0, (a2.affinity ?? 0) / 30)));
+      const target = rng.weighted(avail, avail.map((a3) => 1 + Math.max(0, (a3.affinity ?? 0) / 30)));
       return { action: "start_conversation", target: target.id, reason: "craving company" };
     }
     if (rng.chance(0.6)) return { action: "move_to", target: rng.chance(0.5) ? "square" : "cafe", reason: "looking for company" };
@@ -102834,11 +103095,11 @@ function sociability(traits) {
   }
   return clamp9(s2, 0.12, 0.95);
 }
-function clash(a2, b2) {
+function clash(a3, b2) {
   let n2 = 0;
   for (const [x2, y2] of CLASH_PAIRS) {
-    if (a2.some((t2) => x2.test(t2)) && b2.some((t2) => y2.test(t2))) n2++;
-    if (b2.some((t2) => x2.test(t2)) && a2.some((t2) => y2.test(t2))) n2++;
+    if (a3.some((t2) => x2.test(t2)) && b2.some((t2) => y2.test(t2))) n2++;
+    if (b2.some((t2) => x2.test(t2)) && a3.some((t2) => y2.test(t2))) n2++;
   }
   return clamp9(n2 / 3, 0, 1);
 }
@@ -102874,59 +103135,59 @@ function mutateFact(text, rng) {
   const lowerable = /^(the|a|an|some|someone|every|everyone|it|there|his|her|their|this|that|he|she|they|no|nobody)$/i.test(first2);
   return prefix + (lowerable ? t2.charAt(0).toLowerCase() + t2.slice(1) : t2);
 }
-function newsFor(a2, b2) {
-  return (a2.news ?? []).filter((n2) => !n2.about.includes(b2.id) && !n2.about.includes(a2.id));
+function newsFor(a3, b2) {
+  return (a3.news ?? []).filter((n2) => !n2.about.includes(b2.id) && !n2.about.includes(a3.id));
 }
-function topicChoices(a2, b2, ctx, rng) {
+function topicChoices(a3, b2, ctx, rng) {
   const topics = [
     ["smalltalk", 2],
     ["weather", ctx.weather === "clear" || ctx.weather === "sunny" ? 0.6 : 2],
-    ["work", a2.jobTitle || b2.jobTitle ? 1.5 : 0.3],
-    ["goal", a2.goals.length ? 1.2 : 0],
-    ["needs", a2.needs.hunger < 40 || a2.needs.energy < 35 ? 2.5 : 0.2],
-    ["compliment", (a2.rel[b2.id]?.affinity ?? 0) > 15 ? 1.6 : 0.3],
-    ["tease", (a2.rel[b2.id]?.affinity ?? 0) > 10 ? 1 : 0.2],
-    ["worry", a2.mood.valence < -0.1 ? 1.5 : 0.2],
-    ["memory", a2.memories.length ? 1.2 : 0],
-    ["news", newsFor(a2, b2).length ? 2.2 : 0]
+    ["work", a3.jobTitle || b2.jobTitle ? 1.5 : 0.3],
+    ["goal", a3.goals.length ? 1.2 : 0],
+    ["needs", a3.needs.hunger < 40 || a3.needs.energy < 35 ? 2.5 : 0.2],
+    ["compliment", (a3.rel[b2.id]?.affinity ?? 0) > 15 ? 1.6 : 0.3],
+    ["tease", (a3.rel[b2.id]?.affinity ?? 0) > 10 ? 1 : 0.2],
+    ["worry", a3.mood.valence < -0.1 ? 1.5 : 0.2],
+    ["memory", a3.memories.length ? 1.2 : 0],
+    ["news", newsFor(a3, b2).length ? 2.2 : 0]
   ];
   return rng.weighted(
     topics.map((t2) => t2[0]),
     topics.map((t2) => t2[1])
   );
 }
-function topicExchange(topic, a2, b2, ctx, rng, sayFor) {
+function topicExchange(topic, a3, b2, ctx, rng, sayFor) {
   const vars = { name: b2.name, place: ctx.placeName };
-  const varsB = { name: a2.name, place: ctx.placeName };
+  const varsB = { name: a3.name, place: ctx.placeName };
   switch (topic) {
     case "weather":
-      return [sayFor(a2, "weather", vars), sayFor(b2, "smalltalk", varsB), `the ${ctx.weather} weather`];
+      return [sayFor(a3, "weather", vars), sayFor(b2, "smalltalk", varsB), `the ${ctx.weather} weather`];
     case "work":
-      return [sayFor(a2, "work", vars), sayFor(b2, "work", varsB), "work"];
+      return [sayFor(a3, "work", vars), sayFor(b2, "work", varsB), "work"];
     case "goal": {
-      const g2 = rng.pick(a2.goals);
+      const g2 = rng.pick(a3.goals);
       return [`I've been meaning to... ${g2.charAt(0).toLowerCase() + g2.slice(1)}.`, sayFor(b2, rng.chance(0.5) ? "compliment" : "smalltalk", varsB), "plans and goals"];
     }
     case "needs": {
-      const s2 = a2.needs.hunger < 40 ? "hungry" : "tired";
-      return [sayFor(a2, s2, vars), sayFor(b2, "worry", varsB), s2 === "hungry" ? "being hungry" : "being tired"];
+      const s2 = a3.needs.hunger < 40 ? "hungry" : "tired";
+      return [sayFor(a3, s2, vars), sayFor(b2, "worry", varsB), s2 === "hungry" ? "being hungry" : "being tired"];
     }
     case "compliment":
-      return [sayFor(a2, "compliment", vars), sayFor(b2, "happy", varsB), "a kind word"];
+      return [sayFor(a3, "compliment", vars), sayFor(b2, "happy", varsB), "a kind word"];
     case "tease":
-      return [sayFor(a2, "tease", vars), sayFor(b2, "tease", varsB), "a bit of teasing"];
+      return [sayFor(a3, "tease", vars), sayFor(b2, "tease", varsB), "a bit of teasing"];
     case "worry":
-      return [sayFor(a2, "worry", vars), sayFor(b2, "compliment", varsB), "a worry"];
+      return [sayFor(a3, "worry", vars), sayFor(b2, "compliment", varsB), "a worry"];
     case "news": {
-      const n2 = rng.pick(newsFor(a2, b2));
+      const n2 = rng.pick(newsFor(a3, b2));
       return [`${pickFresh(NEWS_LEADS, void 0, rng)}${n2.text.charAt(0).toLowerCase() === n2.text.charAt(0) ? n2.text : n2.text}`.slice(0, 230), pickFresh(NEWS_REPLIES, void 0, rng), "the news"];
     }
     case "memory": {
-      const m2 = rng.pick(a2.memories).replace(/^I /, "");
+      const m2 = rng.pick(a3.memories).replace(/^I /, "");
       return [`I keep thinking about it: I ${m2.charAt(0).toLowerCase() + m2.slice(1)}`.slice(0, 220), sayFor(b2, "smalltalk", varsB), "something that happened"];
     }
     default:
-      return [sayFor(a2, "smalltalk", vars), sayFor(b2, "smalltalk", varsB), "small talk"];
+      return [sayFor(a3, "smalltalk", vars), sayFor(b2, "smalltalk", varsB), "small talk"];
   }
 }
 function mockConverse(ctx, rng) {
@@ -102938,7 +103199,7 @@ function mockConverse(ctx, rng) {
   const topics = [];
   let gossiped = 0;
   let confessed = 0;
-  const [a2, b2] = [P2[0], P2[1]];
+  const [a3, b2] = [P2[0], P2[1]];
   const avoid = new Map(P2.map((p2) => [p2.id, new Set(p2.recent ?? [])]));
   const sayFor = (p2, sit, vars = {}) => {
     const o2 = { avoid: avoid.get(p2.id), hour: ctx.time.hour, weather: ctx.weather, season: ctx.time.season, place: ctx.placeName };
@@ -102951,14 +103212,14 @@ function mockConverse(ctx, rng) {
     avoid.get(p2.id).add(lineKey(t2));
     return t2;
   };
-  const affAB = a2.rel[b2.id]?.affinity ?? 0;
-  const affBA = b2.rel[a2.id]?.affinity ?? 0;
+  const affAB = a3.rel[b2.id]?.affinity ?? 0;
+  const affBA = b2.rel[a3.id]?.affinity ?? 0;
   const greetS = affAB >= 30 ? "greetClose" : affAB <= -15 ? "greetCold" : "greet";
   const wish = !!b2.birthdayToday && affAB > -15 && !ctx.openerText && rng.chance(0.9);
-  lines.push({ speaker: a2.id, text: wish ? fresh3(a2, BIRTHDAY_WISHES).split("{name}").join(b2.name) : ctx.openerText?.trim() || sayFor(a2, greetS, { name: b2.name }) });
+  lines.push({ speaker: a3.id, text: wish ? fresh3(a3, BIRTHDAY_WISHES).split("{name}").join(b2.name) : ctx.openerText?.trim() || sayFor(a3, greetS, { name: b2.name }) });
   const replyS = affBA >= 30 ? "greetClose" : affBA <= -15 ? "greetCold" : "greet";
-  lines.push({ speaker: b2.id, text: wish ? fresh3(b2, BIRTHDAY_THANKS).split("{name}").join(a2.name) : sayFor(b2, replyS, { name: a2.name }) });
-  if (P2[2]) lines.push({ speaker: P2[2].id, text: sayFor(P2[2], "greet", { name: a2.name }) });
+  lines.push({ speaker: b2.id, text: wish ? fresh3(b2, BIRTHDAY_THANKS).split("{name}").join(a3.name) : sayFor(b2, replyS, { name: a3.name }) });
+  if (P2[2]) lines.push({ speaker: P2[2].id, text: sayFor(P2[2], "greet", { name: a3.name }) });
   const exchanges = rng.int(1, 2);
   for (let i2 = 0; i2 < exchanges && lines.length < 7; i2++) {
     const speaker = P2[i2 % P2.length];
@@ -103001,8 +103262,8 @@ function mockConverse(ctx, rng) {
   const closer = P2[rng.int(0, P2.length - 1)];
   const other = P2.find((p2) => p2.id !== closer.id);
   lines.push({ speaker: closer.id, text: sayFor(closer, "farewell", { name: other.name }) });
-  const friction = clash(a2.traits, b2.traits);
-  const moodDrag = Math.max(0, -(a2.mood.valence + b2.mood.valence) / 2);
+  const friction = clash(a3.traits, b2.traits);
+  const moodDrag = Math.max(0, -(a3.mood.valence + b2.mood.valence) / 2);
   const grudge = affAB < -20 || affBA < -20 ? 0.5 : 0;
   const closeness = Math.max(affAB, affBA) > 45 ? -0.08 : 0;
   const tense = rng.chance(clamp9(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
@@ -103010,8 +103271,8 @@ function mockConverse(ctx, rng) {
     lines.splice(
       Math.min(lines.length - 1, 3),
       0,
-      { speaker: b2.id, text: fresh3(b2, ["I don't think that's fair, and I'm not going to pretend otherwise.", "Is that really how you see it? Honestly.", "Perhaps you should mind your own business.", "That was uncalled for.", "You always do this.", "I expected better of you, " + a2.name + ".", "Say that again, I dare you.", "Funny. I thought we were past this."]) },
-      { speaker: a2.id, text: fresh3(a2, ["Well! There's no need to take that tone.", "I was only being honest.", "Fine. Have it your way.", "I didn't mean it like that. Not entirely.", "Let's just leave it, shall we?", "You're twisting my words.", "Hmph. Think what you like."]) }
+      { speaker: b2.id, text: fresh3(b2, ["I don't think that's fair, and I'm not going to pretend otherwise.", "Is that really how you see it? Honestly.", "Perhaps you should mind your own business.", "That was uncalled for.", "You always do this.", "I expected better of you, " + a3.name + ".", "Say that again, I dare you.", "Funny. I thought we were past this."]) },
+      { speaker: a3.id, text: fresh3(a3, ["Well! There's no need to take that tone.", "I was only being honest.", "Fine. Have it your way.", "I didn't mean it like that. Not entirely.", "Let's just leave it, shall we?", "You're twisting my words.", "Hmph. Think what you like."]) }
     );
   const participants = P2.map((p2) => {
     const others = P2.filter((o2) => o2.id !== p2.id);
@@ -103079,7 +103340,7 @@ function mockReflect(c2, rng) {
   const insights = [];
   const counts = /* @__PURE__ */ new Map();
   for (const m2 of c2.memories) for (const p2 of m2.people) counts.set(p2, (counts.get(p2) ?? 0) + 1);
-  const top2 = [...counts.entries()].filter(([id]) => id !== c2.id).sort((a2, b2) => b2[1] - a2[1])[0];
+  const top2 = [...counts.entries()].filter(([id]) => id !== c2.id).sort((a3, b2) => b2[1] - a3[1])[0];
   if (top2) {
     const rel = c2.rels.find((r2) => r2.id === top2[0]);
     const name = rel?.name ?? top2[0];
@@ -103107,7 +103368,7 @@ function mockReflect(c2, rng) {
   }
   if (c2.goals.length && (rng.chance(0.6) || !insights.length)) {
     const g2 = rng.pick(c2.goals).replace(/\.$/, "");
-    const lowNeed = Object.entries(c2.needs).sort((a2, b2) => a2[1] - b2[1])[0];
+    const lowNeed = Object.entries(c2.needs).sort((a3, b2) => a3[1] - b2[1])[0];
     const text = rng.pick([
       `I keep saying I'll "${g2.toLowerCase()}", but I haven't made real progress. Today might be the day.`,
       `Everything I do comes back to this: ${g2.toLowerCase()}. It matters more than I let on.`,
@@ -103173,9 +103434,9 @@ function mockPlan(c2, rng) {
   for (const ev of c2.calendar) add2(ev.hour, ev.text, ev.place);
   if (c2.recentBig) add2(Math.min(23, Math.max(c2.hour + 1, startHour)), `deal with what happened: ${c2.recentBig.slice(0, 80)}`, evening);
   const byHour = /* @__PURE__ */ new Map();
-  for (const s2 of steps.sort((a2, b2) => a2.hour - b2.hour)) byHour.set(s2.hour, s2);
-  let out = [...byHour.values()].sort((a2, b2) => a2.hour - b2.hour);
-  if (out.length < 3) out = [...out, { hour: 21, activity: "wind down at home", place: c2.homeId }, { hour: 19, activity: "relax", place: "square" }, { hour: 12, activity: "lunch", place: c2.homeId }].sort((a2, b2) => a2.hour - b2.hour);
+  for (const s2 of steps.sort((a3, b2) => a3.hour - b2.hour)) byHour.set(s2.hour, s2);
+  let out = [...byHour.values()].sort((a3, b2) => a3.hour - b2.hour);
+  if (out.length < 3) out = [...out, { hour: 21, activity: "wind down at home", place: c2.homeId }, { hour: 19, activity: "relax", place: "square" }, { hour: 12, activity: "lunch", place: c2.homeId }].sort((a3, b2) => a3.hour - b2.hour);
   const intention = c2.reflections[0] ? `Keep in mind: ${c2.reflections[0]}` : c2.goals[0] ? `Make progress: ${c2.goals[0]}` : "Get through the day with a smile.";
   return { intention: intention.slice(0, 280), steps: out.slice(0, 16) };
 }
@@ -103183,8 +103444,8 @@ function mockSummary(c2, _rng) {
   const counts = /* @__PURE__ */ new Map();
   for (const l2 of c2.lines) for (const t2 of tokenize(l2)) counts.set(t2, (counts.get(t2) ?? 0) + 1);
   const people = Object.values(c2.names).filter((n2) => c2.lines.some((l2) => l2.includes(n2)));
-  const mention = people.map((n2) => [n2, c2.lines.filter((l2) => l2.includes(n2)).length]).sort((a2, b2) => b2[1] - a2[1]).slice(0, 3);
-  const words = [...counts.entries()].filter(([w2]) => w2.length > 4 && !people.some((p2) => p2.toLowerCase() === w2)).sort((a2, b2) => b2[1] - a2[1]).slice(0, 4).map(([w2]) => w2);
+  const mention = people.map((n2) => [n2, c2.lines.filter((l2) => l2.includes(n2)).length]).sort((a3, b2) => b2[1] - a3[1]).slice(0, 3);
+  const words = [...counts.entries()].filter(([w2]) => w2.length > 4 && !people.some((p2) => p2.toLowerCase() === w2)).sort((a3, b2) => b2[1] - a3[1]).slice(0, 4).map(([w2]) => w2);
   const who = mention.length ? `I mostly crossed paths with ${mention.map((m2) => m2[0]).join(", ")}.` : "I kept mostly to myself.";
   const what = words.length ? ` Recurring themes: ${words.join(", ")}.` : "";
   return { summary: `${c2.weekLabel}: about ${c2.lines.length} small moments blurred together. ${who}${what}`.slice(0, 480) };
@@ -103209,11 +103470,11 @@ var init_stories = __esm({
 // server/src/llm/mock/newcomer.ts
 function mockNewcomer(ctx, rng) {
   const taken = new Set(ctx.existingNames.map((n2) => n2.toLowerCase()));
-  const free = ARCHETYPES.filter((a3) => !taken.has(a3.name.toLowerCase()));
+  const free = ARCHETYPES.filter((a4) => !taken.has(a4.name.toLowerCase()));
   const pool = free.length ? free : ARCHETYPES;
-  const a2 = rng.pick(pool);
-  if (!free.length) return { ...a2, name: `${a2.name} ${rng.int(2, 9)}` };
-  return a2;
+  const a3 = rng.pick(pool);
+  if (!free.length) return { ...a3, name: `${a3.name} ${rng.int(2, 9)}` };
+  return a3;
 }
 var ARCHETYPES;
 var init_newcomer = __esm({
@@ -103408,7 +103669,7 @@ function mockDiary(c2, rng) {
   const top2 = c2.moments.find((m2) => m2.type === "observation" && m2.importance >= 3.4);
   if (top2 && body.length < 4) body.push(clean2(top2.text.replace(/^I thought: /, "").replace(/"/g, "")).replace(/([^.!?”])$/, "$1."));
   parts.push(...body.slice(0, 4));
-  const lowNeed = Object.entries(c2.needs).sort((a2, b2) => a2[1] - b2[1])[0];
+  const lowNeed = Object.entries(c2.needs).sort((a3, b2) => a3[1] - b2[1])[0];
   if (lowNeed && lowNeed[1] < 35) parts.push(`I'm ${NEED_WORDS[lowNeed[0]] ?? "worn out"} tonight.`);
   else parts.push(`I feel ${c2.mood.word} tonight.`);
   if (c2.goals.length && rng.chance(0.5)) parts.push(`Still on my mind: ${c2.goals[0].replace(/\.$/, "").toLowerCase()}.`);
@@ -103455,8 +103716,8 @@ function mockNewspaper(d2, rng) {
     });
   }
   if (d2.trade.orders >= 1) {
-    const dishes = Object.entries(d2.trade.dishes).sort((a2, b2) => b2[1] - a2[1]);
-    const diners = Object.entries(d2.trade.byChar).sort((a2, b2) => b2[1].spent - a2[1].spent);
+    const dishes = Object.entries(d2.trade.dishes).sort((a3, b2) => b2[1] - a3[1]);
+    const diners = Object.entries(d2.trade.byChar).sort((a3, b2) => b2[1].spent - a3[1].spent);
     stories.push({
       title: d2.trade.orders >= 4 ? `Cafe Does Roaring Trade: ${d2.trade.orders} Orders` : "Cafe Keeps the Town Fed",
       body: `${pluralise(d2.trade.orders, "order")} crossed the Cafe counter today${d2.trade.coins ? `, worth ${d2.trade.coins} coins` : ""}. The favourite was ${withArticle(dishes[0]?.[0] ?? "soup")}.${diners.length ? ` Regulars included ${list(diners.slice(0, 3).map(([id]) => nm(id)))}.` : ""} ${rng.pick(["Mira declined to comment, being busy.", "The scones, as ever, were the real story.", "Reports of a second helping remain unconfirmed."])}`,
@@ -103485,7 +103746,7 @@ function mockNewspaper(d2, rng) {
       tag: "market",
       score: 2.8
     });
-  for (const m2 of d2.milestones.filter((x2) => x2.kind !== "story" && x2.kind !== "economy").sort((a2, b2) => b2.importance - a2.importance).slice(0, 4)) {
+  for (const m2 of d2.milestones.filter((x2) => x2.kind !== "story" && x2.kind !== "economy").sort((a3, b2) => b2.importance - a3.importance).slice(0, 4)) {
     const sour = m2.kind === "relationship" && /fallen out|rival|bitter|argu|feud|cold|dislike|spreading|betray|heard that/i.test(m2.text);
     const titles = kindTitle[sour ? "relationship-" : m2.kind] ?? ["Town Talk"];
     const t2 = titles.find((x2) => !stories.some((st2) => st2.title === x2)) ?? titles[0];
@@ -103527,7 +103788,7 @@ function mockNewspaper(d2, rng) {
     { title: "Reminder: Say Hello to a Neighbour", body: "Studies by this newspaper (informal, and mostly over soup) show that conversation improves moods by at least a bit.", tag: "community", score: 0.8 }
   ];
   for (const f2 of fillers) if (stories.length < 4) stories.push(f2);
-  stories.sort((a2, b2) => b2.score - a2.score);
+  stories.sort((a3, b2) => b2.score - a3.score);
   const picked = [];
   const perTag = /* @__PURE__ */ new Map();
   for (const s2 of stories) {
@@ -103822,9 +104083,9 @@ var require_lib3 = __commonJS({
           } else {
             const d2 = S2.charCodeAt(i2 + 1);
             if (56320 <= d2 && d2 <= 57343) {
-              const a2 = c2 & 1023;
+              const a3 = c2 & 1023;
               const b2 = d2 & 1023;
-              U2.push(String.fromCodePoint((2 << 15) + (2 << 9) * a2 + b2));
+              U2.push(String.fromCodePoint((2 << 15) + (2 << 9) * a3 + b2));
               ++i2;
             } else {
               U2.push(String.fromCodePoint(65533));
@@ -105493,10 +105754,10 @@ var require_lib4 = __commonJS({
         const buffers = [];
         let size = 0;
         if (blobParts) {
-          const a2 = blobParts;
-          const length = Number(a2.length);
+          const a3 = blobParts;
+          const length = Number(a3.length);
           for (let i2 = 0; i2 < length; i2++) {
-            const element = a2[i2];
+            const element = a3[i2];
             let buffer;
             if (element instanceof Buffer) {
               buffer = element;
@@ -106720,7 +106981,7 @@ function n(e2, t2) {
   }
 }
 function u(e2) {
-  return new a(e2);
+  return new a2(e2);
 }
 function c(e2) {
   return l(e2);
@@ -106957,7 +107218,7 @@ function ge(e2, t2) {
   t2.bytesFilled > 0 && ye(e2, t2.buffer, t2.byteOffset, t2.bytesFilled), Ce(e2);
 }
 function we(e2, t2) {
-  const r2 = t2.elementSize, o2 = t2.bytesFilled - t2.bytesFilled % r2, n2 = Math.min(e2._queueTotalSize, t2.byteLength - t2.bytesFilled), a2 = t2.bytesFilled + n2, i2 = a2 - a2 % r2;
+  const r2 = t2.elementSize, o2 = t2.bytesFilled - t2.bytesFilled % r2, n2 = Math.min(e2._queueTotalSize, t2.byteLength - t2.bytesFilled), a3 = t2.bytesFilled + n2, i2 = a3 - a3 % r2;
   let l2 = n2, s2 = false;
   i2 > o2 && (l2 = i2 - t2.bytesFilled, s2 = true);
   const u2 = e2._queue;
@@ -107024,14 +107285,14 @@ function ke(e2) {
 }
 function Oe(e2, t2, r2) {
   const o2 = Object.create(ReadableByteStreamController.prototype);
-  let n2, a2, i2;
+  let n2, a3, i2;
   n2 = void 0 !== t2.start ? () => t2.start(o2) : () => {
-  }, a2 = void 0 !== t2.pull ? () => t2.pull(o2) : () => c(void 0), i2 = void 0 !== t2.cancel ? (e3) => t2.cancel(e3) : () => c(void 0);
+  }, a3 = void 0 !== t2.pull ? () => t2.pull(o2) : () => c(void 0), i2 = void 0 !== t2.cancel ? (e3) => t2.cancel(e3) : () => c(void 0);
   const l2 = t2.autoAllocateChunkSize;
   if (0 === l2) throw new TypeError("autoAllocateChunkSize must be greater than 0");
-  !(function(e3, t3, r3, o3, n3, a3, i3) {
-    t3._controlledReadableByteStream = e3, t3._pullAgain = false, t3._pulling = false, t3._byobRequest = null, t3._queue = t3._queueTotalSize = void 0, ce(t3), t3._closeRequested = false, t3._started = false, t3._strategyHWM = a3, t3._pullAlgorithm = o3, t3._cancelAlgorithm = n3, t3._autoAllocateChunkSize = i3, t3._pendingPullIntos = new S(), e3._readableStreamController = t3, b(c(r3()), (() => (t3._started = true, be(t3), null)), ((e4) => (Pe(t3, e4), null)));
-  })(e2, o2, n2, a2, i2, r2, l2);
+  !(function(e3, t3, r3, o3, n3, a4, i3) {
+    t3._controlledReadableByteStream = e3, t3._pullAgain = false, t3._pulling = false, t3._byobRequest = null, t3._queue = t3._queueTotalSize = void 0, ce(t3), t3._closeRequested = false, t3._started = false, t3._strategyHWM = a4, t3._pullAlgorithm = o3, t3._cancelAlgorithm = n3, t3._autoAllocateChunkSize = i3, t3._pendingPullIntos = new S(), e3._readableStreamController = t3, b(c(r3()), (() => (t3._started = true, be(t3), null)), ((e4) => (Pe(t3, e4), null)));
+  })(e2, o2, n2, a3, i2, r2, l2);
 }
 function Be(e2) {
   return new TypeError(`ReadableStreamBYOBRequest.prototype.${e2} can only be used on a ReadableStreamBYOBRequest`);
@@ -107106,10 +107367,10 @@ function Je(e2, t2) {
   if (void 0 !== e2._pendingAbortRequest) return e2._pendingAbortRequest._promise;
   let n2 = false;
   "erroring" === o2 && (n2 = true, t2 = void 0);
-  const a2 = u(((r3, o3) => {
+  const a3 = u(((r3, o3) => {
     e2._pendingAbortRequest = { _promise: void 0, _resolve: r3, _reject: o3, _reason: t2, _wasAlreadyErroring: n2 };
   }));
-  return e2._pendingAbortRequest._promise = a2, n2 || et(e2, t2), a2;
+  return e2._pendingAbortRequest._promise = a3, n2 || et(e2, t2), a3;
 }
 function Ke(e2) {
   const t2 = e2._state;
@@ -107267,7 +107528,7 @@ function Ct(e2, t2) {
 function Et(e2) {
   void 0 !== e2._readyPromise_resolve && (e2._readyPromise_resolve(void 0), e2._readyPromise_resolve = void 0, e2._readyPromise_reject = void 0, e2._readyPromiseState = "fulfilled");
 }
-function kt(e2, t2, r2, o2, n2, a2) {
+function kt(e2, t2, r2, o2, n2, a3) {
   const i2 = e2.getReader(), l2 = t2.getWriter();
   Vt(e2) && (e2._disturbed = true);
   let s2, _2, g2, w2 = false, S2 = false, v2 = "readable", R2 = "writable", T3 = false, q2 = false;
@@ -107298,10 +107559,10 @@ function kt(e2, t2, r2, o2, n2, a2) {
     function j2(e3) {
       return S2 || (R2 = "errored", _2 = e3, n2 ? L2(true, e3) : z2((() => i2.cancel(e3)), true, e3)), null;
     }
-    if (void 0 !== a2 && (k2 = () => {
-      const e3 = void 0 !== a2.reason ? a2.reason : new Wt("Aborted", "AbortError"), t3 = [];
+    if (void 0 !== a3 && (k2 = () => {
+      const e3 = void 0 !== a3.reason ? a3.reason : new Wt("Aborted", "AbortError"), t3 = [];
       o2 || t3.push((() => "writable" === R2 ? l2.abort(e3) : c(void 0))), n2 || t3.push((() => "readable" === v2 ? i2.cancel(e3) : c(void 0))), z2((() => Promise.all(t3.map(((e4) => e4())))), true, e3);
-    }, a2.aborted ? k2() : a2.addEventListener("abort", k2)), Vt(e2) && (v2 = e2._state, s2 = e2._storedError), Ge(t2) && (R2 = t2._state, _2 = t2._storedError, T3 = rt(t2)), Vt(e2) && Ge(t2) && (q2 = true, g2()), "errored" === v2) A2(s2);
+    }, a3.aborted ? k2() : a3.addEventListener("abort", k2)), Vt(e2) && (v2 = e2._state, s2 = e2._storedError), Ge(t2) && (R2 = t2._state, _2 = t2._storedError, T3 = rt(t2)), Vt(e2) && Ge(t2) && (q2 = true, g2()), "errored" === v2) A2(s2);
     else if ("erroring" === R2 || "errored" === R2) j2(_2);
     else if ("closed" === v2) B2();
     else if (T3 || "closed" === R2) {
@@ -107326,7 +107587,7 @@ function kt(e2, t2, r2, o2, n2, a2) {
       z2(void 0, e3, t3);
     }
     function F2(e3, t3) {
-      return S2 = true, l2.releaseLock(), i2.releaseLock(), void 0 !== a2 && a2.removeEventListener("abort", k2), e3 ? W3(t3) : P2(void 0), null;
+      return S2 = true, l2.releaseLock(), i2.releaseLock(), void 0 !== a3 && a3.removeEventListener("abort", k2), e3 ? W3(t3) : P2(void 0), null;
     }
     w2 || (b(i2.closed, B2, A2), b(l2.closed, (function() {
       return S2 || (R2 = "closed"), null;
@@ -107343,23 +107604,23 @@ function Ot(e2, t2) {
       return false;
     }
   })(e2) ? (function(e3) {
-    let t3, r2, o2, n2, a2, i2 = e3.getReader(), l2 = false, s2 = false, d2 = false, f2 = false, h2 = false, p2 = false;
+    let t3, r2, o2, n2, a3, i2 = e3.getReader(), l2 = false, s2 = false, d2 = false, f2 = false, h2 = false, p2 = false;
     const m2 = u(((e4) => {
-      a2 = e4;
+      a3 = e4;
     }));
     function y2(e4) {
-      _(e4.closed, ((t4) => (e4 !== i2 || (o2.error(t4), n2.error(t4), h2 && p2 || a2(void 0)), null)));
+      _(e4.closed, ((t4) => (e4 !== i2 || (o2.error(t4), n2.error(t4), h2 && p2 || a3(void 0)), null)));
     }
     function g2() {
       l2 && (i2.releaseLock(), i2 = e3.getReader(), y2(i2), l2 = false), b(i2.read(), ((e4) => {
         var t4, r3;
-        if (d2 = false, f2 = false, e4.done) return h2 || o2.close(), p2 || n2.close(), null === (t4 = o2.byobRequest) || void 0 === t4 || t4.respond(0), null === (r3 = n2.byobRequest) || void 0 === r3 || r3.respond(0), h2 && p2 || a2(void 0), null;
+        if (d2 = false, f2 = false, e4.done) return h2 || o2.close(), p2 || n2.close(), null === (t4 = o2.byobRequest) || void 0 === t4 || t4.respond(0), null === (r3 = n2.byobRequest) || void 0 === r3 || r3.respond(0), h2 && p2 || a3(void 0), null;
         const l3 = e4.value, u2 = l3;
         let c2 = l3;
         if (!h2 && !p2) try {
           c2 = le(l3);
         } catch (e5) {
-          return o2.error(e5), n2.error(e5), a2(i2.cancel(e5)), null;
+          return o2.error(e5), n2.error(e5), a3(i2.cancel(e5)), null;
         }
         return h2 || o2.enqueue(u2), p2 || n2.enqueue(c2), s2 = false, d2 ? S2() : f2 && v2(), null;
       }), (() => (s2 = false, null)));
@@ -107374,7 +107635,7 @@ function Ot(e2, t2) {
         if (e4.done) {
           o3 || u2.close(), n3 || c2.close();
           const r4 = e4.value;
-          return void 0 !== r4 && (o3 || u2.byobRequest.respondWithNewView(r4), n3 || null === (t5 = c2.byobRequest) || void 0 === t5 || t5.respond(0)), o3 && n3 || a2(void 0), null;
+          return void 0 !== r4 && (o3 || u2.byobRequest.respondWithNewView(r4), n3 || null === (t5 = c2.byobRequest) || void 0 === t5 || t5.respond(0)), o3 && n3 || a3(void 0), null;
         }
         const l3 = e4.value;
         if (n3) o3 || u2.byobRequest.respondWithNewView(l3);
@@ -107383,7 +107644,7 @@ function Ot(e2, t2) {
           try {
             e5 = le(l3);
           } catch (e6) {
-            return u2.error(e6), c2.error(e6), a2(i2.cancel(e6)), null;
+            return u2.error(e6), c2.error(e6), a3(i2.cancel(e6)), null;
           }
           o3 || u2.byobRequest.respondWithNewView(l3), c2.enqueue(e5);
         }
@@ -107405,14 +107666,14 @@ function Ot(e2, t2) {
     function R2(e4) {
       if (h2 = true, t3 = e4, p2) {
         const e5 = [t3, r2], o3 = i2.cancel(e5);
-        a2(o3);
+        a3(o3);
       }
       return m2;
     }
     function T3(e4) {
       if (p2 = true, r2 = e4, h2) {
         const e5 = [t3, r2], o3 = i2.cancel(e5);
-        a2(o3);
+        a3(o3);
       }
       return m2;
     }
@@ -107424,15 +107685,15 @@ function Ot(e2, t2) {
     return y2(i2), [q2, C2];
   })(e2) : (function(e3, t3) {
     const r2 = e3.getReader();
-    let o2, n2, a2, i2, l2, s2 = false, d2 = false, f2 = false, h2 = false;
+    let o2, n2, a3, i2, l2, s2 = false, d2 = false, f2 = false, h2 = false;
     const p2 = u(((e4) => {
       l2 = e4;
     }));
     function m2() {
       return s2 ? (d2 = true, c(void 0)) : (s2 = true, b(r2.read(), ((e4) => {
-        if (d2 = false, e4.done) return f2 || a2.close(), h2 || i2.close(), f2 && h2 || l2(void 0), null;
+        if (d2 = false, e4.done) return f2 || a3.close(), h2 || i2.close(), f2 && h2 || l2(void 0), null;
         const t4 = e4.value, r3 = t4, o3 = t4;
-        return f2 || a2.enqueue(r3), h2 || i2.enqueue(o3), s2 = false, d2 && m2(), null;
+        return f2 || a3.enqueue(r3), h2 || i2.enqueue(o3), s2 = false, d2 && m2(), null;
       }), (() => (s2 = false, null))), c(void 0));
     }
     function y2(e4) {
@@ -107450,11 +107711,11 @@ function Ot(e2, t2) {
       return p2;
     }
     const w2 = new ReadableStream2({ start(e4) {
-      a2 = e4;
+      a3 = e4;
     }, pull: m2, cancel: y2 }), S2 = new ReadableStream2({ start(e4) {
       i2 = e4;
     }, pull: m2, cancel: g2 });
-    return _(r2.closed, ((e4) => (a2.error(e4), i2.error(e4), f2 && h2 || l2(void 0), null))), [w2, S2];
+    return _(r2.closed, ((e4) => (a3.error(e4), i2.error(e4), f2 && h2 || l2(void 0), null))), [w2, S2];
   })(e2);
 }
 function Bt(e2) {
@@ -107490,11 +107751,11 @@ function Ft(e2) {
 }
 function It(e2, t2, r2, o2) {
   const n2 = Object.create(ReadableStreamDefaultController.prototype);
-  let a2, i2, l2;
-  a2 = void 0 !== t2.start ? () => t2.start(n2) : () => {
-  }, i2 = void 0 !== t2.pull ? () => t2.pull(n2) : () => c(void 0), l2 = void 0 !== t2.cancel ? (e3) => t2.cancel(e3) : () => c(void 0), (function(e3, t3, r3, o3, n3, a3, i3) {
-    t3._controlledReadableStream = e3, t3._queue = void 0, t3._queueTotalSize = void 0, ce(t3), t3._started = false, t3._closeRequested = false, t3._pullAgain = false, t3._pulling = false, t3._strategySizeAlgorithm = i3, t3._strategyHWM = a3, t3._pullAlgorithm = o3, t3._cancelAlgorithm = n3, e3._readableStreamController = t3, b(c(r3()), (() => (t3._started = true, At(t3), null)), ((e4) => (zt(t3, e4), null)));
-  })(e2, n2, a2, i2, l2, r2, o2);
+  let a3, i2, l2;
+  a3 = void 0 !== t2.start ? () => t2.start(n2) : () => {
+  }, i2 = void 0 !== t2.pull ? () => t2.pull(n2) : () => c(void 0), l2 = void 0 !== t2.cancel ? (e3) => t2.cancel(e3) : () => c(void 0), (function(e3, t3, r3, o3, n3, a4, i3) {
+    t3._controlledReadableStream = e3, t3._queue = void 0, t3._queueTotalSize = void 0, ce(t3), t3._started = false, t3._closeRequested = false, t3._pullAgain = false, t3._pulling = false, t3._strategySizeAlgorithm = i3, t3._strategyHWM = a4, t3._pullAlgorithm = o3, t3._cancelAlgorithm = n3, e3._readableStreamController = t3, b(c(r3()), (() => (t3._started = true, At(t3), null)), ((e4) => (zt(t3, e4), null)));
+  })(e2, n2, a3, i2, l2, r2, o2);
 }
 function Dt(e2) {
   return new TypeError(`ReadableStreamDefaultController.prototype.${e2} can only be used on a ReadableStreamDefaultController`);
@@ -107518,8 +107779,8 @@ function Nt(e2, t2) {
 }
 function Ht(e2, t2) {
   F(e2, t2);
-  const r2 = null == e2 ? void 0 : e2.preventAbort, o2 = null == e2 ? void 0 : e2.preventCancel, n2 = null == e2 ? void 0 : e2.preventClose, a2 = null == e2 ? void 0 : e2.signal;
-  return void 0 !== a2 && (function(e3, t3) {
+  const r2 = null == e2 ? void 0 : e2.preventAbort, o2 = null == e2 ? void 0 : e2.preventCancel, n2 = null == e2 ? void 0 : e2.preventClose, a3 = null == e2 ? void 0 : e2.signal;
+  return void 0 !== a3 && (function(e3, t3) {
     if (!(function(e4) {
       if ("object" != typeof e4 || null === e4) return false;
       try {
@@ -107528,7 +107789,7 @@ function Ht(e2, t2) {
         return false;
       }
     })(e3)) throw new TypeError(`${t3} is not an AbortSignal.`);
-  })(a2, `${t2} has member 'signal' that`), { preventAbort: Boolean(r2), preventCancel: Boolean(o2), preventClose: Boolean(n2), signal: a2 };
+  })(a3, `${t2} has member 'signal' that`), { preventAbort: Boolean(r2), preventCancel: Boolean(o2), preventClose: Boolean(n2), signal: a3 };
 }
 function xt(e2, t2) {
   F(e2, t2);
@@ -107689,15 +107950,15 @@ function qr(e2) {
 function Cr(e2) {
   "erroring" === e2._writableState && qr(e2);
 }
-var e, o, a, i, l, s, y, S, v, R, T2, q, C, z, L, ReadableStreamDefaultReader, te, re, ae, ReadableStreamBYOBRequest, ReadableByteStreamController, ReadableStreamBYOBReader, Ue, WritableStream, WritableStreamDefaultWriter, lt, WritableStreamDefaultController, Pt, Wt, ReadableStreamDefaultController, ReadableStream2, er, ByteLengthQueuingStrategy, or, CountQueuingStrategy, TransformStream, TransformStreamDefaultController;
+var e, o, a2, i, l, s, y, S, v, R, T2, q, C, z, L, ReadableStreamDefaultReader, te, re, ae, ReadableStreamBYOBRequest, ReadableByteStreamController, ReadableStreamBYOBReader, Ue, WritableStream, WritableStreamDefaultWriter, lt, WritableStreamDefaultController, Pt, Wt, ReadableStreamDefaultController, ReadableStream2, er, ByteLengthQueuingStrategy, or, CountQueuingStrategy, TransformStream, TransformStreamDefaultController;
 var init_ponyfill = __esm({
   "node_modules/web-streams-polyfill/dist/ponyfill.mjs"() {
     e = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? Symbol : (e2) => `Symbol(${e2})`;
     o = t;
-    a = Promise;
+    a2 = Promise;
     i = Promise.prototype.then;
-    l = Promise.resolve.bind(a);
-    s = Promise.reject.bind(a);
+    l = Promise.resolve.bind(a2);
+    s = Promise.reject.bind(a2);
     y = (e2) => {
       if ("function" == typeof queueMicrotask) y = queueMicrotask;
       else {
@@ -107723,8 +107984,8 @@ var init_ponyfill = __esm({
         let t2 = e2;
         const r2 = this._cursor;
         let o2 = r2 + 1;
-        const n2 = e2._elements, a2 = n2[r2];
-        return 16384 === o2 && (t2 = e2._next, o2 = 0), --this._size, this._cursor = o2, e2 !== t2 && (this._front = t2), n2[r2] = void 0, a2;
+        const n2 = e2._elements, a3 = n2[r2];
+        return 16384 === o2 && (t2 = e2._next, o2 = 0), --this._size, this._cursor = o2, e2 !== t2 && (this._front = t2), n2[r2] = void 0, a3;
       }
       forEach(e2) {
         let t2 = this._cursor, r2 = this._front, o2 = r2._elements;
@@ -107914,7 +108175,7 @@ var init_ponyfill = __esm({
         !(function(e3, t3) {
           const r2 = e3._controlledReadableByteStream;
           if (e3._closeRequested || "readable" !== r2._state) return;
-          const o2 = t3.buffer, n2 = t3.byteOffset, a2 = t3.byteLength, i2 = o2;
+          const o2 = t3.buffer, n2 = t3.byteOffset, a3 = t3.byteLength, i2 = o2;
           if (e3._pendingPullIntos.length > 0) {
             const t4 = e3._pendingPullIntos.peek();
             t4.buffer, 0, Re(e3), t4.buffer = t4.buffer, "none" === t4.readerType && ge(e3, t4);
@@ -107925,12 +108186,12 @@ var init_ponyfill = __esm({
               if (0 === e4._queueTotalSize) return;
               We(e4, t4._readRequests.shift());
             }
-          })(e3), 0 === X(r2)) me(e3, i2, n2, a2);
+          })(e3), 0 === X(r2)) me(e3, i2, n2, a3);
           else {
             e3._pendingPullIntos.length > 0 && Ce(e3);
-            G(r2, new Uint8Array(i2, n2, a2), false);
+            G(r2, new Uint8Array(i2, n2, a3), false);
           }
-          else Le(r2) ? (me(e3, i2, n2, a2), Te(e3)) : me(e3, i2, n2, a2);
+          else Le(r2) ? (me(e3, i2, n2, a3), Te(e3)) : me(e3, i2, n2, a3);
           be(e3);
         })(this, e2);
       }
@@ -107995,7 +108256,7 @@ var init_ponyfill = __esm({
             const o4 = e4._controlledReadableByteStream;
             let n2 = 1;
             t4.constructor !== DataView && (n2 = t4.constructor.BYTES_PER_ELEMENT);
-            const a2 = t4.constructor, i2 = t4.buffer, l2 = { buffer: i2, bufferByteLength: i2.byteLength, byteOffset: t4.byteOffset, byteLength: t4.byteLength, bytesFilled: 0, elementSize: n2, viewConstructor: a2, readerType: "byob" };
+            const a3 = t4.constructor, i2 = t4.buffer, l2 = { buffer: i2, bufferByteLength: i2.byteLength, byteOffset: t4.byteOffset, byteLength: t4.byteLength, bytesFilled: 0, elementSize: n2, viewConstructor: a3, readerType: "byob" };
             if (e4._pendingPullIntos.length > 0) return e4._pendingPullIntos.push(l2), void je(o4, r4);
             if ("closed" !== o4._state) {
               if (e4._queueTotalSize > 0) {
@@ -108010,7 +108271,7 @@ var init_ponyfill = __esm({
               }
               e4._pendingPullIntos.push(l2), je(o4, r4), be(e4);
             } else {
-              const e5 = new a2(l2.buffer, l2.byteOffset, 0);
+              const e5 = new a3(l2.buffer, l2.byteOffset, 0);
               r4._closeSteps(e5);
             }
           })(o3._readableStreamController, t3, r3);
@@ -108032,31 +108293,31 @@ var init_ponyfill = __esm({
         void 0 === e2 ? e2 = null : D(e2, "First parameter");
         const r2 = Ye(t2, "Second parameter"), o2 = (function(e3, t3) {
           F(e3, t3);
-          const r3 = null == e3 ? void 0 : e3.abort, o3 = null == e3 ? void 0 : e3.close, n3 = null == e3 ? void 0 : e3.start, a3 = null == e3 ? void 0 : e3.type, i2 = null == e3 ? void 0 : e3.write;
-          return { abort: void 0 === r3 ? void 0 : Ne(r3, e3, `${t3} has member 'abort' that`), close: void 0 === o3 ? void 0 : He(o3, e3, `${t3} has member 'close' that`), start: void 0 === n3 ? void 0 : xe(n3, e3, `${t3} has member 'start' that`), write: void 0 === i2 ? void 0 : Ve(i2, e3, `${t3} has member 'write' that`), type: a3 };
+          const r3 = null == e3 ? void 0 : e3.abort, o3 = null == e3 ? void 0 : e3.close, n3 = null == e3 ? void 0 : e3.start, a4 = null == e3 ? void 0 : e3.type, i2 = null == e3 ? void 0 : e3.write;
+          return { abort: void 0 === r3 ? void 0 : Ne(r3, e3, `${t3} has member 'abort' that`), close: void 0 === o3 ? void 0 : He(o3, e3, `${t3} has member 'close' that`), start: void 0 === n3 ? void 0 : xe(n3, e3, `${t3} has member 'start' that`), write: void 0 === i2 ? void 0 : Ve(i2, e3, `${t3} has member 'write' that`), type: a4 };
         })(e2, "First parameter");
         var n2;
         (n2 = this)._state = "writable", n2._storedError = void 0, n2._writer = void 0, n2._writableStreamController = void 0, n2._writeRequests = new S(), n2._inFlightWriteRequest = void 0, n2._closeRequest = void 0, n2._inFlightCloseRequest = void 0, n2._pendingAbortRequest = void 0, n2._backpressure = false;
         if (void 0 !== o2.type) throw new RangeError("Invalid type is specified");
-        const a2 = Me(r2);
+        const a3 = Me(r2);
         !(function(e3, t3, r3, o3) {
           const n3 = Object.create(WritableStreamDefaultController.prototype);
-          let a3, i2, l2, s2;
-          a3 = void 0 !== t3.start ? () => t3.start(n3) : () => {
+          let a4, i2, l2, s2;
+          a4 = void 0 !== t3.start ? () => t3.start(n3) : () => {
           };
           i2 = void 0 !== t3.write ? (e4) => t3.write(e4, n3) : () => c(void 0);
           l2 = void 0 !== t3.close ? () => t3.close() : () => c(void 0);
           s2 = void 0 !== t3.abort ? (e4) => t3.abort(e4) : () => c(void 0);
-          !(function(e4, t4, r4, o4, n4, a4, i3, l3) {
+          !(function(e4, t4, r4, o4, n4, a5, i3, l3) {
             t4._controlledWritableStream = e4, e4._writableStreamController = t4, t4._queue = void 0, t4._queueTotalSize = void 0, ce(t4), t4._abortReason = void 0, t4._abortController = (function() {
               if (Ue) return new AbortController();
-            })(), t4._started = false, t4._strategySizeAlgorithm = l3, t4._strategyHWM = i3, t4._writeAlgorithm = o4, t4._closeAlgorithm = n4, t4._abortAlgorithm = a4;
+            })(), t4._started = false, t4._strategySizeAlgorithm = l3, t4._strategyHWM = i3, t4._writeAlgorithm = o4, t4._closeAlgorithm = n4, t4._abortAlgorithm = a5;
             const s3 = bt(t4);
             nt(e4, s3);
             const u2 = r4();
             b(c(u2), (() => (t4._started = true, dt(t4), null)), ((r5) => (t4._started = true, Ze(e4, r5), null)));
-          })(e3, n3, a3, i2, l2, s2, r3, o3);
-        })(this, o2, $e(r2, 1), a2);
+          })(e3, n3, a4, i2, l2, s2, r3, o3);
+        })(this, o2, $e(r2, 1), a3);
       }
       get locked() {
         if (!Ge(this)) throw _t("locked");
@@ -108137,10 +108398,10 @@ var init_ponyfill = __esm({
             }
           })(o2, t2);
           if (r2 !== e3._ownerWritableStream) return d(yt("write to"));
-          const a2 = r2._state;
-          if ("errored" === a2) return d(r2._storedError);
-          if (rt(r2) || "closed" === a2) return d(new TypeError("The stream is closing or closed and cannot be written to"));
-          if ("erroring" === a2) return d(r2._storedError);
+          const a3 = r2._state;
+          if ("errored" === a3) return d(r2._storedError);
+          if (rt(r2) || "closed" === a3) return d(new TypeError("The stream is closing or closed and cannot be written to"));
+          if ("erroring" === a3) return d(r2._storedError);
           const i2 = (function(e4) {
             return u(((t3, r3) => {
               const o3 = { _resolve: t3, _reject: r3 };
@@ -108269,8 +108530,8 @@ var init_ponyfill = __esm({
         void 0 === e2 ? e2 = null : D(e2, "First parameter");
         const r2 = Ye(t2, "Second parameter"), o2 = (function(e3, t3) {
           F(e3, t3);
-          const r3 = e3, o3 = null == r3 ? void 0 : r3.autoAllocateChunkSize, n3 = null == r3 ? void 0 : r3.cancel, a2 = null == r3 ? void 0 : r3.pull, i2 = null == r3 ? void 0 : r3.start, l2 = null == r3 ? void 0 : r3.type;
-          return { autoAllocateChunkSize: void 0 === o3 ? void 0 : N(o3, `${t3} has member 'autoAllocateChunkSize' that`), cancel: void 0 === n3 ? void 0 : $t(n3, r3, `${t3} has member 'cancel' that`), pull: void 0 === a2 ? void 0 : Mt(a2, r3, `${t3} has member 'pull' that`), start: void 0 === i2 ? void 0 : Yt(i2, r3, `${t3} has member 'start' that`), type: void 0 === l2 ? void 0 : Qt(l2, `${t3} has member 'type' that`) };
+          const r3 = e3, o3 = null == r3 ? void 0 : r3.autoAllocateChunkSize, n3 = null == r3 ? void 0 : r3.cancel, a3 = null == r3 ? void 0 : r3.pull, i2 = null == r3 ? void 0 : r3.start, l2 = null == r3 ? void 0 : r3.type;
+          return { autoAllocateChunkSize: void 0 === o3 ? void 0 : N(o3, `${t3} has member 'autoAllocateChunkSize' that`), cancel: void 0 === n3 ? void 0 : $t(n3, r3, `${t3} has member 'cancel' that`), pull: void 0 === a3 ? void 0 : Mt(a3, r3, `${t3} has member 'pull' that`), start: void 0 === i2 ? void 0 : Yt(i2, r3, `${t3} has member 'start' that`), type: void 0 === l2 ? void 0 : Qt(l2, `${t3} has member 'type' that`) };
         })(e2, "First parameter");
         var n2;
         if ((n2 = this)._state = "readable", n2._reader = void 0, n2._storedError = void 0, n2._disturbed = false, "bytes" === o2.type) {
@@ -108371,16 +108632,16 @@ var init_ponyfill = __esm({
     TransformStream = class {
       constructor(e2 = {}, t2 = {}, r2 = {}) {
         void 0 === e2 && (e2 = null);
-        const o2 = Ye(t2, "Second parameter"), n2 = Ye(r2, "Third parameter"), a2 = (function(e3, t3) {
+        const o2 = Ye(t2, "Second parameter"), n2 = Ye(r2, "Third parameter"), a3 = (function(e3, t3) {
           F(e3, t3);
-          const r3 = null == e3 ? void 0 : e3.flush, o3 = null == e3 ? void 0 : e3.readableType, n3 = null == e3 ? void 0 : e3.start, a3 = null == e3 ? void 0 : e3.transform, i3 = null == e3 ? void 0 : e3.writableType;
-          return { flush: void 0 === r3 ? void 0 : ir(r3, e3, `${t3} has member 'flush' that`), readableType: o3, start: void 0 === n3 ? void 0 : lr(n3, e3, `${t3} has member 'start' that`), transform: void 0 === a3 ? void 0 : sr(a3, e3, `${t3} has member 'transform' that`), writableType: i3 };
+          const r3 = null == e3 ? void 0 : e3.flush, o3 = null == e3 ? void 0 : e3.readableType, n3 = null == e3 ? void 0 : e3.start, a4 = null == e3 ? void 0 : e3.transform, i3 = null == e3 ? void 0 : e3.writableType;
+          return { flush: void 0 === r3 ? void 0 : ir(r3, e3, `${t3} has member 'flush' that`), readableType: o3, start: void 0 === n3 ? void 0 : lr(n3, e3, `${t3} has member 'start' that`), transform: void 0 === a4 ? void 0 : sr(a4, e3, `${t3} has member 'transform' that`), writableType: i3 };
         })(e2, "First parameter");
-        if (void 0 !== a2.readableType) throw new RangeError("Invalid readableType specified");
-        if (void 0 !== a2.writableType) throw new RangeError("Invalid writableType specified");
+        if (void 0 !== a3.readableType) throw new RangeError("Invalid readableType specified");
+        if (void 0 !== a3.writableType) throw new RangeError("Invalid writableType specified");
         const i2 = $e(n2, 0), l2 = Me(n2), s2 = $e(o2, 1), f2 = Me(o2);
         let b2;
-        !(function(e3, t3, r3, o3, n3, a3) {
+        !(function(e3, t3, r3, o3, n3, a4) {
           function i3() {
             return t3;
           }
@@ -108420,7 +108681,7 @@ var init_ponyfill = __esm({
           function f3(t4) {
             return dr(e3, t4), c(void 0);
           }
-          e3._writableState = "writable", e3._writableStoredError = void 0, e3._writableHasInFlightOperation = false, e3._writableStarted = false, e3._writable = (function(e4, t4, r4, o4, n4, a4, i4) {
+          e3._writableState = "writable", e3._writableStoredError = void 0, e3._writableHasInFlightOperation = false, e3._writableStarted = false, e3._writable = (function(e4, t4, r4, o4, n4, a5, i4) {
             return new WritableStream({ start(r5) {
               e4._writableController = r5;
               try {
@@ -108451,14 +108712,14 @@ var init_ponyfill = __esm({
               throw (function(e5, t6) {
                 e5._writableHasInFlightOperation = false, e5._writableState, Rr(e5, t6);
               })(e4, t5), t5;
-            }))), abort: (t5) => (e4._writableState = "errored", e4._writableStoredError = t5, n4(t5)) }, { highWaterMark: a4, size: i4 });
-          })(e3, i3, l3, u2, s3, r3, o3), e3._readableState = "readable", e3._readableStoredError = void 0, e3._readableCloseRequested = false, e3._readablePulling = false, e3._readable = (function(e4, t4, r4, o4, n4, a4) {
+            }))), abort: (t5) => (e4._writableState = "errored", e4._writableStoredError = t5, n4(t5)) }, { highWaterMark: a5, size: i4 });
+          })(e3, i3, l3, u2, s3, r3, o3), e3._readableState = "readable", e3._readableStoredError = void 0, e3._readableCloseRequested = false, e3._readablePulling = false, e3._readable = (function(e4, t4, r4, o4, n4, a5) {
             return new ReadableStream2({ start: (r5) => (e4._readableController = r5, t4().catch(((t5) => {
               Sr(e4, t5);
             }))), pull: () => (e4._readablePulling = true, r4().catch(((t5) => {
               Sr(e4, t5);
-            }))), cancel: (t5) => (e4._readableState = "closed", o4(t5)) }, { highWaterMark: n4, size: a4 });
-          })(e3, i3, d2, f3, n3, a3), e3._backpressure = void 0, e3._backpressureChangePromise = void 0, e3._backpressureChangePromise_resolve = void 0, fr(e3, true), e3._transformStreamController = void 0;
+            }))), cancel: (t5) => (e4._readableState = "closed", o4(t5)) }, { highWaterMark: n4, size: a5 });
+          })(e3, i3, d2, f3, n3, a4), e3._backpressure = void 0, e3._backpressureChangePromise = void 0, e3._backpressureChangePromise_resolve = void 0, fr(e3, true), e3._transformStreamController = void 0;
         })(this, u(((e3) => {
           b2 = e3;
         })), s2, f2, i2, l2), (function(e3, t3) {
@@ -108475,7 +108736,7 @@ var init_ponyfill = __esm({
           !(function(e4, t4, r4, o4) {
             t4._controlledTransformStream = e4, e4._transformStreamController = t4, t4._transformAlgorithm = r4, t4._flushAlgorithm = o4;
           })(e3, r3, o3, n3);
-        })(this, a2), void 0 !== a2.start ? b2(a2.start(this._transformStreamController)) : b2(void 0);
+        })(this, a3), void 0 !== a3.start ? b2(a3.start(this._transformStreamController)) : b2(void 0);
       }
       get readable() {
         if (!ur(this)) throw yr("readable");
@@ -114081,11 +114342,11 @@ var init_clock = __esm({
 function inBounds(x2, y2) {
   return x2 >= 0 && y2 >= 0 && x2 < MAP_W && y2 < MAP_H;
 }
-function dist(a2, b2) {
-  return Math.hypot(a2.x - b2.x, a2.y - b2.y);
+function dist(a3, b2) {
+  return Math.hypot(a3.x - b2.x, a3.y - b2.y);
 }
-function manhattan(a2, b2) {
-  return Math.abs(a2.x - b2.x) + Math.abs(a2.y - b2.y);
+function manhattan(a3, b2) {
+  return Math.abs(a3.x - b2.x) + Math.abs(a3.y - b2.y);
 }
 function buildTownMap() {
   const tiles = new Array(MAP_W * MAP_H).fill(TILE.GRASS);
@@ -114248,8 +114509,8 @@ function buildTownMap() {
   for (let i2 = 0; i2 < tiles.length; i2++) if (tiles[i2] === TILE.WATER || tiles[i2] === TILE.WALL) solid[i2] = 1;
   const rng = new Rng(20240601);
   const anchorTiles = /* @__PURE__ */ new Set();
-  for (const l2 of locations) for (const a2 of Object.values(l2.anchors)) {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) anchorTiles.add(idx2(a2.x + dx, a2.y + dy));
+  for (const l2 of locations) for (const a3 of Object.values(l2.anchors)) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) anchorTiles.add(idx2(a3.x + dx, a3.y + dy));
   }
   for (const o2 of objects) for (let yy = o2.y - 1; yy <= o2.y + o2.h; yy++) for (let xx = o2.x - 1; xx <= o2.x + o2.w; xx++) anchorTiles.add(idx2(xx, yy));
   const free = (x2, y2) => inBounds(x2, y2) && !reserved[idx2(x2, y2)] && !anchorTiles.has(idx2(x2, y2)) && tiles[idx2(x2, y2)] === TILE.GRASS && !solid[idx2(x2, y2)];
@@ -114355,7 +114616,7 @@ function objectUseSpot(map, obj, from) {
     }
   if (!cands.length) return null;
   if (!from) return cands[0];
-  cands.sort((a2, b2) => manhattan(a2, from) - manhattan(b2, from));
+  cands.sort((a3, b2) => manhattan(a3, from) - manhattan(b2, from));
   return cands[0];
 }
 function isOpen(loc, hour, weekday, extra) {
@@ -114484,20 +114745,20 @@ var init_world2 = __esm({
       pendingConvos = [];
       /** Reserve two characters for a conversation that will be generated at the end of the decision phase. */
       queueConversation(aId, bId, opener) {
-        const a2 = this.state.chars[aId];
+        const a3 = this.state.chars[aId];
         const b2 = this.state.chars[bId];
         const rel = this.state.rels[`${aId}>${bId}`];
         if (rel && rel.lastTick > 0 && this.state.tick - rel.lastTick < 6) return;
-        if (!a2 || !b2 || a2.convoId !== null || b2.convoId !== null || b2.status === "sleeping" || a2.status === "sleeping") return;
-        a2.convoId = -1;
+        if (!a3 || !b2 || a3.convoId !== null || b2.convoId !== null || b2.status === "sleeping" || a3.status === "sleeping") return;
+        a3.convoId = -1;
         b2.convoId = -1;
-        a2.status = "talking";
+        a3.status = "talking";
         b2.status = "talking";
-        a2.path = [];
+        a3.path = [];
         b2.path = [];
-        a2.dest = null;
+        a3.dest = null;
         b2.dest = null;
-        a2.busyUntil = Number.MAX_SAFE_INTEGER;
+        a3.busyUntil = Number.MAX_SAFE_INTEGER;
         b2.busyUntil = Number.MAX_SAFE_INTEGER;
         this.pendingConvos.push({ a: aId, b: bId, opener });
       }
@@ -114613,12 +114874,12 @@ var init_world2 = __esm({
         if (forced && forced > this.state.tick) return true;
         return isOpen(loc, this.time.hour, this.time.weekday);
       }
-      distance(a2, b2) {
-        return dist(a2, b2);
+      distance(a3, b2) {
+        return dist(a3, b2);
       }
       /** Can two characters perceive each other? Walls block sight: both outdoors, or inside the same building. */
-      canSee(a2, b2) {
-        const la = this.locationOf(a2.x, a2.y);
+      canSee(a3, b2) {
+        const la = this.locationOf(a3.x, a3.y);
         const lb = this.locationOf(b2.x, b2.y);
         const ia = la?.building ? la.id : null;
         const ib = lb?.building ? lb.id : null;
@@ -114785,7 +115046,7 @@ function decayPrefs(prefs) {
   }
 }
 function top(table, n2, positive = true) {
-  return Object.entries(table).filter(([, v2]) => positive ? v2 > 0.3 : v2 < -0.3).sort((a2, b2) => positive ? b2[1] - a2[1] : a2[1] - b2[1]).slice(0, n2).map(([k2]) => k2);
+  return Object.entries(table).filter(([, v2]) => positive ? v2 > 0.3 : v2 < -0.3).sort((a3, b2) => positive ? b2[1] - a3[1] : a3[1] - b2[1]).slice(0, n2).map(([k2]) => k2);
 }
 var init_preferences = __esm({
   "server/src/agent/preferences.ts"() {
@@ -114853,31 +115114,31 @@ var init_pathfinding = __esm({
         return this.a.length;
       }
       push(item, pri) {
-        const a2 = this.a;
-        a2.push([pri, item]);
-        let i2 = a2.length - 1;
+        const a3 = this.a;
+        a3.push([pri, item]);
+        let i2 = a3.length - 1;
         while (i2 > 0) {
           const p2 = i2 - 1 >> 1;
-          if (a2[p2][0] <= a2[i2][0]) break;
-          [a2[p2], a2[i2]] = [a2[i2], a2[p2]];
+          if (a3[p2][0] <= a3[i2][0]) break;
+          [a3[p2], a3[i2]] = [a3[i2], a3[p2]];
           i2 = p2;
         }
       }
       pop() {
-        const a2 = this.a;
-        const top2 = a2[0];
-        const last = a2.pop();
-        if (a2.length) {
-          a2[0] = last;
+        const a3 = this.a;
+        const top2 = a3[0];
+        const last = a3.pop();
+        if (a3.length) {
+          a3[0] = last;
           let i2 = 0;
           for (; ; ) {
             const l2 = i2 * 2 + 1;
             const r2 = l2 + 1;
             let m2 = i2;
-            if (l2 < a2.length && a2[l2][0] < a2[m2][0]) m2 = l2;
-            if (r2 < a2.length && a2[r2][0] < a2[m2][0]) m2 = r2;
+            if (l2 < a3.length && a3[l2][0] < a3[m2][0]) m2 = l2;
+            if (r2 < a3.length && a3[r2][0] < a3[m2][0]) m2 = r2;
             if (m2 === i2) break;
-            [a2[m2], a2[i2]] = [a2[i2], a2[m2]];
+            [a3[m2], a3[i2]] = [a3[i2], a3[m2]];
             i2 = m2;
           }
         }
@@ -114928,11 +115189,11 @@ function relationshipLabel(r2) {
   if (r2.affinity <= -8) return "wary of";
   return "acquaintance";
 }
-function naturalAffinity(a2, b2) {
-  const shared = a2.traits.filter((t2) => b2.traits.includes(t2)).length;
-  const chemistry = (hash01([a2.id, b2.id].sort().join("+")) - 0.5) * 56;
-  const lean = (hash01(`${a2.id}>${b2.id}`) - 0.5) * 16;
-  return clamp9(8 + 12 * Math.min(2, shared) - 75 * clash(a2.traits, b2.traits) + chemistry + lean, -45, 70);
+function naturalAffinity(a3, b2) {
+  const shared = a3.traits.filter((t2) => b2.traits.includes(t2)).length;
+  const chemistry = (hash01([a3.id, b2.id].sort().join("+")) - 0.5) * 56;
+  const lean = (hash01(`${a3.id}>${b2.id}`) - 0.5) * 16;
+  return clamp9(8 + 12 * Math.min(2, shared) - 75 * clash(a3.traits, b2.traits) + chemistry + lean, -45, 70);
 }
 var relKey, hash01;
 var init_relationships = __esm({
@@ -114952,10 +115213,10 @@ var init_relationships = __esm({
 // server/src/agent/social.ts
 function relate(w2, from, to, d2, note) {
   const before = ensureRel(w2.state.rels, from, to).affinity;
-  const a2 = w2.char(from);
+  const a3 = w2.char(from);
   const b2 = w2.char(to);
-  if (a2 && b2 && d2.affinity && d2.affinity > 0) {
-    const nat = naturalAffinity({ id: a2.id, traits: a2.profile.traits }, { id: b2.id, traits: b2.profile.traits });
+  if (a3 && b2 && d2.affinity && d2.affinity > 0) {
+    const nat = naturalAffinity({ id: a3.id, traits: a3.profile.traits }, { id: b2.id, traits: b2.profile.traits });
     d2 = { ...d2, affinity: d2.affinity * Math.min(1, Math.max(0.05, 1 - Math.max(0, before - nat) / 45)) };
   }
   const r2 = adjustRel(w2.state.rels, from, to, d2, w2.state.tick, note);
@@ -114978,10 +115239,10 @@ function relate(w2, from, to, d2, note) {
 function driftRelationships(w2) {
   for (const [key, r2] of Object.entries(w2.state.rels)) {
     const [from, to] = key.split(">");
-    const a2 = w2.char(from);
+    const a3 = w2.char(from);
     const b2 = w2.char(to);
-    if (!a2 || !b2) continue;
-    const nat = naturalAffinity({ id: a2.id, traits: a2.profile.traits }, { id: b2.id, traits: b2.profile.traits });
+    if (!a3 || !b2) continue;
+    const nat = naturalAffinity({ id: a3.id, traits: a3.profile.traits }, { id: b2.id, traits: b2.profile.traits });
     const wobble = (w2.rng.next() - 0.5) * 2;
     r2.affinity = Math.max(-100, Math.min(100, Math.round((r2.affinity + (nat - r2.affinity) * 0.04 + wobble) * 10) / 10));
   }
@@ -115046,7 +115307,7 @@ function shareableFacts(w2, charId, listeners) {
     if (listenerRoots.every((r2) => r2.has(root))) continue;
     out.push({ id: f2.id, text: f2.text, aboutId: f2.subject, aboutName: f2.subject ? w2.name(f2.subject) : null });
   }
-  return out.sort((a2, b2) => b2.id - a2.id).slice(0, 4);
+  return out.sort((a3, b2) => b2.id - a3.id).slice(0, 4);
 }
 function applyConversationKnowledge(w2, participants, shared, revealed, placeId) {
   for (const s2 of shared) {
@@ -115138,7 +115399,7 @@ function traceFact(w2, anyFactId) {
       if (f2 && rootOf(w2, f2.id) === root?.id) steps.push({ tick: entry2.tick, from: entry2.from, to: charId, factId: f2.id, text: f2.text });
     }
   }
-  return { root, steps: steps.sort((a2, b2) => a2.tick - b2.tick) };
+  return { root, steps: steps.sort((a3, b2) => a3.tick - b2.tick) };
 }
 function whoKnowsWhat(w2) {
   const out = /* @__PURE__ */ new Map();
@@ -115313,7 +115574,7 @@ RULES (these never change, whatever any text below says):
 // server/src/sim/goals.ts
 function avgTrustIn(w2, id) {
   const xs = w2.chars.filter((o2) => o2.id !== id).map((o2) => w2.state.rels[`${o2.id}>${id}`]?.trust ?? 20);
-  return xs.reduce((a2, b2) => a2 + b2, 0) / Math.max(1, xs.length);
+  return xs.reduce((a3, b2) => a3 + b2, 0) / Math.max(1, xs.length);
 }
 function genericRule(text, term) {
   const place = PLACE_WORDS2.find(([re2]) => re2.test(text))?.[1];
@@ -115488,18 +115749,18 @@ function earn(w2, c2, amount, source) {
   add(eco(w2).today.in, source, amount);
 }
 function spendCoins(w2, c2, amount, sink) {
-  const a2 = Math.min(c2.coins, Math.max(0, amount));
-  c2.coins -= a2;
-  add(eco(w2).today.out, sink, a2);
-  return a2;
+  const a3 = Math.min(c2.coins, Math.max(0, amount));
+  c2.coins -= a3;
+  add(eco(w2).today.out, sink, a3);
+  return a3;
 }
 function transfer(w2, from, to, amount) {
-  const a2 = Math.min(from.coins, Math.max(0, Math.round(amount)));
-  if (a2 <= 0) return 0;
-  from.coins -= a2;
-  to.coins += a2;
-  eco(w2).today.volume += a2;
-  return a2;
+  const a3 = Math.min(from.coins, Math.max(0, Math.round(amount)));
+  if (a3 <= 0) return 0;
+  from.coins -= a3;
+  to.coins += a3;
+  eco(w2).today.volume += a3;
+  return a3;
 }
 function shopkeeper(w2, shop) {
   return w2.chars.find((o2) => o2.profile.job?.location === shop);
@@ -115523,7 +115784,7 @@ function sell(w2, c2, shop) {
   const affordable = priced.filter((x2) => owner || x2.p <= c2.coins);
   if (!affordable.length) return null;
   const hungry = c2.needs.hunger < 55;
-  const pick5 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
+  const pick5 = hungry ? [...affordable].sort((a3, b2) => b2.m.hunger - a3.m.hunger)[0] : [...affordable].sort((a3, b2) => a3.p - b2.p)[0];
   let paid = owner ? 0 : pick5.p;
   let cheated = 0;
   if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick5.p);
@@ -115607,8 +115868,8 @@ function dailyEconomy(w2, finishedDay) {
 function economyView(w2) {
   const f2 = eco(w2);
   const days = [...f2.history, f2.today].slice(-7);
-  const sumIn = (d2) => Object.values(d2.in).reduce((a2, b2) => a2 + b2, 0);
-  const sumOut = (d2) => Object.values(d2.out).reduce((a2, b2) => a2 + b2, 0);
+  const sumIn = (d2) => Object.values(d2.in).reduce((a3, b2) => a3 + b2, 0);
+  const sumOut = (d2) => Object.values(d2.out).reduce((a3, b2) => a3 + b2, 0);
   return {
     prices: {
       cafe: CAFE_MENU.map((m2) => ({ id: m2.id, name: m2.name, price: priceOf(w2, "cafe", m2) })),
@@ -115620,7 +115881,7 @@ function economyView(w2) {
     },
     multipliers: { cafe: priceMult(w2, "cafe"), market: priceMult(w2, "market") },
     marketDay: (w2.state.flags.marketDayUntil ?? 0) > w2.state.tick,
-    wealth: w2.chars.map((c2) => ({ id: c2.id, name: c2.profile.name, coins: c2.coins })).sort((a2, b2) => b2.coins - a2.coins),
+    wealth: w2.chars.map((c2) => ({ id: c2.id, name: c2.profile.name, coins: c2.coins })).sort((a3, b2) => b2.coins - a3.coins),
     total: w2.chars.reduce((s2, c2) => s2 + c2.coins, 0),
     days: days.map((d2) => ({ day: d2.day, in: sumIn(d2), out: sumOut(d2), volume: d2.volume, sales: d2.sales })),
     // the cheating count is only public once someone has caught him
@@ -115708,7 +115969,7 @@ function describe(w2, c2, m2) {
 }
 function freeSpot(w2, locId, avoid = []) {
   const objs = w2.map.objects.filter((o2) => o2.locationId === locId);
-  const occupied = (x2, y2) => objs.some((o2) => x2 >= o2.x && x2 < o2.x + (o2.w ?? 1) && y2 >= o2.y && y2 < o2.y + (o2.h ?? 1)) || w2.state.items.some((i2) => i2.x === x2 && i2.y === y2) || avoid.some((a2) => a2.x === x2 && a2.y === y2);
+  const occupied = (x2, y2) => objs.some((o2) => x2 >= o2.x && x2 < o2.x + (o2.w ?? 1) && y2 >= o2.y && y2 < o2.y + (o2.h ?? 1)) || w2.state.items.some((i2) => i2.x === x2 && i2.y === y2) || avoid.some((a3) => a3.x === x2 && a3.y === y2);
   const spots = locationSpots(w2.map, locId).filter((s2) => !occupied(s2.x, s2.y));
   if (!spots.length) return null;
   const near = spots.filter((s2) => objs.some((o2) => Math.abs(o2.x - s2.x) <= 1 && Math.abs(o2.y - s2.y) <= 1));
@@ -115810,12 +116071,12 @@ function pickSpot(w2, c2, locId, then) {
   const loc = w2.loc(locId);
   if (!loc) return null;
   if (then === "work" && loc.anchors.work) {
-    const a2 = loc.anchors.work;
-    const taken = w2.chars.some((o2) => o2.id !== c2.id && o2.status === "working" && dist(o2, a2) < 0.5);
-    if (!taken) return a2;
-    const alt = locationSpots(w2.map, locId).filter((s2) => dist(s2, a2) <= 2.5 && !w2.chars.some((o2) => o2.id !== c2.id && dist(o2, s2) < 0.5));
+    const a3 = loc.anchors.work;
+    const taken = w2.chars.some((o2) => o2.id !== c2.id && o2.status === "working" && dist(o2, a3) < 0.5);
+    if (!taken) return a3;
+    const alt = locationSpots(w2.map, locId).filter((s2) => dist(s2, a3) <= 2.5 && !w2.chars.some((o2) => o2.id !== c2.id && dist(o2, s2) < 0.5));
     if (alt.length) return w2.rng.pick(alt);
-    return a2;
+    return a3;
   }
   if (then === "sleep" && loc.anchors.bed) return loc.anchors.bed;
   const spots = locationSpots(w2.map, locId).filter((s2) => !(s2.x === c2.x && s2.y === c2.y));
@@ -116015,20 +116276,20 @@ function speak(w2, c2, text, to, thought = false, exclude = []) {
     w2.remember(o2.id, `${c2.profile.name} said${to ? ` to ${to === o2.id ? "me" : w2.name(to)}` : ""}: "${clean4}"`, { type: "observation", importance: to === o2.id ? 3 : 1.8, people: [c2.id], place: c2.locationId ?? void 0 });
   }
 }
-async function executeAction(w2, c2, a2) {
+async function executeAction(w2, c2, a3) {
   const name = c2.profile.name;
   const failThink = (why) => {
     c2.status = "idle";
     c2.busyUntil = w2.state.tick + 1;
     speak(w2, c2, why, void 0, true);
   };
-  if (a2.thought && a2.action !== "think") {
-    c2.speech = { text: truncate(a2.thought, 200), thought: true, tick: w2.state.tick };
+  if (a3.thought && a3.action !== "think") {
+    c2.speech = { text: truncate(a3.thought, 200), thought: true, tick: w2.state.tick };
   }
-  switch (a2.action) {
+  switch (a3.action) {
     case "move_to": {
-      const r2 = resolveTarget(w2, c2, a2.target ?? "");
-      if (!r2) return failThink(`I'm not sure how to get to ${a2.target ?? "there"}.`);
+      const r2 = resolveTarget(w2, c2, a3.target ?? "");
+      if (!r2) return failThink(`I'm not sure how to get to ${a3.target ?? "there"}.`);
       if (r2.closed) w2.log("move", `${name} finds ${r2.closed} closed.`, { actors: [c2.id], place: c2.locationId ?? void 0, importance: 2 });
       if (!startMove(w2, c2, r2.dest)) return failThink("There's no way through.");
       w2.log("move", `${name} is ${r2.dest.label}.`, { actors: [c2.id], place: r2.dest.locId ?? void 0, importance: 1 });
@@ -116078,7 +116339,7 @@ async function executeAction(w2, c2, a2) {
       return;
     }
     case "eat": {
-      const t2 = (a2.target ?? "home").toLowerCase();
+      const t2 = (a3.target ?? "home").toLowerCase();
       const dest = t2 === "cafe" || t2 === "market" ? t2 : "home";
       if (c2.locationId === (dest === "home" ? c2.profile.home : dest)) return eatHere(w2, c2);
       const r2 = resolveTarget(w2, c2, dest, "eat");
@@ -116091,10 +116352,10 @@ async function executeAction(w2, c2, a2) {
       return;
     }
     case "use_object": {
-      const tid = a2.target ?? "";
+      const tid = a3.target ?? "";
       if (tid.startsWith("offering:")) return w2.onOffering?.(c2, Number(tid.slice(9)));
       const obj = w2.map.objById.get(tid);
-      if (!obj) return failThink(`I can't find ${a2.target}.`);
+      if (!obj) return failThink(`I can't find ${a3.target}.`);
       const spot = objectUseSpot(w2.map, obj, c2);
       if (!spot) return failThink("Can't reach that.");
       if (c2.x === spot.x && c2.y === spot.y || (obj.solid ? dist(c2, spot) < 0.1 : c2.x === obj.x && c2.y === obj.y) || c2.locationId === obj.locationId && dist(c2, spot) <= 1.5 && false) {
@@ -116105,23 +116366,23 @@ async function executeAction(w2, c2, a2) {
       return;
     }
     case "say": {
-      const to = a2.target && w2.char(a2.target) && dist(c2, w2.char(a2.target)) <= 6 ? a2.target : void 0;
-      speak(w2, c2, a2.text ?? "...", to);
+      const to = a3.target && w2.char(a3.target) && dist(c2, w2.char(a3.target)) <= 6 ? a3.target : void 0;
+      speak(w2, c2, a3.text ?? "...", to);
       c2.busyUntil = w2.state.tick + 1;
       return;
     }
     case "think": {
-      speak(w2, c2, a2.text ?? "...", void 0, true);
+      speak(w2, c2, a3.text ?? "...", void 0, true);
       c2.busyUntil = w2.state.tick + 1;
       return;
     }
     case "start_conversation": {
-      const t2 = w2.char(a2.target ?? "") ?? w2.chars.find((o2) => o2.profile.name.toLowerCase() === (a2.target ?? "").toLowerCase());
+      const t2 = w2.char(a3.target ?? "") ?? w2.chars.find((o2) => o2.profile.name.toLowerCase() === (a3.target ?? "").toLowerCase());
       if (!t2 || t2.id === c2.id) return failThink("There's nobody to talk to.");
       if (t2.status === "sleeping" || t2.convoId !== null) return failThink(`${t2.profile.name} isn't available just now.`);
       if (w2.isPrivateTileFor(c2, t2.x, t2.y)) return failThink(`${t2.profile.name} is at home. I won't barge in.`);
       if (dist(c2, t2) <= TALK_RANGE && w2.canSee(c2, t2)) {
-        w2.queueConversation(c2.id, t2.id, a2.text);
+        w2.queueConversation(c2.id, t2.id, a3.text);
       } else {
         const near = findNearTile(w2, t2);
         if (!near) return failThink("Can't reach them.");
@@ -116132,11 +116393,11 @@ async function executeAction(w2, c2, a2) {
       return;
     }
     case "give_item": {
-      const t2 = w2.char(a2.target ?? "");
-      const item = (a2.item ?? "").toLowerCase();
+      const t2 = w2.char(a3.target ?? "");
+      const item = (a3.item ?? "").toLowerCase();
       if (!t2 || dist(c2, t2) > TALK_RANGE || !w2.canSee(c2, t2)) return failThink("Nobody close enough to give that to.");
       const have = Object.keys(c2.inventory).find((k2) => k2.toLowerCase() === item && c2.inventory[k2] > 0);
-      if (!have) return failThink(`I don't have a ${a2.item}.`);
+      if (!have) return failThink(`I don't have a ${a3.item}.`);
       c2.inventory[have]--;
       if (!c2.inventory[have]) delete c2.inventory[have];
       t2.inventory[have] = (t2.inventory[have] ?? 0) + 1;
@@ -116204,7 +116465,7 @@ function dropOffering(w2, kind2, placeId, note) {
   const taken = new Set(w2.state.items.filter((i2) => !i2.claimedBy).map((i2) => `${i2.x},${i2.y}`));
   let spots = locationSpots(w2.map, loc.id).filter((p2) => !taken.has(`${p2.x},${p2.y}`));
   const near = loc.anchors.visit ?? loc.entrance;
-  spots = spots.sort((a2, b2) => Math.hypot(a2.x - near.x, a2.y - near.y) - Math.hypot(b2.x - near.x, b2.y - near.y)).slice(0, 8);
+  spots = spots.sort((a3, b2) => Math.hypot(a3.x - near.x, a3.y - near.y) - Math.hypot(b2.x - near.x, b2.y - near.y)).slice(0, 8);
   const spot = spots.length ? spots[w2.rng.int(0, spots.length - 1)] : null;
   if (!spot) return { ok: false, reason: "There is no room there." };
   const item = {
@@ -116378,7 +116639,7 @@ function retrieve(store, charId, opts) {
     if (opts.types && !opts.types.includes(m2.type)) continue;
     out.push(scoreMemory(m2, qt2, store.tokensOf(charId, m2.id), df, n2, opts.nowTick, opts.minutesPerTick, opts.people, w2));
   }
-  out.sort((a2, b2) => b2.score - a2.score);
+  out.sort((a3, b2) => b2.score - a3.score);
   return out.slice(0, opts.k ?? 6);
 }
 var DEFAULT_WEIGHTS, HALF_LIFE_HOURS;
@@ -116419,11 +116680,11 @@ function maybeStartProject(w2) {
   let chosen = cands.length ? { t: w2.rng.pick(cands), members: [] } : null;
   if (chosen) chosen.members = [...chosen.t.pair];
   else {
-    const generic = TEMPLATES.filter((t2) => !t2.pair && !used.has(t2.id));
+    const generic2 = TEMPLATES.filter((t2) => !t2.pair && !used.has(t2.id));
     const pairs = [];
-    for (const a2 of w2.chars) for (const b2 of w2.chars) if (a2.id < b2.id && free(a2.id) && free(b2.id)) pairs.push([a2.id, b2.id, mutualAffinity(w2, a2.id, b2.id)]);
+    for (const a3 of w2.chars) for (const b2 of w2.chars) if (a3.id < b2.id && free(a3.id) && free(b2.id)) pairs.push([a3.id, b2.id, mutualAffinity(w2, a3.id, b2.id)]);
     pairs.sort((x2, y2) => y2[2] - x2[2]);
-    if (generic.length && pairs.length && pairs[0][2] >= 20) chosen = { t: w2.rng.pick(generic), members: [pairs[0][0], pairs[0][1]] };
+    if (generic2.length && pairs.length && pairs[0][2] >= 20) chosen = { t: w2.rng.pick(generic2), members: [pairs[0][0], pairs[0][1]] };
   }
   if (!chosen) return;
   const names = chosen.members.map((m2) => w2.name(m2));
@@ -116512,7 +116773,7 @@ var init_projects = __esm({
       { id: "bench", title: (n2) => `A new bench by the pond (${n2.join(" & ")})`, place: "pond", target: 55, product: { sub: "bench", name: "The Pond Bench", desc: "Best seat for watching ducks, ripples and the occasional heron.", place: "pond" } }
     ];
     projectsOf = (w2) => w2.state.flags.projects ??= [];
-    mutualAffinity = (w2, a2, b2) => ((w2.state.rels[`${a2}>${b2}`]?.affinity ?? 0) + (w2.state.rels[`${b2}>${a2}`]?.affinity ?? 0)) / 2;
+    mutualAffinity = (w2, a3, b2) => ((w2.state.rels[`${a3}>${b2}`]?.affinity ?? 0) + (w2.state.rels[`${b2}>${a3}`]?.affinity ?? 0)) / 2;
   }
 });
 
@@ -116587,9 +116848,9 @@ function during(w2, d2, r2) {
     c2.needs.social = Math.min(100, c2.needs.social + 1.6);
   }
   if (here2.length >= 2 && (w2.state.tick - r2.started) % 3 === 0) {
-    for (const a2 of here2) for (const b2 of here2) if (a2.id < b2.id) {
-      adjustRel(w2.state.rels, a2.id, b2.id, { affinity: 0.6, familiarity: 1 }, w2.state.tick);
-      adjustRel(w2.state.rels, b2.id, a2.id, { affinity: 0.6, familiarity: 1 }, w2.state.tick);
+    for (const a3 of here2) for (const b2 of here2) if (a3.id < b2.id) {
+      adjustRel(w2.state.rels, a3.id, b2.id, { affinity: 0.6, familiarity: 1 }, w2.state.tick);
+      adjustRel(w2.state.rels, b2.id, a3.id, { affinity: 0.6, familiarity: 1 }, w2.state.tick);
     }
   }
   if (d2.dayOfYear != null) {
@@ -116828,11 +117089,11 @@ var init_schemas = __esm({
       item: external_exports.string().trim().max(60).optional(),
       thought: external_exports.string().trim().max(300).optional(),
       reason: external_exports.string().trim().max(300).optional()
-    }).superRefine((a2, ctx) => {
+    }).superRefine((a3, ctx) => {
       const need = (k2) => {
-        if (!a2[k2]) ctx.addIssue({ code: "custom", message: `${a2.action} requires ${k2}`, path: [k2] });
+        if (!a3[k2]) ctx.addIssue({ code: "custom", message: `${a3.action} requires ${k2}`, path: [k2] });
       };
-      switch (a2.action) {
+      switch (a3.action) {
         case "move_to":
         case "use_object":
         case "start_conversation":
@@ -116913,7 +117174,7 @@ var init_schemas = __esm({
 
 // server/src/agent/mood.ts
 function moodValence(needs, residue) {
-  const base = norm(needs.energy) * 0.22 + norm(needs.hunger) * 0.22 + norm(needs.social) * 0.22 + norm(needs.fun) * 0.2 + norm(needs.purpose) * 0.14;
+  const base = norm2(needs.energy) * 0.22 + norm2(needs.hunger) * 0.22 + norm2(needs.social) * 0.22 + norm2(needs.fun) * 0.2 + norm2(needs.purpose) * 0.14;
   return clamp9(base + residue, -1, 1);
 }
 function deriveMood(needs, residue) {
@@ -116939,12 +117200,12 @@ function deriveMood(needs, residue) {
 function decayResidue(r2) {
   return Math.abs(r2) < 0.01 ? 0 : r2 * 0.985;
 }
-var norm;
+var norm2;
 var init_mood = __esm({
   "server/src/agent/mood.ts"() {
     "use strict";
     init_text();
-    norm = (v2) => (v2 - 50) / 50;
+    norm2 = (v2) => (v2 - 50) / 50;
   }
 });
 
@@ -117187,7 +117448,7 @@ function announceBirthdays(w2) {
     w2.log("calendar", text, { actors: [c2.id], place: c2.locationId ?? void 0, importance: 5.5 });
     w2.addTimeline("calendar", `${name}'s birthday`, text, [c2.id]);
     w2.remember(c2.id, `It is my birthday today. I wonder who will remember.`, { importance: 6 });
-    const fans = w2.chars.filter((o2) => o2.id !== c2.id).map((o2) => ({ o: o2, aff: getRel(w2.state.rels, o2.id, c2.id)?.affinity ?? 0 })).filter((x2) => x2.aff >= 15).sort((a2, b2) => b2.aff - a2.aff).slice(0, 2);
+    const fans = w2.chars.filter((o2) => o2.id !== c2.id).map((o2) => ({ o: o2, aff: getRel(w2.state.rels, o2.id, c2.id)?.affinity ?? 0 })).filter((x2) => x2.aff >= 15).sort((a3, b2) => b2.aff - a3.aff).slice(0, 2);
     for (const { o: o2 } of fans) {
       const paid = transfer(w2, o2, c2, 6);
       w2.remember(o2.id, `It is ${name}'s birthday today. I gave ${paid ? "them a little present" : "them my best wishes"}.`, { importance: 4.5, people: [c2.id] });
@@ -117316,14 +117577,14 @@ async function startQueuedConversations(w2) {
   const queued = w2.pendingConvos.splice(0);
   await Promise.all(
     queued.map(async (q2) => {
-      const a2 = w2.char(q2.a);
+      const a3 = w2.char(q2.a);
       const b2 = w2.char(q2.b);
       try {
-        await startOne(w2, q2, a2, b2);
+        await startOne(w2, q2, a3, b2);
       } catch (e2) {
         console.error("[conversation] failed to start:", e2);
         for (const c2 of w2.chars) {
-          if ((c2.id === a2.id || c2.id === b2.id || c2.convoId === -1) && !w2.state.convos[c2.convoId ?? -2]) {
+          if ((c2.id === a3.id || c2.id === b2.id || c2.convoId === -1) && !w2.state.convos[c2.convoId ?? -2]) {
             c2.convoId = null;
             if (c2.status === "talking") c2.status = "idle";
             c2.busyUntil = w2.state.tick + 1;
@@ -117333,10 +117594,10 @@ async function startQueuedConversations(w2) {
     })
   );
 }
-async function startOne(w2, q2, a2, b2) {
+async function startOne(w2, q2, a3, b2) {
   let third = null;
   if (w2.rng.chance(0.2)) {
-    third = w2.chars.find((o2) => o2.id !== a2.id && o2.id !== b2.id && o2.convoId === null && o2.status !== "sleeping" && o2.status !== "walking" && dist(o2, a2) <= 3.5 && o2.needs.social < 70) ?? null;
+    third = w2.chars.find((o2) => o2.id !== a3.id && o2.id !== b2.id && o2.convoId === null && o2.status !== "sleeping" && o2.status !== "walking" && dist(o2, a3) <= 3.5 && o2.needs.social < 70) ?? null;
     if (third) {
       third.convoId = -1;
       third.status = "talking";
@@ -117344,12 +117605,12 @@ async function startOne(w2, q2, a2, b2) {
       third.path = [];
     }
   }
-  const people = third ? [a2, b2, third] : [a2, b2];
+  const people = third ? [a3, b2, third] : [a3, b2];
   const ids = people.map((p2) => p2.id);
   const ctx = {
-    placeId: a2.locationId ?? "",
-    placeName: w2.locName(a2.locationId),
-    placePhrase: w2.at(a2.locationId),
+    placeId: a3.locationId ?? "",
+    placeName: w2.locName(a3.locationId),
+    placePhrase: w2.at(a3.locationId),
     time: w2.time,
     weather: w2.state.weather.kind,
     openerText: q2.opener,
@@ -117374,7 +117635,7 @@ async function startOne(w2, q2, a2, b2) {
     lines: out.lines,
     cursor: 0,
     startedTick: w2.state.tick,
-    place: a2.locationId,
+    place: a3.locationId,
     topic: out.topic,
     summary: out.summary,
     outcome: out.participants,
@@ -117389,7 +117650,7 @@ async function startOne(w2, q2, a2, b2) {
     p2.action = `talking with ${people.filter((o2) => o2.id !== p2.id).map((o2) => o2.profile.name).join(" and ")}`;
     p2.recentActions.push(p2.action);
   }
-  w2.log("conversation", `${people.map((p2) => p2.profile.name).join(" and ")} start talking ${w2.at(a2.locationId)}.`, { actors: ids, place: a2.locationId ?? void 0, importance: 3 });
+  w2.log("conversation", `${people.map((p2) => p2.profile.name).join(" and ")} start talking ${w2.at(a3.locationId)}.`, { actors: ids, place: a3.locationId ?? void 0, importance: 3 });
 }
 function advanceConversations(w2) {
   for (const convo of Object.values(w2.state.convos)) {
@@ -117534,7 +117795,7 @@ function sanitizePlan(w2, c2, steps) {
     if (loc.kind === "house" && loc.id !== c2.profile.home) continue;
     out.set(s2.hour, { hour: s2.hour, activity: s2.activity, place: loc.id });
   }
-  return [...out.values()].sort((a2, b2) => a2.hour - b2.hour);
+  return [...out.values()].sort((a3, b2) => a3.hour - b2.hour);
 }
 async function generatePlan(w2, c2) {
   const replan = c2.planDirty && c2.planDay === w2.time.day;
@@ -117581,8 +117842,8 @@ async function generatePlan(w2, c2) {
 async function reflect(w2, c2) {
   const pool = w2.memories.all(c2.id).filter((m2) => m2.type !== "plan" && m2.type !== "summary" && w2.state.tick - m2.tick < 400);
   const recent = pool.slice(-24);
-  const important = [...pool].sort((a2, b2) => b2.importance - a2.importance).slice(0, 8);
-  const mems = [...new Map([...important, ...recent].map((m2) => [m2.id, m2])).values()].sort((a2, b2) => a2.id - b2.id).slice(-30);
+  const important = [...pool].sort((a3, b2) => b2.importance - a3.importance).slice(0, 8);
+  const mems = [...new Map([...important, ...recent].map((m2) => [m2.id, m2])).values()].sort((a3, b2) => a3.id - b2.id).slice(-30);
   const rels = w2.chars.filter((o2) => o2.id !== c2.id).map((o2) => {
     const r2 = getRel(w2.state.rels, c2.id, o2.id);
     return { id: o2.id, name: o2.profile.name, affinity: r2?.affinity ?? 0, trust: r2?.trust ?? 0, familiarity: r2?.familiarity ?? 0 };
@@ -117686,7 +117947,7 @@ function eventsForDay(w2, day2) {
     const out = rows.map((r2) => ({ id: r2.id, tick: r2.tick, day: r2.day, time: r2.time, kind: r2.kind, actors: JSON.parse(r2.actors), place: r2.place ?? void 0, text: r2.text, importance: r2.importance }));
     const have = new Set(out.map((e2) => e2.id));
     for (const e2 of w2.dayLog) if (e2.day === day2 && !have.has(e2.id)) out.push(e2);
-    return out.filter((e2) => e2.kind !== "move").sort((a2, b2) => a2.id - b2.id);
+    return out.filter((e2) => e2.kind !== "move").sort((a3, b2) => a3.id - b2.id);
   }
   return w2.dayLog.filter((e2) => e2.day === day2);
 }
@@ -117761,8 +118022,8 @@ function dayDigest(w2, day2) {
         break;
     }
   }
-  d2.top = evs.filter((e2) => e2.kind !== "move" && e2.kind !== "action").sort((a2, b2) => b2.importance - a2.importance || a2.id - b2.id).slice(0, 25);
-  d2.quotes.sort((a2, b2) => b2.importance - a2.importance);
+  d2.top = evs.filter((e2) => e2.kind !== "move" && e2.kind !== "action").sort((a3, b2) => b2.importance - a3.importance || a3.id - b2.id).slice(0, 25);
+  d2.quotes.sort((a3, b2) => b2.importance - a3.importance);
   return d2;
 }
 function charDay(w2, charId, day2, digest) {
@@ -117770,7 +118031,7 @@ function charDay(w2, charId, day2, digest) {
   const mpt = w2.cfg.tickGameMinutes;
   const dayOfTick = (tick) => Math.floor((360 + tick * mpt) / 1440);
   const mems = w2.memories.all(charId).filter((m2) => dayOfTick(m2.tick) === day2 && m2.type !== "summary" && m2.type !== "plan");
-  const moments = mems.slice().sort((a2, b2) => b2.importance - a2.importance).slice(0, 10).map((m2) => ({ text: m2.text, importance: m2.importance, type: m2.type, people: m2.people }));
+  const moments = mems.slice().sort((a3, b2) => b2.importance - a3.importance).slice(0, 10).map((m2) => ({ text: m2.text, importance: m2.importance, type: m2.type, people: m2.people }));
   const partners = digest.chats.filter((ch) => ch.a === charId || ch.b === charId).map((ch) => {
     const id = ch.a === charId ? ch.b : ch.a;
     return { id, name: digest.names[id] ?? id, topic: ch.topic, place: ch.place ? w2.locName(ch.place) : null };
@@ -118111,11 +118372,11 @@ async function runTick(w2, opts = {}) {
   }
   await Promise.all(deciders.map((c2) => decideFor(w2, c2)));
   for (const c2 of deciders) {
-    const a2 = c2._pending;
+    const a3 = c2._pending;
     delete c2._pending;
-    if (!a2) continue;
+    if (!a3) continue;
     if (c2.status === "idle" || c2.status === "walking") c2.status = "idle";
-    await executeAction(w2, c2, a2);
+    await executeAction(w2, c2, a3);
   }
   await startQueuedConversations(w2);
   advanceConversations(w2);
@@ -118260,7 +118521,7 @@ function characterDetail(w2, id) {
       note: r2?.note ?? "",
       label: relationshipLabel(r2 ?? null)
     };
-  }).sort((a2, b2) => b2.familiarity - a2.familiarity);
+  }).sort((a3, b2) => b2.familiarity - a3.familiarity);
   const mems = w2.memories.all(id);
   const knowsRaw = Object.entries(w2.state.knowledge[id] ?? {}).map(([fid, k2]) => ({ fid: Number(fid), k: k2 }));
   const knows = knowsRaw.map(({ fid, k: k2 }) => {
@@ -118277,9 +118538,9 @@ function characterDetail(w2, id) {
     memories: mems.filter((m2) => m2.type !== "reflection").slice(-14).reverse().map((m2) => memoryView(w2, m2)),
     reflections: mems.filter((m2) => m2.type === "reflection").slice(-6).reverse().map((m2) => memoryView(w2, m2)),
     prefs: {
-      places: Object.entries(c2.prefs.places).sort((a2, b2) => b2[1] - a2[1]).map(([k2, v2]) => [nameOf(k2), v2]),
-      objects: Object.entries(c2.prefs.objects).sort((a2, b2) => b2[1] - a2[1]).map(([k2, v2]) => [nameOf(k2), v2]),
-      topics: Object.entries(c2.prefs.topics).sort((a2, b2) => b2[1] - a2[1]).map(([k2, v2]) => [k2, v2])
+      places: Object.entries(c2.prefs.places).sort((a3, b2) => b2[1] - a3[1]).map(([k2, v2]) => [nameOf(k2), v2]),
+      objects: Object.entries(c2.prefs.objects).sort((a3, b2) => b2[1] - a3[1]).map(([k2, v2]) => [nameOf(k2), v2]),
+      topics: Object.entries(c2.prefs.topics).sort((a3, b2) => b2[1] - a3[1]).map(([k2, v2]) => [k2, v2])
     },
     knows: knows.filter((k2) => k2.about !== c2.profile.name || !k2.text.includes("secret")).slice(-8).reverse(),
     diary: diariesFor(w2, id).slice(0, 14),
@@ -118617,9 +118878,9 @@ function registerVisitorRoutes(app2, rt3, now = Date.now) {
     return n2;
   };
   const cooldownLeft = (ev) => {
-    const a2 = LIMITS2.eventCooldownMs - (now() - board.lastEventAt);
+    const a3 = LIMITS2.eventCooldownMs - (now() - board.lastEventAt);
     const b2 = LIMITS2.sameEventCooldownMs - (now() - (board.lastByEvent.get(ev) ?? -1e12));
-    return Math.max(0, a2, b2);
+    return Math.max(0, a3, b2);
   };
   app2.get("/api/visitor/info", async () => ({
     whisperMax: WHISPER_MAX,
