@@ -127,6 +127,7 @@ export class Workstation {
     if (res.view) {
       const clean = this.screen(res.view);
       this.view = clean.view; this.viewAt = this.now();
+      try { r.sitelife?.observe(clean.view); } catch { /* counting a visit never breaks reading */ }
       if (!opts.quiet && ['open', 'click', 'back', 'search', 'feed', 'wiki', 'api'].includes(a.do)) {
         const host = hostPath(clean.view.url);
         const verb = a.do === 'search' ? 'searched and read' : 'read';

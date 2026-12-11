@@ -182,6 +182,8 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   const dareHits = new Map<string, number[]>(); let dareDay = ''; let dareToday = 0;
   app.get('/api/adventures', async () => r.adventures.publicView());
   app.get('/api/today', async () => todayView(r));
+  app.get('/api/outing', async () => r.sitelife.outingView());
+  app.get('/api/sites', async () => ({ sites: r.sitelife.favourites() }));
   app.get('/api/inventions', async () => r.inventions.publicView());
   app.get('/api/wider', async () => r.verbs.publicView());
   app.get('/api/interests', async () => r.interests.publicView());
