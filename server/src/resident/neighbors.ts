@@ -183,10 +183,10 @@ export class Neighbors {
         const A = here[i], B = here[j], d = Math.hypot(A.x - B.x, A.y - B.y); if (d > 4.5) continue;
         const key = [A.id, B.id].sort().join('+'); if (e.tick - (s.pairLast[key] ?? -999) < 80) continue;
         const drama = Math.abs(A.rel[B.id].score) / 50 + (A.rel[B.id].tag === 'crush' || B.rel[A.id].tag === 'crush' ? 1 : 0);
-        cands.push({ a: A, b: B, w: 1 + drama });
+        cands.push({ a: A, b: B, w: 2.5 + drama * 2 });
       }
       const A = here[i], d = Math.hypot(A.x - e.me.x, A.y - e.me.y); const key = `${A.id}+kami`;
-      if (d <= 4.5 && e.me.status !== 'sleeping' && e.tick - (s.pairLast[key] ?? -999) >= 70) cands.push({ a: A, b: null, w: 1.5 + Math.max(0, A.relKami) / 60 });
+      if (d <= 4.5 && e.me.status !== 'sleeping' && e.tick - (s.pairLast[key] ?? -999) >= 70) cands.push({ a: A, b: null, w: 1 + Math.max(0, A.relKami) / 80 });
     }
     if (!cands.length) return null;
     const rng = new Rng(hashString(`pair:${e.state.seed}:${e.tick}`));
@@ -197,7 +197,7 @@ export class Neighbors {
     const rng = new Rng(hashString(`tag:${this.e.state.seed}:${this.e.tick}:${a.id}`));
     if (!b) { const pool: Tag[] = ['friendship', 'gossip']; if (a.id === 'pim' && !this.s.lanternBack) pool.push('debt', 'debt'); if (a.id === 'mira') pool.push('gossip'); if (a.rel.odo?.tag === 'rivalry') pool.push('rivalry'); if (a.id === 'odo' || a.id === 'pim') pool.push('project'); return rng.pick(pool); }
     const ab = a.rel[b.id], ba = b.rel[a.id];
-    const pool: Tag[] = [ab.tag, ba.tag, 'gossip']; if (ab.tag === 'friendship') pool.push('friendship'); return rng.pick(pool);
+    const pool: Tag[] = [ab.tag, ba.tag, 'gossip']; if (ab.tag === 'friendship') pool.push('friendship'); if (ab.tag === 'crush' || ba.tag === 'crush') pool.push('crush', 'crush'); return rng.pick(pool);
   }
 
   // ------------------------------------------------------------------ talk
@@ -216,8 +216,11 @@ export class Neighbors {
   }
   private async converse(p: { a: NState; b: NState | null }) {
     this.busy = true;
-    const { a, b } = p, s = this.s, e = this.e, A = BY.get(a.id)!, B = b ? BY.get(b.id)! : null;
-    const tag = this.tagFor(a, b), rng = new Rng(hashString(`talk:${e.state.seed}:${e.tick}:${a.id}:${b?.id ?? 'k'}`));
+    let { a, b } = p; const s = this.e.state.flags.neighbors as NbState, e = this.e;
+    const tag = this.tagFor(a, b);
+    if (b && tag === 'crush' && a.rel[b.id].tag !== 'crush' && b.rel[a.id].tag === 'crush') [a, b] = [b, a]; // the one with the crush is the one who speaks
+    const A = BY.get(a.id)!, B = b ? BY.get(b.id)! : null;
+    const rng = new Rng(hashString(`talk:${e.state.seed}:${e.tick}:${a.id}:${b?.id ?? 'k'}`));
     s.lastTalk = e.tick; s.pairLast[[a.id, b?.id ?? 'kami'].sort().join('+')] = e.tick;
     let lines = this.scripted(a, b, tag, rng), via: Convo['via'] = 'script', shift = tag === 'rivalry' ? -3 : tag === 'crush' ? 2 : 3, memory = '';
     try {

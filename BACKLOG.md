@@ -72,3 +72,11 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Watch `/api/wider` and `/api/inventions` fill up; if the scripts feel samey, add more templates or let flash-lite write them in the nightly reflection.
 - [ ] Marks, beacons and machines are still data only; draw them in the 3D scene (client).
 - [ ] Follow topic "drizzle" is weather-ish; consider adding more weather words to OWN_LIFE if headlines are only local forecasts.
+
+## Round 18 (messages 17 and 18)
+- [x] Simple creatures (14 kinds, code-only, 3D, story lines, tame hook) and neighbors (Odo, Mira, Pim), wonders ladder (46 rungs), daily episode, audience naming and try-next vote, prune (see docs/WORLD_LIFE.md).
+- [ ] Neighbors: let a neighbor remember what Kami said (needs a safe summary); a fourth neighbor who only visits in winter; a neighbor's home drawn at camp in 3D (tent, smoke).
+- [ ] Creatures: tracks in snow and mud; a creature-spotting wonders rung (every kind met); sound for owl and frogs.
+- [ ] Episode: optional once-a-day model polish of the title and joke on the `reflect` chain; weekly recap episode.
+- [ ] Audience: show a creature's watcher-given name as a floating label; name suggestions for neighbors' camps.
+- [ ] Look at the filmstrip of the new 3D layers on a real phone (the box has no GPU: frame cost is only estimated).

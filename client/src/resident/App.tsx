@@ -76,7 +76,7 @@ export function App() {
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">
-        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">living alone, building a world from nothing</span></div>
+        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">building a small world, with neighbors who come and go</span></div>
         <div class="clock"><b>{s?.time.label ?? '…'}</b><span>{s?.time.season} · {s?.weather}</span></div>
         <NowStrip />
         <TodayStrip onTab={(t) => setTab(t as any)} />

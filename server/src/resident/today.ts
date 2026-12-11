@@ -12,7 +12,7 @@ export function todayView(r: Resident) {
   if (adv.pending) items.push({ kind: 'adventure', icon: '🧭', label: 'Right now', text: adv.pending.title, tab: 'world' });
   else if (last && day - last.day <= 2) items.push({ kind: 'adventure', icon: '🧭', label: day === last.day ? 'Today' : 'Yesterday', text: `${last.title}: ${last.telling}`.slice(0, 160), tab: 'world', momentId: last.momentId });
   const nb = r.neighbors.here(); const talk = r.neighbors.s.log[r.neighbors.s.log.length - 1];
-  if (nb.length) items.push({ kind: 'neighbors', icon: '👥', label: 'Neighbors', text: `${nb.map((n) => n.id[0].toUpperCase() + n.id.slice(1)).join(' and ')} ${nb.length > 1 ? 'are' : 'is'} here${talk && day - talk.day <= 1 ? `: “${talk.lines[0].text}”`.slice(0, 110) : ''}`, tab: 'inner' });
+  if (nb.length) items.push({ kind: 'neighbors', icon: '👥', label: 'Neighbors', text: `${nb.map((n) => n.id[0].toUpperCase() + n.id.slice(1)).join(' and ')} ${nb.length > 1 ? 'are' : 'is'} here${talk && day - talk.day <= 1 ? `. ${talk.lines[0].who}: “${talk.lines[0].text}”`.slice(0, 120) : ''}`, tab: 'inner' });
   const accepted = adv.dares.find((d) => d.status === 'accepted');
   const queued = adv.dares.filter((d) => d.status === 'queued');
   if (accepted) items.push({ kind: 'dare', icon: '🎲', label: 'Dare', text: `${accepted.from} dared it: ${accepted.text}`, tab: 'cheer' });

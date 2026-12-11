@@ -70,6 +70,12 @@ describe('neighbors', () => {
     expect(r.neighbors.promptLines().join(' ')).toMatch(/NEIGHBORS here/);
     expect(storyFeed(r, { days: 20 }).map((f) => f.text).join(' ')).toMatch(/Odo|Mira|Pim/);
   });
+  it('the one with the crush is the one who speaks in a crush scene (Mira about Odo)', async () => {
+    const { r } = mk(13); r.engine.me.x = 28; r.engine.me.y = 28;
+    for (let d = 12; d < 45; d++) await run(r, at(d, 12), 24);
+    const crush = r.neighbors.s.log.filter((c) => c.tag === 'crush' && c.b !== 'kami');
+    expect(crush.length).toBeGreaterThan(0); for (const c of crush) expect(c.a).toBe('mira');
+  });
   it('is deterministic for the same seed and ticks (positions)', async () => {
     const a = mk(11).r, b = mk(11).r;
     for (const r of [a, b]) await run(r, at(8, 8), 40);
