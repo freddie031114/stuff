@@ -93,6 +93,8 @@ export class SiteLife {
   private seedTopic(rng: Rng): { q: string; why: string; place?: Place; cat?: Cat } {
     const r = this.r, ints = r.interests.active.slice(0, 3), top = r.interests.top(), f = r.follow?.s?.topic;
     const recent = this.s.done.slice(-8).map((d) => d.place ?? '');
+    // a goal whose next step is a trip to a window steers the trip toward what the goal is about
+    try { const g = r.inner.active[0]; if (g && r.inner.status(g).step.kind === 'window' && rng.next() < 0.6) { const topic = g.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, '').replace(/[.!]+$/, '').slice(0, 40); const cats = catsFor(topic), place = pickPlace(cats, rng, recent); return { q: topic, why: `I want to get on with my goal about ${topic}`, place, cat: place.cat }; } } catch { /* the goal is only a nudge */ }
     if (top && rng.next() < 0.75) {
       // two or three interests take turns, so the windows are not always the strongest one's
       const pickI = ints.length > 1 && rng.chance(0.4) ? rng.pick(ints) : top;

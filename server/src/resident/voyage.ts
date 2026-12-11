@@ -11,7 +11,7 @@ import { Rng, hashString } from '../util/rng.js';
  * No model call. Progress is checked a few times a day from the urge loop. Everything is recoverable and in-world.
  */
 export type Stage = 'idle' | 'gather' | 'build' | 'sail' | 'done';
-export interface VoyageState { stage: Stage; startDay: number; builtDay: number; doneDay: number; log: Array<{ day: number; text: string }>; island?: string; tries: number }
+export interface VoyageState { stage: Stage; startDay: number; builtDay: number; doneDay: number; log: Array<{ day: number; text: string }>; island?: string; tries: number; tripDay?: number }
 
 const ISLAND_NAMES = ['Heron\'s Wait', 'Kettle Isle', 'the Little Hush', 'Saltpenny', 'Otter\'s Question', 'Rain-wake', 'Mossback', 'the Soft Landing', 'Pebble Crown', 'Willow Quay'];
 const ISLAND_CREATURES: Array<[string, string]> = [['glass crab', 'a crab with a shell like a bottle, which clicked at me politely'], ['lantern heron', 'a heron that glowed faintly at the edges, as if lit from inside'], ['moss seal', 'a seal lying on the rocks with moss on its back, entirely at peace'], ['bell frog', 'a frog whose call was one clear note, like a small bell'], ['tide hare', 'a hare that ran down to the water and back up again, in time with the waves']];
@@ -48,6 +48,7 @@ export class Voyage {
       }
       if (s.stage === 'gather') {
         if (r.verbs.s.raft) { s.stage = 'sail'; s.builtDay = t.day; return; }
+        if (!(this.have('log', 4) && this.have('cordage', 2))) this.trip();
         if (this.have('log', 4) && this.have('cordage', 2)) {
           // never started and finished in one breath: the building waits for another day
           if (t.day > s.startDay && me.needs.energy >= 40 && e.time.daylight > 0.35) { s.stage = 'build'; this.say('I had everything the raft needed.'); }
@@ -67,6 +68,39 @@ export class Voyage {
         this.cross(water);
       }
     } catch { /* a project that stumbles is just a project */ }
+  }
+
+  /**
+   * One trip to the tree line and the reed bed: all the logs and cordage the raft still needs, gathered in one outing instead of one piece
+   * at a time (gathering one log per decision took days). Needs the stone axe, trees that still have logs and reeds; once a game day, in good
+   * light and health. Takes the material out of the real nodes, so the world notices.
+   */
+  trip(): boolean {
+    const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
+    if (s.tripDay === t.day || t.daylight < 0.4 || t.hour < 8 || me.needs.energy < 45 || me.needs.hunger < 35 || me.needs.health < 50 || e.urgent() || me.status === 'sleeping') return false;
+    if (!e.world.hasTool(me.inventory, 'stone_axe')) return false;
+    const needLogs = Math.max(0, 4 - (me.inventory.log ?? 0)), needCord = Math.max(0, 2 - (me.inventory.cordage ?? 0));
+    const nodes = e.seenNodes() as any[];
+    const trees = nodes.filter((n) => n.kind === 'tree' && (n.logs ?? 0) > 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+    const reeds = nodes.filter((n) => n.kind === 'reeds' && n.amount >= 1).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+    const reedsHeld = me.inventory.reeds ?? 0, reedsNeeded = Math.max(0, needCord * 3 - reedsHeld);
+    const reedsAvail = reeds.reduce((a, n) => a + Math.floor(n.amount), 0);
+    const logsAvail = trees.reduce((a, n) => a + (n.logs ?? 0), 0);
+    if ((needLogs > 0 && logsAvail < 1) || (needCord > 0 && reedsAvail < reedsNeeded)) return false; // the materials are not around: the ordinary errand goes looking
+    s.tripDay = t.day;
+    let gotLogs = 0; for (const n of trees) { if (gotLogs >= needLogs) break; const k = Math.min(n.logs ?? 0, needLogs - gotLogs); e.world.setAmount(n.id, n.amount, Math.max(0, (n.logs ?? 0) - k)); gotLogs += k; }
+    let gotReeds = 0; for (const n of reeds) { if (gotReeds >= reedsNeeded) break; const k = Math.min(Math.floor(n.amount), reedsNeeded - gotReeds); e.world.setAmount(n.id, Math.max(0, n.amount - k), n.logs); gotReeds += k; }
+    if (trees[0]) e.act({ type: 'move_to', x: trees[0].x, y: trees[0].y });
+    me.inventory.log = (me.inventory.log ?? 0) + gotLogs;
+    if (needCord > 0) { me.inventory.cordage = (me.inventory.cordage ?? 0) + needCord; me.inventory.reeds = Math.max(0, reedsHeld + gotReeds - needCord * 3); if (!me.inventory.reeds) delete me.inventory.reeds; }
+    me.needs.energy = Math.max(0, me.needs.energy - 12); me.needs.hunger = Math.max(0, me.needs.hunger - 8);
+    const text = `I made one long trip to the trees and the reed bed and came back with ${gotLogs ? `${gotLogs} log${gotLogs === 1 ? '' : 's'}` : 'no new logs'}${needCord ? ' and some cordage twisted from reeds' : ''}. My shoulders have opinions about it.`;
+    this.say(text);
+    r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title: 'A trip for the raft', text });
+    r.mem.addEpisode({ tick: e.tick, day: t.day, place: e.placeLabel(me.x, me.y), kind: 'venture', text: `A trip for the raft. ${text}`.slice(0, 400), topics: ['venture', 'raft', 'logs'], valence: 0.3, importance: 4 });
+    e.note({ kind: 'venture', text: text.slice(0, 200), valence: 0.3 });
+    r.moments.add({ kind: 'venture', title: 'A trip for the raft', text: text.slice(0, 200), intensity: 3 });
+    return true;
   }
 
   private cross(water: { x: number; y: number }) {

@@ -7,7 +7,7 @@ import type { Resident } from './resident.js';
  */
 export interface ChatFacts {
   doing: string; mood: string; weather: string; season: string; place: string; hour: number; hungry: boolean; tired: boolean;
-  holding: string[]; project: { text: string; why: string; progress: number } | null; smallGoal: string | null; workshop: string | null; longWork: string | null; topic: string | null; intention: string | null;
+  holding: string[]; project: { text: string; why: string; progress: number; line?: string; step?: string } | null; smallGoal: string | null; workshop: string | null; longWork: string | null; topic: string | null; intention: string | null;
   learned: string | null; dream: string | null; likes: string[]; dislikes: string[]; returning: string | null;
   /** small running jokes and offers drawn from what really exists in its world right now */
   bits?: { jokes: string[]; offers: string[]; stories: string[] };
@@ -36,7 +36,7 @@ export function gatherFacts(r: Resident): ChatFacts {
   return {
     doing: plainDoing(me.plan?.label || me.status || ''), mood: me.mood.word, weather: e.state.weather.kind, season: e.time.season, place: e.placeLabel(me.x, me.y), hour: e.time.hour,
     hungry: me.needs.hunger < 40, tired: me.needs.energy < 25, holding,
-    project: pr.project ? { text: pr.project.text, why: pr.project.why ?? '', progress: pr.project.progress } : null,
+    project: pr.project ? { text: pr.project.text, why: pr.project.why ?? '', progress: pr.project.progress, line: (pr.project as any).line, step: (pr.project as any).step?.text } : null,
     smallGoal: e.state.flags.goal?.text ?? null,
     workshop: ws?.project ? `“${ws.project.title}”` + (ws.project.steps.find((s: { current: boolean }) => s.current) ? `, now at the step “${ws.project.steps.find((s: { current: boolean }) => s.current)!.label.toLowerCase()}”` : '') : null,
     longWork: lw, topic, intention: pr.intention ? String(pr.intention) : null,
@@ -53,7 +53,7 @@ export function gatherFacts(r: Resident): ChatFacts {
 export function workingOn(f: ChatFacts): { line: string; parts: string[] } {
   const parts: string[] = [];
   const low = (x: string) => x.replace(/[.\s]+$/, '').replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
-  if (f.project) parts.push(`My biggest aim right now is to ${low(f.project.text).replace(/^to /, '')}${f.project.why ? ` (${low(f.project.why)})` : ''}; I think I am ${Math.round(f.project.progress * 100)}% of the way there`);
+  if (f.project) parts.push(`My biggest aim right now is to ${low(f.project.text).replace(/^to /, '')}${f.project.why ? ` (${low(f.project.why)})` : ''}; ${f.project.line ? (/^I\b/.test(f.project.line) ? f.project.line.replace(/[.]+$/, '') : low(f.project.line)) : 'it is early days'}${f.project.step ? `, and the next thing is to ${f.project.step}` : ''}`);
   if (f.smallGoal) parts.push(`The small job in front of me is to ${low(f.smallGoal).replace(/^to /, '')}`);
   if (f.workshop) parts.push(`On my computer I am building ${f.workshop}`);
   if (f.longWork) parts.push(f.longWork.split(/(?<=\))\.\s+/)[0].replace(/^I am writing/, 'I am also writing').replace(/[.\s]+$/, ''));

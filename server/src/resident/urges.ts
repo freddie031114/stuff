@@ -88,7 +88,8 @@ export class Urges {
       if (!weak && rng.next() < 0.07 && this.useSomething(rng)) { s.lastTick = e.tick; return; }
       if (s.today >= MAX_URGES_PER_DAY) return this.no('enough for today');
       // the longer it has been, the stronger the itch: a healthy, awake life is never without an urge for long
-      const itch = 0.1 + clamp01(r.adventures.boldness) * 0.14 + Math.min(0.5, Math.max(0, since - 30) * 0.01);
+      let goalPull = 0; try { const g = r.inner.active[0]; if (g && r.inner.status(g).step.kind === 'adventure') goalPull = 0.12; } catch { /* no goal */ }
+      const itch = 0.1 + goalPull + clamp01(r.adventures.boldness) * 0.14 + Math.min(0.5, Math.max(0, since - 30) * 0.01);
       if (rng.next() > itch) return this.no('no itch this time');
       const verb = this.pickVerb(rng, weak ? Urges.GENTLE : undefined); if (!verb) return this.no('nothing to try');
       s.lastTick = e.tick;

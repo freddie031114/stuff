@@ -171,10 +171,18 @@ describe('urges and the raft project', () => {
     expect(r.mem.journal({ kind: 'note', limit: 200 }).some((j: any) => /^Crossed the water to/.test(j.title))).toBe(true);
     expect(r.inventions.s.wishes.filter((w) => /raft|boat/.test(w.text)).every((w) => w.status === 'done')).toBe(true);
   });
+  it('a healthy mock life gathers the raft materials in one trip and finishes the whole voyage within 30 game days', async () => {
+    const r = mkResident(); const e = r.engine, v = r.voyage; await r.runTicks(5); well(r);
+    e.me.inventory.stone_axe = 1;
+    v.s.stage = 'gather'; v.s.startDay = e.time.day; const start = e.time.day; const stages: Record<number, string> = {};
+    for (let i = 0; i < 144 * 30 && (v.s.stage as string) !== 'done'; i++) { well(r); if (e.me.status === 'sleeping' && e.time.hour >= 7) e.me.status = 'idle' as any; await r.runTicks(1); stages[e.time.day] = v.s.stage; }
+    expect(v.s.stage as string, JSON.stringify(stages)).toBe('done'); expect(e.time.day - start).toBeLessThanOrEqual(30);
+    expect(r.mem.journal({ kind: 'note', limit: 300 }).some((j: any) => j.title === 'A trip for the raft')).toBe(true);
+  });
   it('without materials the raft is not built, and the instinct engine goes for them as an errand', async () => {
     const r = mkResident(); await r.runTicks(5); well(r);
     r.voyage.s.stage = 'gather'; r.voyage.s.startDay = r.engine.time.day - 1;
-    r.engine.me.inventory.log = 4; // no cordage
+    r.engine.me.inventory.log = 4; r.voyage.s.tripDay = r.engine.time.day; // no cordage, and today's trip is already made
     for (let i = 0; i < 60; i++) { well(r); await r.runTicks(1); }
     expect(r.verbs.s.raft).toBe(false);
     expect(r.verbs.do('boat').ok).toBe(false);
@@ -195,6 +203,20 @@ describe('goals need real evidence over a day', () => {
     r.mem.addEpisode({ tick: r.engine.tick + 1, day: day + 1, kind: 'learned', text: 'Out at the window I read about weather far away.', topics: ['weather'], valence: 0.5 });
     r.mem.addEpisode({ tick: r.engine.tick + 2, day: day + 1, kind: 'venture', text: 'I stood out in the weather on purpose.', topics: ['weather'], valence: 0.5 });
     r.inner.finish(g, 'achieved', day + 1); expect(g.status).toBe('achieved');
+  });
+  it('a goal bar tells the truth: it waits low without work, says something true and varied, names the next step, and the step shows in the Today strip', async () => {
+    const r = mkResident(); const day = r.engine.time.day;
+    const g = r.inner.addGoal('go deeper into weather and stones', 'it crept up on me', 'learn', day)!; g.progress = 1;
+    expect(r.inner.shown(g)).toBeLessThanOrEqual(0.1);
+    const st0 = r.inner.status(g); expect(st0.line).toMatch(/not done a single thing/); expect(st0.step.text).toMatch(/weather and stones/);
+    const { todayView } = await import('../src/resident/today');
+    expect(todayView(r).items.some((i: any) => i.kind === 'project' && /Next: /.test(i.text) && /weather and stones/.test(i.text))).toBe(true);
+    r.mem.addEpisode({ tick: r.engine.tick + 1, day, kind: 'learned', text: 'Read about weather far away.', topics: ['weather'], valence: 0.5 });
+    expect(r.inner.shown(g)).toBeLessThanOrEqual(0.4); expect(r.inner.status(g).line).not.toBe(st0.line);
+    r.mem.addEpisode({ tick: r.engine.tick + 2, day: day + 1, kind: 'learned', text: 'Looked at stones near the creek, weather was cold.', topics: ['stones'], valence: 0.5 });
+    r.engine.time.day = day + 1 as any;
+    expect(r.inner.status(g).line).toMatch(/finished|getting somewhere/);
+    expect(r.inner.shown(g)).toBeGreaterThan(0.4);
   });
   it('over a lived stretch no goal is chosen and reached on the same game day, and no episode is titled "Goal reached"', async () => {
     const r = mkResident();

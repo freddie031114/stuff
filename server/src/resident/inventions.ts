@@ -228,7 +228,8 @@ export class Inventions {
     if (l.tinkerDay === t.day || t.hour < 10 || t.day < 2 || t.daylight < 0.25) return false;
     if (me.needs.health < 45 || me.needs.energy < 35 || e.urgent()) return false;
     const last = s.lastInventDay ?? -9, probs = problems(r);
-    const pressing = probs.some((p) => p.urgent);
+    let goalInvent = false; try { const g = r.inner.active[0]; goalInvent = !!g && r.inner.status(g).step.kind === 'invent'; } catch { /* no goal */ }
+    const pressing = goalInvent || probs.some((p) => p.urgent);
     if (!(t.day - last >= 2 || (pressing && t.day - last >= 1))) return false;
     l.tinkerDay = t.day;
     const have = new Set(s.list.filter((i) => i.status !== 'discarded').map((i) => i.name.toLowerCase()));

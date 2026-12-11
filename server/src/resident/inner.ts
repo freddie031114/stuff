@@ -84,7 +84,7 @@ export class InnerLife {
   /** for the watch page: today's intention and the project it is working on */
   purpose() {
     const g = this.active[0]; const R = this.s.rhythm;
-    return { intention: R && R.day === this.r.engine.time.day ? R.morning ?? null : null, project: g ? { text: g.text, why: g.why, progress: g.progress, since: g.born + 1, note: g.notes[g.notes.length - 1] ?? null } : null };
+    return { intention: R && R.day === this.r.engine.time.day ? R.morning ?? null : null, project: g ? { text: g.text, why: g.why, progress: this.shown(g), since: g.born + 1, note: g.notes[g.notes.length - 1] ?? null, ...this.status(g) } : null };
   }
   mysteriesOpen(): number { return this.r.wonders?.openMysteries() ?? 0; }
   /** Hints for the scripted (mock) mind: where to go when restless or following a goal. */
@@ -148,6 +148,22 @@ export class InnerLife {
     try { rows = this.r.mem.db.prepare("SELECT day, kind, text, topics FROM episodes WHERE day >= ? AND kind != 'goal' AND kind != 'identity'").all(g.born) as any[]; } catch { rows = []; }
     const hit = rows.filter((x) => kinds.includes(x.kind) || kw.some((w) => w.length >= 3 && `${x.text} ${x.topics}`.toLowerCase().includes(w)));
     return { n: hit.length, later: hit.some((x) => x.day > g.born) };
+  }
+  /** how far along it honestly is: the measure of the world, but never more than the evidence of real work behind it allows */
+  shown(g: Goal): number {
+    if (g.status !== 'active') return g.progress;
+    const ev = this.evidence(g), cap = this.canFinish(g, this.r.engine.time.day) ? 1 : ev.n === 0 ? 0.08 : ev.n === 1 || !ev.later ? 0.4 : 0.7;
+    return Math.min(g.progress, cap);
+  }
+  /** a true sentence about where it is with a goal, and the next small step toward it (a trip to a window, an invention, or an adventure) */
+  status(g: Goal): { line: string; step: { kind: 'window' | 'invent' | 'adventure'; text: string } } {
+    const ev = this.evidence(g), seq = ['window', 'adventure', 'invent'] as const;
+    const kind = g.kind === 'explore' ? 'adventure' : g.kind === 'build' || g.kind === 'create' ? (ev.n % 2 === 0 ? 'invent' : 'adventure') : seq[(ev.n + g.id) % 3];
+    const topic = (g.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, '').replace(/[.!]+$/, '')).slice(0, 40);
+    const step = { kind, text: kind === 'window' ? `look out of a window for ${topic}` : kind === 'invent' ? `make something that helps with ${topic}` : `go on an outing for ${topic}` };
+    const ready = this.canFinish(g, this.r.engine.time.day);
+    const line = ready ? 'I have done enough for it that I could call it finished.' : ev.n === 0 ? 'I have chosen it but not done a single thing for it yet.' : ev.n === 1 ? 'I have done one thing for it and need to try something else.' : !ev.later ? 'What I did for it was all in one day; it needs another day to count.' : 'I am getting somewhere with it.';
+    return { line, step };
   }
   canFinish(g: Goal, day: number): boolean { if (day <= g.born) return false; const ev = this.evidence(g); return ev.n >= 2 && ev.later; }
   updateProgress(day: number) {
@@ -243,7 +259,7 @@ export class InnerLife {
     if (s.boredom > 60) bits.push('I have been doing the same few things lately. I should try something I have never done.');
     else if (s.moodBase < -0.1) bits.push('I am not as light as I was. I will be gentle with myself and look after the basics.');
     else if (s.moodBase > 0.35) bits.push('Things feel good right now. I want to remember what this is like.');
-    if (g) bits.push(`Quietly: ${g.text.charAt(0).toLowerCase()}${g.text.slice(1)} — I am ${Math.round(g.progress * 100)}% of the way.`);
+    if (g) bits.push(`Quietly: ${g.text.charAt(0).toLowerCase()}${g.text.slice(1)} — ${this.status(g).line}`);
     const vis = m.visitors()[0] as any; if (vis) bits.push(`${vis.name} came by; I hope they come again.`);
     if (!bits.length) bits.push(rng.pick(['Nothing to confess tonight. The world is simply large and I am small in it.', 'I wonder what I will care about next year.', 'Some days are just for staying alive well.']));
     return bits.join(' ');
@@ -285,6 +301,6 @@ export class InnerLife {
   }
   publicView() {
     const s = this.s;
-    return { goals: s.goals.map((g) => ({ id: g.id, text: g.text, why: g.why, kind: g.kind, born: g.born, status: g.status, progress: g.progress, endedDay: g.endedDay ?? null, notes: g.notes.slice(-2) })), moodDays: s.moodDays.slice(-30), mood: { tone: this.moodTone(), base: Math.round(s.moodBase * 100) / 100, streak: this.moodStreak() }, drives: { boredom: Math.round(s.boredom), curiosity: Math.round(s.curiosity) }, relationships: this.relationships() };
+    return { goals: s.goals.map((g) => ({ id: g.id, text: g.text, why: g.why, kind: g.kind, born: g.born, status: g.status, progress: this.shown(g), endedDay: g.endedDay ?? null, notes: g.notes.slice(-2) })), moodDays: s.moodDays.slice(-30), mood: { tone: this.moodTone(), base: Math.round(s.moodBase * 100) / 100, streak: this.moodStreak() }, drives: { boredom: Math.round(s.boredom), curiosity: Math.round(s.curiosity) }, relationships: this.relationships() };
   }
 }

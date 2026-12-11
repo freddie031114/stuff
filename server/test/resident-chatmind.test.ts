@@ -7,7 +7,7 @@ import { gatherFacts, instinctChat, plainDoing, workingOn, type ChatFacts } from
 
 const facts = (over: Partial<ChatFacts> = {}): ChatFacts => ({
   doing: 'gathering branch', mood: 'calm', weather: 'clear', season: 'winter', place: 'pond', hour: 14, hungry: false, tired: false, holding: ['branch', 'grain'],
-  project: { text: 'Build something that keeps the rain and snow out better', why: 'The winter weather makes me want a sturdier roof.', progress: 0.72 }, smallGoal: null,
+  project: { text: 'Build something that keeps the rain and snow out better', why: 'The winter weather makes me want a sturdier roof.', progress: 0.4, line: 'I have done one thing for it and need to try something else.', step: 'look out of a window for roofs' }, smallGoal: null,
   workshop: '“A word garden” on my computer', longWork: 'I am writing a story called “The Long Walk of the Beetle” (3 of 8 chapters so far, about a beetle).', topic: 'windmills', intention: null,
   learned: 'reading about windmills', dream: 'I dreamed the pond and the fire were the same place.', likes: ['rain'], dislikes: [], returning: 'owls', ...over,
 });
@@ -15,7 +15,7 @@ const facts = (over: Partial<ChatFacts> = {}): ChatFacts => ({
 describe('chat answers from real state', () => {
   it('"what are you working on" names the real project, workshop piece, long work and weekly topic', () => {
     const w = workingOn(facts());
-    expect(w.line).toMatch(/sturdier roof/); expect(w.line).toMatch(/72%/); expect(w.line).toMatch(/word garden/i); expect(w.line).toMatch(/Long Walk of the Beetle/); expect(w.line).toMatch(/windmills/);
+    expect(w.line).toMatch(/sturdier roof/); expect(w.line).toMatch(/one thing for it/); expect(w.line).toMatch(/next thing is to look out of a window/); expect(w.line).not.toMatch(/%/); expect(w.line).toMatch(/word garden/i); expect(w.line).toMatch(/Long Walk of the Beetle/); expect(w.line).toMatch(/windmills/);
     expect(instinctChat(facts(), 'Sam', 'so what are you working on these days?', 3)).toBe(w.line);
   });
   it('an empty life still gives an honest line, with no coordinates and no invented project', () => {
