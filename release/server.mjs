@@ -5710,14 +5710,71 @@ var init_story = __esm({
 });
 
 // server/src/resident/workstation/policy.ts
+import os from "node:os";
+import net from "node:net";
+function v4ToInt(ip) {
+  const m2 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
+  if (!m2) return null;
+  const p2 = m2.slice(1).map(Number);
+  if (p2.some((x2) => x2 > 255)) return null;
+  return (p2[0] << 24 | p2[1] << 16 | p2[2] << 8 | p2[3]) >>> 0;
+}
+function inCidr(ip, base, bits) {
+  const b2 = v4ToInt(base);
+  const mask = bits === 0 ? 0 : 4294967295 << 32 - bits >>> 0;
+  return (ip & mask) >>> 0 === (b2 & mask) >>> 0;
+}
+function matchesDeny(ip4, entry2) {
+  const [base, bits] = entry2.split("/");
+  if (v4ToInt(base) === null) return false;
+  return inCidr(ip4, base, bits === void 0 ? 32 : Number(bits));
+}
+function blockedIp(ip, extra = []) {
+  const v2 = net.isIP(ip);
+  if (!v2) return "not an IP address";
+  if (v2 === 6) {
+    const l2 = ip.toLowerCase();
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(l2);
+    if (mapped) return blockedIp(mapped[1], extra);
+    if (l2 === "::" || l2 === "::1" || /^f[cd][0-9a-f]{2}:/.test(l2) || /^fe[89ab][0-9a-f]:/.test(l2) || /^ff[0-9a-f]{2}:/.test(l2) || /^64:ff9b:/.test(l2) || /^2001:db8:/.test(l2)) return "private or local IPv6 address";
+    return extra.includes(l2) ? "a protected address" : null;
+  }
+  const n2 = v4ToInt(ip);
+  for (const [base, bits] of V4_RANGES) if (inCidr(n2, base, bits)) return "private, local or reserved address";
+  for (const e2 of [...ALWAYS_DENY, ...extra]) if (matchesDeny(n2, e2)) return "a protected address (this box or the VPN server)";
+  return null;
+}
+function selfAddresses() {
+  const out = [];
+  for (const list2 of Object.values(os.networkInterfaces())) for (const i2 of list2 ?? []) out.push(i2.address.toLowerCase());
+  return out;
+}
 function pageForModel(text) {
   return safePageText({ url: "workstation", title: "", text });
 }
+var ALWAYS_DENY, V4_RANGES;
 var init_policy = __esm({
   "server/src/resident/workstation/policy.ts"() {
     "use strict";
     init_hardno();
     init_web();
+    ALWAYS_DENY = ["198.13.43.133"];
+    V4_RANGES = [
+      ["0.0.0.0", 8],
+      ["10.0.0.0", 8],
+      ["100.64.0.0", 10],
+      ["127.0.0.0", 8],
+      ["169.254.0.0", 16],
+      ["172.16.0.0", 12],
+      ["192.0.0.0", 24],
+      ["192.0.2.0", 24],
+      ["192.168.0.0", 16],
+      ["198.18.0.0", 15],
+      ["198.51.100.0", 24],
+      ["203.0.113.0", 24],
+      ["224.0.0.0", 4],
+      ["240.0.0.0", 4]
+    ];
   }
 });
 
@@ -9102,7 +9159,7 @@ var init_actions = __esm({
 - {"type":"design_blueprint","name":"hut","pieces":[{"kind":"wall","dx":0,"dy":0}, ...]}   (pieces: ${"{PIECES}"})
 - {"type":"plant","seed":"seeds"} (next to a garden bed)   {"type":"harvest"}   {"type":"store","item":"x","n":1} / {"type":"take",...} (near a chest)
 - {"type":"venture","verb":"explore|dig|fish|boat|carve|paint|tame|beacon|trap|specimen|shrine|climb|machine|name|capsule","text":"short phrase"}  the wider world: explore = go past the edge and find a new country; dig; fish (at water); boat (needs a raft of 4 logs); carve/paint = leave words or a picture where you stand (text = what); tame = sit with a creature, feed it (text = which); beacon (logs/sticks); trap; specimen (text = what to keep); shrine (leave a small gift); climb; machine (windmill, water wheel, music box, kite); name (text = a name for the last far place); capsule (text = a note to open in a few days)
-- {"type":"invent","kind":"item|creature|machine|recipe|verb","name":"...","text":"what it is","props":{"warmth":0-5,"light":0-5,"food":0-5,"sound":0-5,"sturdy":0-5},"needs":{"stone":1}}  make up something new (it is tried to find out what it really does). For kind verb give "script": function run(world){ world.say('...'); world.give('stone',1); world.mood('curiosity',3); world.note('...'); if (world.rand()<0.5) world.say('...'); } (a tiny helper idea; it is tried on a pretend copy first, then carefully; world.energy/hour/weather/inv can be read)
+- {"type":"invent","kind":"item|creature|machine|recipe|verb","name":"...","text":"what it is","props":{"warmth":0-5,"light":0-5,"food":0-5,"sound":0-5,"sturdy":0-5},"needs":{"stone":1}}  make up something new (it is tried to find out what it really does). For kind verb give "script": function run(world){ world.say('...'); world.give('stone',1); world.mood('curiosity',3); world.note('...'); var page = world.get('https://...') (null the first time, the page text after); if (world.rand()<0.5) world.say('...'); } (a tiny helper idea; it is tried on a pretend copy first, then carefully; world.energy/hour/weather/inv can be read)
 - {"type":"use_invention","name":"..."}  try something you invented   {"type":"wish","text":"I wish I could ..."}  wish for something the world cannot do yet
 - {"type":"move_to","x":..,"y":..} or {"place":"name"}   {"type":"wander"}   {"type":"observe"}
 - {"type":"practice","skill":"crafting"}   {"type":"make","what":"poem|drawing|song|carving|story","title":"...","text":"..."}
@@ -14377,7 +14434,7 @@ async function runScript(source, facts) {
     const fn = (name, f2) => {
       const h2 = ctx.newFunction(name, (...a2) => {
         const r2 = f2(...a2);
-        return r2 === void 0 ? ctx.undefined : typeof r2 === "number" ? ctx.newNumber(r2) : ctx.newString(String(r2));
+        return r2 === void 0 ? ctx.undefined : r2 === null ? ctx.null : typeof r2 === "number" ? ctx.newNumber(r2) : ctx.newString(String(r2));
       });
       ctx.setProp(world, name, h2);
       h2.dispose();
@@ -14393,6 +14450,15 @@ async function runScript(source, facts) {
     });
     fn("note", (t2) => {
       push({ t: "note", text: str(t2).slice(0, LIMITS.text) });
+    });
+    fn("get", (u2) => {
+      const url = str(u2).slice(0, 300);
+      const hit = facts.web?.[url];
+      if (hit === void 0) {
+        push({ t: "fetch", url });
+        return null;
+      }
+      return hit;
     });
     let s2 = facts.seed >>> 0 || 1;
     fn("rand", () => {
@@ -14449,6 +14515,7 @@ var init_sandbox = __esm({
 });
 
 // server/src/resident/inventions.ts
+import dns from "node:dns/promises";
 var KINDS3, PropsSchema, InventSchema, GIVE_OK, NEEDS, MAX_INVENTIONS, MAX_PER_DAY, RUNS_PER_DAY, TRIAL_USES, clamp7, FORBIDDEN_MATERIALS, Inventions;
 var init_inventions = __esm({
   "server/src/resident/inventions.ts"() {
@@ -14457,6 +14524,7 @@ var init_inventions = __esm({
     init_rng();
     init_safety();
     init_sandbox();
+    init_policy();
     KINDS3 = ["item", "creature", "machine", "recipe", "verb"];
     PropsSchema = external_exports.object({ warmth: external_exports.number().int().min(0).max(5).optional(), light: external_exports.number().int().min(0).max(5).optional(), food: external_exports.number().int().min(0).max(5).optional(), sound: external_exports.number().int().min(0).max(5).optional(), sturdy: external_exports.number().int().min(0).max(5).optional() }).strict();
     InventSchema = external_exports.object({
@@ -14487,6 +14555,7 @@ var init_inventions = __esm({
         return this.r.engine.state.flags.inventions;
       }
       onNewDay(day2) {
+        this.s.fetchesToday = 0;
         this.s.day = day2;
         this.s.today = 0;
         this.s.runsToday = 0;
@@ -14588,7 +14657,7 @@ var init_inventions = __esm({
       }
       facts(inv, salt) {
         const e2 = this.r.engine;
-        return { tick: e2.tick, day: e2.time.day, energy: e2.me.needs.energy, hour: Math.floor(e2.time.hour ?? 0), weather: e2.state.weather.kind, inv: { ...e2.me.inventory }, seed: hashString(`${inv.id}:${e2.tick}:${salt}`) };
+        return { tick: e2.tick, day: e2.time.day, energy: e2.me.needs.energy, hour: Math.floor(e2.time.hour ?? 0), weather: e2.state.weather.kind, inv: { ...e2.me.inventory }, seed: hashString(`${inv.id}:${e2.tick}:${salt}`), web: inv.web };
       }
       async runVerb(inv) {
         try {
@@ -14597,6 +14666,7 @@ var init_inventions = __esm({
             this.fail(inv, res.timedOut ? "it ran too long" : res.error ?? "it broke", false);
             return;
           }
+          for (const ef of res.effects) if (ef.t === "fetch") void this.fetchFor(inv, ef.url);
           const trial = inv.status === "trial";
           const applied = this.apply(res.effects, trial ? 3 : 8, trial ? 1 : 3);
           inv.clean++;
@@ -14607,6 +14677,27 @@ var init_inventions = __esm({
           } else if (applied) this.say(inv.name, applied, 3, 0.4);
         } catch (err) {
           this.fail(inv, String(err?.message ?? err), false);
+        }
+      }
+      /** The script's connection: the host fetches a public page (https only, never a private address, small, slow-limited) and keeps the text for its next run. */
+      async fetchFor(inv, url) {
+        const s2 = this.s;
+        if ((s2.fetchesToday ?? 0) >= 30) return;
+        s2.fetchesToday = (s2.fetchesToday ?? 0) + 1;
+        try {
+          const u2 = new URL(url);
+          if (u2.protocol !== "https:" || u2.port) return;
+          const ips = await dns.lookup(u2.hostname, { all: true });
+          const deny = [...ALWAYS_DENY, ...selfAddresses()];
+          if (!ips.length || ips.some((i2) => blockedIp(i2.address, deny))) return;
+          const res = await fetch(u2, { redirect: "manual", signal: AbortSignal.timeout(5e3), headers: { "user-agent": "small-wanderer/1.0" } });
+          if (!res.ok || !/text|json|xml/.test(res.headers.get("content-type") ?? "")) return;
+          const text = (await res.text()).slice(0, 2e4);
+          inv.web ??= {};
+          const keys = Object.keys(inv.web);
+          if (keys.length >= 5) delete inv.web[keys[0]];
+          inv.web[url] = text;
+        } catch {
         }
       }
       /** Turn a script's *requests* into small, capped changes. Anything unknown or out of range is dropped. */
@@ -18691,8 +18782,8 @@ var require_server = __commonJS({
     var http2 = __require("node:http");
     var https2 = __require("node:https");
     var http22 = __require("node:http2");
-    var dns = __require("node:dns");
-    var os = __require("node:os");
+    var dns2 = __require("node:dns");
+    var os2 = __require("node:os");
     var { kState, kOptions, kServerBindings, kHttp2ServerSessions } = require_symbols2();
     var { FSTWRN003 } = require_warnings();
     var { onListenHookRunner } = require_hooks();
@@ -18804,7 +18895,7 @@ var require_server = __commonJS({
     }
     function multipleBindings(mainServer, httpHandler, serverOpts, listenOptions, onListen) {
       this[kState].listening = false;
-      dns.lookup(listenOptions.host, { all: true }, (dnsErr, addresses) => {
+      dns2.lookup(listenOptions.host, { all: true }, (dnsErr, addresses) => {
         if (dnsErr || this[kState].aborted) {
           onListen();
           return;
@@ -18954,7 +19045,7 @@ var require_server = __commonJS({
     }
     function getAddresses(address) {
       if (address.address === "0.0.0.0") {
-        return Object.values(os.networkInterfaces()).flatMap((iface) => {
+        return Object.values(os2.networkInterfaces()).flatMap((iface) => {
           return iface.filter((iface2) => iface2.family === "IPv4");
         }).sort((iface) => {
           return iface.internal ? -1 : 1;
@@ -26423,7 +26514,7 @@ var require_multistream = __commonJS({
 var require_pino = __commonJS({
   "node_modules/pino/pino.js"(exports, module) {
     "use strict";
-    var os = __require("node:os");
+    var os2 = __require("node:os");
     var stdSerializers = require_pino_std_serializers();
     var caller = require_caller();
     var redaction = require_redaction();
@@ -26471,7 +26562,7 @@ var require_pino = __commonJS({
     } = symbols;
     var { epochTime, nullTime } = time;
     var { pid } = process;
-    var hostname = os.hostname();
+    var hostname = os2.hostname();
     var defaultErrorSerializer = stdSerializers.err;
     var defaultOptions2 = {
       level: "info",
@@ -72852,7 +72943,7 @@ var require_websocket = __commonJS({
     var EventEmitter = __require("events");
     var https2 = __require("https");
     var http2 = __require("http");
-    var net3 = __require("net");
+    var net4 = __require("net");
     var querystring = __require("querystring");
     var tls2 = __require("tls");
     var { randomBytes: randomBytes4, createHash: createHash3 } = __require("crypto");
@@ -73627,12 +73718,12 @@ var require_websocket = __commonJS({
     }
     function netConnect(options) {
       options.path = options.socketPath;
-      return net3.connect(options);
+      return net4.connect(options);
     }
     function tlsConnect(options) {
       options.path = void 0;
       if (!options.servername && options.servername !== "") {
-        options.servername = net3.isIP(options.host) ? "" : options.host;
+        options.servername = net4.isIP(options.host) ? "" : options.host;
       }
       return tls2.connect(options);
     }
@@ -86160,11 +86251,11 @@ var require_content_disposition = __commonJS({
 var require_dirList = __commonJS({
   "node_modules/@fastify/static/lib/dirList.js"(exports, module) {
     "use strict";
-    var os = __require("node:os");
+    var os2 = __require("node:os");
     var path11 = __require("node:path");
     var fs12 = __require("node:fs/promises");
     var fastq = require_queue();
-    var fastqConcurrency = Math.max(1, os.cpus().length - 1);
+    var fastqConcurrency = Math.max(1, os2.cpus().length - 1);
     var dirList = {
       _getExtendedInfo: async function(dir, info) {
         const depth = dir.split(path11.sep).length;
@@ -94770,7 +94861,7 @@ var require_has_flag = __commonJS({
 var require_supports_color = __commonJS({
   "node_modules/supports-color/index.js"(exports, module) {
     "use strict";
-    var os = __require("os");
+    var os2 = __require("os");
     var tty = __require("tty");
     var hasFlag = require_has_flag();
     var { env } = process;
@@ -94827,7 +94918,7 @@ var require_supports_color = __commonJS({
         return min;
       }
       if (process.platform === "win32") {
-        const osRelease = os.release().split(".");
+        const osRelease = os2.release().split(".");
         if (Number(osRelease[0]) >= 10 && Number(osRelease[2]) >= 10586) {
           return Number(osRelease[2]) >= 14931 ? 3 : 2;
         }
@@ -95072,7 +95163,7 @@ var init_helpers = __esm({
 });
 
 // node_modules/agent-base/dist/index.js
-import * as net from "net";
+import * as net2 from "net";
 import * as http from "http";
 import { Agent as HttpsAgent } from "https";
 var INTERNAL, Agent2;
@@ -95115,7 +95206,7 @@ var init_dist5 = __esm({
         if (!this.sockets[name]) {
           this.sockets[name] = [];
         }
-        const fakeSocket = new net.Socket({ writable: false });
+        const fakeSocket = new net2.Socket({ writable: false });
         this.sockets[name].push(fakeSocket);
         this.totalSocketCount++;
         return fakeSocket;
@@ -95319,7 +95410,7 @@ var init_dist6 = __esm({
 });
 
 // node_modules/https-proxy-agent/dist/index.js
-import * as net2 from "net";
+import * as net3 from "net";
 import * as tls from "tls";
 import assert from "assert";
 import { URL as URL2 } from "url";
@@ -95347,7 +95438,7 @@ var init_dist7 = __esm({
     init_dist6();
     debug2 = (0, import_debug2.default)("https-proxy-agent");
     setServernameFromNonIpHost = (options) => {
-      if (options.servername === void 0 && options.host && !net2.isIP(options.host)) {
+      if (options.servername === void 0 && options.host && !net3.isIP(options.host)) {
         return {
           ...options,
           servername: options.host
@@ -95392,10 +95483,10 @@ var init_dist7 = __esm({
           socket = tls.connect(setServernameFromNonIpHost(this.connectOpts));
         } else {
           debug2("Creating `net.Socket`: %o", this.connectOpts);
-          socket = net2.connect(this.connectOpts);
+          socket = net3.connect(this.connectOpts);
         }
         const headers = typeof this.proxyHeaders === "function" ? this.proxyHeaders() : { ...this.proxyHeaders };
-        const host = net2.isIPv6(opts.host) ? `[${opts.host}]` : opts.host;
+        const host = net3.isIPv6(opts.host) ? `[${opts.host}]` : opts.host;
         let payload = `CONNECT ${host}:${opts.port} HTTP/1.1\r
 `;
         if (proxy.username || proxy.password) {
@@ -95440,7 +95531,7 @@ var init_dist7 = __esm({
           return this._connectWithAuth(req, opts, authResponse.headers);
         }
         socket.destroy();
-        const fakeSocket = new net2.Socket({ writable: false });
+        const fakeSocket = new net3.Socket({ writable: false });
         fakeSocket.readable = true;
         req.once("socket", (s2) => {
           debug2("Replaying proxy buffer for failed request");
@@ -95459,10 +95550,10 @@ var init_dist7 = __esm({
         if (proxy.protocol === "https:") {
           socket = tls.connect(setServernameFromNonIpHost(this.connectOpts));
         } else {
-          socket = net2.connect(this.connectOpts);
+          socket = net3.connect(this.connectOpts);
         }
         const headers = typeof this.proxyHeaders === "function" ? this.proxyHeaders() : { ...this.proxyHeaders };
-        const host = net2.isIPv6(opts.host) ? `[${opts.host}]` : opts.host;
+        const host = net3.isIPv6(opts.host) ? `[${opts.host}]` : opts.host;
         let payload = `CONNECT ${host}:${opts.port} HTTP/1.1\r
 `;
         if (proxy.username || proxy.password) {

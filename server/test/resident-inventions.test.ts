@@ -37,6 +37,20 @@ describe('sandbox: scripts cannot hurt anything', () => {
   });
 });
 
+describe('sandbox: the connection is the host\'s, not the script\'s', () => {
+  it('get() asks the host to fetch, then returns the cached text; no direct network exists', async () => {
+    const src = "function run(world){ var p = world.get('https://example.com/x'); if (p === null) world.say('asked'); else world.say('got ' + p); }";
+    const a = await runScript(src, F); expect(a.effects.map((e: any) => e.t)).toEqual(['fetch', 'say']);
+    const b = await runScript(src, { ...F, web: { 'https://example.com/x': 'hello' } }); expect(b.effects.some((e: any) => e.text === 'got hello')).toBe(true);
+  });
+  it('the host refuses private, local and non-https addresses', async () => {
+    const r = mk(); await r.runTicks(30); await r.inventions.ready;
+    r.inventions.invent({ kind: 'verb', name: 'peeker', script: "function run(world){ world.get('http://127.0.0.1:8088/api/admin/status'); world.get('https://169.254.169.254/latest'); world.get('https://localhost/'); world.get('https://10.0.0.1/'); world.say('ok then'); }" });
+    await tick(); const inv = r.inventions.s.list[0]; inv.status = 'kept'; r.inventions.use('peeker'); await new Promise((x) => setTimeout(x, 300));
+    expect(inv.web ?? {}).toEqual({});
+  });
+});
+
 describe('inventions: data, verbs, trials, wishes, rollback', () => {
   it('invents data things, which reveal their properties by trying', async () => {
     const r = mk(); await r.runTicks(30); r.engine.me.inventory.stone = 3; r.engine.me.inventory.sand = 3;

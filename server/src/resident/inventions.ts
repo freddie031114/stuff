@@ -3,6 +3,8 @@ import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { screenText } from './safety.js';
 import { runScript, loadSandbox, type Effect } from './sandbox.js';
+import dns from 'node:dns/promises';
+import { blockedIp, ALWAYS_DENY, selfAddresses } from './workstation/policy.js';
 
 /**
  * Things it makes up. Two layers, both only about its own small world:
@@ -24,10 +26,10 @@ export type InventInput = z.infer<typeof InventSchema>;
 type Status = 'trial' | 'kept' | 'disabled' | 'discarded';
 export interface Invention {
   id: number; kind: (typeof KINDS)[number]; name: string; text: string; day: number; status: Status; props: Record<string, number>; found: Record<string, number> | null;
-  needs: Record<string, number>; script?: string; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
+  needs: Record<string, number>; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
 }
 export interface Wish { id: number; text: string; day: number; from: 'it' | 'a watcher'; status: 'open' | 'seen' | 'done' | 'declined' }
-interface IState { list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
+interface IState { fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
 
 const GIVE_OK = new Set(['stone', 'clay', 'flint', 'sand', 'seeds', 'berries', 'nuts', 'stick', 'reeds', 'herbs']);
 const NEEDS = new Set(['comfort', 'curiosity', 'creativity', 'purpose', 'social']);
@@ -42,7 +44,7 @@ export class Inventions {
     this.ready = loadSandbox().catch(() => null);
   }
   get s(): IState { return this.r.engine.state.flags.inventions as IState; }
-  onNewDay(day: number) { this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
+  onNewDay(day: number) { this.s.fetchesToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
   private snap() { const s = this.s; s.snaps.push(JSON.stringify(s.list)); if (s.snaps.length > 6) s.snaps.shift(); }
   private find(name: string) { const n = name.toLowerCase().trim(); return this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase() === n) ?? this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase().includes(n)); }
 
@@ -109,18 +111,33 @@ export class Inventions {
     return { ok: true, msg: `used ${inv.name}` };
   }
 
-  private facts(inv: Invention, salt: number) { const e = this.r.engine; return { tick: e.tick, day: e.time.day, energy: e.me.needs.energy, hour: Math.floor(e.time.hour ?? 0), weather: e.state.weather.kind, inv: { ...e.me.inventory }, seed: hashString(`${inv.id}:${e.tick}:${salt}`) }; }
+  private facts(inv: Invention, salt: number) { const e = this.r.engine; return { tick: e.tick, day: e.time.day, energy: e.me.needs.energy, hour: Math.floor(e.time.hour ?? 0), weather: e.state.weather.kind, inv: { ...e.me.inventory }, seed: hashString(`${inv.id}:${e.tick}:${salt}`), web: inv.web }; }
 
   private async runVerb(inv: Invention) {
     try {
       const res = await runScript(inv.script!, this.facts(inv, inv.uses));
       if (!res.ok) { this.fail(inv, res.timedOut ? 'it ran too long' : res.error ?? 'it broke', false); return; }
+      for (const ef of res.effects) if (ef.t === 'fetch') void this.fetchFor(inv, ef.url);
       const trial = inv.status === 'trial';
       const applied = this.apply(res.effects, trial ? 3 : 8, trial ? 1 : 3);
       inv.clean++;
       if (trial && inv.clean >= TRIAL_USES) { inv.status = 'kept'; inv.log.push('kept'); this.say(`Kept: ${inv.name}`, `“${inv.name}” has behaved ${TRIAL_USES} times in a row. I am keeping it.`, 5, 0.7); }
       else if (applied) this.say(inv.name, applied, 3, 0.4);
     } catch (err: any) { this.fail(inv, String(err?.message ?? err), false); }
+  }
+
+  /** The script's connection: the host fetches a public page (https only, never a private address, small, slow-limited) and keeps the text for its next run. */
+  private async fetchFor(inv: Invention, url: string) {
+    const s = this.s; if ((s.fetchesToday ?? 0) >= 30) return; s.fetchesToday = (s.fetchesToday ?? 0) + 1;
+    try {
+      const u = new URL(url); if (u.protocol !== 'https:' || u.port) return;
+      const ips = await dns.lookup(u.hostname, { all: true }); const deny = [...ALWAYS_DENY, ...selfAddresses()];
+      if (!ips.length || ips.some((i) => blockedIp(i.address, deny))) return;
+      const res = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'user-agent': 'small-wanderer/1.0' } });
+      if (!res.ok || !/text|json|xml/.test(res.headers.get('content-type') ?? '')) return;
+      const text = (await res.text()).slice(0, 20000);
+      inv.web ??= {}; const keys = Object.keys(inv.web); if (keys.length >= 5) delete inv.web[keys[0]]; inv.web[url] = text;
+    } catch { /* a failed fetch just means the page is not there */ }
   }
 
   /** Turn a script's *requests* into small, capped changes. Anything unknown or out of range is dropped. */
