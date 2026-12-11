@@ -120,7 +120,7 @@ export function thingFrom(title: string): string | null {
   if (META_TITLE.test(String(title ?? ''))) return null; // an edit history or login page has nothing to bring home
   const cleaned = String(title ?? '').replace(/https?:\/\/\S+/g, ' ').replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '').replace(/^[A-Za-z .]{2,16}:\s+/, '').replace(/\([^)]*\)/g, ' ');
   const toks = cleaned.split(/\s+/).map((w) => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')).filter(Boolean);
-  const ok = (w: string) => /^[A-Za-z]{3,18}$/.test(w) && !STOP.has(w.toLowerCase()) && !/(ing|ed|ly)$/i.test(w) && !/^(why|how|what)/i.test(w);
+  const ok = (w: string) => /^[A-Za-z]{3,18}$/.test(w) && !STOP.has(w.toLowerCase()) && !OUT_OF_WORLD.test(w) && !/(ing|ed|ly)$/i.test(w) && !/^(why|how|what)/i.test(w);
   let best: string[] = [];
   for (let i = 0; i < toks.length; i++) {
     if (!ok(toks[i])) continue;
@@ -132,6 +132,8 @@ export function thingFrom(title: string): string | null {
   return nounPhrase(best.slice(0, 2).join(' ').toLowerCase()) ?? nounPhrase(best[0].toLowerCase());
 }
 
+/** words from the real world of machines that it does not have in its own: a title about them is not brought home as a thing */
+const OUT_OF_WORLD = /^(artificial|intelligence|simulation|simulated|simulations|model|models|server|servers|program|programs|token|tokens|chatbot|chatbots|algorithm|algorithms|software|neural|llm|gpt|openai|google|microsoft|chatgpt|computer|computers|digital|internet|cyber|bitcoin|crypto|startup|startups|ipo)$/i;
 const A = (t: string) => (/^[aeiou]/i.test(t) ? 'an' : 'a');
 type Card = (thing: string, look: string) => string;
 const CARDS: Record<Cat, Card[]> = {
