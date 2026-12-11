@@ -393,6 +393,7 @@ function freshen(thought, recent, c2) {
   const norm2 = (s2) => s2.toLowerCase();
   const seen = new Set(recent.map(norm2));
   if (!seen.has(norm2(thought))) return thought;
+  if (URGENT.test(thought)) return thought;
   const fresh3 = observations(c2).filter((o2) => !seen.has(norm2(o2)) && !recent.some((r2) => norm2(r2).includes(norm2(o2))));
   if (!fresh3.length) return thought;
   return `${pick(fresh3, c2.seed)} ${thought}`;
@@ -435,10 +436,11 @@ function inventQuestion(things, weather, season, seed, asked) {
   const fresh3 = pool.filter((q2) => !done.has(q2.toLowerCase()));
   return fresh3.length ? fresh3[Math.abs(Math.floor(seed)) % fresh3.length] : null;
 }
-var DREAMS;
+var URGENT, DREAMS;
 var init_musings = __esm({
   "server/src/resident/musings.ts"() {
     "use strict";
+    URGENT = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sleep|rest|full)/i;
     DREAMS = [
       (a2, b2) => `I dreamed that the ${a2} and the ${b2} were the same place, and that I could walk from one to the other without stopping.`,
       (a2, b2) => `In the dream the ${a2} was very small and the ${b2} was enormous, and nobody thought that was strange.`,
@@ -7992,7 +7994,9 @@ function decide(e2, ctx = {}) {
     }
     const kind2 = ITEM_KIND[item];
     if (kind2 && !e2.seenNodes().some((nd) => nd.kind === kind2 && nd.amount >= 1)) return explore(`I have not seen any ${item.replace(/_/g, " ")} yet. I will explore.`);
-    return say2(`I need ${count - have(item)} more ${plural(item.replace(/_/g, " "), count - have(item))}${kindHint ? " " + kindHint : ""}.`, { type: "gather", what: item, count: Math.max(1, Math.min(count - have(item), free)) });
+    const miss = count - have(item), nm = plural(item.replace(/_/g, " "), miss);
+    const line = kindHint ? wit(`I need ${miss} more ${nm} ${kindHint}.`, `The fire is hungry too: ${miss} more ${nm}.`, `${miss} more ${nm}, and the fire stays happy.`, `Off to find ${miss} more ${nm} ${kindHint}.`) : `I need ${miss} more ${nm}.`;
+    return say2(line, { type: "gather", what: item, count: Math.max(1, Math.min(count - have(item), free)) });
   };
   const obtain = (item, count = 1, depth = 0) => {
     if (have(item) >= count || depth > 5) return null;
@@ -8100,8 +8104,8 @@ function decide(e2, ctx = {}) {
       if (have(mat) > 0) return say2(`The ${worn.kind.replace(/_/g, " ")} is wearing down; I will repair it.`, { type: "repair", x: worn.x, y: worn.y });
     }
   }
-  if (e2.hasFn("fire") && have("branch") < (t2.season === "winter" || day2 >= 17 ? 10 : 5) && n2.energy > 40 && !night2) {
-    const d2 = need("branch", 10, "to feed the fire");
+  if (e2.hasFn("fire") && have("branch") < (t2.season === "winter" ? 10 : t2.season === "autumn" ? 7 : 5) && n2.energy > 40 && !night2) {
+    const d2 = need("branch", t2.season === "winter" ? 10 : t2.season === "autumn" ? 7 : 5, "to feed the fire");
     if (d2) return d2;
   }
   const rng = e2.rng;
@@ -8119,11 +8123,11 @@ function decide(e2, ctx = {}) {
     return say2(`The people watching voted for a ${w2}. I will make one.`, { type: "make", what: w2, title: `${titleFor(w2, e2)}`, text: `A ${w2} made because the watchers asked for one, about the ${e2.placeLabel(me2.x, me2.y)}.` });
   }
   if (n2.creativity < 72 && chance(0.5)) {
-    const options = ["drawing", "poem", "song", "carving"];
+    const options = ["drawing", "poem", "song", "carving", "story"];
     const lik = (w2) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x2) => x2.topic === w2 || x2.topic === (w2 === "poem" ? "writing" : w2)).map((x2) => x2.affect));
-    const what = rng.weighted(options, options.map((o2) => lik(o2) * (o2 === "poem" ? 0.6 + me2.temperament.sensitivity : o2 === "song" ? 0.6 + me2.temperament.sociability : o2 === "drawing" ? 0.6 + me2.temperament.lean.order : 0.5 + me2.temperament.lean.wild)));
+    const what = rng.weighted(options, options.map((o2) => lik(o2) * (o2 === "poem" || o2 === "story" ? 0.6 + me2.temperament.sensitivity : o2 === "song" ? 0.6 + me2.temperament.sociability : o2 === "drawing" ? 0.6 + me2.temperament.lean.order : 0.5 + me2.temperament.lean.wild)));
     const dreamy = ctx.dream && chance(0.7);
-    return say2(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : `I feel like making something: a ${what}.`, { type: "make", what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e2)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream.slice(0, 160)}` : `A ${what} about the ${e2.placeLabel(me2.x, me2.y)} on a ${e2.state.weather.kind} ${t2.season} day.` });
+    return say2(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : what === "story" && t2.season === "winter" ? wit("The nights are long. I will tell the fire a story.", "Winter is for stories. I will make one up.") : `I feel like making something: a ${what}.`, { type: "make", what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e2)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream.slice(0, 160)}` : `A ${what} about the ${e2.placeLabel(me2.x, me2.y)} on a ${e2.state.weather.kind} ${t2.season} day.` });
   }
   const here2 = e2.placeLabel(me2.x, me2.y);
   const fond = (ctx.tastes ?? []).find((x2) => x2.affect > 0.25 && x2.topic === here2);
@@ -8154,7 +8158,7 @@ function lookPhrase(q2, r2) {
 function titleFor(what, e2) {
   const p2 = e2.placeLabel(e2.me.x, e2.me.y);
   const w2 = e2.state.weather.kind;
-  return `${what === "poem" ? "Lines" : what === "song" ? "A tune" : "A sketch"} from the ${p2} (${w2})`;
+  return `${what === "poem" ? "Lines" : what === "song" ? "A tune" : what === "story" ? "A story" : "A sketch"} from the ${p2} (${w2})`;
 }
 function mockAppraise(outcomes, e2) {
   if (!outcomes.length) return void 0;
