@@ -67,7 +67,8 @@ export class InnerLife {
     const WANT: Record<string, string> = { curiosity: 'find something I do not understand yet and look into it', creativity: 'make something, even a small thing', social: 'be around someone, or at least write to someone', comfort: 'make my home a little more comfortable', purpose: 'finish something that matters to me' };
     const log = (title: string, text: string) => r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title, text });
     if (!R.morning && t.hour >= 6 && t.hour < 12) {
-      R.morning = g ? `Today I want to move “${g.text}” forward${g.why ? `, because ${g.why.charAt(0).toLowerCase()}${g.why.slice(1).replace(/\.$/, '')}` : ''}.` : `Today I want to ${WANT[need]}.`;
+      const pull = this.r.interests?.top();
+      R.morning = pull && (!g || pull.strength > 55 && this.r.engine.rng.next() < 0.5) ? `Today I want to go deeper into ${pull.name}: ${pull.blurb}.` : g ? `Today I want to move “${g.text}” forward${g.why ? `, because ${g.why.charAt(0).toLowerCase()}${g.why.slice(1).replace(/\.$/, '')}` : ''}.` : `Today I want to ${WANT[need]}.`;
       log('Morning intention', R.morning);
     }
     if (!R.midday && t.hour >= 13 && t.hour < 18 && R.morning) {

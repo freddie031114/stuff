@@ -154,7 +154,7 @@ export function Gallery() {
 export function Visit() {
   const [name, setName] = useState(localStorage.getItem('vname') ?? ''); const [text, setText] = useState(''); const [msg, setMsg] = useState('');
   const [item, setItem] = useState('berries'); const [title, setTitle] = useState(''); const [body, setBody] = useState('');
-  const [replies, setReplies] = useState<any[]>([]);
+  const [replies, setReplies] = useState<any[]>([]); const [dare, setDare] = useState('');
   const ev = useStore(lastEvent);
   useEffect(() => { api<any[]>('/api/replies').then((r) => setReplies(r.slice(-8))).catch(() => {}); }, [ev?.at]);
   const post = async (url: string, payload: any, ok: string) => {
@@ -167,6 +167,8 @@ export function Visit() {
     <label>Your name<input value={name} maxLength={24} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="Visitor" /></label>
     <label>Whisper<textarea value={text} maxLength={400} rows={3} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} placeholder="Say hello…" /></label>
     <button class="primary" disabled={!text.trim()} onClick={() => post('/api/whisper', { text }, 'Whispered. It may answer in a moment.')}>Whisper</button>
+    <h3>Dare it</h3><input value={dare} maxLength={140} onInput={(e) => setDare((e.target as HTMLInputElement).value)} placeholder="I dare you to…" />
+    <button disabled={dare.trim().length < 4} onClick={() => { post('/api/dare', { text: dare }, 'Dare sent. It decides whether it dares.'); setDare(''); }}>Send the dare</button>
     <h3>Leave a small gift</h3><div class="row"><select value={item} onChange={(e) => setItem((e.target as HTMLSelectElement).value)}>{['berries', 'fruit', 'nuts', 'herbs', 'grain', 'branch', 'stone', 'flint', 'clay', 'sand', 'reeds', 'fish', 'mushrooms'].map((i) => <option key={i}>{i}</option>)}</select><button onClick={() => post('/api/offer', { item, n: 2 }, `Left 2 ${item} nearby.`)}>Offer 2</button></div>
     <h3>Add to the gallery</h3><input value={title} maxLength={60} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} placeholder="Title" /><textarea value={body} maxLength={280} rows={2} onInput={(e) => setBody((e.target as HTMLTextAreaElement).value)} placeholder="A few lines, a tiny story…" />
     <button disabled={!title.trim() || !body.trim()} onClick={() => post('/api/exhibit', { title, text: body }, 'Added to the gallery.')}>Submit (moderated)</button>

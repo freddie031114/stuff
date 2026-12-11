@@ -110,9 +110,9 @@ export const DEFAULT_SITES = [
 ];
 const SITE_NAME = /^(?=.{3,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export class SitePolicy {
-  allowed: string[] = []; any = false;
+  allowed: string[] = []; any = true; // the owner opened the internet (2026-12-11): every PUBLIC site by default; revocable on the Computer tab. Private/internal addresses stay blocked in the proxy.
   constructor(private file?: string, public defaults: string[] = DEFAULT_SITES) {
-    if (file) { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); this.allowed = (j.allowed ?? []).filter((x: any) => typeof x === 'string' && SITE_NAME.test(x)).slice(0, 100); this.any = j.any === true; } catch { /* first start */ } }
+    if (file) { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); this.allowed = (j.allowed ?? []).filter((x: any) => typeof x === 'string' && SITE_NAME.test(x)).slice(0, 100); if (typeof j.any === 'boolean') this.any = j.any; } catch { /* first start */ } }
   }
   private save() { if (this.file) { try { fs.writeFileSync(this.file, JSON.stringify({ allowed: this.allowed, any: this.any })); } catch { /* best effort */ } } }
   allows(host: string): boolean {

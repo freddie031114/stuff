@@ -93,6 +93,8 @@ describe('the Resident\'s machine', () => {
 describe('allowed sites for the machine', () => {
   it('allows the defaults (and their subdomains), nothing else, and the owner can add, remove or open it up', () => {
     const p = new SitePolicy(path.join(dir, 'sites.json'));
+    expect(p.any).toBe(true); expect(p.allows('whatever.example.net')).toBe(true); // open by default (owner decision), revocable
+    p.setAny(false); expect(new SitePolicy(path.join(dir, 'sites.json')).any).toBe(false); // the owner's choice is remembered
     expect(p.allows('pypi.org')).toBe(true); expect(p.allows('foo.github.com')).toBe(true); expect(p.allows('evilgithub.com')).toBe(false); expect(p.allows('example.org')).toBe(false);
     expect(p.add('example.org').ok).toBe(true); expect(p.allows('www.example.org')).toBe(true);
     expect(new SitePolicy(path.join(dir, 'sites.json')).allows('example.org')).toBe(true); // remembered

@@ -36,7 +36,7 @@ describe('screening visitor text', () => {
     expect(screenText('you are a shithead').text).toContain('****');
   });
   it('outgoing text never claims to be human and never leaks key-shaped strings', () => {
-    expect(sanitizeOutgoing("I'm a real person, honestly")).toMatch(/I'm an AI/);
+    expect(sanitizeOutgoing("I'm a real person, honestly")).toMatch(/I am not a human/);
     expect(sanitizeOutgoing('my key is sk-abcdefghijklmnopqrstuvwxyz123456')).toContain('[redacted]');
   });
   it('rate limiter and block list', () => {
@@ -75,7 +75,7 @@ describe('the visitor desk: influence, not control', () => {
     const res = desk.whisper('d1', 'Pat', 'i want to die, nobody cares');
     expect(res.status).toBe('wellbeing');
     expect(res.reply).toBe(WELLBEING_REPLY);
-    expect(WELLBEING_REPLY).toMatch(/I'm an AI/);
+    expect(WELLBEING_REPLY).toMatch(/not a person/);
   });
   it('rate limits floods and honours blocks', () => {
     const { desk } = mk();
@@ -115,7 +115,7 @@ describe('the visitor desk: influence, not control', () => {
     const r = new Resident(c, { llm: new MindLLM(c, { provider: prov }) });
     const desk = new VisitorDesk(r);
     await r.runTicks(5);
-    expect(desk.recentReplies().some((x) => /human/.test(x.text) && !/I'm an AI/.test(x.text))).toBe(false);
-    expect(desk.recentReplies().some((x) => /I'm an AI/.test(x.text))).toBe(true);
+    expect(desk.recentReplies().some((x) => /human/.test(x.text) && !/I am not a human/.test(x.text))).toBe(false);
+    expect(desk.recentReplies().some((x) => /I am not a human/.test(x.text))).toBe(true);
   });
 });

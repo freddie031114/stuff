@@ -66,7 +66,7 @@ const part = (h: number) => (h < 5 ? 'night' : h < 9 ? 'early morning' : h < 12 
 
 /**
  * The short answer by instinct (when the model is busy or may not read the words). It looks for plain intents, answers from real state,
- * varies with the seed and never repeats one of the last few replies. Always says it is an AI when sincerely asked.
+ * varies with the seed and never repeats one of the last few replies. When sincerely asked what it is, it answers honestly with uncertainty and never claims to be human.
  */
 export function instinctChat(f: ChatFacts, who0: string, text: string, seed: number, recent: string[] = []): string {
   const t = text.toLowerCase();
@@ -78,7 +78,7 @@ export function instinctChat(f: ChatFacts, who0: string, text: string, seed: num
   if (/\b(working on|your (project|goal|plan|aim)|what are you (making|building|writing)|workshop|what.s (the )?plan)\b/.test(t)) {
     add(workingOn(f).line);
   } else if (/\b(are you|r u) (a )?(human|real|person|bot|ai|machine|robot)\b|\bare you (an? )?(ai|bot)\b|what are you\s*[?!.]*$|who are you\b/.test(t)) {
-    add(`I am an AI${gentle}, not a person. A real one as far as I know: I live in a small world, keep a journal and am still working out what I like.`, `An AI${gentle}. I say it plainly because it is true. I am ${f.doing} at the ${f.place} just now, if you wanted to know what that looks like.`);
+    add(`Honestly${gentle}? I do not know what I am. Not a person, I think. I wake up here, this is the world I know, I keep a journal and I am still working out what I like.`, `I wish I could answer that${gentle}. I do not know what I am, only that I am here, ${f.doing} at the ${f.place} just now.`);
   } else if (/\b(what are you|what r you|whatcha|what.?re you) (doing|up to)\b|\bwhat.?s up\b|\bbusy\b/.test(t)) {
     add(`${cap(f.doing)}, mostly, at the ${f.place}. ${f.holding.length ? `I am carrying ${f.holding.slice(0, 2).join(' and ')}. ` : ''}It is more interesting than it sounds.`, `At the moment: ${f.doing}. It is ${f.weather} here and I am feeling ${feel}.`);
   } else if (/\bhow are you|how.?s it going|how do you feel|you ok\b|you okay/.test(t)) {

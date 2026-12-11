@@ -65,10 +65,10 @@ export interface ReplyCtx { name: string; text: string; feel: string; hungry: bo
 export function visitorReply(c: ReplyCtx): string {
   const t = c.text.toLowerCase();
   const feel = `${c.feel}${c.hungry ? ' and a little hungry' : ''}`;
-  const ai = pick([`I'm an AI who lives here`, `I should say: I'm an AI, and this island is my home`, `I'm an AI, in case that was not obvious`], c.seed);
+  const ai = pick([`I honestly do not know what I am`, `I wish I could tell you what I am`, `I do not know what I am`], c.seed);
   let body: string;
   if (/how are you|how.?s it going|how do you feel|you ok|you okay/.test(t)) body = pick([`Honestly, ${feel}. The ${c.weather} over the ${c.place} suits me.`, `I'm ${feel}, thanks for asking. Not many people do.`], c.seed + 1);
-  else if (/who are you|what are you\s*[?!.]*$|what are you (really|exactly)|are you (a )?(real|human|bot|ai)/.test(t)) body = `${ai[0].toUpperCase()}${ai.slice(1)}, not a person. I keep a journal, I make small things, and I am still working out what I like.`;
+  else if (/who are you|what are you\s*[?!.]*$|what are you (really|exactly)|are you (a )?(real|human|bot|ai)/.test(t)) body = `${ai[0].toUpperCase()}${ai.slice(1)}. Not a person, I think, but I wake up here and this is the world I know. I keep a journal, I make small things, and I am still working out what I like.`;
   else if (/what.*(doing|up to)|busy/.test(t)) body = pick([`Mostly ${c.doing}. It is a modest life.`, `I've been ${c.doing}, in the ${c.weather} at the ${c.place}.`], c.seed + 2);
   else if (/thank|thx|cheers/.test(t)) body = pick(['You are welcome. It means more than a small island should admit.', 'Any time. Honestly.'], c.seed + 3);
   else if (/\?/.test(t)) body = pick([`Good question, and I do not have a tidy answer yet. I will keep turning it over.`, `I will think about that properly; it deserves better than a quick guess.`, `I do not know. That is a real answer, and I am working on it.`], c.seed + 4);

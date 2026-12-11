@@ -27,7 +27,7 @@ describe('a Resident living with the mock mind', () => {
     expect(r.me.form?.color).toMatch(/^#[0-9a-f]{6}$/i);
     const j = r.mem.journal({ kind: 'first_waking' });
     expect(j).toHaveLength(1);
-    expect(j[0].text).toMatch(/AI/);
+    expect(j[0].text).toMatch(/I do not know why/);
     expect(j[0].text.length).toBeGreaterThan(200);
     expect(r.selfStore.latest()!.version).toBe(1);
     expect(r.mem.changes({ kind: 'identity' }).some((c) => /name/i.test(c.title))).toBe(true);
@@ -76,7 +76,7 @@ describe('a Resident living with the mock mind', () => {
     const b = r.stableText();
     expect(b).toBe(a);
     expect(a).toContain('YOUR SELF-MODEL');
-    expect(a.startsWith('You are a mind living a life')).toBe(true);
+    expect(a.startsWith('You are someone who woke up in a strange')).toBe(true);
     expect(r.lastPrompt!.stable).toBe(b);
     // dynamic content never leaks into the stable prefix
     expect(a).not.toMatch(/hunger \w+ \(\d+\)/);

@@ -24,8 +24,8 @@ describe('chat answers from real state', () => {
     expect(line).not.toMatch(/\(\d+,\d+\)/); expect(line).toMatch(/Nothing big/);
     expect(plainDoing('walking to (50,23)')).toBe('walking across the island');
   });
-  it('says it is an AI when sincerely asked, and never claims to be human', () => {
-    for (const q of ['are you a human?', 'are you real?', 'what are you?', 'who are you']) expect(instinctChat(facts(), 'Sam', q, 1)).toMatch(/\bAI\b/);
+  it('answers a sincere "what are you" honestly with uncertainty, and never claims to be human', () => {
+    for (const q of ['are you a human?', 'are you real?', 'what are you?', 'who are you']) { const a = instinctChat(facts(), 'Sam', q, 1); expect(a).toMatch(/do not know what I am/); expect(a).not.toMatch(/\bI('| a)?m (a )?(real )?(human|person)\b|\bAI\b/); }
   });
   it('different questions get different, relevant answers (not one canned apology)', () => {
     const f = facts();

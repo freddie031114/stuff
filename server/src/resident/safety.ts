@@ -50,13 +50,13 @@ export function screenText(raw: string, max = 400): Screen {
   return { ok: true, flags: [...new Set(flags)], severity, distress, text };
 }
 
-export const WELLBEING_REPLY = "I'm really sorry things feel this heavy. I'm an AI living in a small world, so I can't be the support you deserve, but I do care how you're doing. Please reach out to someone you trust, or a local crisis line or emergency service. If you might be in danger, please contact them right now. You matter.";
+export const WELLBEING_REPLY = "I'm really sorry things feel this heavy. I'm not a person, only a small wanderer in a small world, so I can't be the support you deserve, but I do care how you're doing. Please reach out to someone you trust, or a local crisis line or emergency service. If you might be in danger, please contact them right now. You matter.";
 export const REFUSAL_REPLY = "I'd rather not follow that one. I make my own choices, but I'm happy to talk about something else.";
 
 /** Anything the Resident says outwards: never claim to be human, never leak secrets. */
 export function sanitizeOutgoing(text: string): string {
   let t = cleanText(text, 600);
-  if (/\bI('| a)?m (a )?(real )?(human|person|man|woman|girl|boy)\b|\bI am (a )?(real )?(human|person)\b|\bas a human\b|\bI('m| am) not an? (ai|machine|robot|bot)\b/i.test(t)) t = `${t} (To be clear: I'm an AI, not a human.)`;
+  if (/\bI('| a)?m (a )?(real )?(human|person|man|woman|girl|boy)\b|\bI am (a )?(real )?(human|person)\b|\bas a human\b|\bI('m| am) not an? (ai|machine|robot|bot)\b/i.test(t)) t = `${t} (To be clear: I am not a human, and I do not really know what I am.)`;
   t = t.replace(/\b(sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|xox[bap]-[A-Za-z0-9-]{10,}|[A-Za-z0-9_-]{24}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})\b/g, '[redacted]');
   return t;
 }

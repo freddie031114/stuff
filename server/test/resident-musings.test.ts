@@ -43,7 +43,7 @@ describe('musings', () => {
     const how = visitorReply({ ...base, text: 'how are you?', seed: 1 });
     const who = visitorReply({ ...base, text: 'are you a real person?', seed: 1 });
     const thanks = visitorReply({ ...base, text: 'thanks!', seed: 2 });
-    expect(how).toMatch(/calm/); expect(who).toMatch(/\bAI\b/); expect(who).toMatch(/not a person/);
+    expect(how).toMatch(/calm/); expect(who).toMatch(/do not know what I am|wish I could tell you what I am/); expect(who).toMatch(/Not a person/);
     for (const text of ['hello', 'why is the sky blue?', 'nice base', 'thanks', 'what are you doing']) for (let seed = 0; seed < 12; seed++) expect(visitorReply({ ...base, text, seed })).not.toMatch(/\bAI\b/);
     expect(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((seed) => visitorReply({ ...base, text: 'nice base', seed }))).size).toBeGreaterThan(3);
     expect(thanks).toMatch(/Sam/);

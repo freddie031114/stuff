@@ -35,7 +35,7 @@ export function publicState(r: Resident, paused = false, ff = false) {
     time: { label: t.label, day: t.day, hour: t.hour, minute: t.minute, season: t.season, daylight: Math.round(t.daylight * 100) / 100, dayOfYear: t.dayOfYear },
     weather: e.state.weather.kind, x: me.x, y: me.y, facing: me.facing, status: me.status, plan: me.plan ? { kind: me.plan.kind, label: me.plan.label, progress: Math.min(1, me.plan.ticks / me.plan.total) } : null,
     needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
-    ...r.inner.purpose(), tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
+    ...r.inner.purpose(), interests: r.interests.publicView(), adventures: r.adventures.publicView(), tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
     thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', thoughtSeq: r.orch.thoughtSeq ?? 0, brain: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.model ?? null, intent: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.action ?? null, goals: r.inner.active.map((g) => ({ text: g.text, progress: g.progress })), goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
     resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused, ff,
     rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
@@ -176,6 +176,21 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
       return reply.code(res.status === 'rate_limited' ? 429 : res.status === 'blocked' ? 403 : 400).send(res.status === 'rate_limited' ? { ...res, reply: 'That is a lot of messages. Let us pause for a bit and talk again soon.' } : res);
     });
   }
+
+  // ---------------------------------------------------------------- dares from watchers: data it may accept or refuse, with cooldowns
+  const dareHits = new Map<string, number[]>(); let dareDay = ''; let dareToday = 0;
+  app.get('/api/adventures', async () => r.adventures.publicView());
+  app.get('/api/interests', async () => r.interests.publicView());
+  app.post<{ Body: { name?: string; text?: string } }>('/api/dare', async (req, reply) => {
+    const b = req.body ?? {}, k = clientKey(req), now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    if (dareDay !== day) { dareDay = day; dareToday = 0; }
+    const hits = (dareHits.get(k) ?? []).filter((t) => now - t < 3_600_000);
+    if (hits.length >= 3 || dareToday >= 40) return reply.code(429).send({ ok: false, why: 'Plenty of dares for now. Try again a little later.' });
+    const res = r.adventures.addDare(String(b.name ?? ''), String(b.text ?? ''));
+    if (!res.ok) return reply.code(400).send(res);
+    hits.push(now); dareHits.set(k, hits); dareToday++;
+    return res;
+  });
 
   // ---------------------------------------------------------------- visitors (influence, not control)
   app.post<{ Body: { name?: string; text?: string; visitorId?: string } }>('/api/whisper', async (req, reply) => {

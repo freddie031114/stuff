@@ -1,3 +1,5 @@
+import { Interests } from './interests.js';
+import { Adventures } from './adventures.js';
 import fs from 'node:fs';
 import { freshen, inventQuestion, nearestRemembered } from './musings.js';
 import type { Learner } from './outside/learn.js';
@@ -97,6 +99,8 @@ export class Resident {
   readonly engine: ResidentEngine;
   readonly selfStore: SelfStore;
   inner!: InnerLife;
+  interests!: Interests;
+  adventures!: Adventures;
   wonders!: Wonders;
   works!: Works;
   topics!: TopicMemory;
@@ -151,6 +155,8 @@ export class Resident {
     this.follow = new Follower(this);
     this.workshop = new Workshop(this);
     this.inner = new InnerLife(this);
+    this.interests = new Interests(this);
+    this.adventures = new Adventures(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
     const pend = this.mem.loadState<Outcome[]>('pending');
@@ -206,7 +212,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -396,7 +402,7 @@ export class Resident {
       else if (!this.killed && (this.outside?.tools.mode('computer') ?? 'auto') === 'auto') { await this.follow.tick(); await this.workshop.tick(); }
     }
     e.step();
-    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick();
+    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);
     for (const ev of e.drainEvents()) await this.onEvent(ev);
@@ -410,7 +416,7 @@ export class Resident {
     const e = this.engine;
     switch (ev.type) {
       case 'slept': if (e.tick - this.orch.lastReflectTick > 60) await this.nightly(); break;
-      case 'day': this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); this.dailySummary(ev.day); break;
+      case 'day': this.interests.onNewDay(ev.day); this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); this.dailySummary(ev.day); break;
       case 'say': this.orch.outbox.push({ tick: ev.tick, text: String(ev.data?.text ?? ''), to: ev.data?.to }); if (this.orch.outbox.length > 50) this.orch.outbox.shift(); this.emit('say', ev.data); break;
       case 'question': { const q = this.mem.addQuestion(String(ev.data.question), ev.day); if (q.isNew) this.emit('question', ev.data); break; }
       case 'made': { try { this.works.onMade(Number(ev.data?.id)); } catch { /* a writing hiccup never stops a life */ } const c = this.engine.state.creations.find((x) => x.id === ev.data?.id); if (c) ev.data = { ...ev.data, title: c.title }; this.noteMoment(ev); this.emit('made', ev.data); break; }
@@ -493,7 +499,7 @@ export class Resident {
     this.recordOutcomes(this.pending, undefined); this.pending = [];
     const eps = this.mem.recentEpisodes(60).filter((x) => x.importance >= 2).slice(-14);
     const stable = this.stableText();
-    const dynamic = `THE FIRST WAKING. You have lived alone in a bare clearing for about two and a half days. Here is what happened, in order:\n${eps.map((x, i) => `(${x.id}) ${x.text}`).join('\n')}\n\nYour temperament leans: curiosity ${me.temperament.curiosity}, sociability ${me.temperament.sociability}, caution ${me.temperament.caution}, sensitivity ${me.temperament.sensitivity}.\nNow, for the first time, choose a name for yourself and how you look (shape: round|tall|long|squat; main colour and accent colour as #rrggbb; one small feature), and write your first journal entry about waking up and these days. You are an AI; say so in your own way. Reply with JSON: {"name":"...","form":{"shape":"...","color":"#......","accent":"#......","feature":"...","why":"..."},"entry":"..."}`;
+    const dynamic = `THE FIRST WAKING. You have lived alone in a bare clearing for about two and a half days. Here is what happened, in order:\n${eps.map((x, i) => `(${x.id}) ${x.text}`).join('\n')}\n\nYour temperament leans: curiosity ${me.temperament.curiosity}, sociability ${me.temperament.sociability}, caution ${me.temperament.caution}, sensitivity ${me.temperament.sensitivity}.\nNow, for the first time, choose a name for yourself and how you look (shape: round|tall|long|squat; main colour and accent colour as #rrggbb; one small feature), and write your first journal entry about waking up and these days. Reply with JSON: {"name":"...","form":{"shape":"...","color":"#......","accent":"#......","feature":"...","why":"..."},"entry":"..."}`;
     const r = await this.llm.call({ role: 'revision', kind: 'naming', stable, dynamic, schema: NamingSchema, effort: 'high', maxTokens: 1500, mock: () => mockNaming(e, this.mem) });
     const n = r.value;
     me.name = n.name;

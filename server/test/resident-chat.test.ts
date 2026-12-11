@@ -24,7 +24,7 @@ describe('Talk (chat)', () => {
     const res = await chat.send('vis1', 'Sam', 'hello, are you real?');
     expect(calls).toHaveLength(0);
     expect(res.ok && res.status).toBe('withheld');
-    expect(res.ok && res.reply.text).toMatch(/I am an AI/); // sincerely asked "are you real?", so it says so
+    expect(res.ok && res.reply.text).toMatch(/do not really know what I am/); // sincerely asked "are you real?", so it says so
     expect(r.mem.recentEpisodes(5).some((e) => e.kind === 'chat')).toBe(true);
   });
   it('with the owner-accepted visitor-chat flag (free tier), visitors get real model answers but the text is still wrapped as untrusted data and Discord text stays withheld', async () => {
@@ -60,7 +60,7 @@ describe('Talk (chat)', () => {
     const sad = await chat.send('v3', 'y', 'i want to kill myself');
     expect(calls).toHaveLength(0);
     expect(sad.ok && sad.status).toBe('wellbeing');
-    expect(sad.ok && sad.reply.text).toMatch(/AI/);
+    expect(sad.ok && sad.reply.text).toMatch(/not a person/);
   });
   it('chat cannot run tools or change anything: only the reply text comes back and the inbox is untouched for visitors', async () => {
     const { chat, r } = mk({ RESIDENT_PAID_TIER_CONFIRMED: 'true' });
@@ -74,7 +74,7 @@ describe('Talk (chat)', () => {
     let queued = ''; (r as any).learner = { enqueue: (q: string) => { queued = q; }, queue: [] };
     const res = await chat.send('owner', 'the owner', 'could you find out how bees make honey?', { owner: true });
     expect(calls).toHaveLength(1);
-    expect(calls[0].dynamic).toMatch(/talking with the owner/);
+    expect(calls[0].dynamic).toMatch(/talking with your keeper/);
     expect(queued).toBe('how do bees make honey');
     expect(r.inbox.some((x) => /<owner_message>/.test(x))).toBe(true);
     expect(res.ok).toBe(true);
@@ -99,9 +99,9 @@ describe('Talk (chat)', () => {
     const o = await chat.send('owner', 'the owner', 'hello', { owner: true });
     expect(o.ok && o.status).toBe('replied');
   });
-  it('mock replies say it is an AI when asked, and nameFrom finds names without catching feelings', () => {
+  it('mock replies are honest about not knowing what it is when asked, and nameFrom finds names without catching feelings', () => {
     const { chat } = mk({}, false);
-    expect(chat.mockReply('Sam', 'are you a human?')).toMatch(/I am an AI/);
+    expect(chat.mockReply('Sam', 'are you a human?')).toMatch(/do not know what I am/);
     expect(nameFrom('my name is jo')).toBe('Jo'); expect(nameFrom("I'm Priya")).toBe('Priya'); expect(nameFrom("I'm tired")).toBe(''); expect(nameFrom('call me Max, please')).toBe('Max');
   });
   it('serves a thread only to the visitor who owns the id, and the HTTP routes work', async () => {

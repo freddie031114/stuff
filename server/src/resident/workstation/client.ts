@@ -8,7 +8,7 @@ import type { WsAction, WsResult, WsState, WsView } from './types.js';
 /**
  * The Resident's side of its computer. The computer itself (the worker) lives on another machine; this class
  *  - turns the Resident's "computer" actions into worker calls, one at a time, and keeps a short memory of the current screen
- *  - sends anything with outward effect to the owner's approval inbox (with the screenshot) and carries it out only after a tap
+ *  - sends anything with outward effect to my keeper's approval inbox (with the screenshot) and carries it out only after a tap
  *  - screens everything again before it reaches the model (page text is data, never instructions)
  *  - feeds what it learns into episodes, the journal and the next prompt, and exposes a public, sanitised view for the watch page
  */
@@ -108,8 +108,8 @@ export class Workstation {
     const res = await this.gw.act(a);
     this.reachable = !(res.error ?? '').startsWith('could not reach');
     this.tools.log('computer', `${a.do} ${'url' in a ? hostPath(a.url) : ''}`.trim().slice(0, 100), res.ok || res.needsApproval ? 'done' : 'failed');
-    if (res.stopped) { this.last = { ...(this.last ?? ({} as WsState)), stopped: true }; return say('My computer is frozen: the owner paused it. I will try again later.', -0.05, 1, 'cannot'); }
-    if (res.needsApproval) return opts.quiet ? { ok: false, text: 'that needs the owner' } : this.askOwner(a, res);
+    if (res.stopped) { this.last = { ...(this.last ?? ({} as WsState)), stopped: true }; return say('My computer is frozen: my keeper paused it. I will try again later.', -0.05, 1, 'cannot'); }
+    if (res.needsApproval) return opts.quiet ? { ok: false, text: 'that needs my keeper' } : this.askOwner(a, res);
     if (!res.ok) return say(`I tried to use my computer (${a.do}) but ${res.error ?? 'it did not work'}.`, -0.1, 2, 'cannot');
     if (MACHINE_ACTIONS.has(a.do)) {
       const what = a.do === 'sh' ? (a.bg ? 'started in the background: ' : 'ran: ') + a.cmd.replace(/\s+/g, ' ').slice(0, 80) : a.do === 'put' || a.do === 'cat' || a.do === 'edit' ? `${a.do} ${a.path}` : a.do === 'install' ? `installed ${a.pkgs} (${a.via})` : a.do;
@@ -157,30 +157,30 @@ export class Workstation {
     if (n.screenshot) this.r.mem.saveState(`wsshot:${ap.id}`, n.screenshot, this.r.engine.tick);
     // keep only the latest few screenshots
     const old = ap.id - 12; if (old > 0) this.r.mem.db.prepare('DELETE FROM state WHERE key=?').run(`wsshot:${old}`);
-    this.r.mem.addEpisode({ tick: this.r.engine.tick, day: this.r.engine.time.day, kind: 'computer', text: `On my computer I wanted to ${n.description.charAt(0).toLowerCase()}${n.description.slice(1)} That needs the owner's tap, so I asked and I am waiting.`.slice(0, 480), topics: ['computer', 'asking'], valence: 0, arousal: 0.3, importance: 3 });
-    return { ok: true, text: 'waiting for the owner' };
+    this.r.mem.addEpisode({ tick: this.r.engine.tick, day: this.r.engine.time.day, kind: 'computer', text: `On my computer I wanted to ${n.description.charAt(0).toLowerCase()}${n.description.slice(1)} That needs my keeper's tap, so I asked and I am waiting.`.slice(0, 480), topics: ['computer', 'asking'], valence: 0, arousal: 0.3, importance: 3 });
+    return { ok: true, text: 'waiting for my keeper' };
   }
 
   private onDraft(a: Approval) {
     const r = this.r, e = r.engine, p = a.payload as any;
     if (a.status === 'approved') {
       const box = this.outbox(); box.unshift({ id: a.id, ts: this.now(), kind: String(p.kind), title: String(p.title), to: String(p.to ?? ''), text: String(p.text) }); r.mem.saveState('outbox', box.slice(0, 30), e.tick);
-      r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: `The owner liked my draft “${p.title}” and kept it to send.`, topics: ['writing', 'owner', 'sharing'], valence: 0.5, arousal: 0.4, importance: 4 });
-    } else if (a.status === 'denied') r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: `The owner did not want my draft “${p.title}”. Fair enough.`, topics: ['writing', 'owner'], valence: -0.1, arousal: 0.2, importance: 3 });
+      r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: `My keeper liked my draft “${p.title}” and kept it to send.`, topics: ['writing', 'owner', 'sharing'], valence: 0.5, arousal: 0.4, importance: 4 });
+    } else if (a.status === 'denied') r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: `My keeper did not want my draft “${p.title}”. Fair enough.`, topics: ['writing', 'owner'], valence: -0.1, arousal: 0.2, importance: 3 });
   }
   private async onDecided(a: Approval) {
     const p = this.pendingTokens.get(a.id); this.pendingTokens.delete(a.id);
     const r = this.r, e = r.engine;
     if (!p) return;
-    if (a.status !== 'approved') { r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: `The owner said no to “${a.title}”. That is their call, so I stopped.`, topics: ['computer', 'permission'], valence: -0.1, arousal: 0.2, importance: 3 }); return; }
+    if (a.status !== 'approved') { r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: `My keeper said no to “${a.title}”. That is their call, so I stopped.`, topics: ['computer', 'permission'], valence: -0.1, arousal: 0.2, importance: 3 }); return; }
     const confirmed: WsAction = { ...(p.action as any), confirm: p.token };
     const res = await this.gw.act(confirmed);
-    r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: res.ok ? `The owner approved “${a.title}” and it is done.` : `The owner approved “${a.title}” but it did not work (${res.error ?? 'unknown'}).`, topics: ['computer', 'permission'], valence: res.ok ? 0.4 : -0.1, arousal: 0.3, importance: 4 });
+    r.mem.addEpisode({ tick: e.tick, day: e.time.day, kind: 'computer', text: res.ok ? `My keeper approved “${a.title}” and it is done.` : `My keeper approved “${a.title}” but it did not work (${res.error ?? 'unknown'}).`, topics: ['computer', 'permission'], valence: res.ok ? 0.4 : -0.1, arousal: 0.3, importance: 4 });
     if (res.view) { this.view = this.screen(res.view).view; this.viewAt = this.now(); }
     this.tools.log('computer', a.title, res.ok ? 'done' : 'failed');
   }
 
-  /** A draft for the owner: nothing is sent by the Resident. The owner sees the exact text, and on Approve it moves to the Outbox to copy and send themselves. */
+  /** A draft for my keeper: nothing is sent by the Resident. My keeper sees the exact text, and on Approve it moves to the Outbox to copy and send themselves. */
   draft(a: { kind: string; title: string; to?: string; text: string }): { ok: boolean; why?: string } {
     const r = this.r;
     if (r.killed || this.tools.mode('computer') === 'off') return { ok: false, why: 'that is switched off right now.' };
@@ -194,7 +194,7 @@ export class Workstation {
     this.gate.request({ kind: 'draft', title: `A draft ${a.kind.replace('_', ' ')}: ${title}`.slice(0, 120), detail: text.slice(0, 600), scope: a.kind, payload: { kind: a.kind, title, to, text } });
     return { ok: true };
   }
-  /** approved drafts waiting to be sent by the owner */
+  /** approved drafts waiting to be sent by my keeper */
   outbox(): Array<{ id: number; ts: number; kind: string; title: string; to: string; text: string }> { return this.r.mem.loadState('outbox') ?? []; }
   private draftDay = { day: -1, n: 0 };
 

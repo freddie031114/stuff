@@ -121,12 +121,17 @@ export function Think() {
 }
 
 export function Inner() {
-  const life = useApi<any>('/api/life', 10000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
+  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
   const md: Array<{ day: number; valence: number; word: string }> = life?.moodDays ?? [];
   const pts = md.map((d, i) => `${md.length > 1 ? (i / (md.length - 1)) * 300 : 150},${30 - d.valence * 26}`).join(' ');
   return (<div class="pane"><p class="lede">How it has changed since day one: what it wants, how it feels, who it knows, what it believes.</p>
     <h3>Mood over the days</h3>{md.length > 1 ? <svg viewBox="0 0 300 60" class="spark" role="img" aria-label="Mood over recent days"><line x1="0" x2="300" y1="30" y2="30" class="mid" /><polyline points={pts} fill="none" stroke="#e8b84a" stroke-width="2" /></svg> : <p class="empty">Mood history builds up day by day.</p>}
     {life?.mood?.streak && <p class="note">{life.mood.streak}</p>}
+    <h3>What it is into right now</h3>{!ints?.length && <p class="empty">It is still looking around.</p>}
+    {ints?.filter((i: any) => i.status === 'active').slice(0, 5).map((i: any) => <div key={i.id} class="goalc"><b>{i.name}</b><small> since day {i.since} · {i.depth >= 2 ? 'deep in the rabbit hole' : i.depth >= 1 ? 'getting hooked' : 'just curious'}</small><div class="progress"><div style={{ width: `${i.strength}%` }} /></div><small>{i.origin}</small></div>)}
+    <h3>Adventures</h3>{!adv?.log?.length && <p class="empty">Nothing reckless yet.</p>}
+    {adv?.pending && <p class="note">Right now: {adv.pending.title}</p>}
+    {adv?.log?.slice(0, 5).map((a: any) => <div key={a.id} class="goalc"><b>{a.title}</b><small> · day {a.day + 1} · {a.outcome}</small><div>{a.telling}</div></div>)}
     <h3>Goals it chose</h3>{!life?.goals?.length && <p class="empty">It hasn't chosen a long-term goal yet.</p>}
     {life?.goals?.map((g: any) => <div key={g.id} class={`goalc ${g.status}`}><b>{g.status === 'achieved' ? '✅' : g.status === 'dropped' ? '🍂' : '🎯'} {g.text}</b><small>chosen day {g.born + 1}{g.endedDay != null ? ` · ${g.status} day ${g.endedDay + 1}` : ''}</small>{g.why && <p class="note">{g.why}</p>}<Bar v={g.progress * 100} c={g.status === 'achieved' ? '#00a888' : '#338ced'} /></div>)}
     <h3>What it is following this week</h3>{!fol?.topic && <p class="empty">It has not picked a topic yet.</p>}
