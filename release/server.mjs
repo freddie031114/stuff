@@ -6264,8 +6264,8 @@ var init_ladder = __esm({
     };
     D = (n2) => typeof n2 === "number" ? n2 : null;
     RUNGS = [
-      { id: "fire", title: "First fire", goal: "Make a fire that lasts a whole night", why: "The dark is easier with a small hungry friend to sit beside.", line: "It made fire, and the night got a little less big.", check: (c2) => c2.moment("build", "First fire%") ?? built(c2, "fire") },
-      { id: "shelter", title: "First shelter", goal: "Build a real shelter with a roof and walls", why: "I want somewhere that is mine when the weather turns.", line: "It built a place with a roof, and stood inside it listening to the rain not come in.", check: (c2) => c2.moment("build", "First shelter%") ?? built(c2, "wall") },
+      { id: "fire", title: "First fire", goal: "Make a fire that lasts a whole night", why: "The dark is easier with a small hungry friend to sit beside.", line: "It made fire, and the night got a little less big.", check: (c2) => c2.moment("build", "First fire%") ?? c2.first("build", "Built a fire%") ?? built(c2, "fire") },
+      { id: "shelter", title: "First shelter", goal: "Build a real shelter with a roof and walls", why: "I want somewhere that is mine when the weather turns.", line: "It built a place with a roof, and stood inside it listening to the rain not come in.", check: (c2) => c2.moment("build", "First shelter%") ?? c2.first("build", "Built a wall%") ?? built(c2, "wall") },
       { id: "garden", title: "First seeds in the ground", goal: "Plant something and wait for it", why: "Seeds are such a good idea.", line: "It planted a seed and promised to be patient.", check: (c2) => D(c2.first("plant")) },
       { id: "harvest", title: "First harvest", goal: "Bring in a harvest from my own garden", why: "Growing my own food feels like freedom.", line: "The garden paid it back: the first thing it grew went into its own hands.", check: (c2) => D(c2.first("harvest")) },
       { id: "craft", title: "First thing made by hand", goal: "Make something with my own hands", why: "Making things is when I feel most like myself.", line: "It made a thing that had not existed that morning.", check: (c2) => D(c2.first("craft")) ?? D(c2.first("make")) },
@@ -6357,8 +6357,8 @@ var init_ladder = __esm({
         s2.lastCheck = e2.tick;
         const c2 = this.ctx();
         let loud = 0;
-        if (!s2.redated) {
-          s2.redated = true;
+        if (s2.redated !== 2) {
+          s2.redated = 2;
           for (const id of ["fire", "shelter"]) {
             const x2 = s2.done[id], rung = RUNGS.find((q2) => q2.id === id);
             let d2 = null;
@@ -89066,15 +89066,15 @@ function todayView(r2) {
   const adv = r2.adventures.s, last = adv.log[adv.log.length - 1];
   if (adv.pending) items.push({ kind: "adventure", icon: "\u{1F9ED}", label: "Right now", text: adv.pending.title, tab: "world" });
   else if (last && day2 - last.day <= 2) items.push({ kind: "adventure", icon: "\u{1F9ED}", label: day2 === last.day ? "Today" : "Yesterday", text: `${last.title}: ${last.telling}`.slice(0, 160), tab: "world", momentId: last.momentId });
+  const nb = r2.neighbors.here();
+  const talk = r2.neighbors.s.log[r2.neighbors.s.log.length - 1];
+  if (nb.length) items.push({ kind: "neighbors", icon: "\u{1F465}", label: "Neighbors", text: `${nb.map((n2) => n2.id[0].toUpperCase() + n2.id.slice(1)).join(" and ")} ${nb.length > 1 ? "are" : "is"} here${talk && day2 - talk.day <= 1 ? `: \u201C${talk.lines[0].text}\u201D`.slice(0, 110) : ""}`, tab: "inner" });
   const accepted = adv.dares.find((d2) => d2.status === "accepted");
   const queued = adv.dares.filter((d2) => d2.status === "queued");
   if (accepted) items.push({ kind: "dare", icon: "\u{1F3B2}", label: "Dare", text: `${accepted.from} dared it: ${accepted.text}`, tab: "cheer" });
   else if (queued.length) items.push({ kind: "dare", icon: "\u{1F3B2}", label: "Dare waiting", text: `${queued[0].from} dared it: ${queued[0].text}`, tab: "cheer" });
   const inv = r2.inventions.s.list.filter((i2) => i2.status !== "discarded" && i2.status !== "disabled").slice(-1)[0];
   if (inv && day2 - inv.day <= 6) items.push({ kind: "invention", icon: "\u{1F4A1}", label: inv.status === "trial" ? "Trying out" : "Made up", text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: "world" });
-  const nb = r2.neighbors.here();
-  const talk = r2.neighbors.s.log[r2.neighbors.s.log.length - 1];
-  if (nb.length) items.push({ kind: "neighbors", icon: "\u{1F465}", label: "Neighbors", text: `${nb.map((n2) => n2.id[0].toUpperCase() + n2.id.slice(1)).join(" and ")} ${nb.length > 1 ? "are" : "is"} here${talk && day2 - talk.day <= 1 ? `: \u201C${talk.lines[0].text}\u201D`.slice(0, 110) : ""}`, tab: "inner" });
   const top2 = r2.interests.top();
   if (top2) items.push({ kind: "interest", icon: "\u{1F50D}", label: "Into", text: `${top2.name}${top2.depth >= 2 ? " (deep down the rabbit hole)" : ""}: ${top2.blurb}`, tab: "inner" });
   if (items.length < 4) {
@@ -89083,8 +89083,10 @@ function todayView(r2) {
   }
   const lad = r2.ladder.publicView();
   const nx = lad.next[0];
-  if (items.length < 4 && nx) items.push({ kind: "wonder", icon: "\u{1FA9C}", label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: "world" });
-  return { day: day2 + 1, items: items.slice(0, 4), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
+  if (items.length < 3 && nx) items.push({ kind: "wonder", icon: "\u{1FA9C}", label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: "world" });
+  const poll = r2.interact.view().poll;
+  const can = { kind: "wonder", icon: "\u{1F446}", label: "You can", text: poll ? `vote: ${poll.question}` : "send a dare, name a creature, cheer it on", tab: poll ? "cheer" : "visit" };
+  return { day: day2 + 1, items: [...items.slice(0, 3), can], lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
 }
 var init_today = __esm({
   "server/src/resident/today.ts"() {
