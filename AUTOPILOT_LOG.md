@@ -112,3 +112,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (e3d7cd5 via `ops/resident/deploy.sh`): app active, `/api/health` ok and not resting, public URL 200, no error lines.
 - NEXT: daily timelapse clip; light theme / smoother camera measurement; layer 3 of inventions waits for the owner's decision; thoughts still lean on hunger/cold/branches in winter (watch `/api/thoughts`).
 - BROKEN: nothing new.
+
+## 2026-12-11 (round 14, autopilot run ~11:05 UTC)
+- DONE: live check healthy (flash-lite carrying, Gemma on breaker, public URL 200). Sandbox hard guarantee: invention scripts now run in their own worker thread (`sandbox-worker.ts` -> `release/sandbox-worker.mjs`) that the app kills after 1.5 s on a wall clock, so even a native built-in that ignores the CPU deadline can only freeze that thread, never the app (the source screen and engine limits stay as the first walls; no worker file = in-process fallback for tests). Weekly follow topic: it had picked its own word "workshop" and read shop headlines ("Build-A-Bear Workshop"); `isFollowable`/`OWN_LIFE` now keep its everyday words (workshop, garden, fire, shelter...) out of the news habit. 512 tests pass, typecheck clean.
+- DEPLOYED locally (8de6ca7 via `ops/resident/deploy.sh`): app active, `/api/health` ok and not resting, public URL 200, no error lines.
+- NEXT: daily timelapse clip; winter/spring thought loop (hunger/cold lines still frequent in `/api/thoughts`); layer 3 of inventions still waits for the owner's decision; check `/api/follow` picks a real wonder next week (current week is still "workshop").
+- BROKEN: nothing new.

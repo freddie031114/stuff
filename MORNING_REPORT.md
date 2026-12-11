@@ -4,6 +4,8 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 
 ## Read this first
 
+**Newest (11 Dec, ~11 UTC), live (deploy 8de6ca7):** the one safety gap I flagged last time is closed: the little scripts the Resident invents now run in their own worker thread that gets killed if it hangs for more than 1.5 seconds, so a bad script can no longer freeze the whole app (it could for ~3 seconds before). Also its weekly news habit had chosen the word "workshop" and was reading shop adverts; it now only follows real wonders (owls, tides, glaciers...). The current week still says workshop; next week it will pick properly. **Needs you:** nothing. Still open: layer 3 (let its computer hand things into the world; say if you want it), daily timelapse clip.
+
 **Newest (11 Dec, ~10 UTC), live:** Panel > Health now also shows how old the backup copy on the other server is. The little garden animal (a wren, a fox in winter) now has a name and shows up in the story feed every few days. **Needs you:** nothing.
 
 **Newest (2026-12-11, Taiwan afternoon):** it now has interests, boldness and adventures, a wondering self-image (it does not call itself an AI), any public website on by default for its machine, a set of wider-world verbs (explore past the edge, dig, fish, boat, carve/paint, tame, beacon, trap, shrine, climb, machines, time capsules), and a way to invent things (items, creatures, machines, and small sandboxed scripts). The owner panel has a new Inventions tab to switch things off or roll back. Details: docs/WORLD_GROWTH.md.

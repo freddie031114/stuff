@@ -61,3 +61,8 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Winter loop: cold -> shelter -> branches -> cold fills most thoughts; give it cosy indoor things to do when warmth is fine (watch with `scripts/watch-audit.mjs`).
 - [x] Health view shows the age of the copy on the other server (`backup.sh` touches `data/offsite-ok` after a successful push; 2026-12-11 run 3).
 - [ ] A daily timelapse clip is still open (the /day card with a PNG exists).
+
+## Round 14 (2026-12-11)
+- [x] Sandbox hard guarantee: scripts run in a worker thread killed by a watchdog (`sandbox-worker.ts`, bundled as `release/sandbox-worker.mjs`).
+- [x] Follow habit no longer picks its own everyday words as a news topic (`isFollowable`).
+- [ ] Follow: the current week still says "workshop" (picked before the fix); next week's pick should be a wonder. Check `/api/follow`.

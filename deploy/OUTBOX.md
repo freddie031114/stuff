@@ -134,3 +134,10 @@ ping received by the watcher at 2026-12-11 13:41 Taiwan time
 **Usage/cost of this run:** not visible from here; the Resident's own spend stays inside its daily budget.
 
 One-page description of all of this: docs/WORLD_GROWTH.md.
+
+
+## 2026-12-11 (autopilot ~11:10 UTC): sandbox hard guarantee done
+- The finding in my last report ("a script can hold the server thread for ~3 s in native code") is fixed properly: every invented script now runs in a separate worker thread (`release/sandbox-worker.mjs`) that the app terminates after 1.5 s on a wall clock. The source screen and QuickJS limits stay as the first walls. Tests build the worker and prove a native-heavy script is killed while the main thread keeps running. Live since deploy 8de6ca7.
+- Also fixed: the weekly follow habit picked "workshop" as a news topic (shop headlines). It now skips its own everyday words.
+- Layer 3 (bridge from its computer to its world) still waits for your decision.
+- Usage/cost of this run: not visible from here.

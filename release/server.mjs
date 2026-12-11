@@ -6201,7 +6201,7 @@ function storyWeek(r2, days) {
     return "A quiet week.";
   }
 }
-var GENERIC, MAX_TOPICS, TopicMemory, FOLLOW_POOL, BAD, Follower;
+var GENERIC, MAX_TOPICS, TopicMemory, FOLLOW_POOL, BAD, OWN_LIFE, isFollowable, Follower;
 var init_follow = __esm({
   "server/src/resident/follow.ts"() {
     "use strict";
@@ -6254,6 +6254,8 @@ var init_follow = __esm({
     };
     FOLLOW_POOL = ["aurora borealis", "bees", "volcanoes", "owls", "the moon", "tides", "glaciers", "mushrooms", "comets", "whales", "sourdough bread", "lighthouses", "bird migration", "seaweed", "thunderstorms", "beavers", "meteor showers", "coral reefs", "otters", "caves", "snowflakes", "windmills", "rainbows", "honey", "hot springs"];
     BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam)\b/i;
+    OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shelter|home|house|branch(es)?|berries|berry|water|pond|stone|stones|roof|chest|meadow|clearing|forest|map|story|stories|song|poem|drawing|painting|journal|notes?|food|hunger|sleep|rest|tools?|seeds?|plants?|trees?|things?|world|place|time|day|night|learning|reading|thinking|making|work|project|plan|following|news|research|curiosity|weather)\b/i;
+    isFollowable = (k2) => k2.length >= 5 && !BAD.test(k2) && !OWN_LIFE.test(k2);
     Follower = class {
       constructor(r2) {
         this.r = r2;
@@ -6271,7 +6273,7 @@ var init_follow = __esm({
       /** a topic it keeps returning to if one is concrete and not used yet, else a naive pick from the pool */
       chooseTopic(day2) {
         const seed = this.r.engine.state.seed;
-        const back = this.r.topics?.returning(3).map(([k2]) => k2).find((k2) => !this.s.used.includes(k2) && k2 !== this.s.topic && k2.length >= 5 && !BAD.test(k2));
+        const back = this.r.topics?.returning(3).map(([k2]) => k2).find((k2) => !this.s.used.includes(k2) && k2 !== this.s.topic && isFollowable(k2));
         if (back) return back;
         const fresh3 = FOLLOW_POOL.filter((p2) => !this.s.used.includes(p2));
         const pool = fresh3.length ? fresh3 : FOLLOW_POOL;
@@ -11981,7 +11983,7 @@ async function QuickJSRaw(moduleArg = {}) {
     throw d2;
   }, v2 = import.meta.url;
   if (n2) {
-    var fs12 = require2("node:fs");
+    var fs13 = require2("node:fs");
     v2.startsWith("file:") && require2("node:path").dirname(require2("node:url").fileURLToPath(v2)), 1 < process.argv.length && (t2 = process.argv[1].replace(/\\/g, "/")), process.argv.slice(2), u2 = (b2, d2) => {
       throw process.exitCode = b2, d2;
     };
@@ -14391,15 +14393,58 @@ var init_dist3 = __esm({
 });
 
 // server/src/resident/sandbox.ts
+import { Worker } from "node:worker_threads";
+import fs5 from "node:fs";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
 function precheck(source) {
   if (typeof source !== "string" || source.length < 5 || source.length > LIMITS.source) return "script is empty or too long";
   const m2 = DENY.exec(source);
   return m2 ? `not allowed in a small script: ${m2[0].trim().slice(0, 20)}` : null;
 }
-async function runScript(source, facts) {
+function workerFile() {
+  const env = process.env.RESIDENT_SANDBOX_WORKER;
+  if (env) return fs5.existsSync(env) ? env : null;
+  try {
+    const f2 = fileURLToPath3(new URL("./sandbox-worker.mjs", import.meta.url));
+    return fs5.existsSync(f2) ? f2 : null;
+  } catch {
+    return null;
+  }
+}
+function runInWorker(file, source, facts) {
   const t0 = Date.now();
+  return new Promise((resolve) => {
+    let done = false;
+    let w2 = null;
+    const finish3 = (r2) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        void w2?.terminate();
+      } catch {
+      }
+      resolve(r2);
+    };
+    const timer = setTimeout(() => finish3({ ok: false, effects: [], error: "it ran for far too long and was stopped", ms: Date.now() - t0, timedOut: true }), WATCHDOG_MS);
+    try {
+      w2 = new Worker(file, { workerData: { source, facts }, resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16, stackSizeMb: 2 }, env: {}, stdout: false, stderr: false });
+      w2.once("message", (m2) => finish3(m2 && typeof m2 === "object" && Array.isArray(m2.effects) ? { ...m2, effects: m2.effects.slice(0, LIMITS.effects) } : { ok: false, effects: [], error: "no answer", ms: Date.now() - t0 }));
+      w2.once("error", (e2) => finish3({ ok: false, effects: [], error: String(e2?.message ?? e2).slice(0, 160), ms: Date.now() - t0 }));
+      w2.once("exit", () => finish3({ ok: false, effects: [], error: "it stopped without an answer", ms: Date.now() - t0 }));
+    } catch (e2) {
+      finish3({ ok: false, effects: [], error: String(e2?.message ?? e2).slice(0, 160), ms: Date.now() - t0 });
+    }
+  });
+}
+async function runScript(source, facts) {
   const bad = precheck(source);
   if (bad) return { ok: false, effects: [], error: bad, ms: 0 };
+  const file = workerFile();
+  return file ? runInWorker(file, source, facts) : runInProcess(source, facts);
+}
+async function runInProcess(source, facts) {
+  const t0 = Date.now();
   const QJS = await loadSandbox();
   const rt3 = QJS.newRuntime();
   rt3.setMemoryLimit(LIMITS.memory);
@@ -14501,7 +14546,7 @@ ${source}
     }
   }
 }
-var LIMITS, DENY, mod, loadSandbox;
+var LIMITS, DENY, mod, loadSandbox, WATCHDOG_MS;
 var init_sandbox = __esm({
   "server/src/resident/sandbox.ts"() {
     "use strict";
@@ -14511,6 +14556,7 @@ var init_sandbox = __esm({
     DENY = /\b(constructor|prototype|__proto__|Function|eval|Reflect|Proxy|import|export|globalThis|self|window|Array|ArrayBuffer|Uint8Array|Float64Array|SharedArrayBuffer|Atomics|WebAssembly|fill|repeat|slice|splice|concat|padStart|padEnd|fromCharCode|join|flat|flatMap|copyWithin|sort|reverse)\b|\[\s*['"`]|\[[^\]]*\+|\bthis\b/;
     mod = null;
     loadSandbox = () => mod ??= newQuickJSWASMModuleFromVariant(src_default);
+    WATCHDOG_MS = 1500;
   }
 });
 
@@ -23342,7 +23388,7 @@ var require_atomic_sleep = __commonJS({
 var require_sonic_boom = __commonJS({
   "node_modules/sonic-boom/index.js"(exports, module) {
     "use strict";
-    var fs12 = __require("fs");
+    var fs13 = __require("fs");
     var EventEmitter = __require("events");
     var inherits = __require("util").inherits;
     var path11 = __require("path");
@@ -23399,20 +23445,20 @@ var require_sonic_boom = __commonJS({
       const mode = sonic.mode;
       if (sonic.sync) {
         try {
-          if (sonic.mkdir) fs12.mkdirSync(path11.dirname(file), { recursive: true });
-          const fd = fs12.openSync(file, flags, mode);
+          if (sonic.mkdir) fs13.mkdirSync(path11.dirname(file), { recursive: true });
+          const fd = fs13.openSync(file, flags, mode);
           fileOpened(null, fd);
         } catch (err) {
           fileOpened(err);
           throw err;
         }
       } else if (sonic.mkdir) {
-        fs12.mkdir(path11.dirname(file), { recursive: true }, (err) => {
+        fs13.mkdir(path11.dirname(file), { recursive: true }, (err) => {
           if (err) return fileOpened(err);
-          fs12.open(file, flags, mode, fileOpened);
+          fs13.open(file, flags, mode, fileOpened);
         });
       } else {
-        fs12.open(file, flags, mode, fileOpened);
+        fs13.open(file, flags, mode, fileOpened);
       }
     }
     function SonicBoom(opts) {
@@ -23453,8 +23499,8 @@ var require_sonic_boom = __commonJS({
         this.flush = flushBuffer;
         this.flushSync = flushBufferSync;
         this._actualWrite = actualWriteBuffer;
-        fsWriteSync = () => fs12.writeSync(this.fd, this._writingBuf);
-        fsWrite = () => fs12.write(this.fd, this._writingBuf, this.release);
+        fsWriteSync = () => fs13.writeSync(this.fd, this._writingBuf);
+        fsWrite = () => fs13.write(this.fd, this._writingBuf, this.release);
       } else if (contentMode === void 0 || contentMode === kContentModeUtf8) {
         this._writingBuf = "";
         this.write = write;
@@ -23463,15 +23509,15 @@ var require_sonic_boom = __commonJS({
         this._actualWrite = actualWrite;
         fsWriteSync = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs12.writeSync(this.fd, this._writingBuf);
+            return fs13.writeSync(this.fd, this._writingBuf);
           }
-          return fs12.writeSync(this.fd, this._writingBuf, "utf8");
+          return fs13.writeSync(this.fd, this._writingBuf, "utf8");
         };
         fsWrite = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs12.write(this.fd, this._writingBuf, this.release);
+            return fs13.write(this.fd, this._writingBuf, this.release);
           }
-          return fs12.write(this.fd, this._writingBuf, "utf8", this.release);
+          return fs13.write(this.fd, this._writingBuf, "utf8", this.release);
         };
       } else {
         throw new Error(`SonicBoom supports "${kContentModeUtf8}" and "${kContentModeBuffer}", but passed ${contentMode}`);
@@ -23528,7 +23574,7 @@ var require_sonic_boom = __commonJS({
           }
         }
         if (this._fsync) {
-          fs12.fsyncSync(this.fd);
+          fs13.fsyncSync(this.fd);
         }
         const len = this._len;
         if (this._reopening) {
@@ -23642,7 +23688,7 @@ var require_sonic_boom = __commonJS({
       const onDrain = () => {
         if (!this._fsync) {
           try {
-            fs12.fsync(this.fd, (err) => {
+            fs13.fsync(this.fd, (err) => {
               this._flushPending = false;
               cb(err);
             });
@@ -23744,7 +23790,7 @@ var require_sonic_boom = __commonJS({
       const fd = this.fd;
       this.once("ready", () => {
         if (fd !== this.fd) {
-          fs12.close(fd, (err) => {
+          fs13.close(fd, (err) => {
             if (err) {
               return this.emit("error", err);
             }
@@ -23793,7 +23839,7 @@ var require_sonic_boom = __commonJS({
           buf = this._bufs[0];
         }
         try {
-          const n2 = Buffer.isBuffer(buf) ? fs12.writeSync(this.fd, buf) : fs12.writeSync(this.fd, buf, "utf8");
+          const n2 = Buffer.isBuffer(buf) ? fs13.writeSync(this.fd, buf) : fs13.writeSync(this.fd, buf, "utf8");
           const releasedBufObj = releaseWritingBuf(buf, this._len, n2);
           buf = releasedBufObj.writingBuf;
           this._len = releasedBufObj.len;
@@ -23809,7 +23855,7 @@ var require_sonic_boom = __commonJS({
         }
       }
       try {
-        fs12.fsyncSync(this.fd);
+        fs13.fsyncSync(this.fd);
       } catch {
       }
     }
@@ -23830,7 +23876,7 @@ var require_sonic_boom = __commonJS({
           buf = mergeBuf(this._bufs[0], this._lens[0]);
         }
         try {
-          const n2 = fs12.writeSync(this.fd, buf);
+          const n2 = fs13.writeSync(this.fd, buf);
           buf = buf.subarray(n2);
           this._len = Math.max(this._len - n2, 0);
           if (buf.length <= 0) {
@@ -23858,13 +23904,13 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : this._bufs.shift() || "";
       if (this.sync) {
         try {
-          const written = Buffer.isBuffer(this._writingBuf) ? fs12.writeSync(this.fd, this._writingBuf) : fs12.writeSync(this.fd, this._writingBuf, "utf8");
+          const written = Buffer.isBuffer(this._writingBuf) ? fs13.writeSync(this.fd, this._writingBuf) : fs13.writeSync(this.fd, this._writingBuf, "utf8");
           release(null, written);
         } catch (err) {
           release(err);
         }
       } else {
-        fs12.write(this.fd, this._writingBuf, release);
+        fs13.write(this.fd, this._writingBuf, release);
       }
     }
     function actualWriteBuffer() {
@@ -23873,7 +23919,7 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : mergeBuf(this._bufs.shift(), this._lens.shift());
       if (this.sync) {
         try {
-          const written = fs12.writeSync(this.fd, this._writingBuf);
+          const written = fs13.writeSync(this.fd, this._writingBuf);
           release(null, written);
         } catch (err) {
           release(err);
@@ -23882,7 +23928,7 @@ var require_sonic_boom = __commonJS({
         if (kCopyBuffer) {
           this._writingBuf = Buffer.from(this._writingBuf);
         }
-        fs12.write(this.fd, this._writingBuf, release);
+        fs13.write(this.fd, this._writingBuf, release);
       }
     }
     function actualClose(sonic) {
@@ -23898,12 +23944,12 @@ var require_sonic_boom = __commonJS({
       sonic._lens = [];
       assert2(typeof sonic.fd === "number", `sonic.fd must be a number, got ${typeof sonic.fd}`);
       try {
-        fs12.fsync(sonic.fd, closeWrapped);
+        fs13.fsync(sonic.fd, closeWrapped);
       } catch {
       }
       function closeWrapped() {
         if (sonic.fd !== 1 && sonic.fd !== 2) {
-          fs12.close(sonic.fd, done);
+          fs13.close(sonic.fd, done);
         } else {
           done();
         }
@@ -24171,7 +24217,7 @@ var require_thread_stream = __commonJS({
     "use strict";
     var { version } = require_package();
     var { EventEmitter } = __require("events");
-    var { Worker } = __require("worker_threads");
+    var { Worker: Worker2 } = __require("worker_threads");
     var { join: join2 } = __require("path");
     var { pathToFileURL } = __require("url");
     var { wait } = require_wait();
@@ -24225,7 +24271,7 @@ var require_thread_stream = __commonJS({
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
       const toExecute = bundlerOverrides["thread-stream-worker"] || join2(__dirname, "lib", "worker.js");
-      const worker = new Worker(toExecute, {
+      const worker = new Worker2(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
         trackUnmanagedFds: false,
@@ -24738,7 +24784,7 @@ var require_transport = __commonJS({
     var { existsSync } = __require("node:fs");
     var getCallers = require_caller();
     var { join: join2, isAbsolute, sep } = __require("node:path");
-    var { fileURLToPath: fileURLToPath3 } = __require("node:url");
+    var { fileURLToPath: fileURLToPath4 } = __require("node:url");
     var sleep2 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
     var ThreadStream = require_thread_stream();
@@ -24805,7 +24851,7 @@ var require_transport = __commonJS({
       let path11 = unquoted;
       if (path11.startsWith("file://")) {
         try {
-          path11 = fileURLToPath3(path11);
+          path11 = fileURLToPath4(path11);
         } catch {
           return false;
         }
@@ -47877,12 +47923,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f2;
     };
-    function addFormats(ajv, list2, fs12, exportName) {
+    function addFormats(ajv, list2, fs13, exportName) {
       var _a2;
       var _b;
       (_a2 = (_b = ajv.opts.code).formats) !== null && _a2 !== void 0 ? _a2 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f2 of list2)
-        ajv.addFormat(f2, fs12[f2]);
+        ajv.addFormat(f2, fs13[f2]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -82626,8 +82672,8 @@ var require_commonjs5 = __commonJS({
        *
        * @internal
        */
-      constructor(cwd = process.cwd(), pathImpl, sep, { nocase, childrenCacheSize = 16 * 1024, fs: fs12 = defaultFS } = {}) {
-        this.#fs = fsFromOption(fs12);
+      constructor(cwd = process.cwd(), pathImpl, sep, { nocase, childrenCacheSize = 16 * 1024, fs: fs13 = defaultFS } = {}) {
+        this.#fs = fsFromOption(fs13);
         if (cwd instanceof URL || cwd.startsWith("file://")) {
           cwd = (0, node_url_1.fileURLToPath)(cwd);
         }
@@ -83186,8 +83232,8 @@ var require_commonjs5 = __commonJS({
       /**
        * @internal
        */
-      newRoot(fs12) {
-        return new PathWin32(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs12 });
+      newRoot(fs13) {
+        return new PathWin32(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs13 });
       }
       /**
        * Return true if the provided path string is an absolute path
@@ -83216,8 +83262,8 @@ var require_commonjs5 = __commonJS({
       /**
        * @internal
        */
-      newRoot(fs12) {
-        return new PathPosix(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs12 });
+      newRoot(fs13) {
+        return new PathPosix(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs13 });
       }
       /**
        * Return true if the provided path string is an absolute path
@@ -85436,7 +85482,7 @@ var require_createHttpError = __commonJS({
 var require_send = __commonJS({
   "node_modules/@fastify/send/lib/send.js"(exports, module) {
     "use strict";
-    var fs12 = __require("node:fs");
+    var fs13 = __require("node:fs");
     var path11 = __require("node:path");
     var stream = __require("node:stream");
     var debug4 = __require("node:util").debuglog("send");
@@ -85653,7 +85699,7 @@ var require_send = __commonJS({
     }
     function tryStat(path12) {
       return new Promise((resolve2) => {
-        fs12.stat(path12, function onstat(error, stat) {
+        fs13.stat(path12, function onstat(error, stat) {
           resolve2({ error, stat });
         });
       });
@@ -85796,7 +85842,7 @@ var require_send = __commonJS({
           metadata: { path: path12, stat }
         };
       }
-      const stream2 = fs12.createReadStream(path12, {
+      const stream2 = fs13.createReadStream(path12, {
         highWaterMark: options.highWaterMark,
         start: offset,
         end: Math.max(offset, offset + len - 1)
@@ -86253,18 +86299,18 @@ var require_dirList = __commonJS({
     "use strict";
     var os2 = __require("node:os");
     var path11 = __require("node:path");
-    var fs12 = __require("node:fs/promises");
+    var fs13 = __require("node:fs/promises");
     var fastq = require_queue();
     var fastqConcurrency = Math.max(1, os2.cpus().length - 1);
     var dirList = {
       _getExtendedInfo: async function(dir, info) {
         const depth = dir.split(path11.sep).length;
-        const files = await fs12.readdir(dir);
+        const files = await fs13.readdir(dir);
         const worker = async (filename) => {
           const filePath = path11.join(dir, filename);
           let stats2;
           try {
-            stats2 = await fs12.stat(filePath);
+            stats2 = await fs13.stat(filePath);
           } catch {
             return;
           }
@@ -86308,7 +86354,7 @@ var require_dirList = __commonJS({
        */
       list: async function(dir, options, dotfiles) {
         const entries = { dirs: [], files: [] };
-        let files = await fs12.readdir(dir);
+        let files = await fs13.readdir(dir);
         if (dotfiles === "deny" || dotfiles === "ignore") {
           files = files.filter((file) => file.charAt(0) !== ".");
         }
@@ -86318,7 +86364,7 @@ var require_dirList = __commonJS({
         const worker = async (filename) => {
           let stats2;
           try {
-            stats2 = await fs12.stat(path11.join(dir, filename));
+            stats2 = await fs13.stat(path11.join(dir, filename));
           } catch {
             return;
           }
@@ -86444,7 +86490,7 @@ var require_static = __commonJS({
   "node_modules/@fastify/static/index.js"(exports, module) {
     "use strict";
     var path11 = __require("node:path");
-    var { fileURLToPath: fileURLToPath3 } = __require("node:url");
+    var { fileURLToPath: fileURLToPath4 } = __require("node:url");
     var { statSync: statSync2 } = __require("node:fs");
     var { glob } = require_commonjs6();
     var fp = require_plugin2();
@@ -86763,13 +86809,13 @@ var require_static = __commonJS({
         return root;
       }
       if (root instanceof URL && root.protocol === "file:") {
-        return fileURLToPath3(root);
+        return fileURLToPath4(root);
       }
       if (Array.isArray(root)) {
         const result = [];
         for (let i2 = 0, il = root.length; i2 < il; ++i2) {
           if (root[i2] instanceof URL && root[i2].protocol === "file:") {
-            result.push(fileURLToPath3(root[i2]));
+            result.push(fileURLToPath4(root[i2]));
           } else {
             result.push(root[i2]);
           }
@@ -86979,7 +87025,7 @@ var init_share = __esm({
 });
 
 // server/src/resident/api.ts
-import fs5 from "node:fs";
+import fs6 from "node:fs";
 import path6 from "node:path";
 function brainsView(r2) {
   const rt3 = r2.llm.router;
@@ -87325,7 +87371,7 @@ async function buildResidentApp(d2) {
     socket.on("close", () => off());
   });
   const dist2 = path6.join(ROOT, "client/dist");
-  if (fs5.existsSync(path6.join(dist2, "index.html"))) {
+  if (fs6.existsSync(path6.join(dist2, "index.html"))) {
     await app2.register(import_static.default, { root: dist2, wildcard: false, cacheControl: false, setHeaders: (res, file) => {
       res.setHeader("cache-control", /[\\/]assets[\\/]/.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
     } });
@@ -93198,7 +93244,7 @@ var require_utils6 = __commonJS({
 // node_modules/qrcode/lib/renderer/png.js
 var require_png2 = __commonJS({
   "node_modules/qrcode/lib/renderer/png.js"(exports) {
-    var fs12 = __require("fs");
+    var fs13 = __require("fs");
     var PNG = require_png().PNG;
     var Utils = require_utils6();
     exports.render = function render(qrData, options) {
@@ -93250,7 +93296,7 @@ var require_png2 = __commonJS({
         called = true;
         cb.apply(null, args);
       };
-      const stream = fs12.createWriteStream(path11);
+      const stream = fs13.createWriteStream(path11);
       stream.on("error", done);
       stream.on("close", done);
       exports.renderToFileStream(stream, qrData, options);
@@ -93317,9 +93363,9 @@ var require_utf8 = __commonJS({
         cb = options;
         options = void 0;
       }
-      const fs12 = __require("fs");
+      const fs13 = __require("fs");
       const utf8 = exports.render(qrData, options);
-      fs12.writeFile(path11, utf8, cb);
+      fs13.writeFile(path11, utf8, cb);
     };
   }
 });
@@ -93493,10 +93539,10 @@ var require_svg = __commonJS({
         cb = options;
         options = void 0;
       }
-      const fs12 = __require("fs");
+      const fs13 = __require("fs");
       const svgTag = exports.render(qrData, options);
       const xmlStr = '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">' + svgTag;
-      fs12.writeFile(path11, xmlStr, cb);
+      fs13.writeFile(path11, xmlStr, cb);
     };
   }
 });
@@ -93752,13 +93798,13 @@ var require_lib2 = __commonJS({
 });
 
 // server/src/resident/health.ts
-import fs6 from "node:fs";
+import fs7 from "node:fs";
 import path7 from "node:path";
 function readHostSnapshot(dbPath, now = Date.now()) {
   try {
     if (dbPath === ":memory:") return { snapshot: null, ageSeconds: null };
     const f2 = path7.join(path7.dirname(dbPath), "host-health.json");
-    const s2 = JSON.parse(fs6.readFileSync(f2, "utf8"));
+    const s2 = JSON.parse(fs7.readFileSync(f2, "utf8"));
     if (typeof s2?.at !== "number") return { snapshot: null, ageSeconds: null };
     return { snapshot: s2, ageSeconds: Math.max(0, Math.round((now - s2.at) / 1e3)) };
   } catch {
@@ -101903,7 +101949,7 @@ var init_main = __esm({
 
 // server/src/db/db.ts
 import Database2 from "better-sqlite3";
-import fs7 from "node:fs";
+import fs8 from "node:fs";
 import path8 from "node:path";
 var SCHEMA_VERSION, SCHEMA4, TownDb;
 var init_db = __esm({
@@ -101931,7 +101977,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, tick
     TownDb = class {
       constructor(file) {
         this.file = file;
-        if (file !== ":memory:") fs7.mkdirSync(path8.dirname(file), { recursive: true });
+        if (file !== ":memory:") fs8.mkdirSync(path8.dirname(file), { recursive: true });
         this.db = new Database2(file);
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("synchronous = NORMAL");
@@ -110078,7 +110124,7 @@ __export(fileFromPath_exports, {
   fileFromPathSync: () => fileFromPathSync,
   isFile: () => isFile
 });
-import { statSync, createReadStream, promises as fs8 } from "fs";
+import { statSync, createReadStream, promises as fs9 } from "fs";
 import { basename } from "path";
 function createFileFromPath(path11, { mtimeMs, size }, filenameOrOptions, options = {}) {
   let filename;
@@ -110101,7 +110147,7 @@ function fileFromPathSync(path11, filenameOrOptions, options = {}) {
   return createFileFromPath(path11, stats2, filenameOrOptions, options);
 }
 async function fileFromPath2(path11, filenameOrOptions, options) {
-  const stats2 = await fs8.stat(path11);
+  const stats2 = await fs9.stat(path11);
   return createFileFromPath(path11, stats2, filenameOrOptions, options);
 }
 var import_node_domexception, __classPrivateFieldSet4, __classPrivateFieldGet5, _FileFromPath_path, _FileFromPath_start, MESSAGE, FileFromPath;
@@ -110142,7 +110188,7 @@ var init_fileFromPath = __esm({
         });
       }
       async *stream() {
-        const { mtimeMs } = await fs8.stat(__classPrivateFieldGet5(this, _FileFromPath_path, "f"));
+        const { mtimeMs } = await fs9.stat(__classPrivateFieldGet5(this, _FileFromPath_path, "f"));
         if (mtimeMs > this.lastModified) {
           throw new import_node_domexception.default(MESSAGE, "NotReadableError");
         }
@@ -114210,7 +114256,7 @@ var init_state2 = __esm({
 });
 
 // server/src/sim/world.ts
-import fs9 from "node:fs";
+import fs10 from "node:fs";
 import path9 from "node:path";
 var World;
 var init_world2 = __esm({
@@ -114281,7 +114327,7 @@ var init_world2 = __esm({
       // ------------------------------------------------------------------ factory
       static loadProfiles() {
         const file = path9.join(ROOT, "server/data/characters.json");
-        return JSON.parse(fs9.readFileSync(file, "utf8"));
+        return JSON.parse(fs10.readFileSync(file, "utf8"));
       }
       static freshState(cfg2, map, profiles) {
         const chars = {};
@@ -118541,7 +118587,7 @@ var init_newspaper = __esm({
 });
 
 // server/src/api/admin.ts
-import fs10 from "node:fs";
+import fs11 from "node:fs";
 function adminView(rt3) {
   const w2 = rt3.world;
   const mem = process.memoryUsage();
@@ -118556,7 +118602,7 @@ function adminView(rt3) {
       }
     }
     try {
-      if (w2.db.file !== ":memory:") for (const suffix of ["", "-wal"]) dbBytes += fs10.existsSync(w2.db.file + suffix) ? fs10.statSync(w2.db.file + suffix).size : 0;
+      if (w2.db.file !== ":memory:") for (const suffix of ["", "-wal"]) dbBytes += fs11.existsSync(w2.db.file + suffix) ? fs11.statSync(w2.db.file + suffix).size : 0;
     } catch {
     }
   }
@@ -118647,7 +118693,7 @@ if(tok)refresh();setInterval(()=>{if(tok&&!document.hidden)refresh()},5000);
 });
 
 // server/src/api/app.ts
-import fs11 from "node:fs";
+import fs12 from "node:fs";
 import path10 from "node:path";
 async function buildApp(rt3) {
   const app2 = (0, import_fastify2.default)({ logger: false, trustProxy: process.env.TRUST_PROXY === "1" });
@@ -118753,8 +118799,8 @@ async function buildApp(rt3) {
     });
   });
   const dist2 = path10.join(ROOT, "client/dist");
-  if (fs11.existsSync(path10.join(dist2, "town.html")) || fs11.existsSync(path10.join(dist2, "index.html"))) {
-    const entry2 = fs11.existsSync(path10.join(dist2, "town.html")) ? "town.html" : "index.html";
+  if (fs12.existsSync(path10.join(dist2, "town.html")) || fs12.existsSync(path10.join(dist2, "index.html"))) {
+    const entry2 = fs12.existsSync(path10.join(dist2, "town.html")) ? "town.html" : "index.html";
     await app2.register(import_static2.default, { root: dist2, wildcard: false, index: entry2 });
     app2.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api")) return reply.code(404).send({ error: "not found" });
