@@ -112,3 +112,14 @@ Reviewed live at 390 px with Chromium + the full suite (437 pass). Nav, Talk, Co
 4. **Deploy smoothness.** Deploys cause a few seconds of 502 from the tunnel. If cheap, make restarts graceful (start new, health check, then swap) or at least keep the websocket reconnect quiet on the client.
 5. Then continue ROUND 2 (R1 shareable highlight cards, R3 restore test/off-box uptime check/reboot survival).
 Use subagents in worktrees for independent parts. When done: append to OUTBOX.md, call deploy/notify-owner.sh, and send the overseer session `session_011iRdr49S4rrpCcJfKsNyYN` a short "round 2 review please" message.
+
+## 2026-12-11 — message 6 (owner decisions, newest wins over message 5 where they differ)
+The owner has just said, in their own words:
+1. **"Make it so it can get a root, I approve."** The owner explicitly approves fake-root via `proot` (or any equivalent rootless tool you judge best) INSIDE the Resident's own sandbox, so apt/pip/npm -g and "root" inside its machine work.
+   Download it from the project's official release, pin the version and verify a checksum, keep it inside the Resident's own area (not the owner's home or secrets). If the box's safety layer still refuses the download, do not work around it:
+   write the exact one-line command in OUTBOX.md for the owner to run themselves and carry on with the rest. It must still be unable to read /home/ops, the env file, the tokens or the host.
+2. **"Stop making it declare it's an AI so much, we know it's an AI; it's a personal project."** Remove the repeated on-site disclaimers: no "it is an AI" in the Talk tab text, thought bubbles, call-outs,
+   story lines, intro card repeats, or the tagline of every page. Keep ONE quiet mention (the about line in the footer and the blog about page), and let it answer honestly if someone sincerely asks.
+   Update the persona/prompt wording and tests to match. Do NOT change this one thing: when it contacts or acts toward people OUTSIDE this project (signing up for a site, emailing, posting, messaging a real person)
+   it must never claim to be human; there it identifies as an AI/automated agent in the profile/bio field only, via the owner-approved flow. That is a firm line and stays in code and tests.
+Everything else in message 5 stands. Report in OUTBOX.md, call deploy/notify-owner.sh, and message the overseer when done.
