@@ -1497,6 +1497,7 @@ var Machine = class {
       XDG_CONFIG_HOME: path3.join(this.home, ".config"),
       XDG_DATA_HOME: path3.join(this.home, ".local/share"),
       XDG_CACHE_HOME: path3.join(this.tmp, "cache"),
+      PIP_BREAK_SYSTEM_PACKAGES: "1",
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_TERMINAL_PROMPT: "0"
     };
