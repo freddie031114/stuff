@@ -43,7 +43,7 @@ describe('the wider world: venture verbs', () => {
   it('boat needs a raft first; capsules open on a later day; the daily limit holds', async () => {
     const r = mk(); await r.runTicks(30); r.engine.me.needs.energy = 90; r.engine.me.inventory = {};
     expect(r.verbs.do('boat').ok).toBe(false);
-    r.engine.me.inventory.log = 4; expect(r.verbs.do('boat').ok).toBe(true); expect(r.verbs.s.raft).toBe(true);
+    r.engine.me.inventory.log = 4; expect(r.verbs.do('boat').ok).toBe(false); r.engine.me.inventory.cordage = 2; expect(r.verbs.do('boat').ok).toBe(true); expect(r.verbs.s.raft).toBe(true);
     r.verbs.do('capsule', 'be kind to the tired one');
     const c = r.verbs.s.capsules[0]; expect(c.opened).toBeFalsy();
     r.verbs.onNewDay(c.openDay + 1); expect(c.opened).toBe(true);

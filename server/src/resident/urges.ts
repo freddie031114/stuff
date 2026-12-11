@@ -54,36 +54,50 @@ export const SCRIPTS: Array<{ name: string; text: string; script: string }> = [
 
 export class Urges {
   constructor(private r: Resident) {}
-  private get s(): { day: number; today: number; invented: number; lastTick: number } {
+  private get s(): { day: number; today: number; invented: number; lastTick: number; rej?: Record<string, number>; fired?: number; lastWhy?: string } {
     const f = this.r.engine.state.flags as any; f.urges ??= { day: -1, today: 0, invented: 0, lastTick: -1000 }; return f.urges;
   }
+  /** why an urge did not fire (counted per day, shown in /api/wider so a silent picker is visible) */
+  private no(why: string) { const s = this.s; s.rej ??= {}; s.rej[why] = (s.rej[why] ?? 0) + 1; s.lastWhy = why; }
+  report() { const s = this.s; return { today: s.today, firedTotal: s.fired ?? 0, rejectedToday: s.rej ?? {}, last: s.lastWhy ?? null }; }
+
+  /** quiet things it can do even when it is run down: leave a mark, name, bury a note, keep something, sit with an animal */
+  static GENTLE: Verb[] = ['carve', 'name', 'capsule', 'specimen', 'tame'];
 
   /** every few ticks, from the main loop. Cheap when nothing is wanted. Never throws. */
   tick() {
     try {
       const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
-      if (s.day !== t.day) { s.day = t.day; s.today = 0; s.invented = 0; }
-      if (r.killed || me.status === 'sleeping' || me.status === 'collapsed') return;
-      if (me.needs.health < 40 || me.needs.energy < 30 || e.urgent() || r.adventures.s.pending) return;
+      if (s.day !== t.day) { s.day = t.day; s.today = 0; s.invented = 0; s.rej = {}; }
+      if (r.killed) return this.no('stopped');
+      if (me.status === 'sleeping' || me.status === 'collapsed') return this.no('asleep');
+      try { r.voyage.tick(); } catch { /* a project that stumbles is just a project */ }
+      const weak = me.needs.health < 40 || me.needs.energy < 30; // run down: only quiet things
+      if (me.needs.health < 25 || me.needs.energy < 15) return this.no('too run down');
+      if (e.urgent()) return this.no('urgent need');
+      if (r.adventures.s.pending) return this.no('an adventure is under way');
       // using what it made, as a person would: first, and not counted against the adventurous urges below
-      if (r.inventions.lifeUse()) return;
-      if (r.inventions.advanceTrial()) return;
-      if (e.tick - s.lastTick < 14) return; // at most one urge every couple of hours of game time
+      if (!weak && r.inventions.lifeUse()) return;
+      if (!weak && r.inventions.advanceTrial()) return;
+      const since = e.tick - s.lastTick;
+      if (since < 14) return this.no('rested from the last one');
       const rng = new Rng(hashString(`urge:${e.tick}:${t.day}`));
       // inventing: first, rarely, only when the creative itch is strong
-      if (s.invented < 1 && t.day >= 2 && me.needs.creativity >= 35 && rng.next() < 0.1) { s.lastTick = e.tick; if (this.inventSomething(rng)) { s.invented++; return; } }
-      if (rng.next() < 0.07 && this.useSomething(rng)) { s.lastTick = e.tick; return; }
-      if (s.today >= MAX_URGES_PER_DAY) return;
-      if (rng.next() > 0.1 + clamp01(r.adventures.boldness) * 0.14) return;
-      const verb = this.pickVerb(rng); if (!verb) return;
+      if (!weak && s.invented < 1 && t.day >= 2 && me.needs.creativity >= 35 && rng.next() < 0.1) { s.lastTick = e.tick; if (this.inventSomething(rng)) { s.invented++; return; } }
+      if (!weak && rng.next() < 0.07 && this.useSomething(rng)) { s.lastTick = e.tick; return; }
+      if (s.today >= MAX_URGES_PER_DAY) return this.no('enough for today');
+      // the longer it has been, the stronger the itch: a healthy, awake life is never without an urge for long
+      const itch = 0.1 + clamp01(r.adventures.boldness) * 0.14 + Math.min(0.5, Math.max(0, since - 30) * 0.01);
+      if (rng.next() > itch) return this.no('no itch this time');
+      const verb = this.pickVerb(rng, weak ? Urges.GENTLE : undefined); if (!verb) return this.no('nothing to try');
       s.lastTick = e.tick;
       const res = r.verbs.do(verb, this.textFor(verb, rng));
-      if (res.ok) s.today++;
+      if (res.ok) { s.today++; s.fired = (s.fired ?? 0) + 1; } else this.no(`${verb} did not work`);
     } catch { /* an itch that fails is just an itch */ }
   }
 
   /** the verb it feels like, weighted by what it is into and what it can actually do right now */
-  pickVerb(rng: Rng): Verb | null {
+  pickVerb(rng: Rng, only?: Verb[]): Verb | null {
     const r = this.r, e = r.engine, me = e.me, have = (k: string, n = 1) => (me.inventory[k] ?? 0) >= n, night = e.time.daylight < 0.3;
     const interests = r.interests.active.slice(0, 4);
     const w: Partial<Record<Verb, number>> = {};
@@ -103,7 +117,7 @@ export class Urges {
     if (r.verbs.s.regions.length >= 3 && !water) w.explore = 0.5;
     for (const it of interests) for (const [re, vs] of PULL) if (re.test(it.name)) for (const v of vs) add(v, 1 + it.strength / 100);
     // the verb it did least lately is a little more tempting: variety over habit
-    const entries = (Object.entries(w) as Array<[Verb, number]>).filter(([v, n]) => n > 0 && VERBS.includes(v)).map(([v, n]) => [v, n / (1 + (r.verbs.s.uses[v] ?? 0) * 0.15)] as [Verb, number]);
+    const entries = (Object.entries(w) as Array<[Verb, number]>).filter(([v, n]) => n > 0 && VERBS.includes(v) && (!only || only.includes(v))).map(([v, n]) => [v, n / (1 + (r.verbs.s.uses[v] ?? 0) * 0.15)] as [Verb, number]);
     if (!entries.length) return null;
     const total = entries.reduce((a, [, n]) => a + n, 0); let x = rng.next() * total;
     for (const [v, n] of entries) { x -= n; if (x <= 0) return v; }

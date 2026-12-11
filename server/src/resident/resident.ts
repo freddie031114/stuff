@@ -1,6 +1,7 @@
 import { Interests } from './interests.js';
 import { Adventures } from './adventures.js';
 import { SiteLife } from './sitelife.js';
+import { Voyage } from './voyage.js';
 import { Creatures } from './creatures.js';
 import { Neighbors } from './neighbors.js';
 import { Ladder } from './ladder.js';
@@ -127,6 +128,7 @@ export class Resident {
   inventions!: Inventions;
   bridge!: Bridge;
   urges!: Urges;
+  voyage!: Voyage;
   wonders!: Wonders;
   works!: Works;
   topics!: TopicMemory;
@@ -193,6 +195,7 @@ export class Resident {
     this.inventions = new Inventions(this);
     this.bridge = new Bridge(this);
     this.urges = new Urges(this);
+    this.voyage = new Voyage(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
     const pend = this.mem.loadState<Outcome[]>('pending');
@@ -233,7 +236,7 @@ export class Resident {
     const dream = this.orch.dream && (this.orch.dreamDay ?? -9) >= this.engine.time.day - 1 ? this.orch.dream : undefined;
     const lead = this.interact.lead() ?? this.wonders.lead();
     const hints = this.inner.policyHints();
-    return { ...(lead && !surviveOnly ? { lead } : {}), bored: hints.bored, pollMake: this.interact.makeChoice() ?? undefined, goalKind: hints.goalKind, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.freshQuestion() } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
+    return { ...(lead && !surviveOnly ? { lead } : {}), bored: hints.bored, pollMake: this.interact.makeChoice() ?? undefined, goalKind: hints.goalKind, errand: this.voyage?.errand() ?? undefined, tastes: this.mem.presentTastes(), skills, surviveOnly, avoid, ...(dream ? { dream } : {}), ...(web ? { web, question: this.freshQuestion() } : {}), ...(this.outside && !surviveOnly ? { outside: this.outside.hints() } : {}) };
   }
 
   // ------------------------------------------------------------------ one decision
@@ -248,7 +251,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.voyage.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }

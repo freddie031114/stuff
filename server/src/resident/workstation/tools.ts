@@ -106,7 +106,7 @@ export async function wikiPage(title: string, get: Get): Promise<Synth> {
 }
 
 const NEWS: Record<string, string> = { world: 'world', technology: 'technology', science: 'science_and_environment', health: 'health', business: 'business', politics: 'politics' };
-export const API_NAMES = ['weather', 'iss', 'space', 'news', 'hn'] as const;
+export const API_NAMES = ['weather', 'iss', 'space', 'news', 'hn', 'quake', 'nature', 'archive'] as const;
 const WMO: Record<number, string> = { 0: 'clear', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 71: 'light snow', 73: 'snow', 75: 'heavy snow', 80: 'showers', 81: 'showers', 82: 'heavy showers', 95: 'thunderstorm', 96: 'thunderstorm with hail', 99: 'thunderstorm with hail' };
 
 export async function apiTool(name: string, arg: string, get: Get): Promise<Synth> {
@@ -133,6 +133,25 @@ export async function apiTool(name: string, arg: string, get: Get): Promise<Synt
       return readFeed(`https://feeds.bbci.co.uk/news/${k === 'world' ? 'world' : k}/rss.xml`, get).then((s) => ({ ...s, title: `News: ${k.replace(/_/g, ' ')}` }));
     }
     case 'hn': return readFeed('https://hnrss.org/frontpage?count=15', get).then((s) => ({ ...s, title: 'Hacker News front page' }));
+    case 'quake': {
+      const j = json(ok(await get('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson', J), 'the earthquake listeners'));
+      const items = ((j.features ?? []) as any[]).slice(0, 10).map((f) => ({ title: plain(String(f.properties?.title ?? 'a tremor'), 120), href: String(f.properties?.url ?? ''), line: `felt ${f.properties?.felt ?? 0} times` }));
+      if (!items.length) throw new ToolRefused('the ground was quiet today');
+      return build('quake: today', 'Where the ground moved today', items, 'The ground, listened to all over the world:');
+    }
+    case 'nature': {
+      const j = json(ok(await get('https://api.inaturalist.org/v1/observations?per_page=12&order_by=created_at&quality_grade=research&photos=true&locale=en', J), 'the nature notebook'));
+      const items = ((j.results ?? []) as any[]).map((o) => ({ title: plain(String(o.taxon?.preferred_common_name ?? o.taxon?.name ?? ''), 80), href: String(o.uri ?? ''), line: `seen near ${plain(String(o.place_guess ?? 'somewhere'), 80)}` })).filter((i) => i.title);
+      if (!items.length) throw new ToolRefused('the nature notebook was empty');
+      return build('nature: lately', 'Creatures and plants people noticed lately', items, 'Noticed this hour by strangers:');
+    }
+    case 'archive': {
+      const q = checkQuery(arg || 'curiosities');
+      const j = json(ok(await get(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(`${q} AND mediatype:texts`)}&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=description&rows=10&sort%5B%5D=downloads+desc&output=json`, J), 'the great attic'));
+      const items = ((j.response?.docs ?? []) as any[]).map((d) => ({ title: plain(String(d.title ?? ''), 100), href: `https://archive.org/details/${encodeURIComponent(String(d.identifier))}`, line: plain(String(Array.isArray(d.description) ? d.description[0] : (d.description ?? '')), 140) })).filter((i) => i.title);
+      if (!items.length) throw new ToolRefused('the great attic had nothing on that');
+      return build(`archive: ${q}`, `The great attic: ${q}`, items, 'Old things kept in the attic:');
+    }
     default: throw new ToolRefused(`there is no tool called ${name} (try ${API_NAMES.join(', ')})`);
   }
 }

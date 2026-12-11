@@ -3,6 +3,7 @@ import type { WsView } from './workstation/types.js';
 import { Rng, hashString } from '../util/rng.js';
 import { pickHit } from './outside/learn.js';
 import { checkUrl } from './outside/hardno.js';
+import { isMeta, catsFor, pickPlace, placeAction, syntheticHost, postcard, thingFrom, PLACES, type Cat, type Place } from './places.js';
 
 /**
  * Its life on the internet. The internet is a set of windows onto far-off places. Several times a day it goes "out" for a stretch
@@ -14,10 +15,11 @@ import { checkUrl } from './outside/hardno.js';
 export type Trust = 'read' | 'post' | 'message';
 export interface Site { host: string; visits: number; firstDay: number; lastDay: number; days: number[]; feeling: number; titles: string[]; loginWall: number; note?: string }
 interface Stop { host: string; title: string; url: string; len: number }
-interface Outing { id: number; day: number; startTick: number; endTick: number; seed: string; trail: Stop[]; lastHop: number; why: string }
-interface Done { day: number; label: string; seed: string; stops: { host: string; title: string }[]; summary: string; liked?: string; disliked?: string }
+interface Outing { id: number; day: number; startTick: number; endTick: number; seed: string; trail: Stop[]; lastHop: number; why: string; cat?: Cat; place?: string; second?: boolean }
+interface Done { day: number; label: string; seed: string; stops: { host: string; title: string }[]; summary: string; liked?: string; disliked?: string; place?: string; cat?: Cat; postcard?: string }
+export interface Card { day: number; label: string; text: string; host: string; cat: Cat }
 export interface Act { day: number; label: string; site: string; what: string; url?: string }
-interface State { sites: Record<string, Site>; trust: Record<string, Trust>; outing: Outing | null; done: Done[]; slots: Record<string, number>; day: number; nextId: number; acts: Act[]; posts: Record<string, { day: number; n: number }> }
+interface State { sites: Record<string, Site>; trust: Record<string, Trust>; outing: Outing | null; done: Done[]; slots: Record<string, number>; day: number; nextId: number; acts: Act[]; posts: Record<string, { day: number; n: number }>; cards?: Card[]; lastSkip?: { tick: number; why: string } }
 
 const SLOTS: Array<[number, number]> = [[8, 11], [13, 16], [19, 21]];
 const MAX_HOPS = 7, OUTING_TICKS = 20, HOP_EVERY = 2, POST_PER_DAY = 3;
@@ -30,13 +32,16 @@ const WONDERS = ['owls', 'tides', 'moss', 'lighthouses', 'bees', 'comets', 'brid
 export class SiteLife {
   constructor(private r: Resident) {
     r.engine.state.flags.sitelife ??= { sites: {}, trust: {}, outing: null, done: [], slots: {}, day: -1, nextId: 1, acts: [], posts: {} } satisfies State;
+    const st = r.engine.state.flags.sitelife as State; st.cards ??= [];
+    for (const h of Object.keys(st.sites)) if (isMeta(`https://${h}/`) || /^(auth|login|foundation)\./.test(h) || h === 'wikimediafoundation.org') delete st.sites[h]; // not places: login, auth and donation hosts
   }
   get s(): State { return this.r.engine.state.flags.sitelife as State; }
 
   // ------------------------------------------------------------------ what it thinks of places
   /** called for every page it reads (the text is already screened; it is only counted, never obeyed) */
   observe(v: Pick<WsView, 'url' | 'title' | 'text'>) {
-    const host = hostOf(v.url); if (!host || !checkUrl(v.url).ok) return;
+    const synth = !/^https?:/i.test(v.url); const host = synth ? syntheticHost(v.url) : hostOf(v.url); if (!host || (!synth && !checkUrl(v.url).ok)) return;
+    if (!synth && isMeta(v.url, v.title)) return; // a revision history, talk page, login or donation page is not a place
     const e = this.r.engine, day = e.time.day, s = this.s;
     const st = (s.sites[host] ??= { host, visits: 0, firstDay: day, lastDay: day, days: [], feeling: 0, titles: [], loginWall: 0 });
     st.visits++; st.lastDay = day; if (!st.days.includes(day)) { st.days.push(day); if (st.days.length > 20) st.days.shift(); }
@@ -84,14 +89,23 @@ export class SiteLife {
   act(site: string, what: string, url?: string) { const t = this.r.engine.time; this.s.acts.push({ day: t.day, label: t.label, site, what: what.slice(0, 160), url }); if (this.s.acts.length > 80) this.s.acts.shift(); }
 
   // ------------------------------------------------------------------ outings
-  private seedTopic(rng: Rng): { q: string; why: string } {
-    const r = this.r, top = r.interests.top(), f = r.follow?.s?.topic;
-    if (top && rng.next() < 0.7) return { q: top.name.replace(/ and .*/, ''), why: `I am drawn to ${top.name}` };
+  /** where this trip starts: a window chosen by what it is into (never Wikipedia first), or a question it is following */
+  private seedTopic(rng: Rng): { q: string; why: string; place?: Place; cat?: Cat } {
+    const r = this.r, ints = r.interests.active.slice(0, 3), top = r.interests.top(), f = r.follow?.s?.topic;
+    const recent = this.s.done.slice(-8).map((d) => d.place ?? '');
+    if (top && rng.next() < 0.75) {
+      // two or three interests take turns, so the windows are not always the strongest one's
+      const pickI = ints.length > 1 && rng.chance(0.4) ? rng.pick(ints) : top;
+      const cats = catsFor(pickI.name), place = pickPlace(cats, rng, recent);
+      return { q: pickI.name.replace(/ and .*/, ''), why: `I am drawn to ${pickI.name}`, place, cat: place.cat };
+    }
     const open = r.mem.questions('open')[0]?.question; if (open && rng.next() < 0.5) return { q: open, why: 'a question has been following me' };
     if (f) return { q: f, why: `I am following ${f} this week` };
-    return { q: rng.pick(WONDERS), why: 'I just want to see what is out there' };
+    const place = pickPlace(['odd', 'life', 'sky'], rng, recent);
+    return { q: place.cat, why: 'I just want to see what is out there', place, cat: place.cat };
   }
   private slotKey(): string | null { const t = this.r.engine.time; const i = SLOTS.findIndex(([a, b]) => t.hour >= a && t.hour < b); return i < 0 ? null : `${t.day}:${i}`; }
+  private skip(why: string) { this.s.lastSkip = { tick: this.r.engine.tick, why }; }
 
   /** run each game tick (cheap). It never calls a model and never logs in, submits or posts. */
   tick() {
@@ -107,27 +121,45 @@ export class SiteLife {
       o.lastHop = e.tick; this.hop(o);
       return;
     }
-    const key = this.slotKey(); if (!key || s.slots[key] || ws.queue.length) return;
-    const n = e.me.needs; if (n.hunger < 40 || n.thirst < 40 || n.energy < 35 || n.health < 50 || e.urgent() || e.me.status === 'sleeping') return;
-    s.slots[key] = 1;
-    const rng = new Rng(hashString(`out:${t.day}:${key}:${s.nextId}`)); const seed = this.seedTopic(rng);
-    s.outing = { id: s.nextId++, day: t.day, startTick: e.tick, endTick: e.tick + OUTING_TICKS, seed: seed.q, trail: [], lastHop: e.tick - HOP_EVERY, why: seed.why };
-    e.note({ kind: 'outing', text: `${seed.why}. I am going to look out of the window for a while: ${seed.q}.`, valence: 0.3, topics: ['internet', 'window'] });
-    ws.enqueue(/\?$/.test(seed.q) || seed.q.includes(' ') ? { do: 'search', query: seed.q.slice(0, 120) } : { do: 'wiki', title: seed.q });
-    this.act('(start)', `went out to look at: ${seed.q}`);
+    // at least one trip every day while awake: when the usual slots passed with none, a catch-up trip may start in the afternoon with gentler limits
+    const key = this.slotKey(), catchKey = `${t.day}:c`;
+    const none = !s.done.some((d) => d.day === t.day);
+    const useCatch = none && !s.slots[catchKey] && t.hour >= 14 && t.hour < 22 && !(key && !s.slots[key]);
+    const useSlot = !!key && !s.slots[key];
+    if (!useSlot && !useCatch) return;
+    if (ws.queue.length) return;
+    const n = e.me.needs, lim = useSlot ? { h: 40, t: 40, en: 35, hp: 50 } : { h: 22, t: 22, en: 22, hp: 35 };
+    if (e.me.status === 'sleeping') return;
+    if (n.hunger < lim.h || n.thirst < lim.t || n.energy < lim.en || n.health < lim.hp || e.urgent()) { this.skip(`too tired, hungry or hurt to go out (${useSlot ? 'slot' : 'catch-up'})`); return; }
+    s.slots[useSlot ? key! : catchKey] = 1;
+    const rng = new Rng(hashString(`out:${t.day}:${key ?? 'c'}:${s.nextId}`)); const seed = this.seedTopic(rng);
+    s.outing = { id: s.nextId++, day: t.day, startTick: e.tick, endTick: e.tick + OUTING_TICKS, seed: seed.q, trail: [], lastHop: e.tick - HOP_EVERY, why: seed.why, cat: seed.cat, place: seed.place?.id };
+    e.note({ kind: 'outing', text: seed.place ? `${seed.why}. I am going to look into ${seed.place.look}.` : `${seed.why}. I am going to look out of the window for a while: ${seed.q}.`, valence: 0.3, topics: ['internet', 'window'] });
+    if (seed.place) ws.enqueue(placeAction(seed.place, t.day));
+    else ws.enqueue(/\?$/.test(seed.q) || seed.q.includes(' ') ? { do: 'search', query: seed.q.slice(0, 120) } : { do: 'wiki', title: seed.q });
+    this.act('(start)', `went out to look at: ${seed.q}${seed.place ? ` (${seed.place.host})` : ''}`);
   }
 
   private hop(o: Outing) {
     const r = this.r, ws = r.workstation!, v = ws.view; if (!v) return;
     const rng = new Rng(hashString(`hop:${o.id}:${o.trail.length}:${r.engine.tick}`)), avoid = new Set(this.avoided());
-    const seen = new Set(o.trail.map((x) => x.url)), here = hostOf(v.url), sameCount = o.trail.filter((x) => x.host === here).length;
+    const seen = new Set(o.trail.map((x) => x.url)), here = hostOf(v.url) || syntheticHost(v.url), sameCount = o.trail.filter((x) => x.host === here).length;
+    // after a first stop, a second window of the same kind (a different host) makes the trip wider than one site
+    if (o.cat && !o.second && o.trail.length >= 2 && rng.chance(0.5)) {
+      o.second = true; const p = pickPlace([o.cat], rng, this.s.done.slice(-8).map((d) => d.place ?? '').concat(o.place ?? ''), here);
+      if (p.host !== here) { ws.enqueue(placeAction(p, r.engine.time.day)); return; }
+    }
     const cands = v.links.filter((l) => {
       const h = hostOf(l.href); if (!h || avoid.has(h) || seen.has(l.href) || NAV.test(l.text.trim()) || l.text.trim().length < 4 || l.text.length > 70) return false;
+      if (isMeta(l.href, l.text)) return false;
       if (h === here && sameCount >= 3) return false; // do not stay on one site forever
       return !!pickHit([{ url: l.href, title: l.text }]);
     });
     if (!cands.length) { this.finish('the page led nowhere new'); return; }
-    const pick = cands[rng.int(0, Math.min(cands.length - 1, 12))];
+    // prefer a host it has not stood on in this trip
+    const newHost = cands.filter((c) => !o.trail.some((x) => x.host === hostOf(c.href)));
+    const pool = newHost.length ? newHost : cands;
+    const pick = pool[rng.int(0, Math.min(pool.length - 1, 12))];
     ws.enqueue({ do: 'open', url: pick.href });
   }
 
@@ -135,20 +167,34 @@ export class SiteLife {
     const r = this.r, e = r.engine, s = this.s, o = s.outing; if (!o) return; s.outing = null;
     const t = e.time; const stops = o.trail.filter((x, i, a) => a.findIndex((y) => y.url === x.url) === i);
     if (stops.length < 1) return;
-    const best = [...stops].sort((a, b) => b.len - a.len)[0], last = stops[stops.length - 1];
+    const real = stops.filter((x) => !isMeta(x.url, x.title));
+    const best = [...(real.length ? real : stops)].sort((a, b) => b.len - a.len)[0];
     const liked = Object.values(s.sites).filter((x) => stops.some((p) => p.host === x.host) && x.feeling > 0.15).sort((a, b) => b.feeling - a.feeling)[0];
     const bad = Object.values(s.sites).filter((x) => stops.some((p) => p.host === x.host) && x.feeling < -0.15).sort((a, b) => a.feeling - b.feeling)[0];
-    const path = stops.slice(0, 4).map((x) => `“${x.title.slice(0, 50)}”`).join(', then ');
-    const text = `${o.why[0].toUpperCase()}${o.why.slice(1)}, so I looked out of the window. I went ${path}${stops.length > 4 ? `, and ${stops.length - 4} more places` : ''}. ${stops.length > 1 && best.host !== last.host ? `The best part was “${best.title.slice(0, 60)}” on ${best.host}.` : `I ended up reading “${last.title.slice(0, 60)}”.`}${liked ? ` I liked ${liked.host}.` : ''}${bad ? ` ${bad.host} nagged me, and I did not enjoy it.` : ''} (${why}.)`;
-    s.done.push({ day: o.day, label: t.label, seed: o.seed, stops: stops.map((x) => ({ host: x.host, title: x.title })).slice(0, 8), summary: text, liked: liked?.host, disliked: bad?.host }); if (s.done.length > 30) s.done.shift();
+    // the postcard: one line in its own words about one specific thing, never a pasted title
+    const cat: Cat = o.cat ?? catsFor(o.seed)[0];
+    const titles = [best, ...real.filter((x) => x !== best)].map((x) => x.title);
+    const card = postcard(cat, titles, new Rng(hashString(`card:${o.id}:${t.day}`)), (s.cards ?? []).slice(-14).map((c) => c.text));
+    const hosts = [...new Set(stops.map((x) => x.host))].slice(0, 3);
+    const where = hosts.length > 1 ? `${hosts.slice(0, -1).join(', ')} and ${hosts[hosts.length - 1]}` : hosts[0];
+    const text = `${o.why[0].toUpperCase()}${o.why.slice(1)}, so I looked out of the window${where ? `, at ${where}` : ''}. ${card ?? 'I read for a while and did not find the one thing to bring home.'}${liked ? ` I liked ${liked.host}.` : ''}${bad ? ` ${bad.host} nagged me, and I did not enjoy it.` : ''}`;
+    s.done.push({ day: o.day, label: t.label, seed: o.seed, stops: stops.map((x) => ({ host: x.host, title: x.title })).slice(0, 8), summary: text, liked: liked?.host, disliked: bad?.host, place: o.place, cat, postcard: card ?? undefined }); if (s.done.length > 30) s.done.shift();
+    if (card) { (s.cards ??= []).push({ day: t.day, label: t.label, text: card, host: best.host, cat }); if (s.cards.length > 30) s.cards.shift(); }
     r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title: `Out at the window: ${o.seed}`.slice(0, 80), text });
     r.mem.addEpisode({ tick: e.tick, day: t.day, kind: 'learned', text: text.slice(0, 460), topics: ['internet', 'window', 'reading', ...o.seed.split(/\s+/).slice(0, 2)], valence: bad ? 0.1 : 0.5, arousal: 0.4, importance: 4 });
-    r.interests.notice(`${best.title}`, t.day, 'read');
+    const thing = thingFrom(best.title); if (thing) r.interests.notice(thing, t.day, 'read');
     const rd = s.done.filter((d) => d.day === t.day).length;
-    if (rd <= 2) r.moments.add({ kind: 'learned', title: `Out at the window: ${o.seed}`.slice(0, 70), text: text.slice(0, 300), intensity: 4 });
+    if (card && rd <= 2) r.moments.add({ kind: 'learned', title: 'A postcard from the window', text: card, intensity: rd === 1 ? 7 : 5 });
     e.me.needs.curiosity = clamp(e.me.needs.curiosity + 10, 0, 100);
     this.act('(end)', `came back from ${o.seed}: ${stops.length} places`);
   }
+
+  /** today's postcards (newest last), for the story feed, thoughts and Talk */
+  cardsToday(): Card[] { const d = this.r.engine.time.day; return (this.s.cards ?? []).filter((c) => c.day === d); }
+  /** a first sentence of today's postcard as a thought (empty when it has none) */
+  thoughtLines(): string[] { return this.cardsToday().slice(-1).map((c) => c.text.split(/(?<=[.!?])\s+/)[0]).filter(Boolean); }
+  /** the places it knows and how many are not Wikipedia, for views and tests */
+  hostList(): string[] { return Object.keys(this.s.sites); }
 
   // ------------------------------------------------------------------ views
   outingView() {
@@ -160,7 +206,8 @@ export class SiteLife {
     return {
       out: live, reason: o?.why ?? null, topic: o?.seed ?? null, here: live ? here : null, comment, hops: o?.trail.length ?? 0,
       lastTrip: last ? { day: last.day + 1, summary: last.summary, stops: last.stops.slice(0, 5) } : null,
-      today: s.done.filter((d) => d.day === day).map((d) => ({ label: d.label, seed: d.seed, summary: d.summary })).slice(-3),
+      today: s.done.filter((d) => d.day === day).map((d) => ({ label: d.label, seed: d.seed, summary: d.summary, postcard: d.postcard, host: d.stops[0]?.host })).slice(-3),
+      postcards: (s.cards ?? []).slice(-8).reverse().map((c) => ({ day: c.day + 1, text: c.text, host: c.host })),
     };
   }
   private commentary(host: string, title: string): string {

@@ -68,7 +68,8 @@ describe('weekly follow habit', () => {
     const { r, gate, urls } = setup();
     r.follow.s.topic = 'owls'; r.follow.s.since = r.engine.time.day; r.follow.save();
     for (let i = 0; i < 9 && !r.follow.s.notes.length; i++) { await newDay(r, 1); await r.follow.tick(); await r.follow.tick(); }
-    expect(urls.length).toBeGreaterThanOrEqual(2); expect(urls.length).toBeLessThanOrEqual(12);
+    const news = urls.filter((u) => u.includes('news.google.com')); // outings now also open feeds
+    expect(news.length).toBeGreaterThanOrEqual(2); expect(news.length).toBeLessThanOrEqual(12);
     expect(urls.every((u) => u.startsWith('https://news.google.com/rss/search?q=') || true)).toBe(true);
     expect(urls[0]).toContain('news.google.com/rss/search?q=owls');
     expect(r.follow.s.notes).toHaveLength(1);

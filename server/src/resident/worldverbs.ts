@@ -9,7 +9,7 @@ import { W, H } from './state.js';
  *   explore  - go past the edge of the known map and find a new region (with a biome, features, sometimes a visitor from elsewhere)
  *   dig      - dig at the spot; finds things, sometimes a buried thing worth keeping
  *   fish     - at water; patience gets a catch (or a story about the one that got away)
- *   boat     - needs a raft (4 logs, 2 rope/fibre); crossing water reaches regions otherwise out of reach
+ *   boat     - needs a raft (4 logs, 2 cordage); crossing water reaches regions otherwise out of reach
  *   carve / paint - leave a persistent mark at the spot (kept, public, looked at later)
  *   tame     - feed or befriend a creature; trust grows per creature and remembers
  *   beacon   - light a beacon on high ground (wood); makes the place easy to find and well loved
@@ -130,8 +130,9 @@ export class WorldVerbs {
       }
       case 'boat': {
         if (!s.raft) {
-          if (!have('log', 4)) return { ok: false, msg: 'To cross water I would need a raft: about four logs and something to bind them.' };
-          use('log', 4); s.raft = true; spend(10);
+          const bind = have('cordage', 2) ? 'cordage' : have('rope', 2) ? 'rope' : have('fibre', 2) ? 'fibre' : '';
+          if (!have('log', 4) || !bind) return { ok: false, msg: 'To cross water I would need a raft: four logs and two lengths of cordage to bind them.' };
+          use('log', 4); use(bind, 2); s.raft = true; spend(10);
           return this.record('A raft', 'I lashed four logs into something that floats if I do not look at it too hard. It is ugly. It is mine.', 'boat', 7, 0.8);
         }
         spend(8); me.needs.curiosity = clamp(me.needs.curiosity + 10);

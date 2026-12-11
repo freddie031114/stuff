@@ -1,3 +1,4 @@
+import { offTopicHeadline } from './places.js';
 import type { Resident } from './resident.js';
 import { storyFeed } from './story.js';
 import { topicsOf } from './workstation/client.js';
@@ -66,6 +67,8 @@ export function cleanHeadline(raw: string, topic: string): { title: string; sour
   const m = /^(.*\S)\s+[-–—|]\s+([^-–—|]{2,40})$/.exec(s);
   const title = (m ? m[1] : s).slice(0, 140), source = m ? m[2].trim() : '';
   if (title.length < 20 || BAD.test(title) || /[<>{}\\]/.test(title)) return null;
+  // sport, politics, celebrity and shopping are not wonders; unless the topic is one of its own wonders, the headline must also be about nature, science, space or a curiosity
+  if (offTopicHeadline(`${title} ${source}`, !FOLLOW_POOL.includes(topic.toLowerCase()))) return null;
   const words = topic.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
   if (words.length && !words.some((w) => title.toLowerCase().includes(w.replace(/s$/, '')))) return null;
   return { title, source };

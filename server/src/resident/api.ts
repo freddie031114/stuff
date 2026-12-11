@@ -195,7 +195,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get('/api/outing', async () => r.sitelife.outingView());
   app.get('/api/sites', async () => ({ sites: r.sitelife.favourites() }));
   app.get('/api/inventions', async () => r.inventions.publicView());
-  app.get('/api/wider', async () => r.verbs.publicView());
+  app.get('/api/wider', async () => ({ ...r.verbs.publicView(), voyage: r.voyage.view(), urges: r.urges.report() }));
   app.get('/api/interests', async () => r.interests.publicView());
   app.post<{ Body: { name?: string; text?: string } }>('/api/dare', async (req, reply) => {
     const b = req.body ?? {}, k = clientKey(req), now = Date.now(), day = new Date(now).toISOString().slice(0, 10);

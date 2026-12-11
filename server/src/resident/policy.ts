@@ -13,7 +13,7 @@ import { visitorReply } from './musings.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { recent?: string[]; lead?: { x: number; y: number; why: string }; pollMake?: string; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
+export interface PolicyCtx { recent?: string[]; lead?: { x: number; y: number; why: string }; pollMake?: string; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; errand?: 'gather'; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -310,6 +310,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const likes = (ctx.tastes ?? []).filter((x) => x.affect > 0.2 && x.count >= 4);
   const chance = (p: number) => rng.chance(p);
   const sk = ctx.skills ?? {};
+  // a project of its own (the raft): what it needs gathered in one trip, only in daylight and when well; it shares the day with its other interests
+  if (ctx.errand === 'gather' && !night && n.energy > 40 && n.hunger > 35 && n.health > 40 && chance(0.45)) { const d = obtain('cordage', 2) ?? need('log', 4, 'for the raft'); if (d) return d; }
   if (night && n.energy >= 85) return say('It is dark and I am not sleepy; I will sit by the fire and think.', { type: 'rest' });
   if (ctx.web && ctx.question && n.curiosity < 85 && chance(0.4)) return say(lookPhrase(ctx.question, rng.next()), { type: 'browse', query: ctx.question });
   if (ctx.lead && chance(0.4)) return say(ctx.lead.why, { type: 'move_to', x: ctx.lead.x, y: ctx.lead.y });
