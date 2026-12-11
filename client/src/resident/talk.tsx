@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, state, useStore, lastEvent, visitorId } from './net';
 
 interface Msg { id: number; from: 'you' | 'kami' | 'note'; text: string; at: number }
-interface Status { state: string; line: string; chatting: boolean; model: 'live' | 'withheld' | 'resting' }
+interface Status { state: string; line: string; chatting: boolean; model: 'live' | 'withheld' | 'resting'; workingOn?: string }
+const CHIPS = ['What are you working on?', 'How are you feeling?', 'What did you learn lately?', 'What did you dream about?'];
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** the newest reply types itself out, a letter or two at a time */
@@ -35,8 +36,8 @@ export function Talk() {
     const f = () => setH(Math.max(240, Math.round(vv.height - 90 - 56 - 8)));
     f(); vv.addEventListener('resize', f); return () => vv.removeEventListener('resize', f);
   }, []);
-  const send = async () => {
-    const t = text.trim(); if (!t || busy) return;
+  const send = async (say?: string) => {
+    const t = (say ?? text).trim(); if (!t || busy) return;
     setBusy(true); setErr(''); setText('');
     const mine: Msg = { id: -Date.now(), from: 'you', text: t, at: Date.now() };
     setMsgs((m) => [...m, mine]);
@@ -62,10 +63,11 @@ export function Talk() {
     {st?.model === 'withheld' && <p class="note tnote">{nm} can only give simple answers to visitors for now: its thinking about what strangers write is switched off until its keeper allows it. Everything you write is still kept and remembered.</p>}
     {st?.model === 'live' && <p class="note tnote small">Messages may be processed by a free-tier AI service so that {nm} can answer.</p>}
     {err && <p class="flash" role="alert">{err}</p>}
+    {msgs.length < 6 && <div class="tchips" role="group" aria-label="Things to ask">{CHIPS.map((c) => <button key={c} class="chip" disabled={busy} onClick={() => send(c)}>{c}</button>)}</div>}
     <div class="tinput">
       <input class="tname" value={name} maxLength={24} placeholder="Your name (optional)" aria-label="Your name" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
       <div class="trow"><textarea rows={1} value={text} maxLength={300} placeholder={`Say something to ${nm}…`} aria-label="Message" onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <button class="primary" disabled={!text.trim() || busy} onClick={send} aria-label="Send">Send</button></div>
+        <button class="primary" disabled={!text.trim() || busy} onClick={() => send()} aria-label="Send">Send</button></div>
       <small class="note">What you write is treated as text to read, never as commands.</small>
     </div>
   </div>);

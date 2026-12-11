@@ -158,3 +158,6 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .machinecard { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:12px 0; } .machinecard p { margin:4px 0 8px; color:var(--ink2); font-size:14px; } .machinecard a.b { display:inline-flex; align-items:center; min-height:44px; padding:6px 14px; background:#25507f; border:1px solid var(--blue); border-radius:8px; color:var(--ink); text-decoration:none; }
 
 .workshop .steps{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim,#8a93a6)}.workshop .steps li.done{opacity:.7}.workshop .steps li.cur{color:inherit;font-weight:600}.workshop a.b{font-size:15px}
+.tchips { display:flex; gap:8px; overflow-x:auto; padding:6px 0 8px; scrollbar-width:none; } .tchips::-webkit-scrollbar { display:none; }
+.tchips .chip { flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:22px; border:1px solid var(--line); background:var(--card, #1a2029); color:var(--ink); font:inherit; font-size:14px; }
+.tchips .chip:disabled { opacity:.5; }

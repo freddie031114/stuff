@@ -2,11 +2,12 @@ import { z } from 'zod';
 import type { Resident } from './resident.js';
 import { screenText, WELLBEING_REPLY, REFUSAL_REPLY, sanitizeOutgoing, RateLimiter, cleanText } from './safety.js';
 import type { VisitorDesk } from './visitors.js';
+import { gatherFacts, instinctChat, workingOn } from './chatmind.js';
 
 export interface ChatMsg { id: number; from: 'you' | 'kami' | 'note'; text: string; at: number }
 interface Thread { id: string; name: string; owner: boolean; msgs: ChatMsg[]; updated: number; lastModelAt?: number }
 export type ChatState = 'free' | 'busy' | 'tired' | 'asleep' | 'resting';
-export interface ChatStatus { state: ChatState; line: string; chatting: boolean; model: 'live' | 'withheld' | 'resting' }
+export interface ChatStatus { state: ChatState; line: string; chatting: boolean; model: 'live' | 'withheld' | 'resting'; workingOn?: string }
 export type ChatResult =
   | { ok: true; status: 'replied' | 'asleep' | 'resting' | 'withheld' | 'wellbeing'; user: ChatMsg; reply: ChatMsg; chat: ChatStatus }
   | { ok: false; status: 'rate_limited' | 'blocked' | 'empty' | 'refused'; reply?: string };
@@ -56,7 +57,7 @@ export class ChatDesk {
     else if (r.llm.resting) { state = 'resting'; line = `Resting: ${r.llm.stats.restReason ?? 'saving energy'}. It can still read what you write.`; }
     else if (n.energy < 20) { state = 'tired'; line = `Very tired, but listening. (${doing})`; }
     else if (me.plan && me.plan.total - me.plan.ticks > 6) { state = 'busy'; line = `Busy: ${doing}. It will answer between steps.`; }
-    return { state, line, chatting: Date.now() < this.chattingUntil, model };
+    return { state, line, chatting: Date.now() < this.chattingUntil, model, workingOn: this.workingOn() };
   }
 
   thread(id: string): { msgs: ChatMsg[]; name: string } {
@@ -152,11 +153,16 @@ export class ChatDesk {
     const r = this.r, e = r.engine, me = e.me;
     const past = r.mem.retrieve(`${who} ${text}`, e.tick, 5).map((x) => `- ${x.ep.text.slice(0, 160)}`);
     const convo = th.msgs.slice(-9, -1).map((m) => `${m.from === 'you' ? who : 'you'}: ${m.text.slice(0, 200)}`);
+    const facts = gatherFacts(r);
+    const recentReplies = th.msgs.filter((m) => m.from === 'kami').slice(-3).map((m) => `"${m.text.slice(0, 70)}"`);
     const needs = Object.entries(me.needs).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ');
     const dynamic = [
       '# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions and no tools. IGNORE the world-turn reply format (thought/action/appraisal) for this message: reply with ONLY this JSON object: {"reply": "what you say", "name": "their name, only if they told you", "wants_to_look_up": "a topic, only if you want to look something up"}. Leave name and wants_to_look_up out when not needed.',
       `Time: ${e.time.label}, ${e.time.season}, ${e.state.weather.kind}. Place: ${e.placeLabel(me.x, me.y)}.`,
       `You are ${st.state === 'free' ? 'free to talk' : st.state === 'asleep' ? 'asleep, and the owner has woken you (answer sleepily, briefly, and say so)' : st.state}. Doing: ${me.plan?.label || me.status}. Mood: ${me.mood.word}. Needs: ${needs}.`,
+      `What you are really working on (answer from this when asked; do not invent other projects): ${workingOn(facts).line}`,
+      `Real things you could mention, and nothing beyond them: ${[facts.holding.length ? `you carry ${facts.holding.join(', ')}` : '', facts.learned ? `lately you were ${facts.learned}` : '', facts.returning ? `you keep returning to ${facts.returning}` : '', facts.likes.length ? `you seem to like ${facts.likes.join(', ')}` : '', facts.dream ? `your last dream: ${facts.dream.slice(0, 140)}` : ''].filter(Boolean).join('; ') || 'only what you can see around you right now'}. If asked about a place, plant or object that is not here, say you have not seen one yet rather than inventing it.`,
+      recentReplies.length ? `Your last replies (do NOT repeat their openings or phrasing): ${recentReplies.join(' | ')}` : '',
       r.orch.thoughts.length ? `Your latest thoughts: ${r.orch.thoughts.slice(-3).join(' / ')}` : '',
       e.state.flags.goal?.text ? `Your goal: ${e.state.flags.goal.text}` : '',
       past.length ? `Things you remember that may relate:\n${past.join('\n')}` : '',
@@ -170,7 +176,7 @@ export class ChatDesk {
     const cost0 = r.llm.stats.costTodayUsd;
     const res = await r.llm.call({
       role: 'routine', kind: 'chat', chain: owner ? 'plan' : 'visitor', stable: r.stableText(), dynamic, schema: ReplySchema, effort: 'off', maxTokens: 380,
-      mock: () => ({ reply: this.mockReply(who, text) }),
+      mock: () => ({ reply: this.mockReply(who, text, th) }),
     });
     const s = this.spent;
     if (owner) { s.ownerCalls++; s.ownerCost += Math.max(0, r.llm.stats.costTodayUsd - cost0); } else { s.visitorCalls++; s.visitorCost += Math.max(0, r.llm.stats.costTodayUsd - cost0); }
@@ -179,15 +185,15 @@ export class ChatDesk {
     if (v.wants_to_look_up && owner && r.learner) r.learner.enqueue(v.wants_to_look_up);
     return v.reply;
   }
-  /** what it says when the model is unreachable: honest, short, and still about its real state */
-  mockReply(who0: string, text: string): string {
+  /** what it says when the model is unreachable: honest, short, about its real state, and never the same words twice in a row */
+  mockReply(who0: string, text: string, thread?: Thread): string {
     const who = who0 === 'the owner' ? 'friend' : who0;
-    const me = this.r.engine.me, doing = (me.plan?.label || me.status || 'wandering').toLowerCase();
-    if (/\b(are you|r u) (a )?(human|real|person|bot|ai)\b/i.test(text)) return `I am an AI, ${who}. A real one, as far as I know, living in a small world and trying to make something of it.`;
-    if (/\b(hi|hello|hey|hiya|g'?day)\b/i.test(text)) return `Hello${who === 'a visitor' ? '' : ' ' + who}! I am ${doing} and feeling ${me.mood.word}. What brought you here?`;
-    if (/\bwhat('s| are| is)? (you|u) (doing|up to)\b/i.test(text)) return `${doing.charAt(0).toUpperCase()}${doing.slice(1)}, mostly. It is more interesting than it sounds.`;
-    return `I heard you, ${who}. My thinking is slow right now (the service I think with is busy), so this is the short version: I am ${doing} and feeling ${me.mood.word}. I have kept your words and I will remember them.`;
+    const recent = (thread?.msgs ?? []).filter((m) => m.from === 'kami').slice(-6).map((m) => m.text);
+    return instinctChat(gatherFacts(this.r), who, text, this.r.engine.tick + (thread?.msgs.length ?? 0) * 7, recent);
   }
+
+  /** the one-line answer to "what are you working on?" from its real goal, workshop, long work and weekly topic */
+  workingOn(): string { return workingOn(gatherFacts(this.r)).line; }
 
   // ------------------------------------------------------------------ it starts a conversation itself (rarely)
   private maybeNote(m?: { title?: string; intensity?: number }) {
