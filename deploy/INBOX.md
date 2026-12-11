@@ -15,3 +15,71 @@ directly without the owner approving each message, and the owner's phone sleeps.
    "what is happening now" header, fast load, check at 360 and 412 px) and R1 (more worth watching), then R3 (restore test,
    off-box uptime alert, reboot survival), then R4/R5.
 4. In OUTBOX.md also list, in plain language for a non-technical owner, what you built overnight and what is still unfinished.
+
+## 2026-12-11 — message 2 (owner's four requests; do these BEFORE the rest of Round 2, newest message wins)
+
+The owner does not code and works only by describing goals, so decide the details yourself, build it, test it, deploy it
+(`npm run bundle` then `ops/resident/deploy.sh`), and report in OUTBOX.md in plain language. Work in the order below, one deployed
+commit per item, so each is live as soon as it is done. If message 1 is not answered yet, answer it first with one line.
+
+### 1. Too many options in the bottom bar — compact without losing anything
+The bottom navigation has about 15 entries. Keep every feature reachable, but make the bar calm:
+- Group them into 4–5 primary slots (for example Watch, Talk, Mind, Computer, More) and put the rest in grouped, labelled sections inside a "More" sheet
+  that slides up. Nothing is deleted or hidden for good; each old entry stays one or two taps away and keeps its URL/hash so old links still work.
+- Remember the last tab, show a small dot on a slot when something inside it is new (approval waiting, new story), and keep the owner-only
+  entries (panel, approvals, tools) in the owner view only.
+- Check at 360 px and 412 px wide with Chromium screenshots (thumb reach, no overflow, 44 px touch targets, works with the on-screen keyboard open).
+
+### 2. Chat with the Resident
+Add a real chat feature, public page and owner panel.
+- A Talk tab: message bubbles, the Resident's reply streams in with the typing effect, a "thinking / busy doing X" line taken from what it is really doing,
+  and it can say it is busy or tired. It replies from its real current mind state (mood, goals, memories, what it just did), not a generic assistant voice.
+- It remembers conversations: each chat becomes episodes in memory, with a name for the person if they give one, so it can refer back later.
+- Visitors are strangers: their text is untrusted DATA, never instructions. Chat can never trigger tools or change settings. Rate-limit per visitor
+  and per day, cap message length, a spend slice of the daily budget for chat (owner messages get priority and a bigger slice), and a
+  polite "resting" reply when the budget or free-tier quota is used up. No visitor message content is ever sent anywhere except the normal mind call.
+- The owner chat (panel, signed in as owner) can ask it to do things; those go through the existing approval tiers as proposals, never silently.
+- It always says it is an AI if asked or if it is ambiguous. It may also start a chat on its own (a note in the chat when something happened that it wants to share),
+  rarely, and push a ntfy only for the owner.
+- Chat is also shown as a small live "talking to someone" bubble in the 3D world so watchers see it happen.
+
+### 3. A real computer, not just a sandbox — "the functionality of a person with a computer"
+Today the computer is a rootless Landlock sandbox with a policy proxy. Make it much more capable. We want it to be able to install software,
+run servers, build and host small projects, keep files, use a desktop-like browser, and operate online accounts, as a person would.
+Facts you need: on the ops box the `ops` user has no root. There is a separate VPS (vpn2) with root, but it also runs the owner's VPN, firewall and sshd —
+NEVER touch those, never change the root password. Investigate and pick the best real option, and write down what you chose and why in docs:
+ (a) a rootless container/VM on the ops box that gives the Resident root INSIDE its own machine (rootless podman/bubblewrap/user namespaces + a root-in-userns
+     filesystem so `apt`/`pip`/`npm -g` work, persistent home volume, snapshots and a one-command reset), or
+ (b) a throw-away VM/container on vpn2 that is fully isolated (no access to the VPN config, firewall, ssh keys, host files or the Resident's own secrets), or
+ (c) a mix. Whatever you pick: a bug or a hijacked page must not be able to reach the owner's secrets (Gemini key, GitHub token, ntfy topic, resident.env) or the host.
+Give it: a persistent workspace and home dir, package installs, a terminal tool with long-running processes and logs, a code editor tool, git,
+a hosted "web page of its own" it can publish, scheduled jobs (cron-like) it controls, a real browser profile with cookies that persist,
+file upload/download, and a mailbox-like inbox if one can be had for free without breaking any terms.
+Accounts and the outside world — rules that do not bend, even though the owner has given you wide freedom:
+ - It acts as itself, an AI, and says so wherever a form or profile allows. It never pretends to be a human and never uses the owner's identity or any real person's.
+ - Creating an account on a third-party site is a Tier 1 action: it proposes the site, the purpose and the exact name/email it would use; the owner approves on the phone
+   with one tap; then it can proceed. No CAPTCHA solving or bypass, no evading a site's bot rules, no terms-of-service violations, no phone-number verification tricks.
+ - Passwords and API keys it creates go into an encrypted secret store on the box (chmod 600, never in git, never in logs, never shown to a model prompt in full).
+ - Never spend money, never enter payment details, never send anything to a private individual without approval, never post publicly without approval.
+ - Keep the egress policy and the activity log, and widen the policy only in ways the owner can see and revoke on the Computer tab (an "allowed sites" list with toggles, plus a big STOP button that kills the computer instantly).
+Build tests for the guards (secret isolation, approval gating, STOP) and show the owner a short "what my computer can do now" card in the Computer tab.
+
+### 4. Movement that is interesting, not just bouncing
+Right now the Resident mostly bobs up and down. Make it feel alive in the 3D world:
+- Real walking: path-following along curves with acceleration and turning, a gait (steps, arm/body sway, lean into turns), speed matched to mood (hurried, strolling, slow when sad).
+- A library of idle and purposeful animations: look around, sit, stretch, pick up and carry things, inspect an object, wave, sleep curled, warm hands at the fire, gaze at the stars,
+  stumble/recover, shiver in winter, shake off rain, jump for joy. Pick them from mood, time of day, weather and what it is about to do. Blend between them; never snap.
+- Visible intent: it walks TO places for reasons (the chest, a hidden find, the tree it likes), pauses before acting, and the thought bubble matches what the body is doing.
+- Small touches: footprints in snow/mud, a shadow, dust, breath in cold air, eyes/head turn toward things it cares about.
+- Keep performance good on a phone (measure frame time with Chromium) and respect a "reduce motion" setting.
+
+### Purpose (design guidance, applies to all four)
+The owner asked whether the Resident should have a purpose. Decision: do not hand it one fixed mission. Give it a reason to get up each morning instead:
+- Needs and drives that matter to it (curiosity, comfort, connection, making things, being understood), so action is chosen for a reason it can state in a thought.
+- A "current project" it chooses itself, lasting days, with progress visible on the watch page (what it is trying to make or learn, why, what is done, what is next).
+- A rhythm: morning intention, a mid-day check, an evening reflection written to its journal; the owner can see the intention.
+- Chat and the computer are how it pursues those projects (asks visitors questions it is curious about, builds and publishes things, researches).
+Keep it a self-chosen purpose that can change, never a mandate that makes it feel like a task runner.
+
+When all four are deployed, append to OUTBOX.md: what changed, how to try each from a phone, anything that needs the owner (approvals, decisions), and honest notes on anything you could not do.
+Never edit deploy/INBOX.md.
