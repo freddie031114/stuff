@@ -392,6 +392,7 @@ var DEFAULT_SITES = [
 ];
 var SITE_NAME = /^(?=.{3,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 var SitePolicy = class {
+  // the owner opened the internet (2026-12-11): every PUBLIC site by default; revocable on the Computer tab. Private/internal addresses stay blocked in the proxy.
   constructor(file, defaults = DEFAULT_SITES) {
     this.file = file;
     this.defaults = defaults;
@@ -399,7 +400,7 @@ var SitePolicy = class {
       try {
         const j = JSON.parse(fs.readFileSync(file, "utf8"));
         this.allowed = (j.allowed ?? []).filter((x) => typeof x === "string" && SITE_NAME.test(x)).slice(0, 100);
-        this.any = j.any === true;
+        if (typeof j.any === "boolean") this.any = j.any;
       } catch {
       }
     }
@@ -407,7 +408,7 @@ var SitePolicy = class {
   file;
   defaults;
   allowed = [];
-  any = false;
+  any = true;
   save() {
     if (this.file) {
       try {
