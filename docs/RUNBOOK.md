@@ -11,8 +11,12 @@ Plain steps for the person on call. Nothing here needs root. All commands run on
 - The public address is a free quick tunnel and **changes after a reboot**. The watcher notices, writes `~/resident-public-url`, copies it to the other server and sends one ntfy message with the new link.
 - Check after a reboot: `ops/status.sh` (all five lines active, "HTTP 200").
 
+## Restore tests (record)
+- **2026-12-11 13:51 Taiwan:** `ops/resident/restore-test.sh` on the newest local backup: PASS (integrity ok; 827 episodes restored vs 830 live; throw-away copy booted with no secrets and answered `/api/health`). Also on the **offsite copy fetched from the other server** (`resident-20261211-041739.db.gz`, 757 episodes): PASS. Both ran in a scratch folder that is deleted afterwards; live data untouched.
+- Run it again after any change to the backup scripts and about weekly.
+
 ## Off-box uptime check
-`ops/offbox/install.sh install|status|remove` puts a timer on the other server (vpn2). Every 2 minutes it asks the public address for `/api/health`. If it fails for **10 minutes in a row** you get one high-priority ntfy message ("The Resident is not answering"), and one more when it is back. It sends nothing else. The address comes from the ops box's watcher (it copies `~/resident-public-url` over whenever it changes).
+`ops/offbox/install.sh install|status|remove` puts a timer on the other server (vpn2). Every 2 minutes it asks the public address for `/api/health`. If it fails for **10 minutes in a row** you get one high-priority ntfy message ("The Resident is not answering"), and one more when it is back. It also watches the **offsite backup**: if the newest copy in `/root/resident-offsite` is older than 26 hours you get one ntfy ("Offsite backup is old", repeated at most daily) and one more when a fresh copy appears. It sends nothing else. The address comes from the ops box's watcher (it copies `~/resident-public-url` over whenever it changes).
 
 ## Backups
 - Nightly 04:17 UTC (newest 10 kept), plus one before every deploy (newest 5 kept, named `deploy-...`); a second copy of each nightly goes to `/root/resident-offsite/` on the other server (newest 14).
