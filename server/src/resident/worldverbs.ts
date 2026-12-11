@@ -101,7 +101,7 @@ export class WorldVerbs {
         const far = s.regions.length;
         if (far >= 14) { const g = rng.pick(s.regions); g.visited++; return this.record('Back to the far country', `I walked out to ${g.name} again. It was ${g.biome}, and as strange as I remembered. I looked for something new and found ${rng.pick(g.features)}.`, 'explore', 4, 0.4); }
         const b = rng.pick(BIOMES), name = rng.pick(b.names) + (far >= b.names.length ? ` ${far + 1}` : '');
-        const reg: Region = { id: s.nextId++, name, biome: b.biome, day: t.day, features: [rng.pick(b.features), rng.pick(b.features)], visited: 1 };
+        const reg: Region = { id: s.nextId++, name, biome: b.biome, day: t.day, features: (() => { const f1 = rng.pick(b.features); const rest = b.features.filter((x) => x !== f1); return [f1, rng.pick(rest)]; })(), visited: 1 };
         // the far country is behind water or at the very edge; without a raft it is a long walk and a worse outcome
         const hard = rng.next() < (s.raft ? 0.12 : 0.3);
         if (hard) { me.needs.health = Math.max(25, me.needs.health - 6); me.needs.energy = clamp(me.needs.energy - 8); }

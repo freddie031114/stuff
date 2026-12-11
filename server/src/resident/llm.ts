@@ -25,6 +25,8 @@ export interface MindRequest<T> {
   chain?: ChainName;
   /** deterministic generator used by mock mode and as the fallback when a real call fails */
   mock: () => unknown;
+  /** a value that always passes the schema, used when mock() produces something invalid, so one bad instinct never stalls the world */
+  safe?: () => unknown;
 }
 
 export interface Usage { model: string; tokensIn: number; tokensOut: number; cachedIn: number }
@@ -136,6 +138,7 @@ export interface LLMStats {
   validationErrors: number;
   apiErrors: number;
   fallbacks: number;
+  badMocks?: number;
   trimmed: number;
   unpricedCalls: number;
   resting: boolean;
@@ -236,7 +239,8 @@ export class MindLLM {
       if (why) this.stats.fallbacks++;
       this.stats.mockCalls++;
       this.bump(req);
-      const v = req.schema.safeParse(req.mock());
+      let v = req.schema.safeParse(req.mock());
+      if (!v.success && req.safe) { this.stats.badMocks = (this.stats.badMocks ?? 0) + 1; v = req.schema.safeParse(req.safe()); }
       if (!v.success) throw new Error(`mock for ${req.kind} failed validation: ${v.error.message.slice(0, 200)}`);
       return { value: v.data, mocked: true };
     };

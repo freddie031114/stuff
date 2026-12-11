@@ -159,10 +159,11 @@ export class InnerLife {
   status(g: Goal): { line: string; step: { kind: 'window' | 'invent' | 'adventure'; text: string } } {
     const ev = this.evidence(g), seq = ['window', 'adventure', 'invent'] as const;
     const kind = g.kind === 'explore' ? 'adventure' : g.kind === 'build' || g.kind === 'create' ? (ev.n % 2 === 0 ? 'invent' : 'adventure') : seq[(ev.n + g.id) % 3];
-    const topic = (g.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, '').replace(/[.!]+$/, '')).slice(0, 40);
+    const full = g.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, '').replace(/[.!]+$/, '');
+    const topic = full.length <= 36 ? full : full.slice(0, 36).replace(/\s+\S*$/, '').replace(/\s+(and|the|a|of|that|both|to)$/, '');
     const step = { kind, text: kind === 'window' ? `look out of a window for ${topic}` : kind === 'invent' ? `make something that helps with ${topic}` : `go on an outing for ${topic}` };
     const ready = this.canFinish(g, this.r.engine.time.day);
-    const line = ready ? 'I have done enough for it that I could call it finished.' : ev.n === 0 ? 'I have chosen it but not done a single thing for it yet.' : ev.n === 1 ? 'I have done one thing for it and need to try something else.' : !ev.later ? 'What I did for it was all in one day; it needs another day to count.' : 'I am getting somewhere with it.';
+    const line = ready ? (g.progress >= 0.99 ? 'I have done enough for it that I could call it finished.' : 'I have done real work for it and I am close.') : ev.n === 0 ? 'I have chosen it but not done a single thing for it yet.' : ev.n === 1 ? 'I have done one thing for it and need to try something else.' : !ev.later ? 'What I did for it was all in one day; it needs another day to count.' : 'I am getting somewhere with it.';
     return { line, step };
   }
   canFinish(g: Goal, day: number): boolean { if (day <= g.born) return false; const ev = this.evidence(g); return ev.n >= 2 && ev.later; }

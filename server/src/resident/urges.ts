@@ -131,7 +131,7 @@ export class Urges {
     switch (verb) {
       case 'carve': case 'paint': return rng.pick(CARVINGS);
       case 'capsule': return rng.pick(CAPSULES);
-      case 'name': return rng.pick(PLACE_NAMES);
+      case 'name': { const used = new Set(r.verbs.s.regions.map((g) => g.name.toLowerCase())); const free = PLACE_NAMES.filter((n) => !used.has(n.toLowerCase())); return free.length ? rng.pick(free) : `${rng.pick(['Little', 'Old', 'Quiet', 'Crooked', 'Sparrow'])} ${rng.pick(['Elbow', 'Hollow', 'Step', 'Bend', 'Rise', 'Corner'])} ${r.engine.time.day}`; }
       case 'specimen': { const held = Object.keys(me.inventory).find((k) => me.inventory[k] > 0 && !['log', 'stick', 'water', 'fish', 'nuts', 'berries', 'fruit', 'grain', 'branch'].includes(k)); return held ? `a ${held.replace(/_/g, ' ')} from ${e.placeLabel(me.x, me.y)}` : rng.pick(SPECIMENS); }
       case 'tame': { const known = r.verbs.s.creatures.filter((c) => c.trust < 90); return known.length && rng.next() < 0.65 ? rng.pick(known).name : rng.pick(TAMEABLE); }
       case 'machine': return undefined;

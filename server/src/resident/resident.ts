@@ -261,6 +261,7 @@ export class Resident {
       // someone is talking to it (and the owner allowed that text to reach the model): use the better brain for the conversation
       ...(heardVisitor ? { chain: 'visitor' as const } : e.tick > 0 && e.tick % DELIBERATE_EVERY === 0 ? { chain: 'plan' as const } : {}),
       mock: () => { const d = decide(e, ctx); return { thought: freshen(colourThought(this, d, this.orch.thoughts, e.tick), this.orch.thoughts, { place: e.placeLabel(e.me.x, e.me.y), weather: e.state.weather.kind, season: e.time.season, hour: e.time.hour, mood: e.me.mood.word, carrying: Object.entries(e.me.inventory).filter(([, n]) => n > 0).map(([k]) => k.replace(/_/g, ' ')), seed: e.tick, returning: this.topics.returning(3)[0]?.[0], following: this.follow.s.topic || undefined, near: nearestRemembered(e as any) }), action: d.action, appraisal: mockAppraise(pending, e) }; },
+      safe: () => ({ thought: 'I will look around for a while.', action: { type: 'wander' } }),
     });
     const turn = res.value;
     this.recordOutcomes(pending, turn.appraisal);
