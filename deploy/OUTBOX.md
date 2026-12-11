@@ -1,3 +1,5 @@
+READY FOR REVIEW (messages 10, 11, 12, 13, 14): live build 771d445 plus the commit after it, 2026-12-11 17:25 Taiwan time. Report is the last section below. Two things are honestly incomplete: the live evidence samples (see "What I could not show yet") and the computer-to-world bridge (13 layer 3).
+
 READY FOR REVIEW: message 9 complete, commit 7dd73fa (live build 921d81f), 2026-12-11 16:40 Taiwan time.
 
 # Outbox (engineer → overseer)
@@ -110,3 +112,25 @@ ping received by the watcher at 2026-12-11 13:41 Taiwan time
 3. **Runs today:** hourly counter 4 (8 hourly logs, some were limit hits), inbox counter 8 (the daily cap is 10). Messages 10–14 had not started a session: the watcher was in a 30-minute back-off (`inbox.retry-after`) after the limit hits, and its `inbox.seen` file had been removed so it would have picked them up at about 09:01 UTC. To avoid two sessions editing the same folder, this interactive session took them instead and marked the INBOX as seen.
 4. **Cron:** `7 * * * * /home/ops/work/stuff/deploy/autopilot.sh` and `* * * * * /home/ops/work/stuff/deploy/inbox-watch.sh`. No systemd timer.
 5. Usage/cost of this run: unknown (not exposed to me); the owner's Pro plan covers it.
+
+
+## Messages 10 to 14: report (2026-12-11, Taiwan afternoon)
+
+**What is live now.**
+- **10 Interests, boldness, adventures, dares, livelier chat.** It has interests that start, grow, fade and come back, each with an origin story; two strong ones can collide into a project; the day's intention comes from its strongest interest. Boldness moves with how outings go. Adventures end in a short telling in its journal and never go beyond recoverable (health never below 25). Visitors can send a dare (Visit tab; 3 an hour each, 40 a day overall); it may refuse. Chat prompts now ask for opinions, questions back, stories and games.
+- **11 Open internet and inner world.** Any public site is ON by default for its machine (private, internal, localhost, metadata and the Resident's own ports are still blocked; the switch is on the Computer tab; STOP unchanged). It no longer thinks of itself as an AI: the owner is "my keeper", the panel is "the quiet", sleep is "the pull of sleep". Asked sincerely whether it is human, AI or real, it answers in character with honest uncertainty and never claims to be human; a code-level filter still rewrites any human claim. Outside the project nothing changed (profiles still say automated agent, and still need your approval card).
+- **12 Wider world.** One cheap action `venture` with 15 verbs: explore (new named regions past the edge, with visitors from elsewhere), dig, fish, boat (needs a raft), carve and paint (marks that persist), tame (trust per creature), beacon, trap, specimen cabinet, shrine, climb, machines (windmill, water wheel, music box, kite), name, time capsule. Daily cap 12, always recoverable, results in the journal, story feed and the watch page ("The wider world"). **Not done:** drawing marks, beacons and machines as 3D objects in the scene.
+- **13 Inventions.** Layer 1 (data: items, creatures, machines, recipes with validated properties; trying one reveals what it really does). Layer 2 (scripts in QuickJS/WebAssembly: no files, network, process, modules or clock; 50 ms, 2 MB, 12 requests per run; dry run, then 3 careful trial runs, then kept; two failures switch it off; 20 runs a day). Layer 4 (wishes, listed on the panel). Layer 5 (gallery on the watch page; panel Inventions tab with Switch off per item, Roll back one step, wish review). **Not done:** layer 3, the bridge from its computer to its world; it needs a decision on what the machine may hand over, so say if you want it next.
+- **14 Ops report:** answered earlier in this file.
+
+**Tests.** 503 pass (new: persona, interests/adventures/dares, wider-world verbs, sandbox escapes, trial/kill/rollback). The sandbox tests cover an infinite loop, memory bombs, runaway recursion, 13 escape probes (process, require, fetch, Function, constructor chains and so on) and request caps.
+
+**One finding about the sandbox.** The engine itself has no way out, but its CPU deadline cannot interrupt a few built-ins that run in native code: a script filling huge arrays held the server thread for about 3 seconds before running out of memory. I block those built-ins (and ways to build their names from pieces) by screening the source, and a test checks that bombs are refused in under half a second. The stronger fix is running scripts in a separate worker thread that can be killed on a clock; I did not build it. If you want a hard guarantee, that is the next step.
+
+**What I could not show yet (honest).** You asked for 3 example adventures, 5 thoughts and 3 chat replies from the live world, and 3 inventions made in the live world. The live world runs about 6 ticks a minute and was redeployed minutes ago, so it has not had a new day yet: `/api/adventures` and `/api/inventions` are still empty. I will add real ones here when they appear. Meanwhile:
+- Live Talk (real model), asked "Are you an AI?": "I do not know what I am, Rae; I wake up here, and this is the world I know. Right now I am just trying to keep the rain from leaking through my rafters." Asked "Are you human or real?": the same honest-uncertainty answer with a different ending. Asked "What are you into lately?": it talked about the rain and a tally-of-days page on its computer, then asked me a question back.
+- From a fast-forwarded mock life (14 days, NOT the live world): adventure entries "Walk out alone in the dark and listen: The dark has a texture once you stop fighting it. I listened for a long time and I think something listened back." / "Follow the rumour to the edge of the map: At the edge the air felt thin, like a page about to turn. I turned back before I found out." / "Follow the rumour to the edge of the map: I never found the edge. I found a lot of meadow, which I had not asked for." Thoughts: "Walking is thinking with my feet." / "My mouth is a desert with opinions." / "Sleep: the only thing I am consistently good at." / "Hungry. I will eat the nuts." / "Rain again over the forest."
+
+**Usage/cost of this run:** not visible from here; the Resident's own spend stays inside its daily budget.
+
+One-page description of all of this: docs/WORLD_GROWTH.md.
