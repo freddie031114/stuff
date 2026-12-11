@@ -219,3 +219,5 @@ Plain language. One deploy (backup first, app healthy, public address answers, n
 **Usage/cost of this run:** not visible from here; the Resident's own spend is $0 today on the free tier.
 
 _Addendum 03:15 Taiwan time:_ one more small commit, also not live yet: the raft is now drawn in the 3D scene (four logs at the water's edge nearest home), and postcard wording improved again (it now reads "a tremor near Tonga", "spiral galaxy", "spotted orchid"). All of it goes live with the next deploy.
+
+_Addendum (day 87, live, first-version wording):_ three real postcards now exist, and two are poor, which confirms the wording fix (committed, not live yet): "The sky window had stay in it today..." (a Wikipedia page, the noun was a verb), "...Today it was rewrite climate that they heard..." (ScienceDaily), and the earlier "international space". Hosts are now 10: added sciencedaily.com and atlasobscura.com. The improved noun extraction goes live with the next deploy; I will re-check then.
