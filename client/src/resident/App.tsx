@@ -8,6 +8,7 @@ import { ResidentScene } from './scene';
 import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
 import { Ambient } from '../audio/ambient';
 import { BottomBar, SECTIONS, slotOf } from './nav';
+import { OwnerBar } from './ownerbar';
 
 const HAS_TALK = true;
 const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
@@ -92,6 +93,7 @@ export function App() {
       </aside>)}
       {s?.sky && <div class={`skyfx ${s.sky.kind}`} aria-hidden="true"><i /><i /><i /></div>}
       <ThoughtBubble onOpen={() => setTab('think')} />
+      <OwnerBar />
       {toast && <div class="toast" role="status">{toast}</div>}
       {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button>{replayCard.id != null && <button class="linkish share" onClick={async () => { const m = await shareLink(`/moment/${replayCard.id}`, replayCard.title); if (m) setToast(m); }}>↗ Share this moment</button>}</div>}
       <Recap />

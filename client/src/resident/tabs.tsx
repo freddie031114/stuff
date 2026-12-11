@@ -185,7 +185,7 @@ export function Computer() {
   if (!c.enabled) return <div class="pane"><p class="empty">It does not have a computer yet. When it does, you will be able to watch its screen here.</p></div>;
   const showImg = c.mode === 'chromium' && c.showScreen && c.live && !c.stopped && !noShot;
   return (<div class="pane computer">
-    <p class="dim">Its own sandboxed computer. It can read the public web here; it cannot use any accounts, and anything like submitting a form waits for its owner's tap. {c.stopped ? 'It is paused right now.' : c.reachable ? '' : 'The computer is not answering at the moment.'}</p>
+    <p class="dim">Its own sandboxed computer. It can read the public web here. It can sign up for an account or post only after you tap approve, and anything like submitting a form waits for that tap too. {c.stopped ? 'It is paused right now.' : c.reachable ? '' : 'The computer is not answering at the moment.'}</p>
     <div class="screen">
       <div class="bar">{c.url || 'about:blank'}</div>
       {showImg ? <img src={`/api/computer/screen.jpg?n=${shot}`} alt="Its screen" onError={() => setNoShot(true)} /> : (<div class="reader"><strong>{c.title || 'Nothing open'}</strong><p>{c.excerpt || 'It is not looking at anything right now.'}</p>{c.page && <small>page {c.page}</small>}{!!c.links?.length && <ul>{c.links.map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>}</div>)}
