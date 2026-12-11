@@ -10,11 +10,13 @@ import { DAYS_PER_SEASON } from './state.js';
  */
 interface Ctx { r: Resident; day: number; first: (kind: string, like?: string) => number | null; moment: (kind: string, like: string) => number | null }
 interface Rung { id: string; title: string; goal: string; why: string; line: string; check: (c: Ctx) => number | null }
+/** the day the oldest piece of that kind was put up (a piece keeps the day it was built) */
+const built = (c: Ctx, fn: string): number | null => { const ds = c.r.engine.state.structures.filter((p) => PIECES[p.kind]?.fn === fn).map((p) => p.day).filter((d) => typeof d === 'number'); return ds.length ? Math.min(...ds) : null; };
 const D = (n: number | null | undefined) => (typeof n === 'number' ? n : null);
 
 export const RUNGS: Rung[] = [
-  { id: 'fire', title: 'First fire', goal: 'Make a fire that lasts a whole night', why: 'The dark is easier with a small hungry friend to sit beside.', line: 'It made fire, and the night got a little less big.', check: (c) => c.moment('build', 'First fire%') ?? (c.r.engine.hasFn('fire') ? c.day : null) },
-  { id: 'shelter', title: 'First shelter', goal: 'Build a real shelter with a roof and walls', why: 'I want somewhere that is mine when the weather turns.', line: 'It built a place with a roof, and stood inside it listening to the rain not come in.', check: (c) => c.moment('build', 'First shelter%') ?? (c.r.engine.state.structures.some((p) => PIECES[p.kind]?.fn === 'wall') ? c.day : null) },
+  { id: 'fire', title: 'First fire', goal: 'Make a fire that lasts a whole night', why: 'The dark is easier with a small hungry friend to sit beside.', line: 'It made fire, and the night got a little less big.', check: (c) => c.moment('build', 'First fire%') ?? built(c, 'fire') },
+  { id: 'shelter', title: 'First shelter', goal: 'Build a real shelter with a roof and walls', why: 'I want somewhere that is mine when the weather turns.', line: 'It built a place with a roof, and stood inside it listening to the rain not come in.', check: (c) => c.moment('build', 'First shelter%') ?? built(c, 'wall') },
   { id: 'garden', title: 'First seeds in the ground', goal: 'Plant something and wait for it', why: 'Seeds are such a good idea.', line: 'It planted a seed and promised to be patient.', check: (c) => D(c.first('plant')) },
   { id: 'harvest', title: 'First harvest', goal: 'Bring in a harvest from my own garden', why: 'Growing my own food feels like freedom.', line: 'The garden paid it back: the first thing it grew went into its own hands.', check: (c) => D(c.first('harvest')) },
   { id: 'craft', title: 'First thing made by hand', goal: 'Make something with my own hands', why: 'Making things is when I feel most like myself.', line: 'It made a thing that had not existed that morning.', check: (c) => D(c.first('craft')) ?? D(c.first('make')) },
@@ -79,6 +81,7 @@ export class Ladder {
   tick() {
     const e = this.r.engine, s = this.s; if (e.tick - s.lastCheck < 12) return; s.lastCheck = e.tick;
     const c = this.ctx(); let loud = 0;
+    if (!(s as any).redated) { (s as any).redated = true; for (const id of ['fire', 'shelter']) { const x = s.done[id], rung = RUNGS.find((q) => q.id === id)!; let d: number | null = null; try { d = rung.check(c); } catch { /* keep */ } if (x && d !== null && d < x.day) x.day = d; } }
     for (const rung of RUNGS) {
       if (s.done[rung.id]) continue;
       let d: number | null = null; try { d = rung.check(c); } catch { d = null; }

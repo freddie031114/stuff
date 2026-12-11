@@ -33,6 +33,9 @@ export function renderDayCard(r: Resident, dayNumber: number, base: string): str
   const name = r.me.name ?? 'The Resident';
   const f = storyFeed(r, { days: now - d + 1 }).find((x) => x.day === d); if (!f) return null;
   const list = f.items.slice(0, 5).map((i) => `<li><a href="/moment/${i.id}" style="color:#9fc7ff">${esc(i.title)}</a></li>`).join('');
+  const ep = r.episodes.get(d);
+  if (ep) return page({ base, path: `/day/${dayNumber}`, name, title: `${ep.title} · ${name}`, desc: clip(`${ep.beats[0] ?? ''} ${ep.joke}`, 200), heading: ep.title, sub: f.mood ? `Episode ${ep.n} · feeling ${f.mood}` : `Episode ${ep.n}`,
+    body: `<ol>${ep.beats.map((b) => `<li>${esc(b)}</li>`).join('')}</ol><p><i>${esc(ep.joke)}</i></p><p>${esc(ep.cliff)}</p><p><b>${esc(ep.hook)}</b></p>${list ? `<ul>${list}</ul>` : ''}`, open: '/', image: `/og/day/${dayNumber}.png` });
   return page({ base, path: `/day/${dayNumber}`, name, title: `Day ${dayNumber} of ${name}, living in a world it builds`, desc: clip(f.text, 200), heading: `Day ${dayNumber}`,
     sub: f.mood ? `feeling ${f.mood}` : 'a day in the world', body: `<p>${esc(f.text)}</p>${list ? `<ul>${list}</ul>` : ''}`, open: '/', image: `/og/day/${dayNumber}.png` });
 }
@@ -71,5 +74,7 @@ export function momentImageHtml(r: Resident, id: number): string | null {
 export function dayImageHtml(r: Resident, dayNumber: number): string | null {
   const d = dayNumber - 1, now = r.engine.time.day; if (!(d >= 0 && d <= now)) return null;
   const f = storyFeed(r, { days: now - d + 1 }).find((x) => x.day === d); if (!f) return null;
+  const ep = r.episodes.get(d);
+  if (ep) return cardImage({ name: r.me.name ?? 'The Resident', kicker: `Episode ${ep.n}${f.mood ? ` · feeling ${f.mood}` : ''}`, title: ep.title, text: `${ep.joke} ${ep.hook}`, hue: HUES[f.mood ?? ''] ?? 200 });
   return cardImage({ name: r.me.name ?? 'The Resident', kicker: f.mood ? `feeling ${f.mood}` : 'a day in the world', title: `Day ${dayNumber}`, text: f.text, hue: HUES[f.mood ?? ''] ?? 200 });
 }

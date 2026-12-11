@@ -275,6 +275,13 @@ export class Neighbors {
     this.r.emit('neighbor_talk', { a: A.name, b: B?.name ?? 'Kami', text: lines[0].text });
   }
 
+  /** who arrives or leaves on a given day (for the "tomorrow" hook of a daily episode) */
+  changesOn(day: number) {
+    const arriving: string[] = [], leaving: string[] = [];
+    if (day >= START_DAY()) for (const c of CAST) { const was = this.presentOn(c, day - 1), now = this.presentOn(c, day); if (now && !was) arriving.push(c.name); if (!now && was) leaving.push(c.name); }
+    return { arriving, leaving };
+  }
+
   // ------------------------------------------------------------------ for the mind and the page
   here(): NState[] { return this.s.n.filter((n) => n.here); }
   promptLines(): string[] {

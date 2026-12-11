@@ -3,6 +3,7 @@ import { Adventures } from './adventures.js';
 import { Creatures } from './creatures.js';
 import { Neighbors } from './neighbors.js';
 import { Ladder } from './ladder.js';
+import { Episodes } from './episodes.js';
 import { colourThought } from './colour.js';
 import fs from 'node:fs';
 import { freshen, inventQuestion, nearestRemembered } from './musings.js';
@@ -116,6 +117,7 @@ export class Resident {
   creatures!: Creatures;
   neighbors!: Neighbors;
   ladder!: Ladder;
+  episodes!: Episodes;
   verbs!: WorldVerbs;
   inventions!: Inventions;
   bridge!: Bridge;
@@ -179,6 +181,7 @@ export class Resident {
     this.creatures = new Creatures(this);
     this.neighbors = new Neighbors(this);
     this.ladder = new Ladder(this);
+    this.episodes = new Episodes(this);
     this.verbs = new WorldVerbs(this);
     this.inventions = new Inventions(this);
     this.bridge = new Bridge(this);
@@ -433,6 +436,7 @@ export class Resident {
     try { this.creatures.tick(); } catch { /* small things never stop a life */ }
     try { this.neighbors.tick(); } catch { /* neighbors never stop a life */ }
     try { this.ladder.tick(); } catch { /* the ladder never stops a life */ }
+    try { this.episodes.tick(); } catch { /* an episode never stops a life */ }
     this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 90 === 17) void this.bridge.pass(); if (e.tick % 6 === 5) this.urges.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);

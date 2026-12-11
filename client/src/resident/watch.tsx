@@ -94,9 +94,19 @@ export function WorkshopCard() {
   </div>);
 }
 
+/** the latest daily episode: title, beats, a funny line, a cliffhanger and tomorrow's hook, with a share button */
+function EpisodeCard() {
+  const eps = useApi<any>('/api/episodes?limit=3', 60000); const ep = eps?.latest; if (!ep) return null;
+  return (<article class="episode" aria-label="Latest episode"><small>Episode {ep.n}</small><h3>{ep.title}</h3>
+    <ol>{ep.beats.map((b: string, i: number) => <li key={i}>{b}</li>)}</ol>
+    <p class="joke">😄 {ep.joke}</p><p class="cliff">{ep.cliff}</p><p class="hook"><b>{ep.hook}</b></p>
+    <button class="linkish share" onClick={async () => { const m = await shareLink(`/day/${ep.day + 1}`, ep.title); if (m) alert(m); }} aria-label="Share this episode">↗ Share this episode</button></article>);
+}
+
 export function Feed() {
   const feed = useApi<any[]>('/api/feed?days=21', 20000); const s = useStore(state);
   return (<div class="pane"><p class="lede">The story so far, written from {s?.name ?? 'its'} highlights. Tap a moment to fly to it and watch it again.</p>
+    <EpisodeCard />
     <WorkshopCard />
     {!feed?.length && <p class="empty">The story starts with the first day.</p>}
     {feed?.map((d) => (<article key={d.day} class="fday"><h4>Day {d.day + 1} <button class="linkish share" onClick={async () => { const m = await shareLink(`/day/${d.day + 1}`, `Day ${d.day + 1}`); if (m) alert(m); }} aria-label={`Share day ${d.day + 1}`}>↗ Share</button></h4><p>{d.text}</p>
