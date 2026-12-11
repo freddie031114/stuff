@@ -29,7 +29,7 @@ export interface Invention {
   needs: Record<string, number>; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
 }
 export interface Wish { id: number; text: string; day: number; from: 'it' | 'a watcher'; status: 'open' | 'seen' | 'done' | 'declined' }
-interface IState { fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
+interface IState { importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
 
 const GIVE_OK = new Set(['stone', 'clay', 'flint', 'sand', 'seeds', 'berries', 'nuts', 'stick', 'reeds', 'herbs']);
 const NEEDS = new Set(['comfort', 'curiosity', 'creativity', 'purpose', 'social']);
@@ -44,7 +44,7 @@ export class Inventions {
     this.ready = loadSandbox().catch(() => null);
   }
   get s(): IState { return this.r.engine.state.flags.inventions as IState; }
-  onNewDay(day: number) { this.s.fetchesToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
+  onNewDay(day: number) { this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
   private snap() { const s = this.s; s.snaps.push(JSON.stringify(s.list)); if (s.snaps.length > 6) s.snaps.shift(); }
   private find(name: string) { const n = name.toLowerCase().trim(); return this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase() === n) ?? this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase().includes(n)); }
 
@@ -61,20 +61,23 @@ export class Inventions {
 
   // ------------------------------------------------------------------ inventing
   /** Propose something new. Data things are kept after validation; verbs go through a dry run first (async, applied when it finishes). */
-  invent(raw: unknown): { ok: boolean; msg: string } {
+  invent(raw: unknown, opts: { imported?: boolean } = {}): { ok: boolean; msg: string } {
     const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
     const p = InventSchema.safeParse(raw); if (!p.success) return { ok: false, msg: 'That idea did not hold together; I need a kind, a name and a few small properties.' };
     const a = p.data, sc = screenText(`${a.name} ${a.text ?? ''}`);
     if (sc.severity >= 2) return { ok: false, msg: 'I would rather not make that.' };
-    if (s.today >= MAX_PER_DAY) return { ok: false, msg: 'My head is full of new things for today.' };
+    const imp = !!opts.imported;
+    if (imp ? (s.importedToday ?? 0) >= 10 : s.today >= MAX_PER_DAY) return { ok: false, msg: 'My head is full of new things for today.' };
     if (s.list.filter((i) => i.status !== 'discarded').length >= MAX_INVENTIONS) return { ok: false, msg: 'I have too many inventions; I should let one go first.' };
     if (this.find(a.name)) return { ok: false, msg: `I already have something called ${a.name}.` };
-    const needs = a.needs ?? {};
+    const needs = imp ? {} : a.needs ?? {};
+    if (imp && a.kind === 'verb') return { ok: false, msg: 'Ways of doing things cannot come across that path.' };
     for (const [k, v] of Object.entries(needs)) { if (FORBIDDEN_MATERIALS.has(k.toLowerCase()) || (me.inventory[k] ?? 0) < v) return { ok: false, msg: `I do not have the ${k.replace(/_/g, ' ')} for that.` }; }
     if (a.kind !== 'verb' && Object.keys(needs).length > 3) return { ok: false, msg: 'Too many parts; three kinds at most.' };
     if (a.kind === 'verb' && !a.script) return { ok: false, msg: 'A new way of doing things needs a script.' };
     for (const [k, v] of Object.entries(needs)) { me.inventory[k] -= v; if (me.inventory[k] <= 0) delete me.inventory[k]; }
-    s.today++; this.snap();
+    if (imp) s.importedToday = (s.importedToday ?? 0) + 1; else s.today++;
+    this.snap();
     const inv: Invention = { id: s.nextId++, kind: a.kind, name: a.name, text: (a.text ?? '').slice(0, 200), day: t.day, status: a.kind === 'verb' ? 'trial' : 'kept', props: { ...(a.props ?? {}) } as any, found: null, needs, script: a.script, uses: 0, clean: 0, strikes: 0, log: [] };
     s.list.push(inv);
     me.needs.creativity = clamp(me.needs.creativity + 14); me.needs.purpose = clamp(me.needs.purpose + 6);
@@ -176,6 +179,6 @@ export class Inventions {
   ownerView() { return { list: this.s.list.slice(-40).reverse(), snapshots: this.s.snaps.length, wishes: this.s.wishes.slice().reverse(), runsToday: this.s.runsToday }; }
   promptLines(): string[] {
     const s = this.s, mine = s.list.filter((i) => i.status === 'kept' || i.status === 'trial').slice(-6).map((i) => `${i.name} (${i.kind})`);
-    return [`THINGS YOU HAVE MADE UP: ${mine.join(', ') || 'nothing yet'}. You can invent (a new item, creature, machine or recipe from a few properties, or a small new way of doing things as a short script) and use what you invented; and you can wish for things the world cannot do yet.`];
+    return [`THINGS YOU HAVE MADE UP: ${mine.join(', ') || 'nothing yet'}. You can invent (a new item, creature, machine or recipe from a few properties, or a small new way of doing things as a short script) and use what you invented; and you can wish for things the world cannot do yet. Anything you save on your computer in the folder to-world as a small JSON definition (kind item, creature, machine or recipe, with name, text and props) or as a short .txt note will arrive in your world.`];
   }
 }

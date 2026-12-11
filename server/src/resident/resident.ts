@@ -27,6 +27,7 @@ import { Works } from './works.js';
 import { WorldVerbs } from './worldverbs.js';
 import { Urges } from './urges.js';
 import { Inventions } from './inventions.js';
+import { Bridge } from './bridge.js';
 import { Moments } from './moments.js';
 import { Interact } from './interact.js';
 import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
@@ -111,6 +112,7 @@ export class Resident {
   adventures!: Adventures;
   verbs!: WorldVerbs;
   inventions!: Inventions;
+  bridge!: Bridge;
   urges!: Urges;
   wonders!: Wonders;
   works!: Works;
@@ -170,6 +172,7 @@ export class Resident {
     this.adventures = new Adventures(this);
     this.verbs = new WorldVerbs(this);
     this.inventions = new Inventions(this);
+    this.bridge = new Bridge(this);
     this.urges = new Urges(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
@@ -418,7 +421,7 @@ export class Resident {
       else if (!this.killed && (this.outside?.tools.mode('computer') ?? 'auto') === 'auto') { await this.follow.tick(); await this.workshop.tick(); }
     }
     e.step();
-    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 6 === 5) this.urges.tick();
+    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 90 === 17) void this.bridge.pass(); if (e.tick % 6 === 5) this.urges.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);
     for (const ev of e.drainEvents()) await this.onEvent(ev);
