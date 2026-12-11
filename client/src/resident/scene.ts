@@ -200,7 +200,7 @@ export class ResidentScene {
    * (a windmill and a water wheel turn, a kite hangs on a pole, a music box sits on a stone), shrines (a cairn), traps (a ring of sticks),
    * time capsules (a mound), and the specimen cabinet near the home. All small, instanced-free meshes (a few dozen at most).
    */
-  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number } | null) {
+  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean } | null) {
     if (!x || !this.terrain) return;
     const key = JSON.stringify(x); if (key === this.extrasKey) return; this.extrasKey = key;
     this.extras.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
@@ -221,6 +221,14 @@ export class ResidentScene {
     for (const h of x.shrines) { if (!inside(h.x, h.y)) continue; const p = at(h); for (let i = 0; i < Math.min(5, 2 + Math.floor(h.gifts / 2)); i++) add(new THREE.DodecahedronGeometry(0.28 - i * 0.04), std('#9a978f'), p.x + (hash(h.x, i) - 0.5) * 0.1, p.y + 0.12 + i * 0.2, p.z); add(new THREE.SphereGeometry(0.06, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), p.x, p.y + 0.15 + Math.min(5, 2 + Math.floor(h.gifts / 2)) * 0.2, p.z); }
     for (const t of x.traps) { if (!inside(t.x, t.y)) continue; const p = at(t); const r = add(new THREE.TorusGeometry(0.3, 0.025, 5, 12), std('#6b4a2b'), p.x, p.y + 0.04, p.z); r.rotation.x = Math.PI / 2; }
     for (const c of x.capsules) { if (!inside(c.x, c.y)) continue; const p = at(c); const m = add(new THREE.SphereGeometry(0.3, 8, 6), std('#6b5236'), p.x, p.y, p.z); m.scale.set(1, 0.3, 1); add(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4), std('#8a6a45'), p.x + 0.2, p.y + 0.15, p.z); }
+    // the raft it built: four logs lashed together, afloat at the water's edge nearest to home
+    if (x.raft) {
+      const hm = this.world?.places?.home ?? { x: this.W / 2, y: this.H / 2 }; let best: { x: number; y: number; d: number } | null = null;
+      for (let yy = 0; yy < this.H; yy++) for (let xx = 0; xx < this.W; xx++) if (this.terrain[yy * this.W + xx] === T.Water) { const d = Math.hypot(xx - hm.x, yy - hm.y); if (!best || d < best.d) best = { x: xx, y: yy, d }; }
+      if (best) { const g = new THREE.Group(); g.position.set(best.x + 0.5, -0.3, best.y + 0.5); g.rotation.y = 0.5; this.extras.add(g);
+        for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), std('#7a5a3a'), -0.27 + i * 0.18, 0.03, 0, g).rotation.x = Math.PI / 2;
+        add(new THREE.BoxGeometry(0.7, 0.03, 0.12), std('#a07a4a'), 0, 0.12, 0.18, g); add(new THREE.BoxGeometry(0.7, 0.03, 0.12), std('#a07a4a'), 0, 0.12, -0.18, g); }
+    }
     const home = this.world?.places?.home;
     if (home && x.specimens > 0) { const hx = home.x + 3.5, hz = home.y - 1.5; const hh = inside(Math.floor(hx), Math.floor(hz)) ? this.h(Math.floor(hx), Math.floor(hz)) : 0; add(new THREE.BoxGeometry(0.7, 1.1, 0.35), std('#7a5a3a'), hx, hh + 0.55, hz); for (let i = 0; i < Math.min(12, x.specimens); i++) add(new THREE.SphereGeometry(0.06, 6, 5), std(new THREE.Color().setHSL((i * 0.13) % 1, 0.5, 0.6)), hx - 0.22 + (i % 4) * 0.15, hh + 0.3 + Math.floor(i / 4) * 0.3, hz + 0.19); }
   }

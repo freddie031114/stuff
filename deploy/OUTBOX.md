@@ -217,3 +217,5 @@ Plain language. One deploy (backup first, app healthy, public address answers, n
 
 **What needs you:** nothing. **Next (me):** deploy the committed wording fixes, draw the raft in 3D, check the live host list and the first new-style episode, then append real postcards/adventures here.
 **Usage/cost of this run:** not visible from here; the Resident's own spend is $0 today on the free tier.
+
+_Addendum 03:15 Taiwan time:_ one more small commit, also not live yet: the raft is now drawn in the 3D scene (four logs at the water's edge nearest home), and postcard wording improved again (it now reads "a tremor near Tonga", "spiral galaxy", "spotted orchid"). All of it goes live with the next deploy.

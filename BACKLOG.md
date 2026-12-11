@@ -85,7 +85,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 
 ## Message 20 (2026-12-12)
 - [x] Wider internet (places.ts), postcards, daily catch-up trip, meta pages, headline filter; raft project and island (voyage.ts); urge reasons in /api/wider; goals need evidence; episode titles; composed neighbor/Talk replies and notes; chore rationing; Today strip wrap.
-- [ ] Draw the raft itself (and the island) in the 3D scene; the scene only knows `raft: true`.
+- [x] The raft is drawn at the water's edge nearest home (committed 2026-12-12, live at the next deploy). [ ] The island itself is still only a region in the data.
 - [ ] More wishes as projects (digging stick is covered by the tool chain; rope, paint, a lantern for Pim could follow the raft pattern in voyage.ts).
 - [ ] A small model call for the postcard (cheap routine chain) when quota allows; today it is composed from templates and one noun.
 - [ ] Open-Meteo geocoding failed once from the test sandbox; check the live `farsky` window in `/api/sites` and `/api/outing`.

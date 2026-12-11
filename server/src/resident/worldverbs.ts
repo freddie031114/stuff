@@ -245,7 +245,7 @@ export class WorldVerbs {
       scene: {
         marks: s.marks.slice(-24).map((m) => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, hue: [...m.text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7) })),
         beacons: s.beacons.map((b) => ({ x: b.x, y: b.y })), machines: s.machines.map((m) => ({ kind: m.kind, x: m.x, y: m.y })), shrines: s.shrines.map((h) => ({ x: h.x, y: h.y, gifts: h.gifts })),
-        traps: s.traps.map((t) => ({ x: t.x, y: t.y })), capsules: s.capsules.filter((c) => !c.opened).map((c) => ({ x: c.x, y: c.y })), specimens: s.specimens.length,
+        raft: s.raft, traps: s.traps.map((t) => ({ x: t.x, y: t.y })), capsules: s.capsules.filter((c) => !c.opened).map((c) => ({ x: c.x, y: c.y })), specimens: s.specimens.length,
       },
     };
   }
