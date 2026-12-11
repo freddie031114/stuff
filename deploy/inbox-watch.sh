@@ -76,8 +76,8 @@ end="$(date +%s)"
 summarize_and_notify "your message" "$start" "$end"
 
 echo $((count + 1)) >"$count_file"
-if [ $((end - start)) -lt 180 ]; then
-  # Almost certainly the usage limit: let the message be picked up again in 30 minutes.
+# Only a log that says the usage limit was hit (a tiny log) means "try again later". A quick, normal run is a normal run.
+if [ "$(wc -c <"$log")" -lt 400 ] && grep -qiE "limit|resets" "$log"; then
   rm -f "$STATE/inbox.seen"
   echo $((end + 1800)) >"$STATE/inbox.retry-after"
 fi
