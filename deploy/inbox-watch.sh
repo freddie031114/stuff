@@ -9,7 +9,7 @@ HOME_DIR="${HOME:-/home/ops}"
 STATE="$HOME_DIR/autopilot"
 REPO="$HOME_DIR/work/stuff"
 BRANCH="claude/new-session-gpxl57"
-MAX_PER_DAY="${INBOX_MAX_PER_DAY:-10}"
+MAX_PER_DAY="${INBOX_MAX_PER_DAY:-16}"
 MODEL="${AUTOPILOT_MODEL:-claude-sonnet-5-5}"
 EFFORT="${AUTOPILOT_EFFORT:-high}"
 export PATH="$HOME_DIR/.local/bin:/usr/local/bin:/usr/bin:/bin"
@@ -81,5 +81,26 @@ if [ "$(wc -c <"$log")" -lt 400 ] && grep -qiE "limit|resets" "$log"; then
   rm -f "$STATE/inbox.seen"
   echo $((end + 1800)) >"$STATE/inbox.retry-after"
 fi
+
+# Bounce: after a normal builder run, a reviewer run checks the work and writes the next INBOX message, which starts the builder again
+# (the next minute's check). Off switch: touch ~/autopilot/REVIEW_OFF. Capped per day, shares the lock and the STOP switch.
+rcount_file="$STATE/review-runs-$day"
+rcount="$(cat "$rcount_file" 2>/dev/null || echo 0)"
+if [ ! -e "$STATE/inbox.retry-after" ] || [ "$(date +%s)" -ge "$(cat "$STATE/inbox.retry-after" 2>/dev/null || echo 0)" ]; then
+  if [ ! -e "$STATE/REVIEW_OFF" ] && [ ! -e "$STATE/STOP" ] && [ "$rcount" -lt "${REVIEW_MAX_PER_DAY:-6}" ] && [ -f deploy/reviewer-prompt.md ] && [ $((end - start)) -ge 120 ]; then
+    git pull --no-rebase --no-edit origin "$BRANCH" >/dev/null 2>&1 || git merge --abort >/dev/null 2>&1 || true
+    rlog="$STATE/logs/review-$(date +%Y%m%d-%H%M%S).log"
+    rstart="$(date +%s)"
+    timeout 90m claude -p "$(cat deploy/reviewer-prompt.md)" --model "$MODEL" --effort "$EFFORT" \
+      --dangerously-skip-permissions >"$rlog" 2>&1
+    rend="$(date +%s)"
+    echo $((rcount + 1)) >"$rcount_file"
+    if [ "$(wc -c <"$rlog")" -lt 400 ] && grep -qiE "limit|resets" "$rlog"; then
+      echo $((rend + 1800)) >"$STATE/inbox.retry-after"
+    fi
+    "$REPO/deploy/notify-owner.sh" "Reviewer finished" "$(git -C "$REPO" log -1 --format=%s -- deploy/INBOX.md 2>/dev/null)" "https://github.com/freddie031114/stuff/blob/$BRANCH/deploy/REVIEW_LOG.md" || true
+  fi
+fi
 find "$STATE/logs" -name 'inbox-*.log' -mtime +7 -delete 2>/dev/null
+find "$STATE/logs" -name 'review-*.log' -mtime +7 -delete 2>/dev/null
 exit 0
