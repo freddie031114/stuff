@@ -126,7 +126,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const edible = (f: string) => !avoid.has(f) || COOKED.includes(f);
   const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f));
   if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
-  if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say(`Hungry. I will eat the ${food.replace(/_/g, ' ')}.`, { type: 'eat', item: food });
+  if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) { const f = food.replace(/_/g, ' '); return say(wit(`Hungry. I will eat the ${f}.`, `My stomach is making an argument. The ${f} will settle it.`, `Time for the ${f}. Thinking is hungry work.`, `The ${f} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f}, then.`, `A ${f} and a small rest from wondering.`), { type: 'eat', item: food }); }
   /** the chest's contents (all chests pooled), so a stocked chest is used before going out to forage */
   const chestStore: Record<string, number> = {};
   for (const p of e.state.structures) if (PIECES[p.kind].fn === 'storage' && p.hp > 0) for (const [k, v] of Object.entries(p.store ?? {})) chestStore[k] = (chestStore[k] ?? 0) + v;

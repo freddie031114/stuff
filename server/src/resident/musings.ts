@@ -9,7 +9,7 @@ function pick<T>(xs: T[], seed: number): T { return xs[Math.abs(Math.floor(seed)
 export function observations(c: MusingCtx): string[] {
   const part = c.hour < 5 ? 'night' : c.hour < 9 ? 'early morning' : c.hour < 12 ? 'morning' : c.hour < 17 ? 'afternoon' : c.hour < 21 ? 'evening' : 'night';
   const out = [
-    `The ${c.place} is quiet in the ${part}.`,
+    `The ${c.place} ${/s$/.test(c.place) && !/ss$/.test(c.place) ? 'are' : 'is'} quiet in the ${part}.`,
     `${c.weather[0].toUpperCase()}${c.weather.slice(1)} again over the ${c.place}.`,
     `It smells like ${c.season} out here.`,
     `Feeling ${c.mood}, for what that is worth.`,

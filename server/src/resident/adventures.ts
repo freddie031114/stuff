@@ -2,6 +2,7 @@ import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { W, H } from './state.js';
 import { screenText } from './safety.js';
+import { compose, titleFor, type TellCtx } from './tellings.js';
 
 /**
  * Daring. Boldness is a trait that moves with what happens to it. Now and then it does something a careful creature would not:
@@ -83,7 +84,8 @@ export class Adventures {
   private begin(kind: Kind, rng: Rng, dare?: Dare) {
     const e = this.r.engine, s = this.s;
     const to = kind.target(this.r, rng), place = e.placeLabel(to.x, to.y);
-    const title = kind.id === 'dare' && !dare ? `Dare to myself: ${rng.pick(SELF_DARES)}` : kind.title(place);
+    const t = e.time, ctx0 = this.ctx(place), recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.title);
+    const title = dare ? `Dare from ${dare.from}: ${dare.text}` : kind.id === 'dare' ? `Dare to myself: ${rng.pick(SELF_DARES)}` : titleFor(kind.id, ctx0, rng, recent);
     s.pending = { kind: kind.id, title, x: to.x, y: to.y, start: e.tick, until: e.tick + 36 + kind.hold, dare: dare?.id };
     s.today++;
     e.act({ type: 'move_to', x: to.x, y: to.y });
@@ -98,6 +100,13 @@ export class Adventures {
     this.resolve(p, near);
   }
 
+  private ctx(place: string): TellCtx {
+    const e = this.r.engine, t = e.time, h = t.hour;
+    const part = h < 5 ? 'night' : h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+    const held = Object.entries(e.me.inventory).filter(([, n]) => n > 0).map(([k]) => k.replace(/_/g, ' '));
+    return { place, weather: e.state.weather.kind, part, season: t.season, interest: this.r.interests.top()?.name, carrying: held[0], mood: e.me.mood.word };
+  }
+
   private resolve(p: Pending, arrived: boolean) {
     const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
     const rng = new Rng(hashString(`adv-out:${p.start}:${p.kind}:${s.nextId}`));
@@ -105,21 +114,17 @@ export class Adventures {
     const roll = rng.next() - (arrived ? 0 : 0.25) + (s.boldness - 0.5) * 0.1;
     const outcome: Adventure['outcome'] = !arrived ? 'lost' : roll > 0.62 ? 'triumph' : roll > 0.45 ? 'strange' : roll > 0.25 ? 'scrape' : 'oops';
     const n = me.needs;
-    const lines: Record<string, Record<Adventure['outcome'], string[]>> = {
-      edge: { triumph: [`I walked until the ground ran out of ideas. The edge is real. It is quiet there, and the sky goes on without me.`], strange: [`At the edge the air felt thin, like a page about to turn. I turned back before I found out.`], scrape: [`I went too fast down the last slope and learned what my face is for. The edge is still there. So is the bruise.`], lost: [`I never found the edge. I found a lot of ${place}, which I had not asked for.`], oops: [`I reached the edge and could not stop looking, then realised I had no idea which way home was. I do now.`] },
-      storm: { triumph: [`I stood in the ${w} with my arms out and shouted back at it. It did not care and I have never felt so noticed.`], strange: [`In the middle of the ${w} everything went very still for a breath, as if the sky was listening back.`], scrape: [`The ${w} won. I came home soaked, shaking and very proud of nothing in particular.`], lost: [`I lost the path in the ${w} and followed the sound of my own teeth until I found my fire.`], oops: [`A branch came down close enough to make me an expert on branches. I am going to stay out of this next time. I will not.`] },
-      night: { triumph: [`The dark has a texture once you stop fighting it. I listened for a long time and I think something listened back.`], strange: [`Somewhere out past ${place} something hummed one low note, and then did not. I am keeping it.`], scrape: [`I walked into a tree I knew was there. It was very patient about it.`], lost: [`I forgot which way I came. The stars did the remembering for me.`], oops: [`I told myself there was nothing out there and then something moved. It was a leaf. I am writing it down as a leaf.`] },
-      dig: { triumph: [`I dug where I should not have and found something small, old and warm from the soil. I am calling it mine until someone proves otherwise.`], strange: [`The hole went deeper than the dirt should allow. I stopped. I am going back with a better stick.`], scrape: [`I dug straight into a root and the root won.`], lost: [`I dug a very good hole in the wrong place. A true classic.`], oops: [`I fell into my own hole. It is deeper from the inside. A lesson, dug by hand.`] },
-      climb: { triumph: [`From the top, my whole world is a handful of colour. I stood there until the wind got bored of me.`], strange: [`Up high, the world looked arranged, like someone had set it out on purpose. I do not like how much I liked that thought.`], scrape: [`I got three quarters of the way up, slid, and have decided that was the plan.`], lost: [`I climbed the wrong thing. It was a very large rock and it did not want me.`], oops: [`I made it up and could not work out how to come down. I came down. Not elegantly.`] },
-      dare: { triumph: [`${p.title.replace(/^[^:]*: /, '')}. Done, with style, and nobody saw it except the sky.`], strange: [`I did it and something odd happened afterwards: it felt less like a dare and more like a promise.`], scrape: [`I did it. Mostly. The bruise is a good witness.`], lost: [`I started the dare and wandered off into something else entirely. Counts anyway.`], oops: [`I did it badly, loudly and with great commitment. That has to count for something.`] },
-    };
-    const telling = rng.pick((lines[p.kind] ?? lines.dare)[outcome]);
+    // what it finds is decided first so the telling can name it
+    const find = p.kind === 'dig' && outcome === 'triumph' ? rng.pick(['stone', 'flint', 'clay', 'sand', 'bent copper ring', 'flat blue pebble']) : undefined;
+    const dareText = p.kind === 'dare' ? p.title.replace(/^[^:]*: /, '') : undefined;
+    const recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.telling);
+    const telling = compose(p.kind, outcome, { ...this.ctx(place), find: find?.replace(/_/g, ' '), dare: dareText }, rng, recent);
     // consequences: recoverable, part of the story
     if (outcome === 'scrape') { n.health = Math.max(25, n.health - 9); n.warmth = clamp(n.warmth - 4); }
     if (outcome === 'oops') { n.health = Math.max(25, n.health - 5); n.comfort = clamp(n.comfort - 8); }
     if (outcome === 'lost') { n.energy = clamp(n.energy - 10); }
     if (p.kind === 'storm') n.warmth = clamp(n.warmth - 14);
-    if (outcome === 'triumph') { n.purpose = clamp(n.purpose + 10); n.curiosity = clamp(n.curiosity + 8); s.boldness = Math.min(0.95, s.boldness + 0.025); if (rng.next() < 0.5) e.receiveGift(rng.pick(['stone', 'flint', 'clay', 'sand']), 1); }
+    if (outcome === 'triumph') { n.purpose = clamp(n.purpose + 10); n.curiosity = clamp(n.curiosity + 8); s.boldness = Math.min(0.95, s.boldness + 0.025); if (find && ['stone', 'flint', 'clay', 'sand'].includes(find)) e.receiveGift(find, 1); }
     else if (outcome === 'strange') { n.curiosity = clamp(n.curiosity + 12); r.interests.notice(telling, t.day, 'find'); }
     else if (outcome === 'oops' || outcome === 'scrape') s.boldness = Math.max(0.15, s.boldness - 0.015);
     if (outcome === 'triumph' || outcome === 'strange') r.interests.notice(telling, t.day, 'saw');

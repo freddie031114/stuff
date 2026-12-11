@@ -41,7 +41,21 @@ const SEEDS = ['stones', 'birds', 'the stars', 'water', 'fire', 'weather', 'ligh
 const ORIGIN_LEAD = ['I first noticed it when', 'It started when', 'I got into it after', 'It crept up on me when'];
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
-const snippet = (t: string) => t.replace(/\s+/g, ' ').replace(/[“”"]/g, '').slice(0, 110).replace(/[.\s]+$/, '');
+const snippet = (t: string) => {
+  const c = t.replace(/\s+/g, ' ').replace(/[“”"]/g, '').trim();
+  const first = c.match(/^.{12,110}?[.!?](?=\s|$)/)?.[0];
+  if (first) return first.replace(/[.\s]+$/, '');
+  return c.length <= 110 ? c.replace(/[.\s]+$/, '') : c.slice(0, 107).replace(/\s+\S*$/, '') + '…';
+};
+/** words that belong to the world outside; an origin story must never quote them */
+const LEAK = /\b(AI|A\.I\.|artificial|simulation|simulated|model|server|owner|program|bot|token|prompt|language model|human)\b/i;
+/** how an interest began, in its own words; chats and anything that sounds like the outside world are paraphrased, not quoted */
+export function originStory(lead: string, kind: string, text: string, blurb: string): string {
+  const quote = `“${snippet(text)}”`;
+  if (kind === 'chat' || LEAK.test(text)) return `${lead} a stranger stopped to talk, and somewhere in it I began to wonder about ${blurb}.`;
+  const how: Record<string, string> = { find: 'I found something', read: 'I read something', dream: 'I dreamed', made: 'I made something', saw: 'I was out walking' };
+  return `${lead} ${how[kind] ?? 'I was out walking'}: ${quote}.`;
+}
 
 export class Interests {
   constructor(private r: Resident) {
@@ -60,11 +74,11 @@ export class Interests {
       if (!it) {
         const rng = new Rng(hashString(`${name}:${day}:${this.s.next}`));
         const lead = rng.pick(ORIGIN_LEAD);
-        it = { id: this.s.next++, name, blurb, origin: `${lead} ${({ find: 'I found something', read: 'I read something', chat: 'someone talked to me', dream: 'I dreamed', made: 'I made something', saw: 'I was out walking' } as Record<string, string>)[kind] ?? 'I was out walking'}: “${snippet(text)}”.`, strength: 28, depth: 0, bornDay: day, lastDay: day, status: 'active' };
+        it = { id: this.s.next++, name, blurb, origin: originStory(lead, kind, text, blurb), strength: 28, depth: 0, bornDay: day, lastDay: day, status: 'active' };
         this.s.list.push(it); if (this.s.list.length > 14) this.prune();
         this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `A new interest: ${name}`, text: it.origin + ` I keep wondering about ${blurb}.` });
       } else {
-        it.strength = clamp(it.strength + 9); it.lastDay = day; it.depth = Math.min(5, it.depth + (it.strength > 55 ? 0.25 : 0.08));
+        it.strength = clamp(it.strength + (it.strength > 75 ? 2 : it.strength > 55 ? 4 : 8), 0, 94); it.lastDay = day; it.depth = Math.min(5, it.depth + (it.strength > 55 ? 0.25 : 0.08));
         if (it.status === 'dormant') { it.status = 'active'; it.strength = Math.max(it.strength, 40); this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `Back to ${name}`, text: `I had put ${name} down for a while, and now it has found me again: “${snippet(text)}”.` }); }
       }
       return it;
@@ -83,12 +97,30 @@ export class Interests {
     }
     for (const it of this.s.list) {
       const idle = day - it.lastDay;
-      it.strength = clamp(it.strength - (idle > 3 ? 4 : 1.2));
+      // a thing you love a lot gets a little tiresome; a thing you ignore fades faster than one you touched yesterday
+      it.strength = clamp(it.strength - (idle > 3 ? 4 : idle > 0 ? 2.5 : 1.5) - (it.strength > 85 ? 3 : 0));
+      if (LEAK.test(it.origin)) it.origin = originStory('It started when', 'chat', it.origin, it.blurb);
       if (it.status === 'active' && it.strength < 12) it.status = 'dormant';
     }
+    this.compete(day);
     this.collide(day);
     const top = this.top();
     if (top && top.strength > 48 && !this.r.inner.active.length) this.r.inner.addGoal(`go deeper into ${top.name}`, top.origin, 'explore', day);
+  }
+
+  /** attention is limited: only two or three interests can be strong at once; the rest cool off, and now and then it puts a strong one down */
+  private compete(day: number) {
+    const act = this.active;
+    act.forEach((it, rank) => { if (rank >= 3) it.strength = clamp(it.strength - (rank - 2) * 3); });
+    const strong = this.active.filter((i) => i.strength > 60);
+    if (strong.length > 3) {
+      const rng = new Rng(hashString(`drop:${day}:${strong.length}`));
+      if (rng.next() < 0.5) {
+        const drop = [...strong].sort((a, b) => a.lastDay - b.lastDay)[0];
+        drop.strength = 20; drop.status = 'dormant';
+        this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `Putting ${drop.name} down`, text: `I have been carrying too many loves at once. I am setting ${drop.name} down for a while. It knows where to find me.` });
+      }
+    }
   }
 
   /** two strong, different interests can fuse into one odd project ("stones + music") */
