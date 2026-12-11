@@ -15,6 +15,10 @@ rm -rf "$BASE/app.new"; mkdir -p "$BASE/app.new"; cp -r "$REPO/release/." "$BASE
 systemctl --user is-active --quiet resident-app.socket && echo "(graceful: systemd socket is holding the port)" || echo "(no socket unit: short gap expected)"
 rm -rf "$BASE/app.prev"; [ -d "$BASE/app" ] && mv "$BASE/app" "$BASE/app.prev"; mv "$BASE/app.new" "$BASE/app"
 systemctl --user restart resident-app; systemctl --user start resident-tunnel
+# the Resident's computer (worker) is a separate process that only reads its program at start: refresh it when the release carries a newer build
+if [ -f "$REPO/release/workstation.mjs" ] && [ -f "$HOME/workstation/app/workstation.mjs" ] && ! cmp -s "$REPO/release/workstation.mjs" "$HOME/workstation/app/workstation.mjs"; then
+  echo "(refreshing the computer's worker: new build)"; "$REPO/ops/workstation/run.sh" stop >/dev/null 2>&1 || true; sleep 2; "$REPO/ops/workstation/run.sh" start >/dev/null 2>&1 || echo "(worker did not start; run ops/workstation/run.sh ensure)"
+fi
 for i in $(seq 1 30); do sleep 2; [ "$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/health")" = 200 ] && { echo "==> Updated and alive ($(cat "$BASE/app/VERSION"))"; exit 0; }; done
 echo "!! did not come up: rolling back"
 rm -rf "$BASE/app.failed"; mv "$BASE/app" "$BASE/app.failed"; mv "$BASE/app.prev" "$BASE/app"; systemctl --user restart resident-app; exit 1
