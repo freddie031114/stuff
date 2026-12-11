@@ -180,8 +180,8 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 
 /* Today strip: one eventful line at a time under the "now" strip */
 .today { flex:0 0 100%; display:flex; gap:6px; pointer-events:auto; }
-.todayline { flex:1; min-width:0; min-height:44px; display:flex; align-items:center; gap:8px; background:#1d2230d9; border:1px solid #3a4560; border-radius:12px; padding:4px 12px; color:var(--ink); font:inherit; font-size:13px; text-align:left; backdrop-filter:blur(6px); cursor:pointer; }
-.todayline b { font-size:12px; color:#9fd8ff; white-space:nowrap; font-weight:600; } .todayline .tt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.todayline { flex:1; min-width:0; min-height:44px; max-width:100%; box-sizing:border-box; display:flex; align-items:center; gap:8px; background:#1d2230d9; border:1px solid #3a4560; border-radius:12px; padding:4px 12px; color:var(--ink); font:inherit; font-size:13px; text-align:left; backdrop-filter:blur(6px); cursor:pointer; }
+.todayline b { font-size:12px; color:#9fd8ff; white-space:nowrap; font-weight:600; } .todayline .tt { flex:1; min-width:0; white-space:normal; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; line-height:1.25; overflow-wrap:anywhere; }
 .todayline .dots { display:flex; gap:3px; } .todayline .dots i { width:5px; height:5px; border-radius:50%; background:#58627c; } .todayline .dots i.on { background:#9fd8ff; }
 .today .replay { flex:0 0 44px; min-height:44px; border-radius:12px; border:1px solid #3a4560; background:#1d2230d9; color:#9fd8ff; font-size:16px; cursor:pointer; }
 @media (max-width: 900px) { .banner, .toast, .rcard { top:166px; } }

@@ -310,8 +310,6 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const likes = (ctx.tastes ?? []).filter((x) => x.affect > 0.2 && x.count >= 4);
   const chance = (p: number) => rng.chance(p);
   const sk = ctx.skills ?? {};
-  // a project of its own (the raft): what it needs gathered in one trip, only in daylight and when well; it shares the day with its other interests
-  if (ctx.errand === 'gather' && !night && n.energy > 40 && n.hunger > 35 && n.health > 40 && chance(0.45)) { const d = obtain('cordage', 2) ?? need('log', 4, 'for the raft'); if (d) return d; }
   if (night && n.energy >= 85) return say('It is dark and I am not sleepy; I will sit by the fire and think.', { type: 'rest' });
   if (ctx.web && ctx.question && n.curiosity < 85 && chance(0.4)) return say(lookPhrase(ctx.question, rng.next()), { type: 'browse', query: ctx.question });
   if (ctx.lead && chance(0.4)) return say(ctx.lead.why, { type: 'move_to', x: ctx.lead.x, y: ctx.lead.y });
@@ -326,6 +324,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     const dreamy = ctx.dream && chance(0.7);
     return say(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : (what === 'story' && t.season === 'winter' ? wit('The nights are long. I will tell the fire a story.', 'Winter is for stories. I will make one up.') : `I feel like making something: a ${what}.`), { type: 'make', what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream!.slice(0, 160)}` : `A ${what} about the ${e.placeLabel(me.x, me.y)} on a ${e.state.weather.kind} ${t.season} day.` });
   }
+  // a project of its own (the raft): what it needs gathered in one trip, only in daylight and when well; it shares the day with its other interests
+  if (ctx.errand === 'gather' && !night && n.energy > 40 && n.hunger > 35 && n.health > 40 && chance(0.45)) { const d = obtain('cordage', 2) ?? need('log', 4, 'for the raft'); if (d) return d; }
   const here = e.placeLabel(me.x, me.y);
   const fond = (ctx.tastes ?? []).find((x) => x.affect > 0.25 && x.topic === here);
   if (fond && !Object.keys(me.places).some((p) => Math.hypot(me.places[p].x - me.x, me.places[p].y - me.y) < 5) && chance(0.4)) {
