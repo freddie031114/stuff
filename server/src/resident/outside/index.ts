@@ -8,6 +8,7 @@ import { Learner } from './learn.js';
 import { makeComputer, type ComputerGateway } from './computer.js';
 import { makeMail, type MailGateway } from './mail.js';
 import { Accounts } from './accounts.js';
+import { WorkstationComputer } from './wscomputer.js';
 import { Wallet } from './wallet.js';
 import { makePayments, type PaymentGateway } from './payments.js';
 import { Shop } from './shop.js';
@@ -55,7 +56,7 @@ export class Outside {
     this.spending = new Spending(r, this.gate, this.wallet);
     this.weather = makeRealWeather(r, env, log);
     const wsUrl = env.RESIDENT_WORKSTATION_URL, wsToken = env.RESIDENT_WORKSTATION_TOKEN;
-    if (wsUrl && wsToken && wsToken.length >= 16) { this.workstation = new Workstation(r, this.gate, this.tools, new RemoteWorkstation(wsUrl, wsToken)); r.workstation = this.workstation; delete env.RESIDENT_WORKSTATION_TOKEN; this.learner = new Learner(r, new WorkstationWeb(this.workstation) as any, (s) => this.notes.push(s)); r.learner = this.learner; }
+    if (wsUrl && wsToken && wsToken.length >= 16) { this.workstation = new Workstation(r, this.gate, this.tools, new RemoteWorkstation(wsUrl, wsToken)); r.workstation = this.workstation; delete env.RESIDENT_WORKSTATION_TOKEN; if (!this.computer) { this.computer = new WorkstationComputer(this.workstation.gateway, () => !!this.workstation && !this.workstation.frozen && !r.killed); this.accounts.computer = this.computer; } this.learner = new Learner(r, new WorkstationWeb(this.workstation) as any, (s) => this.notes.push(s)); r.learner = this.learner; }
     r.killed = !!r.mem.loadState<boolean>('killed');
     r.outside = this;
     r.listeners.push((ev) => { if (ev.type === 'reflected') void this.nightly(); });

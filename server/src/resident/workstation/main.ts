@@ -39,7 +39,7 @@ if (mode === 'chromium') {
   await new Promise<void>((ok) => proxy.server.listen(Number(process.env.WS_PROXY_PORT ?? 0), '127.0.0.1', ok));
   const pport = (proxy.server.address() as any).port;
   proxyStats = () => ({ allowed: proxy.log.filter((l) => l.verdict === 'allow').length, denied: proxy.log.filter((l) => l.verdict === 'deny').length });
-  const b = new PlaywrightBrowser({ proxy: `http://127.0.0.1:${pport}`, noSandbox: process.env.WS_NO_SANDBOX === '1' });
+  const b = new PlaywrightBrowser({ proxy: `http://127.0.0.1:${pport}`, noSandbox: process.env.WS_NO_SANDBOX === '1', ...(process.env.WS_PROFILE === 'persist' ? { profileDir: path.join(home, 'browser-profile') } : {}) });
   await b.start(); browser = b;
 } else browser = new FetchBrowser({ deny });
 

@@ -123,7 +123,7 @@ export function createWorkstation(o: WorkerOpts) {
         case 'read': { const r = screened(synth ? synthView() : B.read()); return { ok: true, view: r.view, flagged: r.flagged }; }
         case 'scroll': { if (synth) synth.pager.scroll(a.dy); const r = screened(synth ? synthView() : B.scroll(a.dy)); return { ok: true, view: r.view, flagged: r.flagged }; }
         case 'back': { if (synth) { synth = null; const r = screened(B.read()); return { ok: true, view: r.view, flagged: r.flagged }; } const r = screened(await B.back()); return { ok: true, view: r.view, flagged: r.flagged }; }
-        case 'type': { const r = screened(await B.type(a.field, a.text)); return { ok: true, view: r.view, flagged: r.flagged }; }
+        case 'type': { const r = screened(await B.type(a.field, a.text, a.vault === true)); return { ok: true, view: r.view, flagged: r.flagged }; }
         case 'click': {
           if (synth) { const l = a.link !== undefined ? synth.s.links.find((x) => x.n === a.link) : synth.s.links.find((x) => x.text.toLowerCase().includes((a.text ?? '').toLowerCase())); if (!l) throw new Refused('there is no such link here'); synth = null; const r = screened(await B.open(l.href)); return { ok: true, view: r.view, flagged: r.flagged }; }
           const key = `click:${a.link ?? ''}:${a.text ?? ''}`;

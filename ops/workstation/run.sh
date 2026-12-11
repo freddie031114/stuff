@@ -29,7 +29,7 @@ case "${1:-status}" in
       [ -n "${WS_MODE_FORCED:-}" ] || { [ -d "$HOME/.cache/ms-playwright" ] && [ -d "$HOME/pw/node_modules/playwright" ] && WS_MODE="${WS_MODE_DEFAULT:-chromium}"; }
     else SANDBOX=none; WS_MODE=fetch; fi
     PROXY_PORT=$((WS_PORT + 1))
-    ENVV="PATH=$(dirname "$NODE"):/usr/bin:/bin HOME='$WS_HOME/home' TMPDIR='$WS_HOME/tmp' LD_LIBRARY_PATH='$HOME/libs/root/usr/lib/x86_64-linux-gnu' FONTCONFIG_FILE='$HOME/libs/fonts.conf' WS_PLAYWRIGHT_DIR='$HOME/pw' PLAYWRIGHT_BROWSERS_PATH='$HOME/.cache/ms-playwright' WS_TOKEN_STDIN=1 WS_HOME='$WS_HOME' WS_PORT='$WS_PORT' WS_PROXY_PORT='$PROXY_PORT' WS_MODE='$WS_MODE' WS_DENY='${WS_DENY:-}' WS_NO_SANDBOX=1 WS_SANDBOX='$SANDBOX'"
+    ENVV="PATH=$(dirname "$NODE"):/usr/bin:/bin HOME='$WS_HOME/home' TMPDIR='$WS_HOME/tmp' LD_LIBRARY_PATH='$HOME/libs/root/usr/lib/x86_64-linux-gnu' FONTCONFIG_FILE='$HOME/libs/fonts.conf' WS_PLAYWRIGHT_DIR='$HOME/pw' PLAYWRIGHT_BROWSERS_PATH='$HOME/.cache/ms-playwright' WS_TOKEN_STDIN=1 WS_HOME='$WS_HOME' WS_PORT='$WS_PORT' WS_PROXY_PORT='$PROXY_PORT' WS_MODE='$WS_MODE' WS_PROFILE='${WS_PROFILE:-persist}' WS_DENY='${WS_DENY:-}' WS_NO_SANDBOX=1 WS_SANDBOX='$SANDBOX'"
     if [ "$SANDBOX" = landlock ]; then
       RUN="exec env -i $ENVV '$PY' '$LL' --ro /usr --ro /lib --ro /lib64 --ro /bin --ro /sbin --ro /etc --ro /run/systemd/resolve --ro /var/lib/apt --ro /var/lib/dpkg --ro /proc --ro /sys --rw /dev --ro '$(dirname "$(dirname "$NODE")")' --ro '$HOME/pw' --ro '$HOME/.cache/ms-playwright' --ro '$HOME/libs' --rw '$WS_HOME' --connect 80 --connect 443 --connect 53 --connect $PROXY_PORT --connect $((PROXY_PORT + 1)) --bind $WS_PORT --bind $PROXY_PORT --bind $((PROXY_PORT + 1)) -- '$NODE' '$APP/workstation.mjs' < '$TOKEN_FILE'"
     else

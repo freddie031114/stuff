@@ -32,7 +32,7 @@ describe('account creation Requests', () => {
     gate.decide(q.approvalId!, true, 'owner'); await tick();
     expect(acc.list()[0].status).toBe('active');
     const made = (computer as FakeComputer).accounts[0];
-    expect(made.handle).toBe('wren');
+    expect(made.handle).toBe('wren_ai');
     expect(vault.list()).toHaveLength(1);
     expect(JSON.stringify(acc.list())).not.toContain(made.password);
     expect(JSON.stringify(r.mem.journal({ limit: 20 }))).not.toContain(made.password);

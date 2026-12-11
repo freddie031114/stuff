@@ -18,7 +18,8 @@ export interface Browser {
   readonly name: string;
   open(url: string): Promise<WsView>;
   click(t: { link?: number; text?: string }, confirmed: boolean): Promise<WsView>;
-  type(field: string, text: string): Promise<WsView>;
+  /** `vault`: only the encrypted-vault bridge (an owner-approved account proposal) may type into a password field; card, code and ID fields are never typed */
+  type(field: string, text: string, vault?: boolean): Promise<WsView>;
   submit(confirmed: boolean): Promise<WsView>;
   scroll(dy: number): WsView;
   back(): Promise<WsView>;
@@ -121,7 +122,7 @@ export class FakeBrowser extends Base implements Browser {
     if (!l) throw new Refused('there is no such link on this page');
     this.calls.push(`click ${l.href}`); return this.load(l.href);
   }
-  async type(field: string, text: string) { if (/pass/i.test(field)) throw new Refused('passwords are never typed'); this.typed[field] = text; this.calls.push(`type ${field}`); return this.view(); }
+  async type(field: string, text: string, vault = false) { if (/pass/i.test(field) && !vault) throw new Refused('passwords are never typed'); this.typed[field] = text; this.calls.push(`type ${field}`); return this.view(); }
   async submit(confirmed: boolean) { if (!this.forms) throw new Refused('there is no form here'); if (!confirmed) throw new NeedsApproval('submit', `Submit the form on ${this.url} (${Object.keys(this.typed).join(', ') || 'empty'})`); this.submitted++; this.calls.push('submit'); return this.view(); }
   async back() { const u = this.history.pop(); if (!u) throw new Refused('there is nothing to go back to'); const keep = [...this.history]; const v = this.load(u); this.history = keep; return v; }
   async screenshot() { this.shots++; return this.url ? Buffer.from([0xff, 0xd8, 0xff, 0xd9]) : null; }

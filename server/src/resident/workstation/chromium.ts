@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -9,7 +10,7 @@ import type { WsLink, WsView } from './types.js';
 /**
  * Headless Chromium behind the egress policy proxy. Everything it does is screened in code:
  *  - all traffic goes through the proxy (web ports only, public addresses only, logged); WebRTC cannot go around it
- *  - fresh, empty, throw-away profile per session: no cookies, no saved logins, no extensions, no permissions
+ *  - a throw-away profile per session unless WS_PROFILE=persist (then one profile folder inside the sandbox): no cookies, no saved logins, no extensions, no permissions
  *  - top-level navigation only to http/https addresses that pass the hard no's; pop-ups are closed; dialogs dismissed
  *  - passwords and card fields are never typed into; buttons that submit, post or buy need the owner's approval first
  *  - downloads are allowed only as small, harmless file types, and only into the workspace
@@ -22,9 +23,10 @@ async function loadPlaywright(): Promise<any> {
     return createRequire(path.join(dir, 'x.js'))(PLAYWRIGHT);
   }
 }
-export interface ChromiumOpts { proxy: string; noSandbox?: boolean; launch?: () => Promise<any>; width?: number; height?: number }
+export interface ChromiumOpts { proxy: string; /** keep cookies and logins here between runs (omit for a throw-away profile) */ profileDir?: string; noSandbox?: boolean; launch?: () => Promise<any>; width?: number; height?: number }
 const SAFE_DOWNLOAD = /\.(txt|md|csv|json|pdf|png|jpe?g|gif|webp|svg)$/i;
 const SECRET_FIELD = /(pass(word)?|pwd|card|cvv|cvc|ccnum|expir|ssn|tax ?file|secret|token|2fa|otp)/i;
+const NEVER_TYPED = /(card|cvv|cvc|ccnum|expir|ssn|tax ?file|2fa|otp|one.?time|verification code|security code)/i; // even for the vault bridge
 const SUBMITTY = /(submit|sign ?(up|in)|log ?(in|on)|register|join|create (an )?account|buy|purchase|checkout|pay|order|send|post|publish|comment|reply|subscribe|donate|apply|book)/i;
 
 export class PlaywrightBrowser implements Browser {
@@ -34,12 +36,16 @@ export class PlaywrightBrowser implements Browser {
   constructor(private o: ChromiumOpts) {}
 
   async start() {
-    this.pw = this.o.launch ? await this.o.launch() : await (await loadPlaywright()).chromium.launch({
-      headless: true,
-      proxy: { server: this.o.proxy },
-      args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-webrtc-hw-encoding', '--disable-dev-shm-usage', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--no-first-run', ...(this.o.noSandbox ? ['--no-sandbox'] : [])],
-    });
-    this.ctx = await this.pw.newContext({ viewport: { width: this.o.width ?? 1024, height: this.o.height ?? 640 }, acceptDownloads: true, serviceWorkers: 'block', permissions: [], javaScriptEnabled: true, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36 TheResident/1.0 (an AI)' });
+    const args = ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-webrtc-hw-encoding', '--disable-dev-shm-usage', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--no-first-run', ...(this.o.noSandbox ? ['--no-sandbox'] : [])];
+    const ctxOpts = { viewport: { width: this.o.width ?? 1024, height: this.o.height ?? 640 }, acceptDownloads: true, serviceWorkers: 'block', permissions: [], javaScriptEnabled: true, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36 TheResident/1.0 (an AI)' };
+    if (this.o.profileDir && !this.o.launch) {
+      // a persistent profile: cookies and logins for the accounts the owner approved survive restarts. It lives inside the sandbox's own folder.
+      fs.mkdirSync(this.o.profileDir, { recursive: true, mode: 0o700 });
+      this.ctx = await (await loadPlaywright()).chromium.launchPersistentContext(this.o.profileDir, { headless: true, proxy: { server: this.o.proxy }, args, ...ctxOpts });
+    } else {
+      this.pw = this.o.launch ? await this.o.launch() : await (await loadPlaywright()).chromium.launch({ headless: true, proxy: { server: this.o.proxy }, args });
+      this.ctx = await this.pw.newContext(ctxOpts);
+    }
     await this.ctx.route('**/*', (route: any) => {
       const req = route.request(); const u = req.url();
       if (/^(data|blob):/.test(u)) return route.continue(); // inline images and fonts only; no navigation to them (see goto)
@@ -92,12 +98,12 @@ export class PlaywrightBrowser implements Browser {
     await this.page.waitForTimeout(600);
     return this.snapshot();
   }
-  async type(field: string, text: string) {
-    if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text)) throw new Refused('passwords, codes and card details are never typed');
+  async type(field: string, text: string, vault = false) {
+    if (vault ? NEVER_TYPED.test(field) : SECRET_FIELD.test(field) || SECRET_FIELD.test(text)) throw new Refused('passwords, codes and card details are never typed');
     const safe = field.replace(/[^A-Za-z0-9_-]/g, '');
     const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).or(safe ? this.page.locator(`input[name="${safe}"],textarea[name="${safe}"],input[id="${safe}"]`) : this.page.locator('x-none')).first();
     if (!(await loc.count())) throw new Refused('I cannot find that field');
-    if ((await loc.getAttribute('type').catch(() => '')) === 'password') throw new Refused('passwords are never typed');
+    if (!vault && (await loc.getAttribute('type').catch(() => '')) === 'password') throw new Refused('passwords are never typed');
     await loc.fill(text, { timeout: 5000 }).catch((e: Error) => { throw new Refused(`typing did not work (${e.message.split('\n')[0].slice(0, 80)})`); });
     return this.view();
   }
