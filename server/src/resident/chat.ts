@@ -11,7 +11,9 @@ export type ChatResult =
   | { ok: true; status: 'replied' | 'asleep' | 'resting' | 'withheld' | 'wellbeing'; user: ChatMsg; reply: ChatMsg; chat: ChatStatus }
   | { ok: false; status: 'rate_limited' | 'blocked' | 'empty' | 'refused'; reply?: string };
 
-const ReplySchema = z.object({ reply: z.string().trim().min(1).max(700), name: z.string().trim().max(24).optional(), wants_to_look_up: z.string().trim().max(120).optional() });
+// Models often send `"name": null` or a long reply: accept both (clip, don't reject), otherwise the whole answer is thrown away
+const opt = (n: number) => z.string().nullish().transform((v) => { const t = (v ?? '').trim().slice(0, n); return t || undefined; });
+const ReplySchema = z.object({ reply: z.string().trim().min(1).transform((t) => t.slice(0, 700)), name: opt(24), wants_to_look_up: opt(120) });
 
 const MAX_LEN = 300;
 const MAX_MSGS = 40;

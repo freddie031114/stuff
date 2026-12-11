@@ -49,3 +49,5 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Downloads polish in the Computer tab (file name/size).
 - [ ] Instinct thoughts could name the nearest remembered object or person.
 - [ ] Off-box check could also confirm a recent backup exists on vpn2 (the first night's offsite copy arrives at 04:17 UTC 2026-12-11).
+- [x] Message 5/6 round: visitor chat via model, AI-disclaimer cleanup, sign-up proposal flow, persistent profile, vault bridge, filmstrip script (2026-12-11).
+- [ ] proot fake-root: waiting for the owner to run `ops/workstation/install-proot.sh`, then wire `proot -0` into the machine shell and test isolation.

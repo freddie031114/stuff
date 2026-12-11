@@ -12,7 +12,7 @@ import { PushService } from './push.js';
 export function banner(cfg: ResidentConfig, live: boolean): string[] {
   const lines = [`[resident] provider=${cfg.provider}${live ? ' (LIVE: real API calls cost money)' : ' (mock: no cost, no network)'}  world seed ${cfg.worldSeed}  difficulty ${cfg.difficulty}  speed ${cfg.lifeSpeed} game days/day`];
   if (live) {
-    lines.push('', '################################################################', '#  PAID API KEYS ONLY.                                          #', '#  Free Gemini tier: Google may TRAIN on your prompts.           #', '#  Discord forbids using message content to train AI.           #', '#  Visitor and Discord text is never sent to a provider whose    #', '#  tier is unknown. See docs/COST.md.                            #', '################################################################', '');
+    lines.push('', cfg.paidTierConfirmed ? '[resident] paid tier confirmed: visitor and Discord text may be sent to the provider.' : cfg.visitorChatLlm ? '[resident] free tier: visitor CHAT messages may be processed by the provider (the owner accepted this); Discord text is never sent.' : '[resident] free tier: visitor and Discord text is NOT sent to the provider (set RESIDENT_VISITOR_CHAT_LLM=true to allow visitor chat). See docs/COST.md.');
     lines.push(`[resident] daily budget cap: $${cfg.dailyBudgetUsd.toFixed(2)} (RESIDENT_DAILY_BUDGET_USD); at the cap the Resident rests.`);
   }
   return lines;

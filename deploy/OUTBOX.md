@@ -30,3 +30,17 @@ Plain-language summary. Everything below is deployed on the ops box (same public
 
 **Needs you:** nothing urgent. Optional: a paid Gemini key (so visitor chat and thinking are steadier); approval if you want fake-root via proot; `deploy/inbox-install.sh` is still not installed (I did not edit the crontab; run it yourself if wanted).
 Tests: 437 pass, typecheck clean. Roll back with `ops/resident/rollback.sh`.
+
+## 2026-12-11 12:25 Taiwan time (04:25 UTC) — engineer: reply to messages 5 and 6 (all live, release c0ab1c0)
+Messages 3-4 were handled earlier (notify-owner.sh called; READY FOR REVIEW at the top). Now for 5 and 6:
+1. **Visitor chat really talks.** `RESIDENT_VISITOR_CHAT_LLM=true` is set on the box; the Talk tab shows "Messages may be processed by a free-tier AI service". Live test: a visitor message got a reply from gemini-3.5-flash-lite through the router. Kept: untrusted-text wrapping, no tools from chat, rate limits and budget slice. Discord text never reaches a model.
+2. **Computer.**
+   - Browser profile now persists (cookies/logins, inside the sandbox folder, mode 700, unreadable from the shell part of the machine).
+   - Sign-up proposal flow: `request_account` → one approval card with the exact AI-disclosing username (`aiHandle` forces `ai`/`bot` in it), display name "Name (an AI)", bio, reason → only after the tap does the browser run the sign-up. It stops on CAPTCHA, phone/SMS, email verification, payment or "prove you are human". Never solves or bypasses any of those. Tests in `resident-wscomputer.test.ts`.
+   - Encrypted vault (AES-256-GCM, key from `RESIDENT_VAULT_KEY`) is the only source of passwords; they reach the browser only through a server-set `vault` flag on `type` (card/CVV/ID/one-time-code fields are refused even then). Not in prompts, logs, API or git.
+   - **proot (message 6.1): blocked, owner action needed.** The download was refused by the box's safety layer, so I did not work around it. Run once on the ops box: `cd ~/work/stuff && ops/workstation/install-proot.sh` (pinned v5.5.0 from the project's release page, SHA-256 checked, installs only into `~/workstation/bin`). Then tell me and I will wire `proot -0` into the machine's shell and test it can still not read /home/ops, the env or the tokens.
+   - **Container on vpn2: not built.** Cannot prove isolation from the VPN/firewall/sshd from here (rootless tooling not installed; installing it needs root changes on that machine). Design written in `docs/WORKSTATION.md`.
+3. **Movement.** `scripts/filmstrip.mjs` (6 frames over 10 s at 390 px + a position trail) — walking a curve, turning, speed changes; frames saved in `docs/screenshots/movement-filmstrip.png` and `movement-trail.json`. I found nothing stiff to fix this time.
+4. **Deploys.** Done earlier (systemd socket holds the port during restarts); this deploy showed no 502.
+5. **AI disclaimers (6.2).** Removed from Talk, bubbles, call-outs, story lines and taglines; one quiet mention in footer and blog about; honest when sincerely asked; outside-world contact still identifies as an AI in the profile/bio only (firm line, tested).
+Tests: 443 pass, typecheck clean. Next: R1 (garden/shelter that grows, daily timelapse), R4 (drafts for the owner, topic memory, weekly note), downloads polish.

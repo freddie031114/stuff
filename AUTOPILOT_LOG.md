@@ -83,3 +83,8 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 ## 2026-12-11 (owner's four requests, run 11:50 Taiwan)
 - DONE: bottom bar (5 slots + More sheet), Talk (public + panel, rate limits, spend slice, episodes), the machine (shell/files/jobs/cron/apt-rootless/snapshots/site, STOP, allowed-sites), movement (walker, gait, idle library, footprints/breath/shadow), purpose (daily rhythm + project card). Tests and typecheck green; deployed with `ops/resident/deploy.sh`.
 - NOT DONE / honest: no encrypted secret store (the machine holds no credentials by design), no mailbox (free providers need phone/CAPTCHA), no fake root (refused), Landlock does not filter UDP, no real token streaming.
+
+## 2026-12-11 (round 2 review, run 04:05 UTC)
+- DONE: finished the previous run's unfinished work: sign-up proposals (AI-disclosing handle/display name/bio), persistent browser profile, vault bridge, WorkstationComputer; committed c0ab1c0, bundled, deployed (`ops/resident/deploy.sh`), restarted the workstation worker. Set `RESIDENT_VISITOR_CHAT_LLM=true` on the box (live chat reply came from flash-lite). `scripts/filmstrip.mjs` added; frames saved. OUTBOX and MORNING_REPORT updated.
+- NEXT: R1 growing garden/shelter, daily timelapse; R4 drafts/topic memory/weekly note; downloads polish; install proot once the owner runs the installer.
+- BROKEN: nothing. proot is waiting for the owner (download refused by the safety layer; not worked around).

@@ -116,4 +116,10 @@ describe('Talk (chat)', () => {
     expect(JSON.parse((await app.inject({ url: '/api/chat/status' })).body).line).toBeTruthy();
     await app.close();
   });
+  it('accepts the replies real models send: null name, null lookup, over-long text', async () => {
+    const { chat, r } = mk({ RESIDENT_VISITOR_CHAT_LLM: 'true' });
+    (r.llm as any).call = async (req: any) => ({ value: req.schema.parse({ reply: 'x'.repeat(900), name: null, wants_to_look_up: null }), mocked: false, model: 'fake' });
+    const res = await chat.send('vis9', 'Sam', 'tell me something');
+    expect(res.ok && res.reply.text.length).toBeLessThanOrEqual(700);
+  });
 });
