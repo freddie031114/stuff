@@ -12,7 +12,7 @@ function setup(heads = HEADS) {
   const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '5' } as any));
   let calls = 0; const urls: string[] = [];
   const gw: WsGateway = {
-    act: async (a: any) => { calls++; urls.push(a.url ?? ''); return { ok: true, view: { url: 'feed: news.google.com', title: 'Feed', text: 'x', links: heads.map((t, i) => ({ n: i + 1, text: t, href: `https://example.org/${i}` })), pages: 1 } as any }; },
+    act: async (a: any) => { calls++; if (a.do === 'feed') urls.push(a.url ?? ''); return { ok: true, view: { url: 'feed: news.google.com', title: 'Feed', text: 'x', links: heads.map((t, i) => ({ n: i + 1, text: t, href: `https://example.org/${i}` })), pages: 1 } as any }; },
     state: async () => null, screen: async () => null, setStopped: async () => true,
   };
   const gate = new ApprovalGate(r.mem); const tools = new Tools(r.mem, {} as any); gate.autoPolicy = (k) => tools.decide(k);
