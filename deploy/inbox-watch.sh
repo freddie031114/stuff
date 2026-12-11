@@ -36,6 +36,14 @@ want="$(git show FETCH_HEAD:deploy/INBOX.md 2>/dev/null | sha256sum | cut -d' ' 
 seen="$(cat "$STATE/inbox.seen" 2>/dev/null || echo none)"
 [ "$want" = "$seen" ] && exit 0
 
+# Only messages from the overseer's Claude session may start an unattended run: the newest commit that changed INBOX.md must carry a
+# `Claude-Session:` trailer. Anything else (a stray edit by someone else) is remembered as seen and ignored, and logged.
+if ! git log -1 --format=%B FETCH_HEAD -- deploy/INBOX.md 2>/dev/null | grep -q '^Claude-Session: https\?://'; then
+  echo "$want" >"$STATE/inbox.seen"
+  echo "$(date -u +%FT%TZ) ignored INBOX.md change: newest commit has no Claude-Session trailer ($(git log -1 --format='%h %an' FETCH_HEAD -- deploy/INBOX.md))" >>"$STATE/logs/inbox-ignored.log"
+  exit 0
+fi
+
 exec 9>"$STATE/lock"
 flock -n 9 || exit 0 # a work session is already going; try again next minute
 
