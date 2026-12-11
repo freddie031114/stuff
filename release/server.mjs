@@ -1079,11 +1079,626 @@ var init_adventures = __esm({
   }
 });
 
+// server/src/resident/data.ts
+import fs2 from "node:fs";
+import path3 from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+function describeInventory(inv) {
+  const e2 = Object.entries(inv).filter(([, n2]) => n2 > 0);
+  return e2.length ? e2.map(([k2, n2]) => `${n2} ${k2.replace(/_/g, " ")}`).join(", ") : "nothing";
+}
+var here, dataDir, RECIPES, PIECES, RECIPE_BY_ID, FOODS, BASE_ITEMS;
+var init_data = __esm({
+  "server/src/resident/data.ts"() {
+    "use strict";
+    here = path3.dirname(fileURLToPath2(import.meta.url));
+    dataDir = process.env.RESIDENT_DATA_DIR ? path3.resolve(process.env.RESIDENT_DATA_DIR) : path3.resolve(here, "../../data");
+    RECIPES = JSON.parse(fs2.readFileSync(path3.join(dataDir, "recipes.json"), "utf8")).recipes;
+    PIECES = JSON.parse(fs2.readFileSync(path3.join(dataDir, "pieces.json"), "utf8")).pieces;
+    RECIPE_BY_ID = new Map(RECIPES.map((r2) => [r2.id, r2]));
+    FOODS = {
+      berries: { hunger: 12, risk: 0.04 },
+      fruit: { hunger: 16 },
+      nuts: { hunger: 20 },
+      mushrooms: { hunger: 10, risk: 0.3 },
+      herbs: { hunger: 4, health: 2 },
+      grain: { hunger: 8, risk: 0.05 },
+      fish: { hunger: 22, risk: 0.2 },
+      cooked_fish: { hunger: 38, health: 3 },
+      roasted_nuts: { hunger: 28, keeps: true },
+      flatbread: { hunger: 34, keeps: true },
+      stew: { hunger: 46, health: 6 },
+      dried_fruit: { hunger: 22, keeps: true }
+    };
+    BASE_ITEMS = ["berries", "fruit", "nuts", "mushrooms", "herbs", "grain", "fish", "branch", "log", "stone", "flint", "clay", "sand", "reeds"];
+  }
+});
+
+// server/src/resident/creatures.ts
+function present(d2, t2, weather, seed) {
+  if (!d2.seasons.includes(t2.season)) return false;
+  if (d2.only && !d2.only.includes(weather)) return false;
+  if (d2.hide?.includes(weather)) return false;
+  const h2 = t2.hour, dl = t2.daylight;
+  const ok = d2.when === "any" ? true : d2.when === "day" ? dl > 0.3 : d2.when === "night" ? dl < 0.3 : h2 >= 4 && h2 < 8 || h2 >= 16 && h2 < 21;
+  if (!ok) return false;
+  if (d2.rare !== void 0 && hashString(`rare:${seed}:${d2.kind}:${t2.day}`) % 1e3 / 1e3 > d2.rare) return false;
+  return true;
+}
+var ALL, WARM, G, F, S, Wt, C, R, DEFS, DEF, NAMES, NONE, FOODS2, clampXY, MAX_CAP, MAX_MOMENTS_PER_DAY, BUDGET_MS, Creatures;
+var init_creatures = __esm({
+  "server/src/resident/creatures.ts"() {
+    "use strict";
+    init_rng();
+    init_data();
+    init_state();
+    ALL = ["spring", "summer", "autumn", "winter"];
+    WARM = ["spring", "summer", "autumn"];
+    G = 0 /* Grass */;
+    F = 1 /* Forest */;
+    S = 3 /* Shore */;
+    Wt = 2 /* Water */;
+    C = 5 /* Clay */;
+    R = 4 /* Rock */;
+    DEFS = [
+      {
+        kind: "rabbit",
+        label: "a rabbit",
+        biomes: [G, F],
+        seasons: ALL,
+        when: "day",
+        cap: 4,
+        speed: 0.9,
+        fear: 6,
+        curious: 0.25,
+        hide: ["storm"],
+        alias: ["rabbit", "hare"],
+        story: "Watched a rabbit freeze, then forget to be afraid",
+        lines: ["A rabbit sat up in the grass and looked at me as if I were weather.", "The rabbit does its thinking with its whole nose.", "A rabbit went off in three directions at once and chose none of them."],
+        close: ["The rabbit let me get very close before it remembered it had somewhere to be."]
+      },
+      {
+        kind: "deer",
+        label: "a deer",
+        biomes: [G, F],
+        seasons: ALL,
+        when: "twilight",
+        cap: 2,
+        speed: 1.1,
+        fear: 8,
+        curious: 0.2,
+        hide: ["storm", "rain"],
+        solo: true,
+        alias: ["deer", "stag"],
+        story: "Stood still while a deer decided about it",
+        lines: ["A deer stood at the edge of the trees, quite sure of itself, and I was not.", "The deer lifted its head. Everything near it listened too."],
+        close: ["The deer looked straight at me and went on chewing. I have never felt so well assessed."]
+      },
+      {
+        kind: "sparrow",
+        label: "a sparrow",
+        biomes: [G, F, S, C, R],
+        seasons: ALL,
+        when: "day",
+        cap: 6,
+        speed: 1.6,
+        fear: 4,
+        curious: 0.5,
+        flies: true,
+        flock: true,
+        hide: ["storm", "rain", "snow"],
+        alias: ["sparrow", "wren", "bird", "birds"],
+        story: "Was joined by a small flock of birds on the ground",
+        lines: ["The little brown birds all landed at once, like a decision.", "A bird sang one note, tried another, and seemed to like the second better.", "The birds took off together as if somebody had told them a joke."],
+        close: ["A bird landed near my feet, looked at my boots, and left unimpressed."]
+      },
+      {
+        kind: "fish",
+        label: "a fish",
+        biomes: [Wt],
+        seasons: ALL,
+        when: "any",
+        cap: 6,
+        speed: 0.6,
+        fear: 3,
+        curious: 0.1,
+        aquatic: true,
+        flock: true,
+        alias: ["fish"],
+        story: "Watched silver shapes turn together under the water",
+        lines: ["Something silver turned under the water and the whole pond blinked.", "The fish all turn at the same moment. Who tells them?"]
+      },
+      {
+        kind: "frog",
+        label: "a frog",
+        biomes: [S, C, Wt],
+        seasons: WARM,
+        when: "any",
+        cap: 4,
+        speed: 0.5,
+        fear: 3,
+        curious: 0.1,
+        alias: ["frog", "toad"],
+        story: "Sat very still beside a frog, each waiting for the other to move",
+        lines: ["A frog sat on a wet stone and judged me for a while.", "Frogs sing in the rain as if it were a favour to them personally."],
+        close: ["The frog and I sat looking at each other. I blinked first."]
+      },
+      {
+        kind: "butterfly",
+        label: "a butterfly",
+        biomes: [G, F, S],
+        seasons: ["spring", "summer"],
+        when: "day",
+        cap: 5,
+        speed: 0.7,
+        fear: 2,
+        curious: 0.7,
+        flies: true,
+        hide: ["rain", "storm", "snow", "fog"],
+        alias: ["butterfly", "moth"],
+        story: "Followed a butterfly for a while for no reason",
+        lines: ["A butterfly kept me company for a whole hill. It never said why.", "Butterflies fly like they are making it up as they go. I respect that."]
+      },
+      {
+        kind: "firefly",
+        label: "a firefly",
+        biomes: [G, F, S, C],
+        seasons: ["summer", "autumn"],
+        when: "night",
+        cap: 8,
+        speed: 0.4,
+        fear: 1,
+        curious: 0.5,
+        flies: true,
+        hide: ["rain", "storm", "snow"],
+        alias: ["firefly", "fireflies"],
+        story: "Stood among small drifting lights at dusk",
+        lines: ["Little lights drifted up out of the grass and the evening felt much larger.", "The lights blink as if they are talking and I am almost, almost following."]
+      },
+      {
+        kind: "beetle",
+        label: "a beetle",
+        biomes: [G, F, C, R],
+        seasons: WARM,
+        when: "day",
+        cap: 4,
+        speed: 0.25,
+        fear: 1.5,
+        curious: 0,
+        hide: ["storm", "rain"],
+        alias: ["beetle", "bug"],
+        story: "Crouched to watch a beetle haul something enormous",
+        lines: ["A beetle was carrying a piece of leaf three times its size, and not complaining.", "Beetles walk like they have an appointment."]
+      },
+      {
+        kind: "fox",
+        label: "a fox",
+        biomes: [G, F],
+        seasons: ALL,
+        when: "twilight",
+        cap: 1,
+        speed: 1.2,
+        fear: 7,
+        curious: 0.7,
+        solo: true,
+        hide: ["storm"],
+        alias: ["fox"],
+        story: "Sat across the clearing from a fox that sat watching back",
+        lines: ["A fox sat watching me for a long time and gave nothing away.", "The fox looked at what I was holding, then at me, then pretended to look at nothing.", "Red at the edge of the trees: a fox, pretending not to be there."],
+        close: ["The fox sat watching me eat. It did not ask. It just watched, very politely."]
+      },
+      {
+        kind: "turtle",
+        label: "a turtle",
+        biomes: [S, C, G],
+        seasons: WARM,
+        when: "day",
+        cap: 1,
+        speed: 0.12,
+        fear: 1,
+        curious: 0.1,
+        solo: true,
+        hide: ["storm"],
+        alias: ["turtle", "tortoise"],
+        story: "Walked beside a turtle and did not hurry it",
+        lines: ["A turtle crossed the shore at its own speed, which was no speed at all, and was somehow on time.", "The turtle carries its whole house and still looks relaxed about it."],
+        close: ["I kept the turtle company for a while. We said nothing, together."]
+      },
+      {
+        kind: "owl",
+        label: "an owl",
+        biomes: [F],
+        seasons: ALL,
+        when: "night",
+        cap: 1,
+        speed: 1.5,
+        fear: 4,
+        curious: 0.3,
+        flies: true,
+        solo: true,
+        hide: ["storm"],
+        alias: ["owl"],
+        story: "Was watched from a high branch by an owl",
+        lines: ["An owl turned its whole face toward me without moving anything else.", "Something in the trees asked a question, twice, and I did not know the answer."]
+      },
+      {
+        kind: "bat",
+        label: "a bat",
+        biomes: [G, F, S],
+        seasons: WARM,
+        when: "night",
+        cap: 3,
+        speed: 1.4,
+        fear: 2,
+        curious: 0.1,
+        flies: true,
+        flock: true,
+        hide: ["rain", "storm"],
+        alias: ["bat"],
+        story: "Ducked as bats stitched the dusk together overhead",
+        lines: ["Bats drew quick black lines across the dusk and then erased them.", "The bats are out. The evening has a different handwriting now."]
+      },
+      // the odd ones
+      {
+        kind: "lightmoth",
+        label: "a lantern moth",
+        biomes: [G, F, S, C],
+        seasons: ["summer", "autumn", "winter"],
+        when: "night",
+        cap: 3,
+        speed: 0.7,
+        fear: 0,
+        curious: 0.9,
+        flies: true,
+        follows: "light",
+        odd: true,
+        rare: 0.5,
+        hide: ["storm"],
+        alias: ["moth"],
+        story: "Found pale moths circling the fire as if it were a promise",
+        lines: ["Pale moths came for the fire, as if it had called them by name.", "The moths want the light and they do not care who made it. I know the feeling.", "A moth went round and round my fire. It is the most devoted thing I have ever seen."],
+        close: ["A lantern moth sat on the back of my hand, warm from the fire."]
+      },
+      {
+        kind: "mistwalker",
+        label: "a pale walker in the mist",
+        biomes: [G, F, S],
+        seasons: ALL,
+        when: "any",
+        cap: 1,
+        speed: 0.35,
+        fear: 0,
+        curious: 0,
+        only: ["fog"],
+        odd: true,
+        rare: 0.85,
+        solo: true,
+        alias: ["mistwalker"],
+        story: "Saw a tall pale shape walk through the fog and not come closer",
+        lines: ["In the fog, something tall and pale was walking, slowly, and not toward me.", "There was a shape in the mist. When the mist moved, it was not there. I am not sure it was ever there.", "Something tall crossed the fog. It left no marks that I could find. I looked for a long time."]
+      }
+    ];
+    DEF = new Map(DEFS.map((d2) => [d2.kind, d2]));
+    NAMES = { fox: ["Ember", "Rusty", "Dusk", "Sorrel"], turtle: ["Gran", "Pebble", "Later"], deer: ["Willow", "Hush"], owl: ["Hollow", "Vesper"], mistwalker: ["the Pale One"] };
+    NONE = () => ({ list: [], nextId: 1, log: [], seen: {}, lastSight: {}, day: -1, momentsToday: 0, lastNote: null, spawned: 0 });
+    FOODS2 = ["nuts", "berries", "fruit", "grain", "seeds", "fish", "bread"];
+    clampXY = (x2, y2) => ({ x: Math.max(0.5, Math.min(W - 1.5, x2)), y: Math.max(0.5, Math.min(H - 1.5, y2)) });
+    MAX_CAP = () => Math.max(0, Math.min(60, Number(process.env.RESIDENT_CREATURE_CAP ?? 36) || 36));
+    MAX_MOMENTS_PER_DAY = 3;
+    BUDGET_MS = 25;
+    Creatures = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.creatures ??= NONE();
+        for (const [k2, v2] of Object.entries(NONE())) this.s[k2] ??= v2;
+      }
+      r;
+      skip = 0;
+      lastMs = 0;
+      get s() {
+        return this.r.engine.state.flags.creatures;
+      }
+      get e() {
+        return this.r.engine;
+      }
+      rngFor(c2, salt = "") {
+        return new Rng(hashString(`cr:${this.e.state.seed}:${this.e.tick}:${c2.id}:${salt}`));
+      }
+      tileOk(d2, x2, y2) {
+        const tx = Math.floor(x2), ty = Math.floor(y2);
+        if (tx < 0 || ty < 0 || tx >= W || ty >= H) return false;
+        const terr = this.e.world.terrainAt(tx, ty);
+        if (d2.flies) return true;
+        if (!d2.biomes.includes(terr)) return false;
+        return d2.aquatic ? true : this.e.world.walkable(tx, ty);
+      }
+      /** place a new one on a fitting tile, deterministic for (seed, id); away from Kami's feet when possible */
+      spawn(d2) {
+        const id = this.s.nextId, rng = new Rng(hashString(`spawn:${this.e.state.seed}:${id}:${d2.kind}`));
+        const me2 = this.e.me;
+        for (let i2 = 0; i2 < 40; i2++) {
+          const x2 = rng.int(1, W - 2) + rng.next() * 0.9, y2 = rng.int(1, H - 2) + rng.next() * 0.9;
+          if (!this.tileOk(d2, x2, y2)) continue;
+          if (Math.hypot(x2 - me2.x, y2 - me2.y) < 7) continue;
+          if (d2.flies && !d2.biomes.includes(this.e.world.terrainAt(Math.floor(x2), Math.floor(y2)))) continue;
+          this.s.nextId++;
+          this.s.spawned++;
+          const c2 = { id, kind: d2.kind, x: x2, y: y2, hx: Math.cos(rng.next() * 6.28), hy: Math.sin(rng.next() * 6.28), state: "wander", until: 0, born: this.e.tick, seen: 0, trust: 0 };
+          if (d2.solo && NAMES[d2.kind]) c2.name = NAMES[d2.kind][id % NAMES[d2.kind].length];
+          this.s.list.push(c2);
+          return c2;
+        }
+        return null;
+      }
+      /** who should be here right now: spawn a couple at a time, let the out-of-season ones wander off (never in front of Kami) */
+      reconcile() {
+        const t2 = this.e.time, w2 = this.e.state.weather.kind, me2 = this.e.me, s2 = this.s, cap4 = MAX_CAP();
+        let changed = 0;
+        for (const d2 of DEFS) {
+          const here2 = s2.list.filter((c2) => c2.kind === d2.kind);
+          if (present(d2, t2, w2, this.e.state.seed)) {
+            if (here2.length < d2.cap && s2.list.length < cap4 && changed < 2 && this.e.world.terrain.some((v2) => d2.biomes.includes(v2))) {
+              if (this.spawn(d2)) changed++;
+            }
+          } else {
+            for (const c2 of here2) if (changed < 3 && Math.hypot(c2.x - me2.x, c2.y - me2.y) > 9) {
+              s2.list.splice(s2.list.indexOf(c2), 1);
+              changed++;
+            }
+          }
+        }
+        while (s2.list.length > cap4) s2.list.shift();
+      }
+      friendTrust(d2) {
+        let best = 0;
+        for (const c2 of this.r.verbs?.s.creatures ?? []) if (d2.alias.includes(c2.name)) best = Math.max(best, c2.trust);
+        return best;
+      }
+      nearestLight(c2) {
+        let best = null, bd = 18;
+        for (const p2 of this.e.state.structures) {
+          const fn = PIECES[p2.kind]?.fn, lit = (fn === "fire" || fn === "lamp") && (p2.fuel === void 0 || p2.fuel > 0) && p2.hp > 0;
+          if (!lit) continue;
+          const dd = Math.hypot(p2.x - c2.x, p2.y - c2.y);
+          if (dd < bd) {
+            bd = dd;
+            best = { x: p2.x, y: p2.y };
+          }
+        }
+        for (const b2 of this.r.verbs?.s.beacons ?? []) {
+          const dd = Math.hypot(b2.x - c2.x, b2.y - c2.y);
+          if (dd < bd) {
+            bd = dd;
+            best = { x: b2.x, y: b2.y };
+          }
+        }
+        return best;
+      }
+      move(c2, d2, tx, ty, speed, rng) {
+        let dx = tx - c2.x, dy = ty - c2.y;
+        const L2 = Math.hypot(dx, dy) || 1;
+        dx /= L2;
+        dy /= L2;
+        for (const wob of [0, 0.7, -0.7, 1.5, -1.5, 2.4]) {
+          const a3 = Math.atan2(dy, dx) + wob * (rng.next() < 0.5 ? 1 : -1) * 0.8, step = Math.min(speed, L2);
+          const p2 = clampXY(c2.x + Math.cos(a3) * step, c2.y + Math.sin(a3) * step);
+          if (this.tileOk(d2, p2.x, p2.y)) {
+            c2.hx = Math.cos(a3);
+            c2.hy = Math.sin(a3);
+            c2.x = p2.x;
+            c2.y = p2.y;
+            return true;
+          }
+        }
+        return false;
+      }
+      step(c2, d2) {
+        const e2 = this.e, me2 = e2.me, rng = this.rngFor(c2), tick = e2.tick;
+        const dist2 = Math.hypot(c2.x - me2.x, c2.y - me2.y), moving = me2.status === "walking";
+        const friend = Math.max(c2.trust, this.friendTrust(d2)) > 40;
+        const holdsFood = FOODS2.some((f2) => (me2.inventory[f2] ?? 0) > 0);
+        const scare = d2.fear > 0 && !friend && dist2 < d2.fear * (moving ? 1 : 0.35) && !(d2.curious > 0.6 && !moving);
+        if (scare) {
+          c2.state = "flee";
+          c2.until = tick + 3;
+        }
+        if (c2.state === "flee" && tick < c2.until) {
+          const sp = d2.speed * 2, ax = c2.x - me2.x, ay = c2.y - me2.y;
+          if (!this.move(c2, d2, c2.x + ax, c2.y + ay, sp, rng)) c2.state = "wander";
+          return;
+        }
+        if (c2.state === "flee") c2.state = "wander";
+        if (d2.follows === "light") {
+          const lt2 = this.nearestLight(c2);
+          if (lt2) {
+            const a3 = tick * 0.35 + c2.id;
+            if (Math.hypot(lt2.x - c2.x, lt2.y - c2.y) > 1.6) this.move(c2, d2, lt2.x + Math.cos(a3) * 1.2, lt2.y + Math.sin(a3) * 1.2, d2.speed, rng);
+            else this.move(c2, d2, lt2.x + Math.cos(a3) * 1.3, lt2.y + Math.sin(a3) * 1.3, d2.speed * 0.5, rng);
+            c2.state = "follow";
+            return;
+          }
+        }
+        if (friend && dist2 > 3 && dist2 < 14) {
+          c2.state = "follow";
+          this.move(c2, d2, me2.x, me2.y, d2.speed * 0.8, rng);
+          return;
+        }
+        if (!moving && holdsFood && d2.curious >= 0.4 && dist2 < 10 && dist2 > 2) {
+          c2.state = "approach";
+          this.move(c2, d2, me2.x, me2.y, d2.speed * 0.7, rng);
+          return;
+        }
+        if (d2.curious >= 0.4 && !moving && dist2 < 5 && dist2 > 2.2 && rng.chance(0.4)) {
+          c2.state = "approach";
+          this.move(c2, d2, me2.x, me2.y, d2.speed * 0.4, rng);
+          return;
+        }
+        if (d2.flock) {
+          const mates = this.s.list.filter((o2) => o2.kind === c2.kind && o2.id !== c2.id);
+          let cx = 0, cy = 0;
+          for (const o2 of mates) {
+            cx += o2.x;
+            cy += o2.y;
+          }
+          if (mates.length) {
+            cx /= mates.length;
+            cy /= mates.length;
+            if (Math.hypot(cx - c2.x, cy - c2.y) > 4 && rng.chance(0.6)) {
+              this.move(c2, d2, cx, cy, d2.speed * 0.8, rng);
+              c2.state = "wander";
+              return;
+            }
+          }
+        }
+        if (c2.until > tick && (c2.state === "sleep" || c2.state === "perch" || c2.state === "graze" || c2.state === "forage")) return;
+        const roll = rng.next();
+        if (d2.flies && d2.flock && roll < 0.18) {
+          c2.state = "perch";
+          c2.until = tick + rng.int(2, 6);
+          return;
+        }
+        if (roll < 0.22) {
+          c2.state = d2.aquatic || d2.flies ? "wander" : "graze";
+          c2.until = tick + rng.int(1, 4);
+          if (c2.state === "graze") return;
+        }
+        if (roll < 0.3 && !d2.flies && !d2.aquatic && e2.time.daylight < 0.08 && d2.when !== "night") {
+          c2.state = "sleep";
+          c2.until = tick + rng.int(3, 8);
+          return;
+        }
+        if (rng.chance(0.25)) {
+          const a3 = Math.atan2(c2.hy, c2.hx) + (rng.next() - 0.5) * 2;
+          c2.hx = Math.cos(a3);
+          c2.hy = Math.sin(a3);
+        }
+        c2.state = c2.kind === "beetle" || c2.kind === "mistwalker" ? "forage" : "wander";
+        this.move(c2, d2, c2.x + c2.hx * 3, c2.y + c2.hy * 3, d2.speed * (0.5 + rng.next() * 0.6), rng);
+      }
+      /** things worth a line: a creature within a few steps that has not been noted lately */
+      notice() {
+        const e2 = this.e, me2 = e2.me, s2 = this.s, t2 = e2.time;
+        if (me2.status === "sleeping" || me2.status === "collapsed") return;
+        for (const c2 of s2.list) {
+          const d2 = DEF.get(c2.kind);
+          if (!d2) continue;
+          const dist2 = Math.hypot(c2.x - me2.x, c2.y - me2.y);
+          if (dist2 > (d2.odd ? 6 : 3.6) || (s2.lastSight[c2.kind] ?? -999) > e2.tick - 90) continue;
+          const rng = this.rngFor(c2, "note");
+          const first2 = !s2.seen[c2.kind];
+          const nameBit = c2.name && (c2.state === "approach" || c2.state === "follow" || (s2.seen[c2.kind] ?? 0) > 1);
+          const pool = dist2 < 2.6 && d2.close ? d2.close : d2.lines;
+          let text = pool[Math.floor(rng.next() * pool.length)];
+          if (nameBit) text = `${text} (I have started calling it ${c2.name}.)`;
+          s2.lastSight[c2.kind] = e2.tick;
+          s2.seen[c2.kind] = (s2.seen[c2.kind] ?? 0) + 1;
+          c2.seen++;
+          const o2 = { tick: e2.tick, day: t2.day, kind: c2.kind, name: c2.name, text };
+          s2.log.push(o2);
+          if (s2.log.length > 30) s2.log.shift();
+          s2.lastNote = o2;
+          const odd = !!d2.odd, close = dist2 < 2.6 && c2.state === "approach";
+          if (s2.day !== t2.day) {
+            s2.day = t2.day;
+            s2.momentsToday = 0;
+          }
+          if ((first2 || odd || close) && s2.momentsToday < MAX_MOMENTS_PER_DAY) {
+            s2.momentsToday++;
+            try {
+              this.r.moments.add({ kind: "creature", title: d2.story, text, intensity: odd ? 6 : first2 ? 5 : 4, x: Math.round(c2.x), y: Math.round(c2.y) });
+            } catch {
+            }
+          }
+          this.e.me.needs.curiosity = Math.min(100, this.e.me.needs.curiosity + 1);
+          return;
+        }
+      }
+      tick() {
+        const e2 = this.e;
+        if (this.skip > 0) {
+          this.skip--;
+          return;
+        }
+        const t0 = performance.now();
+        if (e2.tick % 6 === 1 || this.s.list.length === 0) this.reconcile();
+        for (const c2 of this.s.list) {
+          const d2 = DEF.get(c2.kind);
+          if (d2) this.step(c2, d2);
+        }
+        this.notice();
+        this.lastMs = performance.now() - t0;
+        if (this.lastMs > BUDGET_MS) this.skip = 2;
+      }
+      /** when Kami tries to befriend something by name, a real one nearby notices (never changes the trust rules) */
+      noteTame(name, trust) {
+        const d2 = DEFS.find((x2) => x2.alias.includes(name) || x2.kind === name);
+        if (!d2) return "";
+        const me2 = this.e.me;
+        let best = null, bd = 9;
+        for (const c2 of this.s.list) if (c2.kind === d2.kind) {
+          const dd = Math.hypot(c2.x - me2.x, c2.y - me2.y);
+          if (dd < bd) {
+            bd = dd;
+            best = c2;
+          }
+        }
+        if (!best) return " Nothing came, but I left the food where it would find it.";
+        best.trust = Math.max(best.trust, trust);
+        if (!best.name && NAMES[d2.kind]) best.name = NAMES[d2.kind][best.id % NAMES[d2.kind].length];
+        best.state = trust > 40 ? "follow" : "approach";
+        best.until = this.e.tick + 8;
+        return ` ${best.name ?? "One of them"} came ${trust > 40 ? "right up" : "a little closer"}.`;
+      }
+      /** a first-person line about what is close right now, fresh for about 40 ticks */
+      thoughtLines() {
+        const n2 = this.s.lastNote;
+        if (!n2 || this.e.tick - n2.tick > 40) return [];
+        return [n2.text];
+      }
+      promptLines() {
+        const me2 = this.e.me, near = this.s.list.map((c2) => ({ c: c2, d: Math.hypot(c2.x - me2.x, c2.y - me2.y) })).filter((x2) => x2.d < 7).sort((a3, b2) => a3.d - b2.d).slice(0, 3);
+        if (!near.length) return [];
+        return [`Near you: ${near.map(({ c: c2, d: d2 }) => `${DEF.get(c2.kind)?.label ?? c2.kind}${c2.name ? ` (${c2.name})` : ""} ${d2 < 2.5 ? "close by" : "a few steps off"}${c2.state === "flee" ? ", bolting" : c2.state === "sleep" ? ", asleep" : c2.state === "approach" ? ", coming closer" : ""}`).join("; ")}`];
+      }
+      nearest(kind2) {
+        const me2 = this.e.me;
+        let best = null, bd = 1e9;
+        for (const c2 of this.s.list) if (c2.kind === kind2) {
+          const dd = Math.hypot(c2.x - me2.x, c2.y - me2.y);
+          if (dd < bd) {
+            bd = dd;
+            best = c2;
+          }
+        }
+        return best;
+      }
+      /** a short plain list for the page and the panel */
+      publicView() {
+        const counts = {};
+        for (const c2 of this.s.list) counts[c2.kind] = (counts[c2.kind] ?? 0) + 1;
+        return {
+          here: Object.entries(counts).map(([kind2, n2]) => ({ kind: kind2, label: DEF.get(kind2)?.label ?? kind2, n: n2 })),
+          total: this.s.list.length,
+          cap: MAX_CAP(),
+          met: Object.entries(this.s.seen).map(([kind2, n2]) => ({ kind: kind2, label: DEF.get(kind2)?.label ?? kind2, times: n2 })),
+          notes: this.s.log.slice(-8).reverse(),
+          lastMs: Math.round(this.lastMs * 100) / 100
+        };
+      }
+      /** the compact list the 3D scene draws: [id, kind, x, y, heading, state] */
+      sceneList() {
+        return this.s.list.map((c2) => ({ id: c2.id, k: c2.kind, x: Math.round(c2.x * 100) / 100, y: Math.round(c2.y * 100) / 100, a: Math.round(Math.atan2(c2.hy, c2.hx) * 100) / 100, s: c2.state, n: c2.name }));
+      }
+    };
+  }
+});
+
 // server/src/resident/colour.ts
 function lifeThoughts(r2) {
   const out = [];
   const e2 = r2.engine, day2 = e2.time.day;
   const adv = r2.adventures.s;
+  out.push(...r2.creatures?.thoughtLines() ?? []);
   if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase()}.`, `${adv.pending.title}. I should not be this excited.`);
   const last = adv.log[adv.log.length - 1];
   if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${last.title.toLowerCase()}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
@@ -5907,6 +6522,7 @@ var init_story = __esm({
       design: () => "drew up a new design",
       harvest: () => "brought in a harvest",
       learned: (m2) => m2.title.replace(/^Read about /, "read about ").replace(/^Learned something online$/, "learned something online"),
+      creature: (m2) => m2.title.replace(/^(.)/, (_x, c2) => c2.toLowerCase()),
       visit: () => "had a visitor",
       gift: () => "was given a gift",
       chat: () => "had a chat"
@@ -7220,8 +7836,8 @@ Your previous reply was not valid JSON for the required shape. Reply with ONLY t
 
 // server/src/resident/memory.ts
 import Database from "better-sqlite3";
-import fs2 from "node:fs";
-import path3 from "node:path";
+import fs3 from "node:fs";
+import path4 from "node:path";
 function jaccard(a3, b2) {
   const x2 = new Set(tokens(a3)), y2 = new Set(tokens(b2));
   if (!x2.size || !y2.size) return 0;
@@ -7294,7 +7910,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
     Memory = class {
       constructor(file) {
         this.file = file;
-        if (file !== ":memory:") fs2.mkdirSync(path3.dirname(file), { recursive: true });
+        if (file !== ":memory:") fs3.mkdirSync(path4.dirname(file), { recursive: true });
         this.db = new Database(file);
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("synchronous = NORMAL");
@@ -7418,18 +8034,18 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
           t2.affect = Math.round(clamp4(t2.affect, -1, 1) * 1e3) / 1e3;
           t2.peak = Math.max(t2.peak, Math.abs(t2.affect));
           t2.last_day = ep.day;
-          const present = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
+          const present2 = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
           const label = this.tasteLabel(t2);
-          if (present && Math.abs(t2.logged) >= 0.22 && Math.sign(t2.logged) !== Math.sign(t2.affect)) {
+          if (present2 && Math.abs(t2.logged) >= 0.22 && Math.sign(t2.logged) !== Math.sign(t2.affect)) {
             const before = `${label} (${t2.logged > 0 ? "liked" : "disliked"})`;
             t2.status = t2.affect > 0 ? "liked" : "disliked";
             this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `Changed its mind about ${label}`, before, after: `${label} (${t2.affect > 0 ? "now liked" : "now disliked"})`, because: `Recent experiences with ${topic} felt ${t2.affect > 0 ? "good" : "bad"}, the opposite of before.`, episodes: t2.supporters.slice(-4) });
             t2.logged = t2.affect;
-          } else if (present && !wasPresent) {
+          } else if (present2 && !wasPresent) {
             t2.status = t2.affect > 0 ? "liked" : "disliked";
             t2.logged = t2.affect;
             this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `A new ${t2.affect > 0 ? "liking" : "dislike"}: ${label}`, before: null, after: `${label} (${t2.affect > 0 ? "+" : ""}${t2.affect.toFixed(2)} after ${t2.count} experiences)`, because: `${t2.count} experiences with ${topic}, mostly ${t2.affect > 0 ? "pleasant" : "unpleasant"}.`, episodes: t2.supporters.slice(-4) });
-          } else if (present && wasPresent && Math.abs(t2.affect) - Math.abs(t2.logged) >= 0.2 && Math.sign(t2.affect) === Math.sign(t2.logged)) {
+          } else if (present2 && wasPresent && Math.abs(t2.affect) - Math.abs(t2.logged) >= 0.2 && Math.sign(t2.affect) === Math.sign(t2.logged)) {
             this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `Feeling about ${label} grew stronger`, before: `${Math.abs(t2.logged).toFixed(2)}`, after: `${Math.abs(t2.affect).toFixed(2)}`, because: `More experiences with ${topic} kept reinforcing it.`, episodes: t2.supporters.slice(-3) });
             t2.logged = t2.affect;
           }
@@ -7460,8 +8076,8 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
           if (t2.last_day > day2 - 3) continue;
           const before = t2.affect;
           t2.affect = Math.round(t2.affect * 0.96 * 1e3) / 1e3;
-          const present = t2.count >= 4 && Math.abs(before) >= 0.14 && (t2.status === "liked" || t2.status === "disliked");
-          if (present && Math.abs(t2.affect) < 0.14 && Math.abs(t2.logged) >= 0.14) {
+          const present2 = t2.count >= 4 && Math.abs(before) >= 0.14 && (t2.status === "liked" || t2.status === "disliked");
+          if (present2 && Math.abs(t2.affect) < 0.14 && Math.abs(t2.logged) >= 0.14) {
             this.addChange({ day: day2, tick, kind: "taste", subject: t2.key, title: `Drifted away from ${this.tasteLabel(t2)}`, before: `${t2.logged > 0 ? "liked" : "disliked"} it`, after: "no strong feeling any more", because: `Nothing involving ${t2.topic} has come up for ${day2 - t2.last_day} days.`, episodes: t2.supporters.slice(-3) });
             t2.status = "faded";
             t2.logged = t2.affect;
@@ -7703,44 +8319,9 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
       }
       stats() {
         const c2 = (t2) => this.db.prepare(`SELECT COUNT(*) c FROM ${t2}`).get().c;
-        return { episodes: c2("episodes"), tastes: c2("tastes"), beliefs: c2("beliefs"), skills: c2("skills"), journal: c2("journal"), changes: c2("changes"), selfVersions: c2("self_versions"), summaries: c2("summaries"), bytes: this.file === ":memory:" ? 0 : fs2.statSync(this.file).size };
+        return { episodes: c2("episodes"), tastes: c2("tastes"), beliefs: c2("beliefs"), skills: c2("skills"), journal: c2("journal"), changes: c2("changes"), selfVersions: c2("self_versions"), summaries: c2("summaries"), bytes: this.file === ":memory:" ? 0 : fs3.statSync(this.file).size };
       }
     };
-  }
-});
-
-// server/src/resident/data.ts
-import fs3 from "node:fs";
-import path4 from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-function describeInventory(inv) {
-  const e2 = Object.entries(inv).filter(([, n2]) => n2 > 0);
-  return e2.length ? e2.map(([k2, n2]) => `${n2} ${k2.replace(/_/g, " ")}`).join(", ") : "nothing";
-}
-var here, dataDir, RECIPES, PIECES, RECIPE_BY_ID, FOODS, BASE_ITEMS;
-var init_data = __esm({
-  "server/src/resident/data.ts"() {
-    "use strict";
-    here = path4.dirname(fileURLToPath2(import.meta.url));
-    dataDir = process.env.RESIDENT_DATA_DIR ? path4.resolve(process.env.RESIDENT_DATA_DIR) : path4.resolve(here, "../../data");
-    RECIPES = JSON.parse(fs3.readFileSync(path4.join(dataDir, "recipes.json"), "utf8")).recipes;
-    PIECES = JSON.parse(fs3.readFileSync(path4.join(dataDir, "pieces.json"), "utf8")).pieces;
-    RECIPE_BY_ID = new Map(RECIPES.map((r2) => [r2.id, r2]));
-    FOODS = {
-      berries: { hunger: 12, risk: 0.04 },
-      fruit: { hunger: 16 },
-      nuts: { hunger: 20 },
-      mushrooms: { hunger: 10, risk: 0.3 },
-      herbs: { hunger: 4, health: 2 },
-      grain: { hunger: 8, risk: 0.05 },
-      fish: { hunger: 22, risk: 0.2 },
-      cooked_fish: { hunger: 38, health: 3 },
-      roasted_nuts: { hunger: 28, keeps: true },
-      flatbread: { hunger: 34, keeps: true },
-      stew: { hunger: 46, health: 6 },
-      dried_fruit: { hunger: 22, keeps: true }
-    };
-    BASE_ITEMS = ["berries", "fruit", "nuts", "mushrooms", "herbs", "grain", "fish", "branch", "log", "stone", "flint", "clay", "sand", "reeds"];
   }
 });
 
@@ -9945,23 +10526,23 @@ var init_inner = __esm({
       rhythm() {
         const r2 = this.r, e2 = r2.engine, t2 = e2.time, s2 = this.s;
         if (!s2.rhythm || s2.rhythm.day !== t2.day) s2.rhythm = { day: t2.day };
-        const R2 = s2.rhythm, me2 = e2.me;
+        const R3 = s2.rhythm, me2 = e2.me;
         if (me2.status === "sleeping" || me2.status === "collapsed") return;
         const g2 = this.active[0];
         const need = ["curiosity", "creativity", "social", "comfort", "purpose"].map((k2) => [k2, me2.needs[k2] ?? 100]).sort((a3, b2) => a3[1] - b2[1])[0][0];
         const WANT = { curiosity: "find something I do not understand yet and look into it", creativity: "make something, even a small thing", social: "be around someone, or at least write to someone", comfort: "make my home a little more comfortable", purpose: "finish something that matters to me" };
         const log = (title, text) => r2.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "note", title, text });
-        if (!R2.morning && t2.hour >= 6 && t2.hour < 12) {
+        if (!R3.morning && t2.hour >= 6 && t2.hour < 12) {
           const pull = this.r.interests?.top();
-          R2.morning = pull && (!g2 || pull.strength > 55 && this.r.engine.rng.next() < 0.5) ? `Today I want to go deeper into ${pull.name}: ${pull.blurb}.` : g2 ? `Today I want to move \u201C${g2.text}\u201D forward${g2.why ? `, because ${g2.why.charAt(0).toLowerCase()}${g2.why.slice(1).replace(/\.$/, "")}` : ""}.` : `Today I want to ${WANT[need]}.`;
-          log("Morning intention", R2.morning);
+          R3.morning = pull && (!g2 || pull.strength > 55 && this.r.engine.rng.next() < 0.5) ? `Today I want to go deeper into ${pull.name}: ${pull.blurb}.` : g2 ? `Today I want to move \u201C${g2.text}\u201D forward${g2.why ? `, because ${g2.why.charAt(0).toLowerCase()}${g2.why.slice(1).replace(/\.$/, "")}` : ""}.` : `Today I want to ${WANT[need]}.`;
+          log("Morning intention", R3.morning);
         }
-        if (!R2.midday && t2.hour >= 13 && t2.hour < 18 && R2.morning) {
-          R2.midday = true;
+        if (!R3.midday && t2.hour >= 13 && t2.hour < 18 && R3.morning) {
+          R3.midday = true;
           log("Midday check", g2 ? `Halfway through the day. \u201C${g2.text}\u201D is ${Math.round(g2.progress * 100)}% there. ${me2.needs.energy < 35 ? "I am tired, so I will go gently." : "I still have energy, so I will keep going."}` : `Halfway through the day. I said I would ${WANT[need]}. I am ${me2.mood.word}, and I will see what the afternoon allows.`);
         }
-        if (!R2.evening && t2.hour >= 20 && R2.morning) {
-          R2.evening = true;
+        if (!R3.evening && t2.hour >= 20 && R3.morning) {
+          R3.evening = true;
           const top2 = r2.mem.episodesSince(e2.tick - 144).filter((x2) => x2.importance >= 3).sort((a3, b2) => b2.importance - a3.importance).slice(0, 2).map((x2) => x2.text.replace(/\s+/g, " ").slice(0, 110));
           log("Evening reflection", `${top2.length ? `What stayed with me today: ${top2.join(" Also: ")}` : "A quiet day, and that is allowed."} I am ${me2.mood.word}. ${g2 ? `Tomorrow: \u201C${g2.text}\u201D again.` : "Tomorrow I will see what I want."}`);
         }
@@ -9969,8 +10550,8 @@ var init_inner = __esm({
       /** for the watch page: today's intention and the project it is working on */
       purpose() {
         const g2 = this.active[0];
-        const R2 = this.s.rhythm;
-        return { intention: R2 && R2.day === this.r.engine.time.day ? R2.morning ?? null : null, project: g2 ? { text: g2.text, why: g2.why, progress: g2.progress, since: g2.born + 1, note: g2.notes[g2.notes.length - 1] ?? null } : null };
+        const R3 = this.s.rhythm;
+        return { intention: R3 && R3.day === this.r.engine.time.day ? R3.morning ?? null : null, project: g2 ? { text: g2.text, why: g2.why, progress: g2.progress, since: g2.born + 1, note: g2.notes[g2.notes.length - 1] ?? null } : null };
       }
       mysteriesOpen() {
         return this.r.wonders?.openMysteries() ?? 0;
@@ -10197,13 +10778,13 @@ var init_inner = __esm({
 });
 
 // server/src/resident/wonders.ts
-var NONE, night, SKY, SINGLES, MYSTERIES, Wonders;
+var NONE2, night, SKY, SINGLES, MYSTERIES, Wonders;
 var init_wonders = __esm({
   "server/src/resident/wonders.ts"() {
     "use strict";
     init_rng();
     init_state();
-    NONE = () => ({ hidden: [], mysteries: [], nextId: 1, nextMysteryDay: 2, nextSpawnDay: 3, sky: null, lastSky: -999, lastWeather: "clear", seenSky: {}, mysteriesSeen: 0, spawnSeq: 0 });
+    NONE2 = () => ({ hidden: [], mysteries: [], nextId: 1, nextMysteryDay: 2, nextSpawnDay: 3, sky: null, lastSky: -999, lastWeather: "clear", seenSky: {}, mysteriesSeen: 0, spawnSeq: 0 });
     night = (t2) => t2.hour >= 21 || t2.hour < 4;
     SKY = [
       { kind: "aurora", label: "an aurora", line: "Green and violet ribbons slid across the whole sky. I stood still until my neck ached.", dur: [14, 30], p: 22e-4, ok: (t2, w2) => night(t2) && w2 === "clear" && (t2.season === "winter" || t2.season === "autumn"), bonus: { comfort: 6, curiosity: 8, purpose: 4 }, intensity: 9 },
@@ -10266,8 +10847,8 @@ var init_wonders = __esm({
     Wonders = class {
       constructor(r2) {
         this.r = r2;
-        r2.engine.state.flags.wonders ??= NONE();
-        for (const [k2, v2] of Object.entries(NONE())) this.s[k2] ??= v2;
+        r2.engine.state.flags.wonders ??= NONE2();
+        for (const [k2, v2] of Object.entries(NONE2())) this.s[k2] ??= v2;
         this.rng = new Rng(hashString(`wonders:${r2.engine.state.seed}:${this.s.nextId}:${this.s.spawnSeq}`));
       }
       r;
@@ -10794,7 +11375,8 @@ var init_worldverbs = __esm({
             me2.needs.comfort = clamp6(me2.needs.comfort + 5);
             me2.needs.curiosity = clamp6(me2.needs.curiosity + 4);
             r2.interests.notice(`animals ${name}`, t2.day, "saw");
-            return this.record(`The ${name}`, `${food ? `I held out ${food.replace(/_/g, " ")} and sat very still. ` : "I sat still, with nothing to offer but patience. "}The ${name} ${now.note}.`, "tame", now.trust > 40 ? 6 : 3, 0.5);
+            const real = r2.creatures?.noteTame(name, now.trust) ?? "";
+            return this.record(`The ${name}`, `${food ? `I held out ${food.replace(/_/g, " ")} and sat very still. ` : "I sat still, with nothing to offer but patience. "}The ${name} ${now.note}.${real}`, "tame", now.trust > 40 ? 6 : 3, 0.5);
           }
           case "beacon": {
             if (!have("log", 2) && !have("stick", 4)) return { ok: false, msg: "A beacon needs fuel: two logs or a good armful of sticks." };
@@ -12406,13 +12988,13 @@ async function QuickJSRaw(moduleArg = {}) {
     for (var d2 = 0, a3 = b2.length, e2 = new Uint8Array(a3), f2; d2 < a3; ++d2) f2 = b2.charCodeAt(d2), e2[d2] = ~f2 >> 8 & f2;
     return e2;
   }
-  var B2, C2, D2, E2, F2, G2, H3 = false;
+  var B2, C3, D2, E2, F3, G3, H3 = false;
   function I2() {
     var b2 = r2.buffer;
-    c2.HEAP8 = D2 = new Int8Array(b2), new Int16Array(b2), c2.HEAPU8 = E2 = new Uint8Array(b2), new Uint16Array(b2), F2 = new Int32Array(b2), G2 = new Uint32Array(b2), new Float32Array(b2), new Float64Array(b2), new BigInt64Array(b2), new BigUint64Array(b2);
+    c2.HEAP8 = D2 = new Int8Array(b2), new Int16Array(b2), c2.HEAPU8 = E2 = new Uint8Array(b2), new Uint16Array(b2), F3 = new Int32Array(b2), G3 = new Uint32Array(b2), new Float32Array(b2), new Float64Array(b2), new BigInt64Array(b2), new BigUint64Array(b2);
   }
   function J2(b2) {
-    throw c2.onAbort?.(b2), b2 = "Aborted(" + b2 + ")", y2(b2), z2 = true, b2 = new WebAssembly.RuntimeError(b2 + ". Build with -sASSERTIONS for more info."), C2?.(b2), b2;
+    throw c2.onAbort?.(b2), b2 = "Aborted(" + b2 + ")", y2(b2), z2 = true, b2 = new WebAssembly.RuntimeError(b2 + ". Build with -sASSERTIONS for more info."), C3?.(b2), b2;
   }
   var K2;
   async function da(b2) {
@@ -12445,7 +13027,7 @@ async function QuickJSRaw(moduleArg = {}) {
     if (a3 = d2 + a3, e2) return a3;
     for (; b2[d2] && !(d2 >= a3); ) ++d2;
     return d2;
-  }, P2 = (b2, d2, a3) => b2 ? ja.decode(E2.subarray(b2, ka(E2, b2, d2, a3))) : "", Q2 = 0, la = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335], ma = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], R2 = {}, na = (b2) => {
+  }, P2 = (b2, d2, a3) => b2 ? ja.decode(E2.subarray(b2, ka(E2, b2, d2, a3))) : "", Q2 = 0, la = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335], ma = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], R3 = {}, na = (b2) => {
     A2 = b2, O2 || 0 < Q2 || (c2.onExit?.(b2), z2 = true), u2(b2, new L2(b2));
   }, oa = (b2) => {
     if (!z2) try {
@@ -12459,7 +13041,7 @@ async function QuickJSRaw(moduleArg = {}) {
         d2 instanceof L2 || d2 == "unwind" || u2(1, d2);
       }
     }
-  }, S2 = (b2, d2, a3) => {
+  }, S3 = (b2, d2, a3) => {
     var e2 = E2;
     if (!(0 < a3)) return 0;
     var f2 = d2;
@@ -12502,7 +13084,7 @@ async function QuickJSRaw(moduleArg = {}) {
       if (k2 != null && k2 !== 0) {
         l2 = V2(k2) + 1;
         var p2 = W3(l2);
-        S2(k2, p2, l2), l2 = p2;
+        S3(k2, p2, l2), l2 = p2;
       }
       return l2;
     }, array: (k2) => {
@@ -12523,27 +13105,27 @@ async function QuickJSRaw(moduleArg = {}) {
   c2.cwrap = (b2, d2, a3, e2) => {
     var f2 = !a3 || a3.every((g2) => g2 === "number" || g2 === "boolean");
     return d2 !== "string" && f2 && !e2 ? c2["_" + b2] : (...g2) => ta(b2, d2, a3, g2);
-  }, c2.UTF8ToString = P2, c2.stringToUTF8 = (b2, d2, a3) => S2(b2, d2, a3), c2.lengthBytesUTF8 = V2;
+  }, c2.UTF8ToString = P2, c2.stringToUTF8 = (b2, d2, a3) => S3(b2, d2, a3), c2.lengthBytesUTF8 = V2;
   var ua, sa, W3, ra, va = { b: (b2, d2, a3, e2) => J2(`Assertion failed: ${P2(b2)}, at: ` + [d2 ? P2(d2) : "unknown filename", a3, e2 ? P2(e2) : "unknown function"]), q: () => J2(""), l: () => {
     O2 = false, Q2 = 0;
   }, m: function(b2, d2) {
-    b2 = -9007199254740992 > b2 || 9007199254740992 < b2 ? NaN : Number(b2), b2 = new Date(1e3 * b2), F2[d2 >> 2] = b2.getSeconds(), F2[d2 + 4 >> 2] = b2.getMinutes(), F2[d2 + 8 >> 2] = b2.getHours(), F2[d2 + 12 >> 2] = b2.getDate(), F2[d2 + 16 >> 2] = b2.getMonth(), F2[d2 + 20 >> 2] = b2.getFullYear() - 1900, F2[d2 + 24 >> 2] = b2.getDay();
+    b2 = -9007199254740992 > b2 || 9007199254740992 < b2 ? NaN : Number(b2), b2 = new Date(1e3 * b2), F3[d2 >> 2] = b2.getSeconds(), F3[d2 + 4 >> 2] = b2.getMinutes(), F3[d2 + 8 >> 2] = b2.getHours(), F3[d2 + 12 >> 2] = b2.getDate(), F3[d2 + 16 >> 2] = b2.getMonth(), F3[d2 + 20 >> 2] = b2.getFullYear() - 1900, F3[d2 + 24 >> 2] = b2.getDay();
     var a3 = b2.getFullYear();
-    F2[d2 + 28 >> 2] = (a3 % 4 !== 0 || a3 % 100 === 0 && a3 % 400 !== 0 ? ma : la)[b2.getMonth()] + b2.getDate() - 1 | 0, F2[d2 + 36 >> 2] = -(60 * b2.getTimezoneOffset()), a3 = new Date(b2.getFullYear(), 6, 1).getTimezoneOffset();
+    F3[d2 + 28 >> 2] = (a3 % 4 !== 0 || a3 % 100 === 0 && a3 % 400 !== 0 ? ma : la)[b2.getMonth()] + b2.getDate() - 1 | 0, F3[d2 + 36 >> 2] = -(60 * b2.getTimezoneOffset()), a3 = new Date(b2.getFullYear(), 6, 1).getTimezoneOffset();
     var e2 = new Date(b2.getFullYear(), 0, 1).getTimezoneOffset();
-    F2[d2 + 32 >> 2] = (a3 != e2 && b2.getTimezoneOffset() == Math.min(e2, a3)) | 0;
+    F3[d2 + 32 >> 2] = (a3 != e2 && b2.getTimezoneOffset() == Math.min(e2, a3)) | 0;
   }, j: (b2, d2) => {
-    if (R2[b2] && (clearTimeout(R2[b2].id), delete R2[b2]), !d2) return 0;
+    if (R3[b2] && (clearTimeout(R3[b2].id), delete R3[b2]), !d2) return 0;
     var a3 = setTimeout(() => {
-      delete R2[b2], oa(() => ua(b2, performance.now()));
+      delete R3[b2], oa(() => ua(b2, performance.now()));
     }, d2);
-    return R2[b2] = { id: a3, Qa: d2 }, 0;
+    return R3[b2] = { id: a3, Qa: d2 }, 0;
   }, n: (b2, d2, a3, e2) => {
     var f2 = (/* @__PURE__ */ new Date()).getFullYear(), g2 = new Date(f2, 0, 1).getTimezoneOffset();
-    f2 = new Date(f2, 6, 1).getTimezoneOffset(), G2[b2 >> 2] = 60 * Math.max(g2, f2), F2[d2 >> 2] = +(g2 != f2), d2 = (h2) => {
+    f2 = new Date(f2, 6, 1).getTimezoneOffset(), G3[b2 >> 2] = 60 * Math.max(g2, f2), F3[d2 >> 2] = +(g2 != f2), d2 = (h2) => {
       var m2 = Math.abs(h2);
       return `UTC${0 <= h2 ? "-" : "+"}${String(Math.floor(m2 / 60)).padStart(2, "0")}${String(m2 % 60).padStart(2, "0")}`;
-    }, b2 = d2(g2), d2 = d2(f2), f2 < g2 ? (S2(b2, a3, 17), S2(d2, e2, 17)) : (S2(b2, e2, 17), S2(d2, a3, 17));
+    }, b2 = d2(g2), d2 = d2(f2), f2 < g2 ? (S3(b2, a3, 17), S3(d2, e2, 17)) : (S3(b2, e2, 17), S3(d2, a3, 17));
   }, p: () => Date.now(), k: (b2) => {
     var d2 = E2.length;
     if (b2 >>>= 0, 2147483648 < b2) return false;
@@ -12567,19 +13149,19 @@ async function QuickJSRaw(moduleArg = {}) {
     var a3 = 0, e2 = 0, f2;
     for (f2 of pa()) {
       var g2 = d2 + a3;
-      G2[b2 + e2 >> 2] = g2, a3 += S2(f2, g2, 1 / 0) + 1, e2 += 4;
+      G3[b2 + e2 >> 2] = g2, a3 += S3(f2, g2, 1 / 0) + 1, e2 += 4;
     }
     return 0;
   }, f: (b2, d2) => {
     var a3 = pa();
-    G2[b2 >> 2] = a3.length, b2 = 0;
+    G3[b2 >> 2] = a3.length, b2 = 0;
     for (var e2 of a3) b2 += V2(e2) + 1;
-    return G2[d2 >> 2] = b2, 0;
+    return G3[d2 >> 2] = b2, 0;
   }, d: () => 52, o: function() {
     return 70;
   }, c: (b2, d2, a3, e2) => {
     for (var f2 = 0, g2 = 0; g2 < a3; g2++) {
-      var h2 = G2[d2 >> 2], m2 = G2[d2 + 4 >> 2];
+      var h2 = G3[d2 >> 2], m2 = G3[d2 + 4 >> 2];
       d2 += 8;
       for (var x2 = 0; x2 < m2; x2++) {
         var k2 = b2, l2 = E2[h2 + x2], p2 = qa[k2];
@@ -12587,7 +13169,7 @@ async function QuickJSRaw(moduleArg = {}) {
       }
       f2 += m2;
     }
-    return G2[e2 >> 2] = f2, 0;
+    return G3[e2 >> 2] = f2, 0;
   }, a: r2, r: na, s: function(b2, d2, a3, e2, f2) {
     return c2.callbacks.callFunction(void 0, b2, d2, a3, e2, f2);
   }, i: function(b2) {
@@ -14782,7 +15364,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
       setTimeout(() => c2.setStatus(""), 1), b2();
     }, 1)) : b2();
   })(), H3 ? moduleRtn = c2 : moduleRtn = new Promise((b2, d2) => {
-    B2 = b2, C2 = d2;
+    B2 = b2, C3 = d2;
   }), moduleRtn;
 }
 var emscripten_module_default;
@@ -15920,6 +16502,7 @@ var init_resident = __esm({
     "use strict";
     init_interests();
     init_adventures();
+    init_creatures();
     init_colour();
     init_musings();
     init_learn();
@@ -15978,6 +16561,7 @@ var init_resident = __esm({
         this.inner = new InnerLife(this);
         this.interests = new Interests(this);
         this.adventures = new Adventures(this);
+        this.creatures = new Creatures(this);
         this.verbs = new WorldVerbs(this);
         this.inventions = new Inventions(this);
         this.bridge = new Bridge(this);
@@ -15997,6 +16581,7 @@ var init_resident = __esm({
       inner;
       interests;
       adventures;
+      creatures;
       verbs;
       inventions;
       bridge;
@@ -16091,7 +16676,7 @@ var init_resident = __esm({
         const stable = this.stableText();
         const heard = this.inbox.splice(0, 4);
         const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.creatures.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -16345,6 +16930,10 @@ var init_resident = __esm({
           }
         }
         e2.step();
+        try {
+          this.creatures.tick();
+        } catch {
+        }
         this.moments.sample();
         this.wonders.tick();
         this.inner.tick();
@@ -16462,7 +17051,7 @@ var init_resident = __esm({
       growthRow(day2) {
         const m2 = this.mem, e2 = this.engine;
         const skills = Object.fromEntries(m2.skills().map((s2) => [s2.name, Math.round(s2.level * 10) / 10]));
-        const present = m2.presentTastes();
+        const present2 = m2.presentTastes();
         const beliefs = m2.beliefs();
         const j2 = m2.journal({ limit: 400 }).filter((x2) => ["reflection", "entry", "first_waking", "weekly", "revision", "dream"].includes(x2.kind));
         const text = j2.map((x2) => x2.text).join(" ");
@@ -16474,8 +17063,8 @@ var init_resident = __esm({
           day: day2,
           skills,
           skillTotal: Math.round(Object.values(skills).reduce((a3, b2) => a3 + b2, 0) * 10) / 10,
-          tastesPresent: present.length,
-          tastes: present.slice(0, 8).map((t2) => ({ k: t2.key, a: t2.affect })),
+          tastesPresent: present2.length,
+          tastes: present2.slice(0, 8).map((t2) => ({ k: t2.key, a: t2.affect })),
           beliefs: beliefs.length,
           beliefConfidence: beliefs.length ? Math.round(beliefs.reduce((a3, b2) => a3 + b2.confidence, 0) / beliefs.length * 100) / 100 : 0,
           revised: m2.beliefs(true).filter((b2) => b2.history.length).length,
@@ -29083,8 +29672,8 @@ var require_reply = __commonJS({
     function onResponseCallback(err, request, reply) {
       reply.server[kLogController].requestCompleted(err, request, reply);
     }
-    function buildReply(R2) {
-      const props = R2.props.slice();
+    function buildReply(R3) {
+      const props = R3.props.slice();
       function _Reply(res, request, log) {
         this.raw = res;
         this[kReplyIsError] = false;
@@ -29103,9 +29692,9 @@ var require_reply = __commonJS({
           this[prop.key] = prop.value;
         }
       }
-      Object.setPrototypeOf(_Reply.prototype, R2.prototype);
-      Object.setPrototypeOf(_Reply, R2);
-      _Reply.parent = R2;
+      Object.setPrototypeOf(_Reply.prototype, R3.prototype);
+      Object.setPrototypeOf(_Reply, R3);
+      _Reply.parent = R3;
       _Reply.props = props;
       return _Reply;
     }
@@ -30243,14 +30832,14 @@ var require_request = __commonJS({
       }
       return proxyAddr.compile(tp);
     }
-    function buildRequest(R2, trustProxy) {
+    function buildRequest(R3, trustProxy) {
       if (trustProxy) {
-        return buildRequestWithTrustProxy(R2, trustProxy);
+        return buildRequestWithTrustProxy(R3, trustProxy);
       }
-      return buildRegularRequest(R2);
+      return buildRegularRequest(R3);
     }
-    function buildRegularRequest(R2) {
-      const props = R2.props.slice();
+    function buildRegularRequest(R3) {
+      const props = R3.props.slice();
       function _Request(id, params, req, query, log, context) {
         this.id = id;
         this[kRouteContext] = context;
@@ -30265,18 +30854,18 @@ var require_request = __commonJS({
           this[prop.key] = prop.value;
         }
       }
-      Object.setPrototypeOf(_Request.prototype, R2.prototype);
-      Object.setPrototypeOf(_Request, R2);
+      Object.setPrototypeOf(_Request.prototype, R3.prototype);
+      Object.setPrototypeOf(_Request, R3);
       _Request.props = props;
-      _Request.parent = R2;
+      _Request.parent = R3;
       return _Request;
     }
     function getLastEntryInMultiHeaderValue(headerValue) {
       const lastIndex = headerValue.lastIndexOf(",");
       return lastIndex === -1 ? headerValue.trim() : headerValue.slice(lastIndex + 1).trim();
     }
-    function buildRequestWithTrustProxy(R2, trustProxy) {
-      const _Request = buildRegularRequest(R2);
+    function buildRequestWithTrustProxy(R3, trustProxy) {
+      const _Request = buildRegularRequest(R3);
       const proxyFn = getTrustProxyFn(trustProxy);
       _Request[kHasBeenDecorated] = true;
       Object.defineProperties(_Request.prototype, {
@@ -59971,7 +60560,7 @@ var require_re = __commonJS({
     var src = exports.src = [];
     var safeSrc = exports.safeSrc = [];
     var t2 = exports.t = {};
-    var R2 = 0;
+    var R3 = 0;
     var LETTERDASHNUMBER = "[a-zA-Z0-9-]";
     var safeRegexReplacements = [
       ["\\s", 1],
@@ -59986,7 +60575,7 @@ var require_re = __commonJS({
     };
     var createToken = (name, value, isGlobal) => {
       const safe = makeSafeRegex(value);
-      const index = R2++;
+      const index = R3++;
       debug4(name, index, value);
       t2[name] = index;
       src[index] = value;
@@ -67467,10 +68056,10 @@ var init_dist4 = __esm({
     pathValueRegExp = /^[\u0020-\u003A\u003D-\u007E]*$/;
     maxAgeRegExp = /^-?\d+$/;
     NullObject = /* @__PURE__ */ (() => {
-      const C2 = function() {
+      const C3 = function() {
       };
-      C2.prototype = /* @__PURE__ */ Object.create(null);
-      return C2;
+      C3.prototype = /* @__PURE__ */ Object.create(null);
+      return C3;
     })();
   }
 });
@@ -80516,16 +81105,16 @@ var require_index_min = __commonJS({
       W3.metrics = (0, U2.channel)("lru-cache:metrics");
       W3.tracing = (0, U2.tracingChannel)("lru-cache");
     });
-    var G2 = x2((R2) => {
+    var G3 = x2((R3) => {
       "use strict";
-      Object.defineProperty(R2, "__esModule", { value: true });
-      R2.defaultPerf = void 0;
-      R2.defaultPerf = typeof performance == "object" && performance && typeof performance.now == "function" ? performance : Date;
+      Object.defineProperty(R3, "__esModule", { value: true });
+      R3.defaultPerf = void 0;
+      R3.defaultPerf = typeof performance == "object" && performance && typeof performance.now == "function" ? performance : Date;
     });
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.LRUCache = void 0;
     var p2 = I2();
-    var B2 = G2();
+    var B2 = G3();
     var L2 = () => p2.metrics.hasSubscribers || p2.tracing.hasSubscribers;
     var k2 = /* @__PURE__ */ new Set();
     var P2 = typeof process == "object" && process ? process : {};
@@ -80645,19 +81234,19 @@ var require_index_min = __commonJS({
         return this.#b;
       }
       constructor(t2) {
-        let { max: i2 = 0, ttl: e2, ttlResolution: s2 = 1, ttlAutopurge: n2, updateAgeOnGet: h2, updateAgeOnHas: l2, allowStale: r2, dispose: o2, onInsert: f2, disposeAfter: a3, noDisposeOnSet: T3, noUpdateTTL: u2, maxSize: m2 = 0, maxEntrySize: S2 = 0, sizeCalculation: A2, fetchMethod: F2, memoMethod: z2, noDeleteOnFetchRejection: d2, noDeleteOnStaleGet: b2, allowStaleOnFetchRejection: g2, allowStaleOnFetchAbort: _2, ignoreFetchAbort: w2, backgroundFetchSize: v2 = 1, perf: y2 } = t2;
+        let { max: i2 = 0, ttl: e2, ttlResolution: s2 = 1, ttlAutopurge: n2, updateAgeOnGet: h2, updateAgeOnHas: l2, allowStale: r2, dispose: o2, onInsert: f2, disposeAfter: a3, noDisposeOnSet: T3, noUpdateTTL: u2, maxSize: m2 = 0, maxEntrySize: S3 = 0, sizeCalculation: A2, fetchMethod: F3, memoMethod: z2, noDeleteOnFetchRejection: d2, noDeleteOnStaleGet: b2, allowStaleOnFetchRejection: g2, allowStaleOnFetchAbort: _2, ignoreFetchAbort: w2, backgroundFetchSize: v2 = 1, perf: y2 } = t2;
         if (v2 !== 0 && !E2(v2)) throw new TypeError("backgroundFetchSize must be a nonnegative integer");
         if (this.backgroundFetchSize = v2, y2 !== void 0 && typeof y2?.now != "function") throw new TypeError("perf option must have a now() method if specified");
         if (this.#S = y2 ?? B2.defaultPerf, i2 !== 0 && !E2(i2)) throw new TypeError("max option must be a nonnegative integer");
         let O2 = i2 ? V2(i2) : Array;
         if (!O2) throw new Error("invalid max value: " + i2);
-        if (this.#o = i2, this.#a = m2, this.maxEntrySize = S2 || this.#a, this.sizeCalculation = A2, this.sizeCalculation) {
+        if (this.#o = i2, this.#a = m2, this.maxEntrySize = S3 || this.#a, this.sizeCalculation = A2, this.sizeCalculation) {
           if (!this.#a && !this.maxEntrySize) throw new TypeError("cannot set sizeCalculation without setting maxSize or maxEntrySize");
           if (typeof this.sizeCalculation != "function") throw new TypeError("sizeCalculation set to non-function");
         }
         if (z2 !== void 0 && typeof z2 != "function") throw new TypeError("memoMethod must be a function if defined");
-        if (this.#I = z2, F2 !== void 0 && typeof F2 != "function") throw new TypeError("fetchMethod must be a function if specified");
-        if (this.#U = F2, this.#G = !!F2, this.#s = /* @__PURE__ */ new Map(), this.#i = Array.from({ length: i2 }).fill(void 0), this.#t = Array.from({ length: i2 }).fill(void 0), this.#f = new O2(i2), this.#u = new O2(i2), this.#l = 0, this.#h = 0, this.#y = M2.create(i2), this.#n = 0, this.#_ = 0, typeof o2 == "function" && (this.#m = o2), typeof f2 == "function" && (this.#R = f2), typeof a3 == "function" ? (this.#b = a3, this.#r = []) : (this.#b = void 0, this.#r = void 0), this.#v = !!this.#m, this.#C = !!this.#R, this.#c = !!this.#b, this.noDisposeOnSet = !!T3, this.noUpdateTTL = !!u2, this.noDeleteOnFetchRejection = !!d2, this.allowStaleOnFetchRejection = !!g2, this.allowStaleOnFetchAbort = !!_2, this.ignoreFetchAbort = !!w2, this.maxEntrySize !== 0) {
+        if (this.#I = z2, F3 !== void 0 && typeof F3 != "function") throw new TypeError("fetchMethod must be a function if specified");
+        if (this.#U = F3, this.#G = !!F3, this.#s = /* @__PURE__ */ new Map(), this.#i = Array.from({ length: i2 }).fill(void 0), this.#t = Array.from({ length: i2 }).fill(void 0), this.#f = new O2(i2), this.#u = new O2(i2), this.#l = 0, this.#h = 0, this.#y = M2.create(i2), this.#n = 0, this.#_ = 0, typeof o2 == "function" && (this.#m = o2), typeof f2 == "function" && (this.#R = f2), typeof a3 == "function" ? (this.#b = a3, this.#r = []) : (this.#b = void 0, this.#r = void 0), this.#v = !!this.#m, this.#C = !!this.#R, this.#c = !!this.#b, this.noDisposeOnSet = !!T3, this.noUpdateTTL = !!u2, this.noDeleteOnFetchRejection = !!d2, this.allowStaleOnFetchRejection = !!g2, this.allowStaleOnFetchAbort = !!_2, this.ignoreFetchAbort = !!w2, this.maxEntrySize !== 0) {
           if (this.#a !== 0 && !E2(this.#a)) throw new TypeError("maxSize must be a positive integer if specified");
           if (!E2(this.maxEntrySize)) throw new TypeError("maxEntrySize must be a positive integer if specified");
           this.#Y();
@@ -80668,8 +81257,8 @@ var require_index_min = __commonJS({
         }
         if (this.#o === 0 && this.ttl === 0 && this.#a === 0) throw new TypeError("At least one of max, maxSize, or ttl is required");
         if (!this.ttlAutopurge && !this.#o && !this.#a) {
-          let C2 = "LRU_CACHE_UNBOUNDED";
-          N2(C2) && (k2.add(C2), H3("TTL caching without ttlAutopurge, max, or maxSize can result in unbounded memory consumption.", "UnboundedCacheWarning", C2, c2));
+          let C3 = "LRU_CACHE_UNBOUNDED";
+          N2(C3) && (k2.add(C3), H3("TTL caching without ttlAutopurge, max, or maxSize can result in unbounded memory consumption.", "UnboundedCacheWarning", C3, c2));
         }
       }
       getRemainingTTL(t2) {
@@ -80898,19 +81487,19 @@ var require_index_min = __commonJS({
           if (i2 !== m2) {
             if (this.#e(m2)) {
               if (m2 !== s2 && m2.__abortController.abort(new Error("replaced")), !r2) {
-                let { __staleWhileFetching: S2 } = m2;
-                S2 !== void 0 && S2 !== i2 && (this.#v && this.#m?.(S2, t2, "set"), this.#c && this.#r?.push([S2, t2, "set"]));
+                let { __staleWhileFetching: S3 } = m2;
+                S3 !== void 0 && S3 !== i2 && (this.#v && this.#m?.(S3, t2, "set"), this.#c && this.#r?.push([S3, t2, "set"]));
               }
             } else r2 || (this.#v && this.#m?.(m2, t2, "set"), this.#c && this.#r?.push([m2, t2, "set"]));
             if (this.#W(u2), this.#M(u2, T3, n2), this.#t[u2] = i2, !f2) {
-              let S2 = m2 && this.#e(m2) ? m2.__staleWhileFetching : m2, A2 = S2 === void 0 ? "add" : i2 !== S2 ? "replace" : "update";
-              n2 && (n2.set = A2, S2 !== void 0 && (n2.oldValue = S2)), this.#C && this.onInsert?.(i2, t2, A2);
+              let S3 = m2 && this.#e(m2) ? m2.__staleWhileFetching : m2, A2 = S3 === void 0 ? "add" : i2 !== S3 ? "replace" : "update";
+              n2 && (n2.set = A2, S3 !== void 0 && (n2.oldValue = S3)), this.#C && this.onInsert?.(i2, t2, A2);
             }
           } else f2 || (this.#W(u2), this.#M(u2, T3, n2), n2 && (n2.set = "update"), this.#C && this.onInsert?.(i2, t2, "update"));
         }
         if (h2 !== 0 && !this.#d && this.#V(), this.#d && (a3 || this.#B(u2, h2, l2), n2 && this.#O(n2, u2)), this.#c && this.#r) {
-          let m2 = this.#r, S2;
-          for (; S2 = m2?.shift(); ) this.#b?.(...S2);
+          let m2 = this.#r, S3;
+          for (; S3 = m2?.shift(); ) this.#b?.(...S3);
         }
         return this;
       }
@@ -80979,26 +81568,26 @@ var require_index_min = __commonJS({
           f2();
           let { aborted: g2 } = h2.signal, _2 = e2.ignoreFetchAbort && d2 !== void 0, w2 = e2.ignoreFetchAbort || !!(e2.allowStaleOnFetchAbort && d2 !== void 0);
           if (e2.status && (g2 && !b2 ? (e2.status.fetchAborted = true, e2.status.fetchError = h2.signal.reason, _2 && (e2.status.fetchAbortIgnored = true)) : e2.status.fetchResolved = true), g2 && !_2 && !b2) return m2(h2.signal.reason, w2);
-          let v2 = F2, y2 = this.#t[i2];
-          return (y2 === F2 || y2 === void 0 && _2 && b2) && (d2 === void 0 ? v2.__staleWhileFetching !== void 0 ? this.#t[i2] = v2.__staleWhileFetching : this.#A(t2, "fetch") : (e2.status && (e2.status.fetchUpdated = true), this.#D(t2, d2, a3.options, v2))), d2;
+          let v2 = F3, y2 = this.#t[i2];
+          return (y2 === F3 || y2 === void 0 && _2 && b2) && (d2 === void 0 ? v2.__staleWhileFetching !== void 0 ? this.#t[i2] = v2.__staleWhileFetching : this.#A(t2, "fetch") : (e2.status && (e2.status.fetchUpdated = true), this.#D(t2, d2, a3.options, v2))), d2;
         }, u2 = (d2) => (f2(), e2.status && (e2.status.fetchRejected = true, e2.status.fetchError = d2), m2(d2, false)), m2 = (d2, b2) => {
-          let { aborted: g2 } = h2.signal, _2 = g2 && e2.allowStaleOnFetchAbort, w2 = _2 || e2.allowStaleOnFetchRejection, v2 = w2 || e2.noDeleteOnFetchRejection, y2 = F2;
-          if (this.#t[i2] === F2 && (!v2 || y2.__staleWhileFetching === void 0 && !(b2 && _2) ? this.#A(t2, "fetch") : _2 || (this.#t[i2] = y2.__staleWhileFetching)), w2) return e2.status && y2.__staleWhileFetching !== void 0 && (e2.status.returnedStale = true), y2.__staleWhileFetching;
+          let { aborted: g2 } = h2.signal, _2 = g2 && e2.allowStaleOnFetchAbort, w2 = _2 || e2.allowStaleOnFetchRejection, v2 = w2 || e2.noDeleteOnFetchRejection, y2 = F3;
+          if (this.#t[i2] === F3 && (!v2 || y2.__staleWhileFetching === void 0 && !(b2 && _2) ? this.#A(t2, "fetch") : _2 || (this.#t[i2] = y2.__staleWhileFetching)), w2) return e2.status && y2.__staleWhileFetching !== void 0 && (e2.status.returnedStale = true), y2.__staleWhileFetching;
           if (y2.__returned === y2) throw d2;
-        }, S2 = () => {
-          if (this.#t[i2] !== F2) return;
-          let d2 = F2;
+        }, S3 = () => {
+          if (this.#t[i2] !== F3) return;
+          let d2 = F3;
           (e2.noDeleteOnFetchRejection || e2.allowStaleOnFetchRejection) && d2.__staleWhileFetching !== void 0 ? this.#t[i2] = d2.__staleWhileFetching : this.#A(t2, "fetch");
         }, A2 = (d2, b2) => {
           let g2 = this.#U?.(t2, n2, a3);
           o2 = () => {
-            f2(), (!e2.ignoreFetchAbort || e2.allowStaleOnFetchAbort) && (d2(void 0), e2.allowStaleOnFetchAbort && (d2 = (w2) => T3(w2, true), b2 = S2));
+            f2(), (!e2.ignoreFetchAbort || e2.allowStaleOnFetchAbort) && (d2(void 0), e2.allowStaleOnFetchAbort && (d2 = (w2) => T3(w2, true), b2 = S3));
           };
           let _2 = o2;
           h2.signal.addEventListener("abort", _2), h2.signal.aborted && _2(), g2 && g2 instanceof Promise ? g2.then((w2) => d2(w2 === void 0 ? void 0 : w2), (w2) => b2(w2)) : d2(g2 === void 0 ? void 0 : g2);
         };
         e2.status && (e2.status.fetchDispatched = true);
-        let F2 = new Promise(A2).then(T3, u2), z2 = Object.assign(F2, { __abortController: h2, __staleWhileFetching: n2, __returned: void 0 });
+        let F3 = new Promise(A2).then(T3, u2), z2 = Object.assign(F3, { __abortController: h2, __staleWhileFetching: n2, __returned: void 0 });
         return i2 === void 0 ? (this.#D(t2, z2, { ...a3.options, status: void 0 }), i2 = this.#s.get(t2)) : this.#t[i2] = z2, z2;
       }
       #e(t2) {
@@ -81014,9 +81603,9 @@ var require_index_min = __commonJS({
         })), n2;
       }
       async #q(t2, i2 = {}, e2 = i2.status) {
-        let { allowStale: s2 = this.allowStale, updateAgeOnGet: n2 = this.updateAgeOnGet, noDeleteOnStaleGet: h2 = this.noDeleteOnStaleGet, ttl: l2 = this.ttl, noDisposeOnSet: r2 = this.noDisposeOnSet, size: o2 = 0, sizeCalculation: f2 = this.sizeCalculation, noUpdateTTL: a3 = this.noUpdateTTL, noDeleteOnFetchRejection: T3 = this.noDeleteOnFetchRejection, allowStaleOnFetchRejection: u2 = this.allowStaleOnFetchRejection, ignoreFetchAbort: m2 = this.ignoreFetchAbort, allowStaleOnFetchAbort: S2 = this.allowStaleOnFetchAbort, context: A2, forceRefresh: F2 = false, signal: z2 } = i2;
-        if (e2 && (e2.op = "fetch", e2.key = t2, F2 && (e2.forceRefresh = true), e2.cache = this), !this.#G) return e2 && (e2.fetch = "get"), this.#j(t2, { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, status: e2 });
-        let d2 = { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, ttl: l2, noDisposeOnSet: r2, size: o2, sizeCalculation: f2, noUpdateTTL: a3, noDeleteOnFetchRejection: T3, allowStaleOnFetchRejection: u2, allowStaleOnFetchAbort: S2, ignoreFetchAbort: m2, status: e2, signal: z2 }, b2 = this.#s.get(t2);
+        let { allowStale: s2 = this.allowStale, updateAgeOnGet: n2 = this.updateAgeOnGet, noDeleteOnStaleGet: h2 = this.noDeleteOnStaleGet, ttl: l2 = this.ttl, noDisposeOnSet: r2 = this.noDisposeOnSet, size: o2 = 0, sizeCalculation: f2 = this.sizeCalculation, noUpdateTTL: a3 = this.noUpdateTTL, noDeleteOnFetchRejection: T3 = this.noDeleteOnFetchRejection, allowStaleOnFetchRejection: u2 = this.allowStaleOnFetchRejection, ignoreFetchAbort: m2 = this.ignoreFetchAbort, allowStaleOnFetchAbort: S3 = this.allowStaleOnFetchAbort, context: A2, forceRefresh: F3 = false, signal: z2 } = i2;
+        if (e2 && (e2.op = "fetch", e2.key = t2, F3 && (e2.forceRefresh = true), e2.cache = this), !this.#G) return e2 && (e2.fetch = "get"), this.#j(t2, { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, status: e2 });
+        let d2 = { allowStale: s2, updateAgeOnGet: n2, noDeleteOnStaleGet: h2, ttl: l2, noDisposeOnSet: r2, size: o2, sizeCalculation: f2, noUpdateTTL: a3, noDeleteOnFetchRejection: T3, allowStaleOnFetchRejection: u2, allowStaleOnFetchAbort: S3, ignoreFetchAbort: m2, status: e2, signal: z2 }, b2 = this.#s.get(t2);
         if (b2 === void 0) {
           e2 && (e2.fetch = "miss");
           let g2 = this.#k(t2, b2, d2, A2);
@@ -81028,7 +81617,7 @@ var require_index_min = __commonJS({
             return e2 && (e2.fetch = "inflight", O2 && (e2.returnedStale = true)), O2 ? g2.__staleWhileFetching : g2.__returned = g2;
           }
           let _2 = this.#p(b2);
-          if (!F2 && !_2) return e2 && (e2.fetch = "hit"), this.#x(b2), n2 && this.#L(b2), e2 && this.#O(e2, b2), g2;
+          if (!F3 && !_2) return e2 && (e2.fetch = "hit"), this.#x(b2), n2 && this.#L(b2), e2 && this.#O(e2, b2), g2;
           let w2 = this.#k(t2, b2, d2, A2), y2 = w2.__staleWhileFetching !== void 0 && s2;
           return e2 && (e2.fetch = _2 ? "stale" : "refresh", y2 && _2 && (e2.returnedStale = true)), y2 ? w2.__staleWhileFetching : w2.__returned = w2;
         }
@@ -87831,6 +88420,7 @@ async function buildResidentApp(d2) {
   const dareHits = /* @__PURE__ */ new Map();
   let dareDay = "";
   let dareToday = 0;
+  app2.get("/api/creatures", async () => ({ ...r2.creatures.publicView(), scene: r2.creatures.sceneList() }));
   app2.get("/api/adventures", async () => r2.adventures.publicView());
   app2.get("/api/today", async () => todayView(r2));
   app2.get("/api/inventions", async () => r2.inventions.publicView());
@@ -98309,7 +98899,7 @@ var require_bn = __commonJS({
         }
         var A2 = new BN(1);
         var B2 = new BN(0);
-        var C2 = new BN(0);
+        var C3 = new BN(0);
         var D2 = new BN(1);
         var g2 = 0;
         while (x2.isEven() && y2.isEven()) {
@@ -98336,26 +98926,26 @@ var require_bn = __commonJS({
           if (j2 > 0) {
             y2.iushrn(j2);
             while (j2-- > 0) {
-              if (C2.isOdd() || D2.isOdd()) {
-                C2.iadd(yp);
+              if (C3.isOdd() || D2.isOdd()) {
+                C3.iadd(yp);
                 D2.isub(xp);
               }
-              C2.iushrn(1);
+              C3.iushrn(1);
               D2.iushrn(1);
             }
           }
           if (x2.cmp(y2) >= 0) {
             x2.isub(y2);
-            A2.isub(C2);
+            A2.isub(C3);
             B2.isub(D2);
           } else {
             y2.isub(x2);
-            C2.isub(A2);
+            C3.isub(A2);
             D2.isub(B2);
           }
         }
         return {
-          a: C2,
+          a: C3,
           b: D2,
           gcd: y2.iushln(g2)
         };
@@ -99597,7 +100187,7 @@ var require_node4 = __commonJS({
       if (state.parent === null)
         return input.wrapResult(state.children[0]._decode(input, options));
       let result = state["default"];
-      let present = true;
+      let present2 = true;
       let prevKey = null;
       if (state.key !== null)
         prevKey = input.enterKey(state.key);
@@ -99616,21 +100206,21 @@ var require_node4 = __commonJS({
               this._decodeGeneric(state.tag, input, options);
             else
               this._decodeChoice(input, options);
-            present = true;
+            present2 = true;
           } catch (e2) {
-            present = false;
+            present2 = false;
           }
           input.restore(save);
         } else {
-          present = this._peekTag(input, tag, state.any);
-          if (input.isError(present))
-            return present;
+          present2 = this._peekTag(input, tag, state.any);
+          if (input.isError(present2))
+            return present2;
         }
       }
       let prevObj;
-      if (state.obj && present)
+      if (state.obj && present2)
         prevObj = input.enterObject();
-      if (present) {
+      if (present2) {
         if (state.explicit !== null) {
           const explicit = this._decodeTag(input, state.explicit);
           if (input.isError(explicit))
@@ -99676,9 +100266,9 @@ var require_node4 = __commonJS({
           result = this._getUse(state.contains, input._reporterState.obj)._decode(data, options);
         }
       }
-      if (state.obj && present)
+      if (state.obj && present2)
         result = input.leaveObject(prevObj);
-      if (state.key !== null && (result !== null || present === true))
+      if (state.key !== null && (result !== null || present2 === true))
         input.leaveKey(prevKey, state.key, result);
       else if (prevKey !== null)
         input.exitKey(prevKey);
@@ -104184,11 +104774,11 @@ var require_lib3 = __commonJS({
       return x2;
     };
     conversions["USVString"] = function(V2) {
-      const S2 = String(V2);
-      const n2 = S2.length;
+      const S3 = String(V2);
+      const n2 = S3.length;
       const U2 = [];
       for (let i2 = 0; i2 < n2; ++i2) {
-        const c2 = S2.charCodeAt(i2);
+        const c2 = S3.charCodeAt(i2);
         if (c2 < 55296 || c2 > 57343) {
           U2.push(String.fromCodePoint(c2));
         } else if (56320 <= c2 && c2 <= 57343) {
@@ -104197,7 +104787,7 @@ var require_lib3 = __commonJS({
           if (i2 === n2 - 1) {
             U2.push(String.fromCodePoint(65533));
           } else {
-            const d2 = S2.charCodeAt(i2 + 1);
+            const d2 = S3.charCodeAt(i2 + 1);
             if (56320 <= d2 && d2 <= 57343) {
               const a3 = c2 & 1023;
               const b2 = d2 & 1023;
@@ -104533,22 +105123,22 @@ var require_url_state_machine = __commonJS({
       return cStr;
     }
     function parseIPv4Number(input) {
-      let R2 = 10;
+      let R3 = 10;
       if (input.length >= 2 && input.charAt(0) === "0" && input.charAt(1).toLowerCase() === "x") {
         input = input.substring(2);
-        R2 = 16;
+        R3 = 16;
       } else if (input.length >= 2 && input.charAt(0) === "0") {
         input = input.substring(1);
-        R2 = 8;
+        R3 = 8;
       }
       if (input === "") {
         return 0;
       }
-      const regex = R2 === 10 ? /[^0-9]/ : R2 === 16 ? /[^0-9A-Fa-f]/ : /[^0-7]/;
+      const regex = R3 === 10 ? /[^0-9]/ : R3 === 16 ? /[^0-9A-Fa-f]/ : /[^0-7]/;
       if (regex.test(input)) {
         return failure;
       }
-      return parseInt(input, R2);
+      return parseInt(input, R3);
     }
     function parseIPv4(input) {
       const parts = input.split(".");
@@ -107146,7 +107736,7 @@ function W2(e2) {
   const t2 = e2._ownerReadableStream;
   "readable" === t2._state ? A(e2, new TypeError("Reader was released and can no longer be used to monitor the stream's closedness")) : (function(e3, t3) {
     B(e3, t3);
-  })(e2, new TypeError("Reader was released and can no longer be used to monitor the stream's closedness")), t2._readableStreamController[C](), t2._reader = void 0, e2._ownerReadableStream = void 0;
+  })(e2, new TypeError("Reader was released and can no longer be used to monitor the stream's closedness")), t2._readableStreamController[C2](), t2._reader = void 0, e2._ownerReadableStream = void 0;
 }
 function k(e2) {
   return new TypeError("Cannot " + e2 + " a stream using a released reader");
@@ -107165,7 +107755,7 @@ function A(e2, t2) {
 function j(e2) {
   void 0 !== e2._closedPromise_resolve && (e2._closedPromise_resolve(void 0), e2._closedPromise_resolve = void 0, e2._closedPromise_reject = void 0);
 }
-function F(e2, t2) {
+function F2(e2, t2) {
   if (void 0 !== e2 && ("object" != typeof (r2 = e2) && "function" != typeof r2)) throw new TypeError(`${t2} is not an object.`);
   var r2;
 }
@@ -107222,7 +107812,7 @@ function V(e2, t2) {
 function U(e2, t2) {
   e2._reader._readRequests.push(t2);
 }
-function G(e2, t2, r2) {
+function G2(e2, t2, r2) {
   const o2 = e2._reader._readRequests.shift();
   r2 ? o2._closeSteps() : o2._chunkSteps(t2);
 }
@@ -107238,7 +107828,7 @@ function K(e2) {
 }
 function Z(e2, t2) {
   const r2 = e2._readRequests;
-  e2._readRequests = new S(), r2.forEach(((e3) => {
+  e2._readRequests = new S2(), r2.forEach(((e3) => {
     e3._errorSteps(t2);
   }));
 }
@@ -107278,7 +107868,7 @@ function ue(e2, t2, r2) {
   e2._queue.push({ value: t2, size: r2 }), e2._queueTotalSize += r2;
 }
 function ce(e2) {
-  e2._queue = new S(), e2._queueTotalSize = 0;
+  e2._queue = new S2(), e2._queueTotalSize = 0;
 }
 function de(e2) {
   return !!r(e2) && (!!Object.prototype.hasOwnProperty.call(e2, "_controlledReadableByteStream") && e2 instanceof ReadableByteStreamController);
@@ -107303,13 +107893,13 @@ function be(e2) {
   b(e2._pullAlgorithm(), (() => (e2._pulling = false, e2._pullAgain && (e2._pullAgain = false, be(e2)), null)), ((t3) => (Pe(e2, t3), null)));
 }
 function he(e2) {
-  Re(e2), e2._pendingPullIntos = new S();
+  Re(e2), e2._pendingPullIntos = new S2();
 }
 function _e(e2, t2) {
   let r2 = false;
   "closed" === e2._state && (r2 = true);
   const o2 = pe(t2);
-  "default" === t2.readerType ? G(e2, o2, r2) : (function(e3, t3, r3) {
+  "default" === t2.readerType ? G2(e2, o2, r2) : (function(e3, t3, r3) {
     const o3 = e3._reader._readIntoRequests.shift();
     r3 ? o3._closeSteps(t3) : o3._chunkSteps(t3);
   })(e2, o2, r2);
@@ -107407,7 +107997,7 @@ function Oe(e2, t2, r2) {
   const l2 = t2.autoAllocateChunkSize;
   if (0 === l2) throw new TypeError("autoAllocateChunkSize must be greater than 0");
   !(function(e3, t3, r3, o3, n3, a4, i3) {
-    t3._controlledReadableByteStream = e3, t3._pullAgain = false, t3._pulling = false, t3._byobRequest = null, t3._queue = t3._queueTotalSize = void 0, ce(t3), t3._closeRequested = false, t3._started = false, t3._strategyHWM = a4, t3._pullAlgorithm = o3, t3._cancelAlgorithm = n3, t3._autoAllocateChunkSize = i3, t3._pendingPullIntos = new S(), e3._readableStreamController = t3, b(c(r3()), (() => (t3._started = true, be(t3), null)), ((e4) => (Pe(t3, e4), null)));
+    t3._controlledReadableByteStream = e3, t3._pullAgain = false, t3._pulling = false, t3._byobRequest = null, t3._queue = t3._queueTotalSize = void 0, ce(t3), t3._closeRequested = false, t3._started = false, t3._strategyHWM = a4, t3._pullAlgorithm = o3, t3._cancelAlgorithm = n3, t3._autoAllocateChunkSize = i3, t3._pendingPullIntos = new S2(), e3._readableStreamController = t3, b(c(r3()), (() => (t3._started = true, be(t3), null)), ((e4) => (Pe(t3, e4), null)));
   })(e2, o2, n2, a3, i2, r2, l2);
 }
 function Be(e2) {
@@ -107431,7 +108021,7 @@ function Fe(e2) {
 }
 function Ie(e2, t2) {
   const r2 = e2._readIntoRequests;
-  e2._readIntoRequests = new S(), r2.forEach(((e3) => {
+  e2._readIntoRequests = new S2(), r2.forEach(((e3) => {
     e3._errorSteps(t2);
   }));
 }
@@ -107449,7 +108039,7 @@ function Me(e2) {
   return t2 || (() => 1);
 }
 function Ye(e2, t2) {
-  F(e2, t2);
+  F2(e2, t2);
   const r2 = null == e2 ? void 0 : e2.highWaterMark, o2 = null == e2 ? void 0 : e2.size;
   return { highWaterMark: void 0 === r2 ? void 0 : Y(r2), size: void 0 === o2 ? void 0 : Qe(o2, `${t2} has member 'size' that`) };
 }
@@ -107511,11 +108101,11 @@ function et(e2, t2) {
   })(e2) && r2._started && tt(e2);
 }
 function tt(e2) {
-  e2._state = "errored", e2._writableStreamController[R]();
+  e2._state = "errored", e2._writableStreamController[R2]();
   const t2 = e2._storedError;
   if (e2._writeRequests.forEach(((e3) => {
     e3._reject(t2);
-  })), e2._writeRequests = new S(), void 0 === e2._pendingAbortRequest) return void ot(e2);
+  })), e2._writeRequests = new S2(), void 0 === e2._pendingAbortRequest) return void ot(e2);
   const r2 = e2._pendingAbortRequest;
   if (e2._pendingAbortRequest = void 0, r2._wasAlreadyErroring) return r2._reject(t2), void ot(e2);
   b(e2._writableStreamController[v](r2._reason), (() => (r2._resolve(), ot(e2), null)), ((t3) => (r2._reject(t3), ot(e2), null)));
@@ -107647,8 +108237,8 @@ function Et(e2) {
 function kt(e2, t2, r2, o2, n2, a3) {
   const i2 = e2.getReader(), l2 = t2.getWriter();
   Vt(e2) && (e2._disturbed = true);
-  let s2, _2, g2, w2 = false, S2 = false, v2 = "readable", R2 = "writable", T3 = false, q2 = false;
-  const C2 = u(((e3) => {
+  let s2, _2, g2, w2 = false, S3 = false, v2 = "readable", R3 = "writable", T3 = false, q2 = false;
+  const C3 = u(((e3) => {
     g2 = e3;
   }));
   let E2 = Promise.resolve(void 0);
@@ -107667,27 +108257,27 @@ function kt(e2, t2, r2, o2, n2, a3) {
       m(e3);
     }
     function B2() {
-      return v2 = "closed", r2 ? L2() : z2((() => (Ge(t2) && (T3 = rt(t2), R2 = t2._state), T3 || "closed" === R2 ? c(void 0) : "erroring" === R2 || "errored" === R2 ? d(_2) : (T3 = true, l2.close()))), false, void 0), null;
+      return v2 = "closed", r2 ? L2() : z2((() => (Ge(t2) && (T3 = rt(t2), R3 = t2._state), T3 || "closed" === R3 ? c(void 0) : "erroring" === R3 || "errored" === R3 ? d(_2) : (T3 = true, l2.close()))), false, void 0), null;
     }
     function A2(e3) {
       return w2 || (v2 = "errored", s2 = e3, o2 ? L2(true, e3) : z2((() => l2.abort(e3)), true, e3)), null;
     }
     function j2(e3) {
-      return S2 || (R2 = "errored", _2 = e3, n2 ? L2(true, e3) : z2((() => i2.cancel(e3)), true, e3)), null;
+      return S3 || (R3 = "errored", _2 = e3, n2 ? L2(true, e3) : z2((() => i2.cancel(e3)), true, e3)), null;
     }
     if (void 0 !== a3 && (k2 = () => {
-      const e3 = void 0 !== a3.reason ? a3.reason : new Wt("Aborted", "AbortError"), t3 = [];
-      o2 || t3.push((() => "writable" === R2 ? l2.abort(e3) : c(void 0))), n2 || t3.push((() => "readable" === v2 ? i2.cancel(e3) : c(void 0))), z2((() => Promise.all(t3.map(((e4) => e4())))), true, e3);
-    }, a3.aborted ? k2() : a3.addEventListener("abort", k2)), Vt(e2) && (v2 = e2._state, s2 = e2._storedError), Ge(t2) && (R2 = t2._state, _2 = t2._storedError, T3 = rt(t2)), Vt(e2) && Ge(t2) && (q2 = true, g2()), "errored" === v2) A2(s2);
-    else if ("erroring" === R2 || "errored" === R2) j2(_2);
+      const e3 = void 0 !== a3.reason ? a3.reason : new Wt2("Aborted", "AbortError"), t3 = [];
+      o2 || t3.push((() => "writable" === R3 ? l2.abort(e3) : c(void 0))), n2 || t3.push((() => "readable" === v2 ? i2.cancel(e3) : c(void 0))), z2((() => Promise.all(t3.map(((e4) => e4())))), true, e3);
+    }, a3.aborted ? k2() : a3.addEventListener("abort", k2)), Vt(e2) && (v2 = e2._state, s2 = e2._storedError), Ge(t2) && (R3 = t2._state, _2 = t2._storedError, T3 = rt(t2)), Vt(e2) && Ge(t2) && (q2 = true, g2()), "errored" === v2) A2(s2);
+    else if ("erroring" === R3 || "errored" === R3) j2(_2);
     else if ("closed" === v2) B2();
-    else if (T3 || "closed" === R2) {
+    else if (T3 || "closed" === R3) {
       const e3 = new TypeError("the destination writable stream closed before all data could be piped to it");
       n2 ? L2(true, e3) : z2((() => i2.cancel(e3)), true, e3);
     }
     function z2(e3, t3, r3) {
       function o3() {
-        return "writable" !== R2 || T3 ? n3() : h((function() {
+        return "writable" !== R3 || T3 ? n3() : h((function() {
           let e4;
           return c((function t4() {
             if (e4 !== E2) return e4 = E2, p(E2, t4, t4);
@@ -107695,18 +108285,18 @@ function kt(e2, t2, r2, o2, n2, a3) {
         })(), n3), null;
       }
       function n3() {
-        return e3 ? b(e3(), (() => F2(t3, r3)), ((e4) => F2(true, e4))) : F2(t3, r3), null;
+        return e3 ? b(e3(), (() => F3(t3, r3)), ((e4) => F3(true, e4))) : F3(t3, r3), null;
       }
-      w2 || (w2 = true, q2 ? o3() : h(C2, o3));
+      w2 || (w2 = true, q2 ? o3() : h(C3, o3));
     }
     function L2(e3, t3) {
       z2(void 0, e3, t3);
     }
-    function F2(e3, t3) {
-      return S2 = true, l2.releaseLock(), i2.releaseLock(), void 0 !== a3 && a3.removeEventListener("abort", k2), e3 ? W3(t3) : P2(void 0), null;
+    function F3(e3, t3) {
+      return S3 = true, l2.releaseLock(), i2.releaseLock(), void 0 !== a3 && a3.removeEventListener("abort", k2), e3 ? W3(t3) : P2(void 0), null;
     }
     w2 || (b(i2.closed, B2, A2), b(l2.closed, (function() {
-      return S2 || (R2 = "closed"), null;
+      return S3 || (R3 = "closed"), null;
     }), j2)), q2 ? O2() : y((() => {
       q2 = true, g2(), O2();
     }));
@@ -107738,7 +108328,7 @@ function Ot(e2, t2) {
         } catch (e5) {
           return o2.error(e5), n2.error(e5), a3(i2.cancel(e5)), null;
         }
-        return h2 || o2.enqueue(u2), p2 || n2.enqueue(c2), s2 = false, d2 ? S2() : f2 && v2(), null;
+        return h2 || o2.enqueue(u2), p2 || n2.enqueue(c2), s2 = false, d2 ? S3() : f2 && v2(), null;
       }), (() => (s2 = false, null)));
     }
     function w2(t4, r3) {
@@ -107764,10 +108354,10 @@ function Ot(e2, t2) {
           }
           o3 || u2.byobRequest.respondWithNewView(l3), c2.enqueue(e5);
         }
-        return s2 = false, d2 ? S2() : f2 && v2(), null;
+        return s2 = false, d2 ? S3() : f2 && v2(), null;
       }), (() => (s2 = false, null)));
     }
-    function S2() {
+    function S3() {
       if (s2) return d2 = true, c(void 0);
       s2 = true;
       const e4 = o2.byobRequest;
@@ -107779,7 +108369,7 @@ function Ot(e2, t2) {
       const e4 = n2.byobRequest;
       return null === e4 ? g2() : w2(e4.view, true), c(void 0);
     }
-    function R2(e4) {
+    function R3(e4) {
       if (h2 = true, t3 = e4, p2) {
         const e5 = [t3, r2], o3 = i2.cancel(e5);
         a3(o3);
@@ -107795,10 +108385,10 @@ function Ot(e2, t2) {
     }
     const q2 = new ReadableStream2({ type: "bytes", start(e4) {
       o2 = e4;
-    }, pull: S2, cancel: R2 }), C2 = new ReadableStream2({ type: "bytes", start(e4) {
+    }, pull: S3, cancel: R3 }), C3 = new ReadableStream2({ type: "bytes", start(e4) {
       n2 = e4;
     }, pull: v2, cancel: T3 });
-    return y2(i2), [q2, C2];
+    return y2(i2), [q2, C3];
   })(e2) : (function(e3, t3) {
     const r2 = e3.getReader();
     let o2, n2, a3, i2, l2, s2 = false, d2 = false, f2 = false, h2 = false;
@@ -107828,10 +108418,10 @@ function Ot(e2, t2) {
     }
     const w2 = new ReadableStream2({ start(e4) {
       a3 = e4;
-    }, pull: m2, cancel: y2 }), S2 = new ReadableStream2({ start(e4) {
+    }, pull: m2, cancel: y2 }), S3 = new ReadableStream2({ start(e4) {
       i2 = e4;
     }, pull: m2, cancel: g2 });
-    return _(r2.closed, ((e4) => (a3.error(e4), i2.error(e4), f2 && h2 || l2(void 0), null))), [w2, S2];
+    return _(r2.closed, ((e4) => (a3.error(e4), i2.error(e4), f2 && h2 || l2(void 0), null))), [w2, S3];
   })(e2);
 }
 function Bt(e2) {
@@ -107894,7 +108484,7 @@ function Nt(e2, t2) {
   return e2;
 }
 function Ht(e2, t2) {
-  F(e2, t2);
+  F2(e2, t2);
   const r2 = null == e2 ? void 0 : e2.preventAbort, o2 = null == e2 ? void 0 : e2.preventCancel, n2 = null == e2 ? void 0 : e2.preventClose, a3 = null == e2 ? void 0 : e2.signal;
   return void 0 !== a3 && (function(e3, t3) {
     if (!(function(e4) {
@@ -107908,7 +108498,7 @@ function Ht(e2, t2) {
   })(a3, `${t2} has member 'signal' that`), { preventAbort: Boolean(r2), preventCancel: Boolean(o2), preventClose: Boolean(n2), signal: a3 };
 }
 function xt(e2, t2) {
-  F(e2, t2);
+  F2(e2, t2);
   const r2 = null == e2 ? void 0 : e2.readable;
   M(r2, "readable", "ReadableWritablePair"), (function(e3, t3) {
     if (!H2(e3)) throw new TypeError(`${t3} is not a ReadableStream.`);
@@ -107931,7 +108521,7 @@ function Gt(e2, r2) {
   const o2 = e2._reader;
   if (void 0 !== o2 && Fe(o2)) {
     const e3 = o2._readIntoRequests;
-    o2._readIntoRequests = new S(), e3.forEach(((e4) => {
+    o2._readIntoRequests = new S2(), e3.forEach(((e4) => {
       e4._closeSteps(void 0);
     }));
   }
@@ -107942,7 +108532,7 @@ function Xt(e2) {
   const t2 = e2._reader;
   if (void 0 !== t2 && (j(t2), K(t2))) {
     const e3 = t2._readRequests;
-    t2._readRequests = new S(), e3.forEach(((e4) => {
+    t2._readRequests = new S2(), e3.forEach(((e4) => {
       e4._closeSteps();
     }));
   }
@@ -107956,7 +108546,7 @@ function Kt(e2) {
   return new TypeError(`ReadableStream.prototype.${e2} can only be used on a ReadableStream`);
 }
 function Zt(e2, t2) {
-  F(e2, t2);
+  F2(e2, t2);
   const r2 = null == e2 ? void 0 : e2.highWaterMark;
   return M(r2, "highWaterMark", "QueuingStrategyInit"), { highWaterMark: Y(r2) };
 }
@@ -108066,7 +108656,7 @@ function qr(e2) {
 function Cr(e2) {
   "erroring" === e2._writableState && qr(e2);
 }
-var e, o, a2, i, l, s, y, S, v, R, T2, q, C, z, L, ReadableStreamDefaultReader, te, re, ae, ReadableStreamBYOBRequest, ReadableByteStreamController, ReadableStreamBYOBReader, Ue, WritableStream, WritableStreamDefaultWriter, lt, WritableStreamDefaultController, Pt, Wt, ReadableStreamDefaultController, ReadableStream2, er, ByteLengthQueuingStrategy, or, CountQueuingStrategy, TransformStream, TransformStreamDefaultController;
+var e, o, a2, i, l, s, y, S2, v, R2, T2, q, C2, z, L, ReadableStreamDefaultReader, te, re, ae, ReadableStreamBYOBRequest, ReadableByteStreamController, ReadableStreamBYOBReader, Ue, WritableStream, WritableStreamDefaultWriter, lt, WritableStreamDefaultController, Pt, Wt2, ReadableStreamDefaultController, ReadableStream2, er, ByteLengthQueuingStrategy, or, CountQueuingStrategy, TransformStream, TransformStreamDefaultController;
 var init_ponyfill = __esm({
   "../stuff/node_modules/web-streams-polyfill/dist/ponyfill.mjs"() {
     e = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? Symbol : (e2) => `Symbol(${e2})`;
@@ -108083,7 +108673,7 @@ var init_ponyfill = __esm({
       }
       return y(e2);
     };
-    S = class {
+    S2 = class {
       constructor() {
         this._cursor = 0, this._size = 0, this._front = { _elements: [], _next: void 0 }, this._back = this._front, this._cursor = 0, this._size = 0;
       }
@@ -108113,10 +108703,10 @@ var init_ponyfill = __esm({
       }
     };
     v = e("[[AbortSteps]]");
-    R = e("[[ErrorSteps]]");
+    R2 = e("[[ErrorSteps]]");
     T2 = e("[[CancelSteps]]");
     q = e("[[PullSteps]]");
-    C = e("[[ReleaseSteps]]");
+    C2 = e("[[ReleaseSteps]]");
     z = Number.isFinite || function(e2) {
       return "number" == typeof e2 && isFinite(e2);
     };
@@ -108126,7 +108716,7 @@ var init_ponyfill = __esm({
     ReadableStreamDefaultReader = class {
       constructor(e2) {
         if ($(e2, 1, "ReadableStreamDefaultReader"), V(e2, "First parameter"), Ut(e2)) throw new TypeError("This stream has already been locked for exclusive reading by another reader");
-        E(this, e2), this._readRequests = new S();
+        E(this, e2), this._readRequests = new S2();
       }
       get closed() {
         return K(this) ? this._closedPromise : d(ee("closed"));
@@ -108305,7 +108895,7 @@ var init_ponyfill = __esm({
           })(e3), 0 === X(r2)) me(e3, i2, n2, a3);
           else {
             e3._pendingPullIntos.length > 0 && Ce(e3);
-            G(r2, new Uint8Array(i2, n2, a3), false);
+            G2(r2, new Uint8Array(i2, n2, a3), false);
           }
           else Le(r2) ? (me(e3, i2, n2, a3), Te(e3)) : me(e3, i2, n2, a3);
           be(e3);
@@ -108336,10 +108926,10 @@ var init_ponyfill = __esm({
         }
         U(t2, e2), be(this);
       }
-      [C]() {
+      [C2]() {
         if (this._pendingPullIntos.length > 0) {
           const e2 = this._pendingPullIntos.peek();
-          e2.readerType = "none", this._pendingPullIntos = new S(), this._pendingPullIntos.push(e2);
+          e2.readerType = "none", this._pendingPullIntos = new S2(), this._pendingPullIntos.push(e2);
         }
       }
     };
@@ -108348,7 +108938,7 @@ var init_ponyfill = __esm({
       constructor(e2) {
         if ($(e2, 1, "ReadableStreamBYOBReader"), V(e2, "First parameter"), Ut(e2)) throw new TypeError("This stream has already been locked for exclusive reading by another reader");
         if (!de(e2._readableStreamController)) throw new TypeError("Cannot construct a ReadableStreamBYOBReader for a stream not constructed with a byte source");
-        E(this, e2), this._readIntoRequests = new S();
+        E(this, e2), this._readIntoRequests = new S2();
       }
       get closed() {
         return Fe(this) ? this._closedPromise : d(De("closed"));
@@ -108408,12 +108998,12 @@ var init_ponyfill = __esm({
       constructor(e2 = {}, t2 = {}) {
         void 0 === e2 ? e2 = null : D(e2, "First parameter");
         const r2 = Ye(t2, "Second parameter"), o2 = (function(e3, t3) {
-          F(e3, t3);
+          F2(e3, t3);
           const r3 = null == e3 ? void 0 : e3.abort, o3 = null == e3 ? void 0 : e3.close, n3 = null == e3 ? void 0 : e3.start, a4 = null == e3 ? void 0 : e3.type, i2 = null == e3 ? void 0 : e3.write;
           return { abort: void 0 === r3 ? void 0 : Ne(r3, e3, `${t3} has member 'abort' that`), close: void 0 === o3 ? void 0 : He(o3, e3, `${t3} has member 'close' that`), start: void 0 === n3 ? void 0 : xe(n3, e3, `${t3} has member 'start' that`), write: void 0 === i2 ? void 0 : Ve(i2, e3, `${t3} has member 'write' that`), type: a4 };
         })(e2, "First parameter");
         var n2;
-        (n2 = this)._state = "writable", n2._storedError = void 0, n2._writer = void 0, n2._writableStreamController = void 0, n2._writeRequests = new S(), n2._inFlightWriteRequest = void 0, n2._closeRequest = void 0, n2._inFlightCloseRequest = void 0, n2._pendingAbortRequest = void 0, n2._backpressure = false;
+        (n2 = this)._state = "writable", n2._storedError = void 0, n2._writer = void 0, n2._writableStreamController = void 0, n2._writeRequests = new S2(), n2._inFlightWriteRequest = void 0, n2._closeRequest = void 0, n2._inFlightCloseRequest = void 0, n2._pendingAbortRequest = void 0, n2._backpressure = false;
         if (void 0 !== o2.type) throw new RangeError("Invalid type is specified");
         const a3 = Me(r2);
         !(function(e3, t3, r3, o3) {
@@ -108562,13 +109152,13 @@ var init_ponyfill = __esm({
         const t2 = this._abortAlgorithm(e2);
         return ut(this), t2;
       }
-      [R]() {
+      [R2]() {
         ce(this);
       }
     };
     Object.defineProperties(WritableStreamDefaultController.prototype, { abortReason: { enumerable: true }, signal: { enumerable: true }, error: { enumerable: true } }), "symbol" == typeof e.toStringTag && Object.defineProperty(WritableStreamDefaultController.prototype, e.toStringTag, { value: "WritableStreamDefaultController", configurable: true });
     Pt = "undefined" != typeof DOMException ? DOMException : void 0;
-    Wt = (function(e2) {
+    Wt2 = (function(e2) {
       if ("function" != typeof e2 && "object" != typeof e2) return false;
       try {
         return new e2(), true;
@@ -108604,7 +109194,7 @@ var init_ponyfill = __esm({
         return (function(e3, t2) {
           if (!Ft(e3)) return;
           const r2 = e3._controlledReadableStream;
-          if (Ut(r2) && X(r2) > 0) G(r2, t2, false);
+          if (Ut(r2) && X(r2) > 0) G2(r2, t2, false);
           else {
             let r3;
             try {
@@ -108637,7 +109227,7 @@ var init_ponyfill = __esm({
           this._closeRequested && 0 === this._queue.length ? (jt(this), Xt(t2)) : At(this), e2._chunkSteps(r2);
         } else U(t2, e2), At(this);
       }
-      [C]() {
+      [C2]() {
       }
     };
     Object.defineProperties(ReadableStreamDefaultController.prototype, { close: { enumerable: true }, enqueue: { enumerable: true }, error: { enumerable: true }, desiredSize: { enumerable: true } }), n(ReadableStreamDefaultController.prototype.close, "close"), n(ReadableStreamDefaultController.prototype.enqueue, "enqueue"), n(ReadableStreamDefaultController.prototype.error, "error"), "symbol" == typeof e.toStringTag && Object.defineProperty(ReadableStreamDefaultController.prototype, e.toStringTag, { value: "ReadableStreamDefaultController", configurable: true });
@@ -108645,7 +109235,7 @@ var init_ponyfill = __esm({
       constructor(e2 = {}, t2 = {}) {
         void 0 === e2 ? e2 = null : D(e2, "First parameter");
         const r2 = Ye(t2, "Second parameter"), o2 = (function(e3, t3) {
-          F(e3, t3);
+          F2(e3, t3);
           const r3 = e3, o3 = null == r3 ? void 0 : r3.autoAllocateChunkSize, n3 = null == r3 ? void 0 : r3.cancel, a3 = null == r3 ? void 0 : r3.pull, i2 = null == r3 ? void 0 : r3.start, l2 = null == r3 ? void 0 : r3.type;
           return { autoAllocateChunkSize: void 0 === o3 ? void 0 : N(o3, `${t3} has member 'autoAllocateChunkSize' that`), cancel: void 0 === n3 ? void 0 : $t(n3, r3, `${t3} has member 'cancel' that`), pull: void 0 === a3 ? void 0 : Mt(a3, r3, `${t3} has member 'pull' that`), start: void 0 === i2 ? void 0 : Yt(i2, r3, `${t3} has member 'start' that`), type: void 0 === l2 ? void 0 : Qt(l2, `${t3} has member 'type' that`) };
         })(e2, "First parameter");
@@ -108668,7 +109258,7 @@ var init_ponyfill = __esm({
       getReader(e2) {
         if (!Vt(this)) throw Kt("getReader");
         return void 0 === (function(e3, t2) {
-          F(e3, t2);
+          F2(e3, t2);
           const r2 = null == e3 ? void 0 : e3.mode;
           return { mode: void 0 === r2 ? void 0 : Nt(r2, `${t2} has member 'mode' that`) };
         })(e2, "First parameter").mode ? new ReadableStreamDefaultReader(this) : (function(e3) {
@@ -108706,7 +109296,7 @@ var init_ponyfill = __esm({
           const r2 = e3.getReader(), o2 = new te(r2, t2), n2 = Object.create(re);
           return n2._asyncIteratorImpl = o2, n2;
         })(this, (function(e3, t2) {
-          F(e3, t2);
+          F2(e3, t2);
           const r2 = null == e3 ? void 0 : e3.preventCancel;
           return { preventCancel: Boolean(r2) };
         })(e2, "First parameter").preventCancel);
@@ -108749,7 +109339,7 @@ var init_ponyfill = __esm({
       constructor(e2 = {}, t2 = {}, r2 = {}) {
         void 0 === e2 && (e2 = null);
         const o2 = Ye(t2, "Second parameter"), n2 = Ye(r2, "Third parameter"), a3 = (function(e3, t3) {
-          F(e3, t3);
+          F2(e3, t3);
           const r3 = null == e3 ? void 0 : e3.flush, o3 = null == e3 ? void 0 : e3.readableType, n3 = null == e3 ? void 0 : e3.start, a4 = null == e3 ? void 0 : e3.transform, i3 = null == e3 ? void 0 : e3.writableType;
           return { flush: void 0 === r3 ? void 0 : ir(r3, e3, `${t3} has member 'flush' that`), readableType: o3, start: void 0 === n3 ? void 0 : lr(n3, e3, `${t3} has member 'start' that`), transform: void 0 === a4 ? void 0 : sr(a4, e3, `${t3} has member 'transform' that`), writableType: i3 };
         })(e2, "First parameter");
