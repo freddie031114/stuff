@@ -99,7 +99,10 @@ export function titleFor(kind: string, c: TellCtx, rng: Rng, recentTitles: strin
   if (fresh.length) return rng.pick(fresh);
   // every wording was used lately: make a new one from the real moment instead of repeating or tagging "(again)"
   const base = rng.pick(opts).replace(/\s*\(again\)$/, '');
-  const alts = [`${base}, this time in the ${c.weather} ${c.part}`, `${base} (${c.place}, ${c.season})`, c.company ? `${base}, with ${c.company} grumbling beside me` : `${base}, alone with the ${c.place}`, c.creature ? `${base}, with ${c.creature} watching` : `${base}, ${c.part} edition`];
+  // a prefix changes the first words, which is what the 14-day check compares; a suffix would not
+  const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const alts = [`${cap(c.weather)} ${c.part}, second try: ${lc(base)}`, `At the ${c.place} in ${c.season}: ${lc(base)}`, c.company ? `With ${c.company} grumbling: ${lc(base)}` : `Alone with the ${c.place}: ${lc(base)}`, c.creature ? `With ${c.creature} watching: ${lc(base)}` : `${cap(c.part)} edition: ${lc(base)}`];
   return rng.pick(alts.filter((t) => !seen.has(norm(t)) && !seen8.has(first8(t))).concat(alts.slice(0, 1)));
 }
 

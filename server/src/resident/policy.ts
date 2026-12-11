@@ -163,15 +163,23 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     if (pick) return say(why, { type: 'gather', what: NODE_ITEM[pick.kind], count: 4 });
     return explore('I have not found anything to eat nearby. I will look further out.');
   };
+  /** a cooking recipe whose ingredients (and tool) it holds; unknown ones count too, because trying them at the fire is how it learns to cook */
+  const foodRecipeHeld = (allowUnknown: boolean) => ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts'].map((r) => RECIPE_BY_ID.get(r)!).find((rec) => rec && (known(rec.id) || allowUnknown) && Object.entries(rec.inputs).every(([k, v]) => have(k) >= v) && (!rec.requires?.tool || have(rec.requires.tool) > 0));
+  const cookStep = (rec: NonNullable<ReturnType<typeof foodRecipeHeld>>, why: string): Decision => {
+    if (known(rec.id)) return say(why, { type: 'cook', recipe: rec.id });
+    const items: string[] = []; for (const [k, v] of Object.entries(rec.inputs)) for (let i = 0; i < v; i++) items.push(k);
+    return say(`I wonder what the fire does to ${Object.keys(rec.inputs).join(' and ').replace(/_/g, ' ')}.`, { type: 'combine', items: items.slice(0, 5) });
+  };
   if (n.hunger < 55 && !food) { const d = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ['I am hungry; there is {x} in the chest.', 'The chest has {x}. I will fetch some.']); if (d) return d; }
   if (n.hunger < 40 && !food) {
     // holding something that only needs cooking? Do that before wandering off to forage (raw fish is not food until it is cooked)
-    const cookable = ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts'].find((r) => { const rec = RECIPE_BY_ID.get(r); return rec && known(r) && Object.entries(rec.inputs).every(([k, v]) => have(k) >= v) && (!rec.requires?.tool || have(rec.requires.tool) > 0); });
-    if (cookable && fire) {
-      const nm = cookable.replace(/_/g, ' ');
-      if (e.world.fireNear(me.x, me.y, 3)) return say(wit(`I am starving and I am holding the makings of ${nm}. Cooking it now.`, `Enough foraging; the ${nm} is already in my hands.`), { type: 'cook', recipe: cookable });
-      const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
-      return say(wit(`I have what I need for ${nm}. To the fire.`, `No more searching: ${nm} at the fire, and soon.`), { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y });
+    const cookable = foodRecipeHeld(true);
+    const litFire = fire && (fire.fuel ?? 0) > 0;
+    if (cookable && litFire) {
+      const nm = cookable.id.replace(/_/g, ' ');
+      if (e.world.fireNear(me.x, me.y, 3)) return cookStep(cookable, wit(`I am starving and I am holding the makings of ${nm}. Cooking it now.`, `Enough foraging; the ${nm} is already in my hands.`));
+      const s = slot(e, 'chair', fire!.x, fire!.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
+      return say(wit(`I have what I need for ${nm}. To the fire.`, `No more searching: ${nm} at the fire, and soon.`), { type: 'move_to', x: (s ?? fire!).x, y: (s ?? fire!).y });
     }
     return gatherFood(wit('Hungry and nothing to eat. I will forage.', 'My stomach is empty and so is the basket. Out I go.', 'There is food somewhere. I only have to be stubborn enough.', 'The snow hides everything edible. I will look under it.'));
   }
@@ -179,10 +187,8 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
 
   // ---- cooking at the fire
   if (e.world.fireNear(me.x, me.y, 3)) {
-    for (const r of ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts']) {
-      const rec = RECIPE_BY_ID.get(r)!;
-      if (known(r) && Object.entries(rec.inputs).every(([k, v]) => have(k) >= v) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say(`I can cook ${r.replace(/_/g, ' ')} here.`, { type: 'cook', recipe: r });
-    }
+    const rec = foodRecipeHeld(true);
+    if (rec && foodCount < 8) return cookStep(rec, `I can cook ${rec.id.replace(/_/g, ' ')} here.`);
   }
   if (foodCount < 3 && n.hunger < 80) { const d = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ['My food is running low, but the chest has {x}.', 'I stored {x} for days like this. I will fetch it.', 'Why forage? There is {x} in the chest.']); if (d) return d; }
   if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood(wit('My food is running low.', 'The food basket looks thin. Time to forage.', 'I should find something to eat before I need it.', 'Not much left to eat. I will go and look.'));

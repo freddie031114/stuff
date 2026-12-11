@@ -547,14 +547,11 @@ var init_interests = __esm({
           if (rank >= 3) it2.strength = clamp(it2.strength - (rank - 2) * 3);
         });
         const strong = this.active.filter((i2) => i2.strength > 60);
-        if (strong.length > 3) {
-          const rng = new Rng(hashString(`drop:${day2}:${strong.length}`));
-          if (rng.next() < 0.5) {
-            const drop = [...strong].sort((a2, b2) => a2.lastDay - b2.lastDay)[0];
-            drop.strength = 20;
-            drop.status = "dormant";
-            this.r.mem.addJournal({ day: day2, tick: this.r.engine.tick, kind: "note", title: `Putting ${drop.name} down`, text: `I have been carrying too many loves at once. I am setting ${drop.name} down for a while. It knows where to find me.` });
-          }
+        while (strong.length > 3) {
+          const drop = strong.sort((a2, b2) => a2.lastDay - b2.lastDay || a2.strength - b2.strength).shift();
+          drop.strength = 20;
+          drop.status = "dormant";
+          this.r.mem.addJournal({ day: day2, tick: this.r.engine.tick, kind: "note", title: `Putting ${drop.name} down`, text: `I have been carrying too many loves at once. I am setting ${drop.name} down for a while. It knows where to find me.` });
         }
       }
       /** two strong, different interests can fuse into one odd project ("stones + music") */
@@ -5550,7 +5547,9 @@ function titleFor(kind2, c2, rng, recentTitles) {
   const fresh3 = opts.filter((t2) => !seen.has(norm(t2)) && !seen8.has(first8(t2)));
   if (fresh3.length) return rng.pick(fresh3);
   const base = rng.pick(opts).replace(/\s*\(again\)$/, "");
-  const alts = [`${base}, this time in the ${c2.weather} ${c2.part}`, `${base} (${c2.place}, ${c2.season})`, c2.company ? `${base}, with ${c2.company} grumbling beside me` : `${base}, alone with the ${c2.place}`, c2.creature ? `${base}, with ${c2.creature} watching` : `${base}, ${c2.part} edition`];
+  const lc = (t2) => t2.charAt(0).toLowerCase() + t2.slice(1);
+  const cap5 = (t2) => t2.charAt(0).toUpperCase() + t2.slice(1);
+  const alts = [`${cap5(c2.weather)} ${c2.part}, second try: ${lc(base)}`, `At the ${c2.place} in ${c2.season}: ${lc(base)}`, c2.company ? `With ${c2.company} grumbling: ${lc(base)}` : `Alone with the ${c2.place}: ${lc(base)}`, c2.creature ? `With ${c2.creature} watching: ${lc(base)}` : `${cap5(c2.part)} edition: ${lc(base)}`];
   return rng.pick(alts.filter((t2) => !seen.has(norm(t2)) && !seen8.has(first8(t2))).concat(alts.slice(0, 1)));
 }
 function companyLine(kind2, c2, rng) {
@@ -11375,18 +11374,23 @@ function decide(e2, ctx = {}) {
     if (pick5) return say2(why, { type: "gather", what: NODE_ITEM[pick5.kind], count: 4 });
     return explore("I have not found anything to eat nearby. I will look further out.");
   };
+  const foodRecipeHeld = (allowUnknown) => ["stew", "cooked_fish", "flatbread", "roasted_nuts"].map((r2) => RECIPE_BY_ID.get(r2)).find((rec) => rec && (known(rec.id) || allowUnknown) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0));
+  const cookStep = (rec, why) => {
+    if (known(rec.id)) return say2(why, { type: "cook", recipe: rec.id });
+    const items = [];
+    for (const [k2, v2] of Object.entries(rec.inputs)) for (let i2 = 0; i2 < v2; i2++) items.push(k2);
+    return say2(`I wonder what the fire does to ${Object.keys(rec.inputs).join(" and ").replace(/_/g, " ")}.`, { type: "combine", items: items.slice(0, 5) });
+  };
   if (n2.hunger < 55 && !food) {
     const d2 = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ["I am hungry; there is {x} in the chest.", "The chest has {x}. I will fetch some."]);
     if (d2) return d2;
   }
   if (n2.hunger < 40 && !food) {
-    const cookable = ["stew", "cooked_fish", "flatbread", "roasted_nuts"].find((r2) => {
-      const rec = RECIPE_BY_ID.get(r2);
-      return rec && known(r2) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0);
-    });
-    if (cookable && fire) {
-      const nm = cookable.replace(/_/g, " ");
-      if (e2.world.fireNear(me2.x, me2.y, 3)) return say2(wit(`I am starving and I am holding the makings of ${nm}. Cooking it now.`, `Enough foraging; the ${nm} is already in my hands.`), { type: "cook", recipe: cookable });
+    const cookable = foodRecipeHeld(true);
+    const litFire = fire && (fire.fuel ?? 0) > 0;
+    if (cookable && litFire) {
+      const nm = cookable.id.replace(/_/g, " ");
+      if (e2.world.fireNear(me2.x, me2.y, 3)) return cookStep(cookable, wit(`I am starving and I am holding the makings of ${nm}. Cooking it now.`, `Enough foraging; the ${nm} is already in my hands.`));
       const s2 = slot(e2, "chair", fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
       return say2(wit(`I have what I need for ${nm}. To the fire.`, `No more searching: ${nm} at the fire, and soon.`), { type: "move_to", x: (s2 ?? fire).x, y: (s2 ?? fire).y });
     }
@@ -11394,10 +11398,8 @@ function decide(e2, ctx = {}) {
   }
   if (n2.health < 45 && n2.energy < 60 && !night2) return say2("I am hurt and tired; I will rest.", { type: "rest" });
   if (e2.world.fireNear(me2.x, me2.y, 3)) {
-    for (const r2 of ["stew", "cooked_fish", "flatbread", "roasted_nuts"]) {
-      const rec = RECIPE_BY_ID.get(r2);
-      if (known(r2) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say2(`I can cook ${r2.replace(/_/g, " ")} here.`, { type: "cook", recipe: r2 });
-    }
+    const rec = foodRecipeHeld(true);
+    if (rec && foodCount < 8) return cookStep(rec, `I can cook ${rec.id.replace(/_/g, " ")} here.`);
   }
   if (foodCount < 3 && n2.hunger < 80) {
     const d2 = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ["My food is running low, but the chest has {x}.", "I stored {x} for days like this. I will fetch it.", "Why forage? There is {x} in the chest."]);

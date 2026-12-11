@@ -115,13 +115,11 @@ export class Interests {
     const act = this.active;
     act.forEach((it, rank) => { if (rank >= 3) it.strength = clamp(it.strength - (rank - 2) * 3); });
     const strong = this.active.filter((i) => i.strength > 60);
-    if (strong.length > 3) {
-      const rng = new Rng(hashString(`drop:${day}:${strong.length}`));
-      if (rng.next() < 0.5) {
-        const drop = [...strong].sort((a, b) => a.lastDay - b.lastDay)[0];
-        drop.strength = 20; drop.status = 'dormant';
-        this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `Putting ${drop.name} down`, text: `I have been carrying too many loves at once. I am setting ${drop.name} down for a while. It knows where to find me.` });
-      }
+    // never more than three strong at once: the one it has attended to least recently is put down (strength stops it staying on top forever)
+    while (strong.length > 3) {
+      const drop = strong.sort((a, b) => a.lastDay - b.lastDay || a.strength - b.strength).shift()!;
+      drop.strength = 20; drop.status = 'dormant';
+      this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `Putting ${drop.name} down`, text: `I have been carrying too many loves at once. I am setting ${drop.name} down for a while. It knows where to find me.` });
     }
   }
 
