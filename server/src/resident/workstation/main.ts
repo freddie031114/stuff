@@ -54,12 +54,13 @@ if (process.env.WS_SANDBOX === 'landlock' && fs.existsSync(llPy)) {
   await new Promise<void>((ok) => sproxy.server.listen(sport, '127.0.0.1', ok));
   const nodeDir = path.dirname(process.execPath);
   shellNet = () => ({ allowed: sproxy.log.filter((l) => l.verdict === 'allow').length, denied: sproxy.log.filter((l) => l.verdict === 'deny').length });
+  const proot = path.join(home, 'bin', 'proot'); const fakeRoot = process.env.WS_FAKE_ROOT !== 'off' && fs.existsSync(proot) ? proot : undefined;
   machine = new Machine({
-    dir: path.join(home, 'machine'), proxyPort: (sproxy.server.address() as any).port, pathExtra: [nodeDir],
-    confine: (argv, d) => ['/usr/bin/python3', llPy, ...['/usr', '/lib', '/lib64', '/bin', '/sbin', '/etc', '/var/lib/apt', '/var/lib/dpkg', path.dirname(nodeDir)].flatMap((x) => ['--ro', x]), '--rw', '/dev', ...[d.home, d.root, d.tmp].flatMap((x) => ['--rw', x]), '--connect', String((sproxy.server.address() as any).port), '--', ...argv],
+    fakeRoot, dir: path.join(home, 'machine'), proxyPort: (sproxy.server.address() as any).port, pathExtra: [nodeDir],
+    confine: (argv, d) => ['/usr/bin/python3', llPy, ...['/usr', '/lib', '/lib64', '/bin', '/sbin', '/etc', '/var/lib/apt', '/var/lib/dpkg', path.dirname(nodeDir), ...(fakeRoot ? [path.dirname(fakeRoot)] : [])].flatMap((x) => ['--ro', x]), '--rw', '/dev', ...[d.home, d.root, d.tmp].flatMap((x) => ['--rw', x]), '--connect', String((sproxy.server.address() as any).port), '--', ...argv],
   });
   machine.startTimer();
-  console.log(`[workstation] machine ready (${path.join(home, 'machine')}), shell network via policy proxy on :${(sproxy.server.address() as any).port}`);
+  console.log(`[workstation] machine ready (${path.join(home, 'machine')}${fakeRoot ? ', fake root via proot' : ''}), shell network via policy proxy on :${(sproxy.server.address() as any).port}`);
 }
 const ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, machine, sites, shellNet, sandbox: process.env.WS_SANDBOX, get: (u, x) => safeGet(u, { deny, ...(x?.json ? { accept: 'application/json' } : {}) }) });
 ws.server.listen(port, '127.0.0.1', () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs.existsSync(ws.stopFile) ? ' (FROZEN: remove the STOP file to resume)' : ''}`));

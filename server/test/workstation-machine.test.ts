@@ -125,4 +125,15 @@ describe('the machine through the worker', () => {
     expect((await ws.act({ do: 'sh', cmd: 'echo hi' })).error).toMatch(/no machine/);
     await ws.close();
   });
+  it('with fake root (proot) commands run through it with -0, sudo just runs the command, and apt install is a safe shim', async () => {
+    const stub = path.join(dir, 'proot-stub'); // stands in for the real proot: records how it was called, then runs the command
+    fs.writeFileSync(stub, '#!/bin/bash\necho "proot $*" >> "$TMPDIR/proot.log"\nshift; shift; shift; exec "$@"\n', { mode: 0o755 });
+    const fm = new Machine({ dir: path.join(dir, 'fr'), now: () => now, fakeRoot: stub });
+    const r = await fm.sh('echo user=$USER; sudo echo via-sudo; apt-get update; apt install ../../etc/passwd');
+    expect(r.text).toMatch(/user=root/); expect(r.text).toMatch(/via-sudo/); expect(r.text).toMatch(/ok \(nothing to do/); expect(r.text).toMatch(/bad package name/);
+    expect(fs.readFileSync(path.join(dir, 'fr', 'tmp', 'proot.log'), 'utf8')).toMatch(/proot -0 -w .*\/home \/bin\/bash -c/);
+    expect(fs.existsSync(path.join(dir, 'fr', 'home', '.local/bin/apt-get'))).toBe(true);
+    // without fakeRoot nothing is added
+    expect(fs.existsSync(path.join(dir, 'home', '.local/bin/sudo'))).toBe(false);
+  });
 });

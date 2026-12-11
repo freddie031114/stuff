@@ -13,6 +13,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 export interface MachineOpts {
   dir: string;
   /** wraps a command line so it runs inside the sandbox; the identity function in tests */
+  /** path to the official `proot`: commands then run as a pretend root (uid 0) inside the same Landlock sandbox; `sudo`, `apt` and `apt-get` shims make installs work */
+  fakeRoot?: string;
   confine?: (argv: string[], dirs: { home: string; root: string; tmp: string }) => string[];
   proxyPort?: number;
   now?: () => number;
@@ -41,7 +43,33 @@ export class Machine {
     const d = o.dir;
     this.home = path.join(d, 'home'); this.root = path.join(d, 'root'); this.tmp = path.join(d, 'tmp'); this.jobsDir = path.join(d, 'jobs'); this.snapDir = path.join(d, 'snapshots'); this.stateFile = path.join(d, 'state.json');
     for (const x of [this.home, this.root, this.tmp, this.jobsDir, this.snapDir, path.join(this.home, 'site')]) fs.mkdirSync(x, { recursive: true });
+    if (o.fakeRoot) this.writeShims();
     try { const s = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); this.cron = s.cron ?? []; this.seq = s.seq ?? 1; } catch { /* first start */ }
+  }
+  /** `sudo` just runs the command (we are already the pretend root); `apt`/`apt-get install` fetches signed .deb files through the policy proxy and unpacks them into the machine's own root folder */
+  private writeShims() {
+    const bin = path.join(this.home, '.local/bin'); fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sudo'), '#!/bin/bash\nwhile [ "${1:-}" != "" ] && [ "${1#-}" != "$1" ]; do shift; done\nexec "$@"\n', { mode: 0o755 });
+    const apt = `#!/bin/bash
+# apt inside the Resident's machine: installs work, files land in the machine's own root folder (not the host)
+cmd="\${1:-}"; shift || true
+case "$cmd" in
+  install)
+    pk=(); for a in "$@"; do case "$a" in -*) ;; *) pk+=("$a");; esac; done
+    [ \${#pk[@]} -gt 0 ] && [ \${#pk[@]} -le 8 ] || { echo "give 1 to 8 package names"; exit 1; }
+    for a in "\${pk[@]}"; do [[ "$a" =~ ^[a-zA-Z0-9][a-zA-Z0-9+.:_-]{0,60}$ ]] || { echo "bad package name: $a"; exit 1; }; done
+    set -e; mkdir -p "$TMPDIR/debs"; cd "$TMPDIR/debs"
+    want=$(/usr/bin/apt-get -s -o Debug::NoLocking=1 install --no-install-recommends -y "\${pk[@]}" 2>/dev/null | awk '/^Inst /{print $2}')
+    [ -n "$want" ] || { echo "nothing new to install (already present, or not found)"; exit 0; }
+    echo "fetching: $want"
+    /usr/bin/apt-get -o Debug::NoLocking=1 -o Acquire::http::Proxy="$http_proxy" download $want >/dev/null
+    for f in *.deb; do /usr/bin/dpkg-deb -x "$f" "$MACHINE_ROOT"; done; rm -f ./*.deb
+    echo "installed into the machine: $want";;
+  update|upgrade|dist-upgrade|clean|autoclean|autoremove) echo "ok (nothing to do: the package lists are the system's and your packages live in your own root folder)";;
+  *) echo "only 'install' is supported in this machine"; exit 1;;
+esac
+`;
+    for (const n of ['apt', 'apt-get']) fs.writeFileSync(path.join(bin, n), apt, { mode: 0o755 });
   }
   private save() { try { fs.writeFileSync(this.stateFile, JSON.stringify({ cron: this.cron, seq: this.seq })); } catch { /* best effort */ } }
 
@@ -57,6 +85,8 @@ export class Machine {
       XDG_CONFIG_HOME: path.join(this.home, '.config'), XDG_DATA_HOME: path.join(this.home, '.local/share'), XDG_CACHE_HOME: path.join(this.tmp, 'cache'),
       PIP_BREAK_SYSTEM_PACKAGES: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
     };
+    e.MACHINE_ROOT = this.root;
+    if (this.o.fakeRoot) Object.assign(e, { USER: 'root', LOGNAME: 'root', PROOT_TMP_DIR: this.tmp });
     if (p) Object.assign(e, { http_proxy: p, https_proxy: p, HTTP_PROXY: p, HTTPS_PROXY: p, ALL_PROXY: p, no_proxy: '', NO_PROXY: '' });
     return e;
   }
@@ -91,7 +121,8 @@ export class Machine {
 
   // ------------------------------------------------------------------ commands
   private launch(cmd: string, logFd?: number): ChildProcess {
-    const argv = (this.o.confine ?? ((a) => a))(['/bin/bash', '-c', cmd], { home: this.home, root: this.root, tmp: this.tmp });
+    const inner = this.o.fakeRoot ? [this.o.fakeRoot, '-0', '-w', this.home, '/bin/bash', '-c', cmd] : ['/bin/bash', '-c', cmd];
+    const argv = (this.o.confine ?? ((a) => a))(inner, { home: this.home, root: this.root, tmp: this.tmp });
     return spawn(argv[0], argv.slice(1), { cwd: this.home, env: this.env(), detached: true, stdio: logFd !== undefined ? ['ignore', logFd, logFd] : ['ignore', 'pipe', 'pipe'] });
   }
   private running() { return [...this.jobs.values()].filter((j) => j.endedAt === undefined); }
