@@ -54,10 +54,10 @@ export interface FollowState { topic: string; since: number; lastDay: number; tr
 
 /** ordinary wonders for a naive mind to follow: nature, sky, craft, small machines */
 export const FOLLOW_POOL = ['aurora borealis', 'bees', 'volcanoes', 'owls', 'the moon', 'tides', 'glaciers', 'mushrooms', 'comets', 'whales', 'sourdough bread', 'lighthouses', 'bird migration', 'seaweed', 'thunderstorms', 'beavers', 'meteor showers', 'coral reefs', 'otters', 'caves', 'snowflakes', 'windmills', 'rainbows', 'honey', 'hot springs'];
-const BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam)\b/i;
+const BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam|horoscopes?|zodiac|hospitals?|visa|visas|tax|taxes|congress|senate|minister|president|gunman|shooting)\b/i;
 
 /** words from its own daily life or too general to search the news for: a "returning topic" like this gives shops and brand names ("Build-A-Bear Workshop"), not wonders */
-export const OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shelter|home|house|branch(es)?|berries|berry|water|pond|stone|stones|roof|chest|meadow|clearing|forest|map|story|stories|song|poem|drawing|painting|journal|notes?|food|hunger|sleep|rest|tools?|seeds?|plants?|trees?|things?|world|place|time|day|night|learning|reading|thinking|making|work|project|plan|following|news|research|curiosity|weather)\b/i;
+export const OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shelter|home|house|branch(es)?|berries|berry|water|pond|stone|stones|roof|chest|meadow|clearing|forest|map|story|stories|song|poem|drawing|painting|journal|notes?|food|hunger|sleep|rest|tools?|seeds?|plants?|trees?|things?|world|place|time|day|night|learning|reading|thinking|making|work|project|plan|following|news|research|curiosity|weather|changes?|changed|changing|ideas?|people|life|truth|reason|moment|feeling|different|something|nothing|everything|questions?|answers?|minds?|hearts?|dreams?|hospital|hospitals|today|tomorrow|yesterday|morning|evening|afternoon)\b/i;
 export const isFollowable = (k: string) => k.length >= 5 && !BAD.test(k) && !OWN_LIFE.test(k);
 
 /** a news headline worth keeping: long enough, harmless, and about the topic. Google-style "Title - Source" is split. */
@@ -107,6 +107,7 @@ export class Follower {
       if (this.s.outq.length && this.flushDay !== day) { this.flushDay = day; this.flushDraft(); }
       const n = e.me.needs; if (n.hunger < 35 || n.thirst < 35 || n.energy < 30 || n.health < 50) return;
       if (this.s.topic === '' || this.s.since < 0) { this.s.topic = this.chooseTopic(day); this.s.since = day; this.s.items = []; this.s.lastDay = -1; this.save(); r.mem.addEpisode({ tick: e.tick, day, kind: 'plan', text: `I decided to follow “${this.s.topic}” for a week and read what people are saying about it.`, topics: ['following', ...topicsOf(this.s.topic, 2)], valence: 0.3, arousal: 0.3, importance: 3 }); return; }
+      if (!isFollowable(this.s.topic) && !FOLLOW_POOL.includes(this.s.topic) && day - this.s.since < 7) { this.rollOver(day); return; } // an old pick that is now known to be too vague or its own everyday word
       if (day - this.s.since >= 7 && this.s.items.length >= 2) { this.closeWeek(day); return; }
       if (day - this.s.since >= 9) { this.rollOver(day); return; } // a week with too little news: let it go and pick again
       if (this.s.lastDay === day) return;

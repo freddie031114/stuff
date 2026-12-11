@@ -24,6 +24,7 @@ import { InnerLife } from './inner.js';
 import { Wonders } from './wonders.js';
 import { Works } from './works.js';
 import { WorldVerbs } from './worldverbs.js';
+import { Urges } from './urges.js';
 import { Inventions } from './inventions.js';
 import { Moments } from './moments.js';
 import { Interact } from './interact.js';
@@ -109,6 +110,7 @@ export class Resident {
   adventures!: Adventures;
   verbs!: WorldVerbs;
   inventions!: Inventions;
+  urges!: Urges;
   wonders!: Wonders;
   works!: Works;
   topics!: TopicMemory;
@@ -167,6 +169,7 @@ export class Resident {
     this.adventures = new Adventures(this);
     this.verbs = new WorldVerbs(this);
     this.inventions = new Inventions(this);
+    this.urges = new Urges(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
     const pend = this.mem.loadState<Outcome[]>('pending');
@@ -414,7 +417,7 @@ export class Resident {
       else if (!this.killed && (this.outside?.tools.mode('computer') ?? 'auto') === 'auto') { await this.follow.tick(); await this.workshop.tick(); }
     }
     e.step();
-    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick();
+    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 6 === 5) this.urges.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);
     for (const ev of e.drainEvents()) await this.onEvent(ev);
