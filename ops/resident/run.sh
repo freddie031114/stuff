@@ -73,6 +73,27 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+  cp "$REPO/ops/resident/health-snapshot.sh" "$BASE/bin/health-snapshot.sh"; chmod +x "$BASE/bin/health-snapshot.sh"
+  cat > "$UD/resident-health.service" <<UNIT
+[Unit]
+Description=Writes the host-side facts the panel Health view shows (no secrets)
+
+[Service]
+Type=oneshot
+Environment=RESIDENT_HOME=$BASE
+ExecStart=$BASE/bin/health-snapshot.sh
+UNIT
+  cat > "$UD/resident-health.timer" <<UNIT
+[Unit]
+Description=Resident health snapshot every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+UNIT
   cat > "$UD/resident-boot.service" <<UNIT
 [Unit]
 Description=After a reboot: bring up the Resident's computer, its tunnel and the address watcher
@@ -94,7 +115,7 @@ Backlog=256
 [Install]
 WantedBy=sockets.target
 SOCK
-  sc daemon-reload; sc enable resident-boot.service resident-app.service resident-tunnel.service >/dev/null 2>&1 || true; sc enable --now resident-backup.timer >/dev/null 2>&1 || true; echo "units written to $UD"
+  sc daemon-reload; sc enable resident-boot.service resident-app.service resident-tunnel.service >/dev/null 2>&1 || true; sc enable --now resident-backup.timer >/dev/null 2>&1 || true; sc enable --now resident-health.timer >/dev/null 2>&1 || true; echo "units written to $UD"
 }
 case "${1:-status}" in
   install) install_units ;;

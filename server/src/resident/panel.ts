@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
 import { brainsView } from './api.js';
+import { healthView } from './health.js';
 import { parseQuiet } from './alerts.js';
 import type { Resident } from './resident.js';
 import type { ResidentRunner } from './runner.js';
@@ -96,6 +97,7 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   });
   app.post<{ Body: { frozen?: boolean; showScreen?: boolean } }>('/panel/api/computer', A, async (req, reply) => { const w = outside.workstation; if (!w) return reply.code(400).send({ error: 'no computer is connected' }); if (typeof req.body?.showScreen === 'boolean') w.setShowScreen(req.body.showScreen); if (typeof req.body?.frozen === 'boolean') { w.queue.length = 0; const ok = await w.freeze(req.body.frozen); if (!ok) return reply.code(502).send({ error: 'the computer did not answer' }); } return { ok: true, frozen: w.frozen, showScreen: w.showScreen }; });
   app.get('/panel/api/brains', A, async () => brainsView(r));
+  app.get('/panel/api/health', A, async () => healthView(r, runner));
   // ---- notifications card
   app.get('/panel/api/notify', A, async () => {
     const a = r.alerts, p = r.push;
@@ -149,6 +151,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;b
 .badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:20px}
 .seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:#222a34;color:var(--ink);font:inherit}.seg button.on{background:var(--accent);border-color:var(--accent);font-weight:700}
 .draftbox{white-space:pre-wrap;word-break:break-word;background:#0f1218;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px/1.45 inherit;margin:8px 0;max-height:260px;overflow:auto}.outitem{border-top:1px solid var(--line);padding:10px 0}a.b{display:flex;align-items:center;justify-content:center;flex:1;min-height:66px;line-height:1.2;font-size:20px;font-weight:600;border-radius:14px;color:#fff;background:#3a4452;text-decoration:none;text-align:center;box-sizing:border-box}.bigbtns{flex-wrap:wrap}.kindtag{display:inline-block;padding:2px 9px;border-radius:99px;background:#2e3a4d;font-size:12px;margin-bottom:6px}
+.hdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#555}.hdot.ok{background:#4cc38a}.hdot.warn{background:#e8b34a}.hdot.bad{background:#e5575b}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#2a313b;font-size:12px}.err{color:var(--bad)}
 </style></head><body><header><h1 id="t">Resident panel</h1><button class="b" id="out" style="margin:0;display:none">Log out</button></header><main id="m"></main><nav id="n"></nav>
 <script>
@@ -159,7 +162,7 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
 const row2=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
-const TABS=[['approvals','Approvals'],['talk','Talk'],['tools','Tools'],['notify','Notifications'],['computer','Computer'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+const TABS=[['approvals','Approvals'],['talk','Talk'],['tools','Tools'],['notify','Notifications'],['computer','Computer'],['health','Health'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
 let pend=0;
 function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
 async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
@@ -216,6 +219,10 @@ async notify(m){const d=await api('notify');
  h('div',{class:'card'},h('h3',{},'Quiet hours'),h('div',{class:'dim'},(d.quiet?'Muted from '+d.quiet.from+':00 to '+d.quiet.to+':00':'Off')+' · time zone '+d.tz+' · at most '+d.maxPerHour+' alerts an hour'),
   h('div',{},'From ',from,' to ',to,' o-clock ',h('button',{class:'b alt',style:'min-width:0',onclick:async()=>{await post('notify/quiet',{from:Number(from.value),to:Number(to.value)});show()}},'Save'),h('button',{class:'b no',style:'min-width:0',onclick:async()=>{await post('notify/quiet',{off:true});show()}},'Off'))),
  h('div',{class:'card'},h('h3',{},'Last 20 sent'),d.history.length?h('table',{},d.history.map(x=>h('tr',{},h('td',{class:'dim'},when(x.ts)),h('td',{},x.kind),h('td',{},x.title+': '+x.message),h('td',{},x.ok?'sent via '+x.channels.join(', '):'failed '+(x.error||''))))):h('p',{class:'dim'},'Nothing sent yet.')))},
+async health(m){const d=await api('health');const dot=l=>h('span',{class:'hdot '+l});const at=t=>new Date(t).toLocaleString();
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},'Health ',h('span',{class:'pill'},d.worst==='ok'?'all good':d.worst==='warn'?'check soon':'needs a look')),h('div',{class:'dim'},'Read-only. Refreshes when you open this tab.'),h('table',{},d.lines.map(l=>h('tr',{},h('td',{},dot(l.level)),h('td',{class:'dim'},l.label),h('td',{},l.value))))),
+  h('div',{class:'card'},h('h3',{},'Model quota today'),d.router?h('table',{},h('tr',{},h('th',{},'Model'),h('th',{},'Used'),h('th',{},'Left'),h('th',{},'State')),d.models.map(x=>h('tr',{},h('td',{},x.model),h('td',{},x.callsToday+(x.dayLimit?' / '+x.dayLimit:'')),h('td',{},x.quotaLeft===null?'-':x.quotaLeft),h('td',{},x.state)))):h('div',{class:'dim'},'Single-model mode.'),d.resetsAt?h('div',{class:'dim'},'Quotas reset at '+at(d.resetsAt)+' (midnight Pacific).'):null),
+  h('div',{class:'card'},h('h3',{},'Last 5 errors'),d.errors.length?h('table',{},d.errors.map(e=>h('tr',{},h('td',{class:'dim'},at(e.ts)),h('td',{},e.where),h('td',{},e.message)))):h('p',{class:'dim'},'None recently.')))},
 async brains(m){const b=await api('brains');
  if(!b.router){m.replaceChildren(h('div',{class:'card'},h('h3',{},'Brains'),h('div',{class:'dim'},'Single-model mode. Set RESIDENT_ROUTER=free to rotate through the free-tier models.'),h('table',{},(b.models||[]).map(x=>h('tr',{},h('td',{},x.model),h('td',{},x.callsToday+' calls'))))));return}
  const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<90?s+'s ago':Math.round(s/60)+' min ago'};
