@@ -146,3 +146,7 @@ One line each: decision, why.
 - 2026-12-11: neighbors talk through the `routine` chain but only inside their own hard daily allowance (24 calls) and never when the provider is resting; outside-world words in a reply drop it for the script.
 - 2026-12-11: watcher text (names, votes) is data shown on the page and in the story, never put into a model prompt or the character's own thoughts; state key is `flags.spectators` (not `audience`, which a money test greps for).
 - 2026-12-11: prune = fold, hide, never delete: five looking-back tabs became one page with folded parts; empty sections show nothing; old hash links still open each part.
+- 2026-12-12: outings start from a catalogue of read-only public windows (feeds and a few JSON services) chosen by interest kind (`places.ts`), never Wikipedia first; meta pages (edit history, talk, login, auth, donation) are never counted, chosen or remembered; a postcard is composed from one noun extracted from the page, never a pasted title.
+- 2026-12-12: the raft wish becomes a project it starts by itself (`voyage.ts`): gather, build on a later day, sail on a later day, island region; the raft now needs two cordage as well as four logs.
+- 2026-12-12: a goal counts only with evidence (related episodes after the day it was chosen, at least one on a later day); the progress bar waits at 95% until then.
+- 2026-12-12: chore thoughts are rationed in `colourThought` (one per six, two per twelve); the mind says something of its own while the hands work.

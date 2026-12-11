@@ -70,7 +70,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 ## Round 15 (2026-12-11, 12 UTC)
 - [x] Urges (`urges.ts`): ventures and inventions happen without a model turn (3 urges and 1 invention a day max).
 - [ ] Watch `/api/wider` and `/api/inventions` fill up; if the scripts feel samey, add more templates or let flash-lite write them in the nightly reflection.
-- [ ] Marks, beacons and machines are still data only; draw them in the 3D scene (client).
+- [x] Marks, beacons and machines are drawn in the 3D scene (`setExtras` in scene.ts; verified present 2026-12-12).
 - [ ] Follow topic "drizzle" is weather-ish; consider adding more weather words to OWN_LIFE if headlines are only local forecasts.
 
 ## Round 18 (messages 17 and 18)
@@ -82,3 +82,10 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Look at the filmstrip of the new 3D layers on a real phone (the box has no GPU: frame cost is only estimated).
 - [ ] Make a failing mock/instinct action non-fatal: `llm.call` throws on schema failure and the runner then retries the same tick every 10 s; fall back to a safe wander and log it (found 2026-12-12).
 - [ ] Teach the instinct engine more recipes by curiosity (only tools and now foods are tried; clay pot, dried fruit, nets are still left to the model).
+
+## Message 20 (2026-12-12)
+- [x] Wider internet (places.ts), postcards, daily catch-up trip, meta pages, headline filter; raft project and island (voyage.ts); urge reasons in /api/wider; goals need evidence; episode titles; composed neighbor/Talk replies and notes; chore rationing; Today strip wrap.
+- [ ] Draw the raft itself (and the island) in the 3D scene; the scene only knows `raft: true`.
+- [ ] More wishes as projects (digging stick is covered by the tool chain; rope, paint, a lantern for Pim could follow the raft pattern in voyage.ts).
+- [ ] A small model call for the postcard (cheap routine chain) when quota allows; today it is composed from templates and one noun.
+- [ ] Open-Meteo geocoding failed once from the test sandbox; check the live `farsky` window in `/api/sites` and `/api/outing`.
