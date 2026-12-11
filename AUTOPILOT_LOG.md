@@ -118,3 +118,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (8de6ca7 via `ops/resident/deploy.sh`): app active, `/api/health` ok and not resting, public URL 200, no error lines.
 - NEXT: daily timelapse clip; winter/spring thought loop (hunger/cold lines still frequent in `/api/thoughts`); layer 3 of inventions still waits for the owner's decision; check `/api/follow` picks a real wonder next week (current week is still "workshop").
 - BROKEN: nothing new.
+
+## 2026-12-11 (round 15, autopilot run ~12:05 UTC)
+- DONE: live check healthy (flash-lite carrying, Gemma on breaker, public URL 200). Found the wider-world verbs (message 12) and inventions (message 13) almost unused: 1 region in 6 days, 0 inventions, because only a model turn chose them. Added `urges.ts`: every 6 ticks a cheap urge (max 3 ventures + 1 invention a day, at most one per 14 ticks, never when tired/hurt/urgent/asleep) picks a venture verb by interests and what it holds, invents small data things or three safe scripts, and later tries what it made. Weekly follow topic was "change" (politics, horoscopes): abstract words and non-wonders are now skipped, a bad current pick is dropped and re-picked (now "drizzle"). 517+5 tests pass, typecheck clean.
+- DEPLOYED locally (ed16c5b via `ops/resident/deploy.sh`): app active, `/api/health` ok, public URL 200, no error lines.
+- NEXT: watch `/api/wider` and `/api/inventions` fill up; draw marks/beacons/machines in the 3D scene; daily timelapse.
+- BROKEN: nothing new.
