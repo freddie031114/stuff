@@ -61,7 +61,7 @@ export function App() {
   const chatTimer = useRef<any>(0);
   useEffect(() => { if (ev?.event !== 'chat') return; sceneRef.current?.setChatting(true); clearTimeout(chatTimer.current); chatTimer.current = setTimeout(() => sceneRef.current?.setChatting(false), 60000); }, [ev?.at]);
   const [dots, setDots] = useState<Record<string, boolean>>({});
-  useEffect(() => { if (!ev) return; const g = ev.event === 'moment' || ev.event === 'found' || ev.event === 'announce' || ev.event === 'poll' ? 'watch' : ''; if (g) setDots((d) => ({ ...d, [g]: true })); }, [ev?.at]);
+  useEffect(() => { if (!ev) return; const g = ev.event === 'moment' || ev.event === 'found' || ev.event === 'announce' || ev.event === 'poll' || ev.event === 'adventure' || ev.event === 'venture' || ev.event === 'invention' ? 'watch' : ev.event === 'journal' ? 'mind' : ''; if (g) setDots((d) => ({ ...d, [g]: true })); }, [ev?.at]);
   useEffect(() => { const g = slotOf(tab); if (g) setDots((d) => (d[g] ? { ...d, [g]: false } : d)); }, [tab]);
   const ver = useRef<number | null>(null);
   useEffect(() => { if (!s) return; if (ver.current !== null && s.selfVersion !== ver.current) setDots((d) => ({ ...d, mind: true })); ver.current = s.selfVersion; }, [s?.selfVersion]);
@@ -94,7 +94,7 @@ export function App() {
       </aside>)}
       {s?.sky && <div class={`skyfx ${s.sky.kind}`} aria-hidden="true"><i /><i /><i /></div>}
       <ThoughtBubble onOpen={() => setTab('think')} />
-      <OwnerBar />
+      <OwnerBar onCount={(n) => setDots((d) => (!!d.more === (n > 0) ? d : { ...d, more: n > 0 }))} />
       {toast && <div class="toast" role="status">{toast}</div>}
       {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button>{replayCard.id != null && <button class="linkish share" onClick={async () => { const m = await shareLink(`/moment/${replayCard.id}`, replayCard.title); if (m) setToast(m); }}>↗ Share this moment</button>}</div>}
       <Recap />
