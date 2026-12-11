@@ -6,7 +6,8 @@ import { FetchBrowser } from './browser.js';
 import { safeGet } from './net.js';
 import { PlaywrightBrowser } from './chromium.js';
 import { createEgressProxy } from './proxy.js';
-import { selfAddresses } from './policy.js';
+import { selfAddresses, SitePolicy, DEFAULT_SITES } from './policy.js';
+import { Machine } from './machine.js';
 
 /**
  *   WS_TOKEN=...  node/tsx main.ts
@@ -42,6 +43,24 @@ if (mode === 'chromium') {
   await b.start(); browser = b;
 } else browser = new FetchBrowser({ deny });
 
-const ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, get: (u, x) => safeGet(u, { deny, ...(x?.json ? { accept: 'application/json' } : {}) }) });
+// The machine (shell, files, jobs, its own web page). Only ever started inside the kernel sandbox: an unconfined shell would see the owner's files.
+const aptHosts = (): string[] => { const out = new Set<string>(); try { for (const f of ['/etc/apt/sources.list', ...fs.readdirSync('/etc/apt/sources.list.d').map((x) => `/etc/apt/sources.list.d/${x}`)]) { const t = fs.readFileSync(f, 'utf8'); for (const m of t.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) out.add(m[1].toLowerCase()); } } catch { /* no apt */ } return [...out]; };
+const sites = new SitePolicy(path.join(home, 'sites.json'), [...DEFAULT_SITES, ...aptHosts()]);
+let machine: Machine | undefined; let shellNet: (() => { allowed: number; denied: number }) | undefined;
+const llPy = path.join(home, 'bin', 'landlock-exec.py');
+if (process.env.WS_SANDBOX === 'landlock' && fs.existsSync(llPy)) {
+  const sproxy = createEgressProxy({ deny, allow: (h) => sites.allows(h), maxPerSecond: 20, maxPerDay: 20_000 });
+  const sport = Number(process.env.WS_SHELL_PROXY_PORT ?? Number(process.env.WS_PROXY_PORT ?? 0) + 1);
+  await new Promise<void>((ok) => sproxy.server.listen(sport, '127.0.0.1', ok));
+  const nodeDir = path.dirname(process.execPath);
+  shellNet = () => ({ allowed: sproxy.log.filter((l) => l.verdict === 'allow').length, denied: sproxy.log.filter((l) => l.verdict === 'deny').length });
+  machine = new Machine({
+    dir: path.join(home, 'machine'), proxyPort: (sproxy.server.address() as any).port, pathExtra: [nodeDir],
+    confine: (argv, d) => ['/usr/bin/python3', llPy, ...['/usr', '/lib', '/lib64', '/bin', '/sbin', '/etc', '/var/lib/apt', '/var/lib/dpkg', path.dirname(nodeDir)].flatMap((x) => ['--ro', x]), '--rw', '/dev', ...[d.home, d.root, d.tmp].flatMap((x) => ['--rw', x]), '--connect', String((sproxy.server.address() as any).port), '--', ...argv],
+  });
+  machine.startTimer();
+  console.log(`[workstation] machine ready (${path.join(home, 'machine')}), shell network via policy proxy on :${(sproxy.server.address() as any).port}`);
+}
+const ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, machine, sites, shellNet, sandbox: process.env.WS_SANDBOX, get: (u, x) => safeGet(u, { deny, ...(x?.json ? { accept: 'application/json' } : {}) }) });
 ws.server.listen(port, '127.0.0.1', () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs.existsSync(ws.stopFile) ? ' (FROZEN: remove the STOP file to resume)' : ''}`));
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { void ws.close().finally(() => process.exit(0)); });

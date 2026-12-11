@@ -154,3 +154,5 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .namelabel.chatting { background:#25507fdd; } .chatdots { opacity:.9; }
 .sheet:has(.talk) .close { position:absolute; float:none; right:4px; top:4px; }
 .sheet:has(.talk) { overflow:hidden; }
+
+.machinecard { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:12px 0; } .machinecard p { margin:4px 0 8px; color:var(--ink2); font-size:14px; } .machinecard a.b { display:inline-flex; align-items:center; min-height:44px; padding:6px 14px; background:#25507f; border:1px solid var(--blue); border-radius:8px; color:var(--ink); text-decoration:none; }

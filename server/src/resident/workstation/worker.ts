@@ -7,7 +7,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { checkUrl } from '../outside/hardno.js';
 import { Refused, NeedsApproval, FetchBrowser, Pager, type Browser } from './browser.js';
 import { safeGet } from './net.js';
-import { ActionLimiter, pageForModel } from './policy.js';
+import { ActionLimiter, pageForModel, type SitePolicy } from './policy.js';
+import type { Machine } from './machine.js';
 import { isAction, type WsAction, type WsResult, type WsState, type WsView } from './types.js';
 
 /**
@@ -21,6 +22,8 @@ export interface WorkerOpts {
   token: string; browser: Browser; workspace: string; stopFile?: string; limiter?: ActionLimiter; now?: () => number;
   /** how the information tools fetch (default: the policy-checked safeGet) */
   get?: Get;
+  /** the Resident's own machine (shell, files, jobs); absent in reader mode */
+  machine?: Machine; sites?: SitePolicy; sandbox?: string; shellNet?: () => { allowed: number; denied: number };
   actionTimeoutMs?: number; preflight?: string[]; proxyStats?: () => { allowed: number; denied: number };
 }
 const WS_EXT = /\.(txt|md|csv|json)$/i;
@@ -64,7 +67,7 @@ export function createWorkstation(o: WorkerOpts) {
     return path.relative(filesDir, full);
   };
   const record = (a: WsAction, ok: boolean, note?: string) => {
-    const target = a.do === 'type' ? a.field : 'query' in a ? a.query : 'title' in a ? a.title : a.do === 'api' ? `${a.name} ${a.arg ?? ''}` : 'url' in a ? a.url : 'text' in a && (a as any).text && a.do !== 'write_file' ? String((a as any).text) : 'link' in a ? `link ${(a as any).link}` : 'field' in a ? a.field : 'name' in a ? (a as any).name : 'path' in a ? (a as any).path : '';
+    const target = a.do === 'sh' ? a.cmd.replace(/\s+/g, ' ') : a.do === 'put' || a.do === 'cat' || a.do === 'edit' ? a.path : a.do === 'install' ? `${a.via} ${a.pkgs}` : a.do === 'type' ? a.field : 'query' in a ? a.query : 'title' in a ? a.title : a.do === 'api' ? `${a.name} ${a.arg ?? ''}` : 'url' in a ? a.url : 'text' in a && (a as any).text && a.do !== 'write_file' ? String((a as any).text) : 'link' in a ? `link ${(a as any).link}` : 'field' in a ? a.field : 'name' in a ? (a as any).name : 'path' in a ? (a as any).path : '';
     const e = { ts: now(), do: a.do, target: String(target).slice(0, 120), ok, ...(note ? { note: note.slice(0, 120) } : {}) };
     log.push(e); if (log.length > 200) log.shift();
     try { fs.appendFileSync(path.join(o.workspace, 'log', `actions-${new Date(now()).toISOString().slice(0, 10)}.jsonl`), JSON.stringify(e) + '\n'); } catch { /* the log is best effort */ }
@@ -85,6 +88,28 @@ export function createWorkstation(o: WorkerOpts) {
     if (!t || t.exp < now() || t.action !== action || t.url !== o.browser.current().url) return false;
     tokens.delete(token); return true;
   };
+
+  /** everything on the machine: untrusted output goes through the same screen as web pages before the Resident reads it */
+  async function machineAction(a: WsAction): Promise<WsResult> {
+    const M = o.machine; if (!M) return { ok: false, error: 'this workstation has no machine (reader mode)' };
+    const out = (r: { ok: boolean; text?: string; error?: string; job?: string }): WsResult => { const t = r.text ? pageForModel(r.text) : null; return { ok: r.ok, ...(t ? { text: t.text, flagged: t.flagged } : {}), ...(r.error ? { error: r.error } : {}) }; };
+    switch (a.do) {
+      case 'sh': return out(a.bg ? M.start(a.cmd) : await M.sh(a.cmd, a.secs ?? 60));
+      case 'jobs': return out({ ok: true, text: `${M.jobList()}\n--- scheduled:\n${M.cronList()}` });
+      case 'job_log': return out(M.log(a.id));
+      case 'job_stop': return out(M.stop(a.id));
+      case 'put': return out(M.put(a.path, a.text));
+      case 'cat': return out(M.cat(a.path));
+      case 'ls': return out(M.ls(a.path));
+      case 'edit': return out(M.edit(a.path, a.old, a.new));
+      case 'install': return out(await M.install(a.via, a.pkgs));
+      case 'cron': return out(a.remove && a.id ? M.cronDel(a.id) : a.cmd ? M.cronSet(a.cmd, a.every_min ?? 60, a.id) : { ok: true, text: M.cronList() });
+      case 'snapshot': return out(await M.snapshot(a.name));
+      case 'restore': return out(await M.restore(a.name));
+      case 'reset': return out(await M.reset());
+      default: return { ok: false, error: 'not a machine action' };
+    }
+  }
 
   async function perform(a: WsAction): Promise<WsResult> {
     const B = o.browser;
@@ -120,6 +145,7 @@ export function createWorkstation(o: WorkerOpts) {
         case 'write_file': { const f = saveFile(a.path, pageForModel(a.text).text, false); return { ok: true, text: `saved ${f}`, files: listFiles() }; }
         case 'read_file': { const t = fs.readFileSync(safeName(a.path), 'utf8').slice(0, 4000); return { ok: true, text: pageForModel(t).text }; }
         case 'list_files': return { ok: true, files: listFiles() };
+        case 'sh': case 'jobs': case 'job_log': case 'job_stop': case 'put': case 'cat': case 'ls': case 'edit': case 'install': case 'cron': case 'snapshot': case 'restore': case 'reset': return await machineAction(a);
       }
     } catch (e) {
       if (e instanceof Refused || e instanceof ToolRefused) return { ok: false, error: e.message };
@@ -135,7 +161,7 @@ export function createWorkstation(o: WorkerOpts) {
     if ('url' in raw) { const v = checkUrl(raw.url); if (!v.ok) { record(raw, false, v.reason); return { ok: false, error: v.reason }; } }
     busy = true; lastAt = now();
     try {
-      const res = await Promise.race([perform(raw), new Promise<WsResult>((ok) => setTimeout(() => ok({ ok: false, error: 'that took too long and was stopped' }), o.actionTimeoutMs ?? 25_000))]);
+      const res = await Promise.race([perform(raw), new Promise<WsResult>((ok) => setTimeout(() => ok({ ok: false, error: 'that took too long and was stopped' }), (['sh', 'install', 'snapshot', 'restore', 'reset'].includes(raw.do) ? 310_000 : (o.actionTimeoutMs ?? 25_000))))]);
       record(raw, res.ok || !!res.needsApproval, res.error ?? (res.needsApproval ? 'waiting for approval' : undefined));
       // keep a fresh screen for anyone watching
       if (res.ok && ['open', 'click', 'back', 'scroll', 'type'].includes(raw.do)) { const s = await o.browser.screenshot().catch(() => null); if (s) { lastShot = s; lastShotAt = now(); } }
@@ -143,7 +169,7 @@ export function createWorkstation(o: WorkerOpts) {
     } finally { busy = false; }
   }
 
-  const state = (): WsState => ({ mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), preflight: o.preflight ?? [], ...(o.proxyStats ? { proxy: o.proxyStats() } : {}) });
+  const state = (): WsState => ({ ...(o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? 'none', sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}), mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), preflight: o.preflight ?? [], ...(o.proxyStats ? { proxy: o.proxyStats() } : {}) });
 
   const server = http.createServer((req, res) => {
     const send = (code: number, body: unknown) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
@@ -151,8 +177,33 @@ export function createWorkstation(o: WorkerOpts) {
     if (got.length !== want.length || !timingSafeEqual(got, want)) return send(401, { error: 'bad token' });
     if (req.method === 'GET' && req.url === '/state') return send(200, state());
     if (req.method === 'GET' && req.url === '/screen') { if (!lastShot) { res.statusCode = 204; return res.end(); } res.setHeader('content-type', 'image/jpeg'); res.setHeader('x-shot-at', String(lastShotAt)); return res.end(lastShot); }
-    if (req.method === 'POST' && req.url === '/stop') { fs.writeFileSync(stopFile, new Date(now()).toISOString()); return send(200, { stopped: true }); }
-    if (req.method === 'POST' && req.url === '/resume') { fs.rmSync(stopFile, { force: true }); return send(200, { stopped: false }); }
+    if (req.method === 'POST' && req.url === '/stop') { fs.writeFileSync(stopFile, new Date(now()).toISOString()); o.machine?.killAll(); return send(200, { stopped: true }); }
+    if (req.method === 'POST' && req.url === '/resume') { fs.rmSync(stopFile, { force: true }); o.machine?.resume(); return send(200, { stopped: false }); }
+    if (req.method === 'GET' && req.url?.startsWith('/site/')) {
+      const f = o.machine?.siteFile(req.url.slice(5)); if (!f || stopped()) return send(404, { error: 'not found' });
+      res.statusCode = 200; res.setHeader('content-type', f.type); return res.end(fs.readFileSync(f.file));
+    }
+    if (req.method === 'POST' && req.url === '/machine/sites') {
+      let b = ''; req.on('data', (c) => { b += c; if (b.length > 5000) req.destroy(); });
+      req.on('end', () => {
+        let j: any; try { j = JSON.parse(b); } catch { return send(400, { error: 'bad json' }); }
+        const P = o.sites; if (!P) return send(400, { error: 'no machine' });
+        let r: { ok: boolean; error?: string } = { ok: true };
+        if (j.op === 'add') r = P.add(String(j.host ?? '')); else if (j.op === 'remove') P.remove(String(j.host ?? '')); else if (j.op === 'any') P.setAny(!!j.on); else r = { ok: false, error: 'unknown op' };
+        send(r.ok ? 200 : 400, { ...r, sites: P.view() });
+      });
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/machine/admin') {
+      let b = ''; req.on('data', (c) => { b += c; if (b.length > 2000) req.destroy(); });
+      req.on('end', async () => {
+        let j: any; try { j = JSON.parse(b); } catch { return send(400, { error: 'bad json' }); }
+        const M = o.machine; if (!M) return send(400, { error: 'no machine' });
+        const r = j.op === 'snapshot' ? await M.snapshot(String(j.name ?? 'manual')) : j.op === 'restore' ? await M.restore(String(j.name ?? '')) : j.op === 'reset' ? await M.reset() : { ok: false, error: 'unknown op' };
+        send(r.ok ? 200 : 400, r);
+      });
+      return;
+    }
     if (req.method === 'POST' && req.url === '/act') {
       let b = ''; req.on('data', (c) => { b += c; if (b.length > 300_000) req.destroy(); });
       req.on('end', async () => { let j: any; try { j = JSON.parse(b); } catch { return send(400, { ok: false, error: 'bad json' }); } send(200, await act(j)); });
@@ -160,7 +211,7 @@ export function createWorkstation(o: WorkerOpts) {
     }
     return send(404, { error: 'not found' });
   });
-  return { server, act, state, stopFile, tokens, close: async () => { server.close(); await o.browser.close(); } };
+  return { server, act, state, stopFile, tokens, close: async () => { o.machine?.stopTimer(); o.machine?.killAll(); server.close(); await o.browser.close(); } };
 }
 
 export { FetchBrowser };

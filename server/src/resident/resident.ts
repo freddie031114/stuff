@@ -61,6 +61,19 @@ export function workstationAction(a: Extract<Action, { type: 'computer' }>): imp
     case 'back': return { do: 'back' };
     case 'save': return { do: 'save', name: a.field ?? 'page.txt' } as any;
     case 'download': return { do: 'download', link: a.link ?? 1 };
+    case 'sh': return { do: 'sh', cmd: a.cmd ?? '', ...(a.secs ? { secs: a.secs } : {}) };
+    case 'bg': return { do: 'sh', cmd: a.cmd ?? '', bg: true };
+    case 'put': return { do: 'put', path: a.path ?? '', text: a.text ?? '' };
+    case 'cat': return { do: 'cat', path: a.path ?? '' };
+    case 'ls': return { do: 'ls', ...(a.path ? { path: a.path } : {}) };
+    case 'edit': return { do: 'edit', path: a.path ?? '', old: a.old ?? '', new: a.text ?? '' };
+    case 'install': return { do: 'install', via: a.via ?? 'apt', pkgs: a.pkgs ?? '' };
+    case 'jobs': return { do: 'jobs' };
+    case 'log': return { do: 'job_log', id: a.id ?? '' };
+    case 'stop': return { do: 'job_stop', id: a.id ?? '' };
+    case 'cron': return { do: 'cron', ...(a.cmd ? { cmd: a.cmd } : {}), ...(a.every ? { every_min: a.every } : {}), ...(a.id ? { id: a.id } : {}), ...(a.cmd ? {} : a.id ? { remove: true } : {}) };
+    case 'snapshot': return { do: 'snapshot', name: a.field ?? 'manual' };
+    case 'restore': return { do: 'restore', name: a.field ?? '' };
     default: return { do: 'read' } as any;
   }
 }

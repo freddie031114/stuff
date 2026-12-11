@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import { checkUrl } from '../outside/hardno.js';
@@ -96,4 +97,37 @@ export class ActionLimiter {
     return { ok: true };
   }
   get used() { return this.today; }
+}
+
+/**
+ * The sites the Resident's MACHINE (its shell) may reach. The browser has its own, wider reading policy; the shell is stricter because
+ * a command can send data, not just fetch it. Defaults are package registries and code hosts; the owner adds or removes sites, or
+ * flips "any public site" on, and every change is saved and visible on the Computer tab.
+ */
+export const DEFAULT_SITES = [
+  'archive.ubuntu.com', 'security.ubuntu.com', 'ports.ubuntu.com', 'deb.debian.org', 'pypi.org', 'files.pythonhosted.org', 'registry.npmjs.org', 'github.com', 'codeload.github.com',
+  'raw.githubusercontent.com', 'objects.githubusercontent.com', 'crates.io', 'static.crates.io', 'index.crates.io', 'proxy.golang.org', 'wikipedia.org', 'wikimedia.org',
+];
+const SITE_NAME = /^(?=.{3,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+export class SitePolicy {
+  allowed: string[] = []; any = false;
+  constructor(private file?: string, public defaults: string[] = DEFAULT_SITES) {
+    if (file) { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); this.allowed = (j.allowed ?? []).filter((x: any) => typeof x === 'string' && SITE_NAME.test(x)).slice(0, 100); this.any = j.any === true; } catch { /* first start */ } }
+  }
+  private save() { if (this.file) { try { fs.writeFileSync(this.file, JSON.stringify({ allowed: this.allowed, any: this.any })); } catch { /* best effort */ } } }
+  allows(host: string): boolean {
+    const h = host.toLowerCase();
+    if (this.any) return true;
+    return [...this.defaults, ...this.allowed].some((e) => h === e || h.endsWith('.' + e));
+  }
+  add(host: string, deny: string[] = []): { ok: boolean; error?: string } {
+    const h = host.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!SITE_NAME.test(h)) return { ok: false, error: 'that is not a site name' };
+    const v = checkTarget(h, 443, deny); if (!v.ok) return { ok: false, error: v.reason };
+    if (this.allowed.length >= 100) return { ok: false, error: 'too many sites' };
+    if (!this.allowed.includes(h)) this.allowed.push(h); this.save(); return { ok: true };
+  }
+  remove(host: string) { this.allowed = this.allowed.filter((x) => x !== host.toLowerCase()); this.save(); }
+  setAny(on: boolean) { this.any = !!on; this.save(); }
+  view() { return { allowed: this.allowed.slice(), any: this.any, defaults: this.defaults.slice() }; }
 }

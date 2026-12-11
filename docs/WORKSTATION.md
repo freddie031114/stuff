@@ -33,3 +33,23 @@ ops/tunnel-watch.sh start|status|once                   # public-link watcher (n
 
 ## Tests
 `server/test/workstation-net.test.ts`, `workstation-worker.test.ts`, `workstation-client.test.ts` (fake browser, fake web, approval flow, kill switch, injection, drafts, curiosity habit, 6-day soak). Real Chromium: `npx tsx server/src/resident/workstation/chromium-check.ts` (from `server/`).
+
+## The machine (a real computer of its own, no root)
+
+The owner asked for "the functionality of a person with a computer": install software, run servers, build and host small projects, keep files, run scheduled jobs.
+
+**Options looked at** (on the ops box, user `ops`, no root, kernel 7.0):
+- *Rootless container with root inside (podman, bubblewrap, user namespaces):* not installed, and the kernel's AppArmor policy blocks unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns = 1`). Not possible without the owner.
+- *proot (fake root with ptrace) plus a downloaded Alpine/Ubuntu root filesystem:* would give `apt`/`apk` as "root". It needs a prebuilt third-party binary fetched from the internet; the safety layer in this environment refused that download, so I did **not** do it. If the owner wants it, it is a one-time approval and a small addition (the machine already isolates by folder, so proot would only add the fake-root feel).
+- *A container or VM on vpn2:* vpn2 also runs the owner's VPN, firewall and sshd. Putting an AI-controlled machine next to those is a worse risk than anything on the ops box. Not chosen.
+- **Chosen: a plain user account locked in by Landlock, with software installed in user space.** The Landlock sandbox (same mechanism as the browser) lets the shell see only its own folder (read-write) and the system libraries (read-only). Software is installed without root by asking `apt` what is missing, downloading the signed `.deb` files through the policy proxy and unpacking them into the machine's own folder (`apt-get -s`, `apt-get download`, `dpkg-deb -x`); `npm -g` and `pip --user` install into its home. Tested for real: `jq`, `tree`, `python3-pip`, `gcc` + `make` (a C program compiled and ran), `requests`.
+
+**What is inside** (`server/src/resident/workstation/machine.ts`): a persistent home (`~/workstation/machine/home`), a user-space system layer (`.../root`), a terminal (`sh`, with a time limit and capped output), background jobs with logs (`bg`, `jobs`, `log`, `stop`; at most 4), a file editor (`put`, `cat`, `ls`, `edit`), git and curl (from the host), scheduled jobs it controls (`cron`, at most 5, never more often than every 10 minutes), snapshots and a one-command reset (`snapshot`, `restore`, Computer tab "Reset"), and its own web page: files under `site/` are served at `/its-site/` (html, css, images only, no scripts, CSP sandbox, and an "this page was made by an AI" ribbon on every page).
+
+**What it cannot reach:** the owner's files, the repo, the Resident's database and keys, the worker's own files (token, STOP file, logs), `/proc` of other processes (tested: `Permission denied`), localhost services, and any private address or the VPN server. The shell has no environment from the worker (tested: no keys or tokens appear in `env`).
+
+**Network:** the shell can only open TCP connections to a second policy proxy (Landlock `--connect <port>`). That proxy applies the owner's **allowed-sites list**: package registries and code hosts by default (Ubuntu archives, PyPI, npm, GitHub, crates.io, Go proxy, Wikipedia); the owner adds or removes sites on the Computer tab, or turns on "any public site" (still never private addresses or this server). Everything is logged. Known limit: Landlock does not filter UDP, so a hijacked process could in theory send UDP packets; it has nothing secret to send.
+
+**Accounts and the outside world** are unchanged: creating an account, submitting a form, posting or sending anything is a Tier 1 action that waits for the owner's tap (drafts go to the Outbox). The machine has no credentials of any kind, so `git push` or API posts to a site cannot succeed unless the owner adds the site *and* the Resident has been given a credential, which nothing does automatically. A free mailbox is **not** set up: every free mail provider needs a phone number or a CAPTCHA, which is exactly what the rules forbid.
+
+**Owner controls (Computer tab in the panel):** STOP EVERYTHING NOW (kills all jobs and refuses new commands), allowed sites with toggles, snapshot and reset, a "what my computer can do now" card, the activity log.

@@ -187,6 +187,7 @@ export function Computer() {
       <div class="bar">{c.url || 'about:blank'}</div>
       {showImg ? <img src={`/api/computer/screen.jpg?n=${shot}`} alt="Its screen" onError={() => setNoShot(true)} /> : (<div class="reader"><strong>{c.title || 'Nothing open'}</strong><p>{c.excerpt || 'It is not looking at anything right now.'}</p>{c.page && <small>page {c.page}</small>}{!!c.links?.length && <ul>{c.links.map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>}</div>)}
     </div>
+    {c.machine && (<div class="machinecard"><b>It also has a machine of its own</b><p>A private Linux home where it can run programs, write files and keep projects going between days. It is sandboxed: it cannot see anyone's files or keys, and its owner can switch it off at any time.</p>{c.siteFiles > 0 ? <a class="b" href="/its-site/" target="_blank" rel="noopener">Open the web page it made</a> : <small class="note">It has not published a web page yet.</small>}</div>)}
     {!!c.notes?.length && (<><h4>What it learned</h4>{c.notes.map((n: any, i: number) => <article key={i} class="entry"><header><span>{dayOf(n.day)}</span></header><p>{n.text}</p></article>)}</>)}
     <h4>Recent actions</h4>
     {!c.log?.length && <p class="empty">Nothing yet.</p>}

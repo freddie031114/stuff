@@ -10,7 +10,7 @@ import { defaultResolver, type Resolver } from './net.js';
  * is logged; and there is a global rate limit. The proxy itself listens on loopback only.
  */
 export interface ProxyLogEntry { ts: number; method: string; host: string; port: number; verdict: 'allow' | 'deny' | 'error'; reason?: string; bytes?: number }
-export interface ProxyOpts { deny?: string[]; resolver?: Resolver; connect?: (ip: string, port: number) => net.Socket; maxPerSecond?: number; maxPerDay?: number; now?: () => number; maxConcurrent?: number }
+export interface ProxyOpts { deny?: string[]; resolver?: Resolver; connect?: (ip: string, port: number) => net.Socket; maxPerSecond?: number; maxPerDay?: number; now?: () => number; maxConcurrent?: number; /** when given, a name must also pass this (the shell's allowed-sites list) */ allow?: (host: string) => boolean }
 
 export function createEgressProxy(o: ProxyOpts = {}) {
   const log: ProxyLogEntry[] = [];
@@ -31,6 +31,8 @@ export function createEgressProxy(o: ProxyOpts = {}) {
   async function vet(host: string, port: number): Promise<{ ok: true; ip: string } | { ok: false; reason: string }> {
     const t = checkTarget(host, port, o.deny ?? []);
     if (!t.ok) return { ok: false, reason: t.reason! };
+    if (o.allow && !net.isIP(host) && !o.allow(host)) return { ok: false, reason: `${host} is not on the owner's allowed-sites list` };
+    if (o.allow && net.isIP(host)) return { ok: false, reason: 'the machine may only use site names from the allowed list' };
     let ips: string[];
     try { ips = net.isIP(host) ? [host] : await resolver(host); } catch { return { ok: false, reason: 'the name did not resolve' }; }
     if (!ips.length) return { ok: false, reason: 'the name did not resolve' };
@@ -61,6 +63,8 @@ export function createEgressProxy(o: ProxyOpts = {}) {
     req.pipe(up);
   });
 
+  server.on('clientError', (_e, sock) => { try { sock.destroy(); } catch { /* gone */ } });
+  server.on('connection', (sock) => sock.on('error', () => { /* a client that resets the connection must never crash the worker */ }));
   server.on('connect', async (req, client: net.Socket, head: Buffer) => {
     const [h, p] = String(req.url ?? '').split(/:(?=\d+$)/);
     const host = (h ?? '').replace(/^\[|\]$/g, ''), port = Number(p || 443);

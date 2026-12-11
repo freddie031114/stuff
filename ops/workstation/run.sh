@@ -20,7 +20,7 @@ case "${1:-status}" in
   start)
     ensure_token; sync_app
     if running; then echo "already running"; exit 0; fi
-    mkdir -p "$WS_HOME/tmp" "$WS_HOME/home"
+    mkdir -p "$WS_HOME/tmp" "$WS_HOME/home" "$WS_HOME/bin"; cp "$REPO/ops/workstation/landlock-exec.py" "$WS_HOME/bin/landlock-exec.py"   # the machine's shell is confined with this copy
     LL="$REPO/ops/workstation/landlock-exec.py"; PY="$(command -v python3 || echo /usr/bin/python3)"
     # Landlock (kernel feature, no root needed): the worker AND any browser it starts can only see /usr, /etc, their own folder and the
     # browser files, and can only connect to web ports (80/443/53) and the local proxy. The ssh keys, tokens and repo are invisible to them.
@@ -31,7 +31,7 @@ case "${1:-status}" in
     PROXY_PORT=$((WS_PORT + 1))
     ENVV="PATH=$(dirname "$NODE"):/usr/bin:/bin HOME='$WS_HOME/home' TMPDIR='$WS_HOME/tmp' LD_LIBRARY_PATH='$HOME/libs/root/usr/lib/x86_64-linux-gnu' FONTCONFIG_FILE='$HOME/libs/fonts.conf' WS_PLAYWRIGHT_DIR='$HOME/pw' PLAYWRIGHT_BROWSERS_PATH='$HOME/.cache/ms-playwright' WS_TOKEN_STDIN=1 WS_HOME='$WS_HOME' WS_PORT='$WS_PORT' WS_PROXY_PORT='$PROXY_PORT' WS_MODE='$WS_MODE' WS_DENY='${WS_DENY:-}' WS_NO_SANDBOX=1 WS_SANDBOX='$SANDBOX'"
     if [ "$SANDBOX" = landlock ]; then
-      RUN="exec env -i $ENVV '$PY' '$LL' --ro /usr --ro /lib --ro /lib64 --ro /bin --ro /sbin --ro /etc --ro /run/systemd/resolve --ro /proc --ro /sys --rw /dev --ro '$(dirname "$(dirname "$NODE")")' --ro '$HOME/pw' --ro '$HOME/.cache/ms-playwright' --ro '$HOME/libs' --rw '$WS_HOME' --connect 80 --connect 443 --connect 53 --connect $PROXY_PORT --bind $WS_PORT --bind $PROXY_PORT -- '$NODE' '$APP/workstation.mjs' < '$TOKEN_FILE'"
+      RUN="exec env -i $ENVV '$PY' '$LL' --ro /usr --ro /lib --ro /lib64 --ro /bin --ro /sbin --ro /etc --ro /run/systemd/resolve --ro /var/lib/apt --ro /var/lib/dpkg --ro /proc --ro /sys --rw /dev --ro '$(dirname "$(dirname "$NODE")")' --ro '$HOME/pw' --ro '$HOME/.cache/ms-playwright' --ro '$HOME/libs' --rw '$WS_HOME' --connect 80 --connect 443 --connect 53 --connect $PROXY_PORT --connect $((PROXY_PORT + 1)) --bind $WS_PORT --bind $PROXY_PORT --bind $((PROXY_PORT + 1)) -- '$NODE' '$APP/workstation.mjs' < '$TOKEN_FILE'"
     else
       RUN="exec env -i $ENVV '$NODE' '$APP/workstation.mjs' < '$TOKEN_FILE'"
     fi

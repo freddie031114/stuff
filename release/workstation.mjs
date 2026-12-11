@@ -1,9 +1,9 @@
 import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);
 
 // server/src/resident/workstation/main.ts
-import fs2 from "node:fs";
+import fs4 from "node:fs";
 import os4 from "node:os";
-import path3 from "node:path";
+import path4 from "node:path";
 
 // server/src/resident/outside/hardno.ts
 var ADULT = /(porn|xxx|xvideos|onlyfans|redtube|hentai|nsfw|camgirl|escort|erotic|adult-?(site|content)|\bsex\b)/i;
@@ -260,7 +260,7 @@ ${days.join("\n")}`);
 
 // server/src/resident/workstation/worker.ts
 import http2 from "node:http";
-import fs from "node:fs";
+import fs2 from "node:fs";
 import os2 from "node:os";
 import path from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -271,6 +271,7 @@ import http from "node:http";
 import https from "node:https";
 
 // server/src/resident/workstation/policy.ts
+import fs from "node:fs";
 import os from "node:os";
 import net from "node:net";
 var ALWAYS_DENY = ["198.13.43.133"];
@@ -368,6 +369,78 @@ var ActionLimiter = class {
   }
   get used() {
     return this.today;
+  }
+};
+var DEFAULT_SITES = [
+  "archive.ubuntu.com",
+  "security.ubuntu.com",
+  "ports.ubuntu.com",
+  "deb.debian.org",
+  "pypi.org",
+  "files.pythonhosted.org",
+  "registry.npmjs.org",
+  "github.com",
+  "codeload.github.com",
+  "raw.githubusercontent.com",
+  "objects.githubusercontent.com",
+  "crates.io",
+  "static.crates.io",
+  "index.crates.io",
+  "proxy.golang.org",
+  "wikipedia.org",
+  "wikimedia.org"
+];
+var SITE_NAME = /^(?=.{3,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+var SitePolicy = class {
+  constructor(file, defaults = DEFAULT_SITES) {
+    this.file = file;
+    this.defaults = defaults;
+    if (file) {
+      try {
+        const j = JSON.parse(fs.readFileSync(file, "utf8"));
+        this.allowed = (j.allowed ?? []).filter((x) => typeof x === "string" && SITE_NAME.test(x)).slice(0, 100);
+        this.any = j.any === true;
+      } catch {
+      }
+    }
+  }
+  file;
+  defaults;
+  allowed = [];
+  any = false;
+  save() {
+    if (this.file) {
+      try {
+        fs.writeFileSync(this.file, JSON.stringify({ allowed: this.allowed, any: this.any }));
+      } catch {
+      }
+    }
+  }
+  allows(host) {
+    const h = host.toLowerCase();
+    if (this.any) return true;
+    return [...this.defaults, ...this.allowed].some((e) => h === e || h.endsWith("." + e));
+  }
+  add(host, deny2 = []) {
+    const h = host.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!SITE_NAME.test(h)) return { ok: false, error: "that is not a site name" };
+    const v = checkTarget(h, 443, deny2);
+    if (!v.ok) return { ok: false, error: v.reason };
+    if (this.allowed.length >= 100) return { ok: false, error: "too many sites" };
+    if (!this.allowed.includes(h)) this.allowed.push(h);
+    this.save();
+    return { ok: true };
+  }
+  remove(host) {
+    this.allowed = this.allowed.filter((x) => x !== host.toLowerCase());
+    this.save();
+  }
+  setAny(on) {
+    this.any = !!on;
+    this.save();
+  }
+  view() {
+    return { allowed: this.allowed.slice(), any: this.any, defaults: this.defaults.slice() };
   }
 };
 
@@ -584,7 +657,7 @@ var FetchBrowser = class extends Base {
 };
 
 // server/src/resident/workstation/types.ts
-var ACTIONS = ["open", "click", "type", "submit", "scroll", "back", "read", "screenshot", "save", "download", "write_file", "read_file", "list_files", "search", "feed", "wiki", "api"];
+var ACTIONS = ["open", "click", "type", "submit", "scroll", "back", "read", "screenshot", "save", "download", "write_file", "read_file", "list_files", "search", "feed", "wiki", "api", "sh", "jobs", "job_log", "job_stop", "put", "cat", "ls", "edit", "install", "cron", "snapshot", "restore", "reset"];
 function isAction(a) {
   if (!a || typeof a !== "object" || !ACTIONS.includes(a.do)) return false;
   const s = (v, max = 2e3) => typeof v === "string" && v.length <= max;
@@ -615,6 +688,26 @@ function isAction(a) {
       return s(a.title, 160);
     case "api":
       return s(a.name, 20) && (a.arg === void 0 || s(a.arg, 80));
+    case "sh":
+      return s(a.cmd, 4e3) && (a.secs === void 0 || Number.isFinite(a.secs)) && (a.bg === void 0 || typeof a.bg === "boolean");
+    case "job_log":
+    case "job_stop":
+      return s(a.id, 12);
+    case "put":
+      return s(a.path, 200) && s(a.text, 4e5);
+    case "cat":
+      return s(a.path, 200);
+    case "ls":
+      return a.path === void 0 || s(a.path, 200);
+    case "edit":
+      return s(a.path, 200) && s(a.old, 2e4) && s(a.new, 1e5);
+    case "install":
+      return s(a.via, 8) && s(a.pkgs, 300);
+    case "cron":
+      return (a.cmd === void 0 || s(a.cmd, 4e3)) && (a.id === void 0 || s(a.id, 12)) && (a.every_min === void 0 || Number.isFinite(a.every_min));
+    case "snapshot":
+    case "restore":
+      return s(a.name, 30);
     default:
       return true;
   }
@@ -627,7 +720,7 @@ function credentialExposure(home2 = os2.homedir(), env = process.env) {
   const found = [];
   const readable = (p) => {
     try {
-      fs.accessSync(p, fs.constants.R_OK);
+      fs2.accessSync(p, fs2.constants.R_OK);
       return true;
     } catch {
       return false;
@@ -642,8 +735,8 @@ function createWorkstation(o) {
   const now = o.now ?? Date.now;
   const limiter = o.limiter ?? new ActionLimiter(20, 1500, now);
   const stopFile = o.stopFile ?? path.join(o.workspace, "STOP");
-  fs.mkdirSync(path.join(o.workspace, "files"), { recursive: true });
-  fs.mkdirSync(path.join(o.workspace, "log"), { recursive: true });
+  fs2.mkdirSync(path.join(o.workspace, "files"), { recursive: true });
+  fs2.mkdirSync(path.join(o.workspace, "log"), { recursive: true });
   const tokens = /* @__PURE__ */ new Map();
   const log = [];
   let busy = false, lastShot = null, lastShotAt = 0, lastAt = 0;
@@ -657,7 +750,7 @@ function createWorkstation(o) {
     const r = screened(synthView());
     return { ok: true, view: r.view, flagged: r.flagged };
   };
-  const stopped = () => fs.existsSync(stopFile);
+  const stopped = () => fs2.existsSync(stopFile);
   const filesDir = path.join(o.workspace, "files");
   const safeName = (p) => {
     const n = p.replace(/^\/+/, "");
@@ -666,24 +759,24 @@ function createWorkstation(o) {
     if (!full.startsWith(filesDir + path.sep)) throw new Refused("that path is outside the workspace");
     return full;
   };
-  const dirSize = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? dirSize(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
-  const listFiles = (d = filesDir, pre = "") => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? listFiles(path.join(d, e.name), pre + e.name + "/") : [pre + e.name]).slice(0, 200);
+  const dirSize = (d) => fs2.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? dirSize(path.join(d, e.name)) : fs2.statSync(path.join(d, e.name)).size), 0);
+  const listFiles = (d = filesDir, pre = "") => fs2.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? listFiles(path.join(d, e.name), pre + e.name + "/") : [pre + e.name]).slice(0, 200);
   const saveFile = (name, data, tidy = true) => {
     const full = safeName(tidy ? name.replace(/[^A-Za-z0-9._\-/]/g, "_").slice(0, 79) : name);
     const bytes = Buffer.byteLength(data);
     if (bytes > 5e6) throw new Refused("that file is too big");
     if (dirSize(filesDir) + bytes > MAX_WORKSPACE_BYTES) throw new Refused("the workspace is full");
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, data);
+    fs2.mkdirSync(path.dirname(full), { recursive: true });
+    fs2.writeFileSync(full, data);
     return path.relative(filesDir, full);
   };
   const record = (a, ok2, note) => {
-    const target = a.do === "type" ? a.field : "query" in a ? a.query : "title" in a ? a.title : a.do === "api" ? `${a.name} ${a.arg ?? ""}` : "url" in a ? a.url : "text" in a && a.text && a.do !== "write_file" ? String(a.text) : "link" in a ? `link ${a.link}` : "field" in a ? a.field : "name" in a ? a.name : "path" in a ? a.path : "";
+    const target = a.do === "sh" ? a.cmd.replace(/\s+/g, " ") : a.do === "put" || a.do === "cat" || a.do === "edit" ? a.path : a.do === "install" ? `${a.via} ${a.pkgs}` : a.do === "type" ? a.field : "query" in a ? a.query : "title" in a ? a.title : a.do === "api" ? `${a.name} ${a.arg ?? ""}` : "url" in a ? a.url : "text" in a && a.text && a.do !== "write_file" ? String(a.text) : "link" in a ? `link ${a.link}` : "field" in a ? a.field : "name" in a ? a.name : "path" in a ? a.path : "";
     const e = { ts: now(), do: a.do, target: String(target).slice(0, 120), ok: ok2, ...note ? { note: note.slice(0, 120) } : {} };
     log.push(e);
     if (log.length > 200) log.shift();
     try {
-      fs.appendFileSync(path.join(o.workspace, "log", `actions-${new Date(now()).toISOString().slice(0, 10)}.jsonl`), JSON.stringify(e) + "\n");
+      fs2.appendFileSync(path.join(o.workspace, "log", `actions-${new Date(now()).toISOString().slice(0, 10)}.jsonl`), JSON.stringify(e) + "\n");
     } catch {
     }
   };
@@ -706,6 +799,46 @@ function createWorkstation(o) {
     tokens.delete(token2);
     return true;
   };
+  async function machineAction(a) {
+    const M = o.machine;
+    if (!M) return { ok: false, error: "this workstation has no machine (reader mode)" };
+    const out = (r) => {
+      const t = r.text ? pageForModel(r.text) : null;
+      return { ok: r.ok, ...t ? { text: t.text, flagged: t.flagged } : {}, ...r.error ? { error: r.error } : {} };
+    };
+    switch (a.do) {
+      case "sh":
+        return out(a.bg ? M.start(a.cmd) : await M.sh(a.cmd, a.secs ?? 60));
+      case "jobs":
+        return out({ ok: true, text: `${M.jobList()}
+--- scheduled:
+${M.cronList()}` });
+      case "job_log":
+        return out(M.log(a.id));
+      case "job_stop":
+        return out(M.stop(a.id));
+      case "put":
+        return out(M.put(a.path, a.text));
+      case "cat":
+        return out(M.cat(a.path));
+      case "ls":
+        return out(M.ls(a.path));
+      case "edit":
+        return out(M.edit(a.path, a.old, a.new));
+      case "install":
+        return out(await M.install(a.via, a.pkgs));
+      case "cron":
+        return out(a.remove && a.id ? M.cronDel(a.id) : a.cmd ? M.cronSet(a.cmd, a.every_min ?? 60, a.id) : { ok: true, text: M.cronList() });
+      case "snapshot":
+        return out(await M.snapshot(a.name));
+      case "restore":
+        return out(await M.restore(a.name));
+      case "reset":
+        return out(await M.reset());
+      default:
+        return { ok: false, error: "not a machine action" };
+    }
+  }
   async function perform(a) {
     const B = o.browser;
     try {
@@ -804,11 +937,25 @@ ${pageForModel(r.text).text}
           return { ok: true, text: `saved ${f}`, files: listFiles() };
         }
         case "read_file": {
-          const t = fs.readFileSync(safeName(a.path), "utf8").slice(0, 4e3);
+          const t = fs2.readFileSync(safeName(a.path), "utf8").slice(0, 4e3);
           return { ok: true, text: pageForModel(t).text };
         }
         case "list_files":
           return { ok: true, files: listFiles() };
+        case "sh":
+        case "jobs":
+        case "job_log":
+        case "job_stop":
+        case "put":
+        case "cat":
+        case "ls":
+        case "edit":
+        case "install":
+        case "cron":
+        case "snapshot":
+        case "restore":
+        case "reset":
+          return await machineAction(a);
       }
     } catch (e) {
       if (e instanceof Refused || e instanceof ToolRefused) return { ok: false, error: e.message };
@@ -831,7 +978,7 @@ ${pageForModel(r.text).text}
     busy = true;
     lastAt = now();
     try {
-      const res = await Promise.race([perform(raw), new Promise((ok2) => setTimeout(() => ok2({ ok: false, error: "that took too long and was stopped" }), o.actionTimeoutMs ?? 25e3))]);
+      const res = await Promise.race([perform(raw), new Promise((ok2) => setTimeout(() => ok2({ ok: false, error: "that took too long and was stopped" }), ["sh", "install", "snapshot", "restore", "reset"].includes(raw.do) ? 31e4 : o.actionTimeoutMs ?? 25e3))]);
       record(raw, res.ok || !!res.needsApproval, res.error ?? (res.needsApproval ? "waiting for approval" : void 0));
       if (res.ok && ["open", "click", "back", "scroll", "type"].includes(raw.do)) {
         const s = await o.browser.screenshot().catch(() => null);
@@ -845,7 +992,7 @@ ${pageForModel(r.text).text}
       busy = false;
     }
   }
-  const state = () => ({ mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), preflight: o.preflight ?? [], ...o.proxyStats ? { proxy: o.proxyStats() } : {} });
+  const state = () => ({ ...o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? "none", sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}, mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), preflight: o.preflight ?? [], ...o.proxyStats ? { proxy: o.proxyStats() } : {} });
   const server = http2.createServer((req, res) => {
     const send = (code, body) => {
       res.statusCode = code;
@@ -865,12 +1012,65 @@ ${pageForModel(r.text).text}
       return res.end(lastShot);
     }
     if (req.method === "POST" && req.url === "/stop") {
-      fs.writeFileSync(stopFile, new Date(now()).toISOString());
+      fs2.writeFileSync(stopFile, new Date(now()).toISOString());
+      o.machine?.killAll();
       return send(200, { stopped: true });
     }
     if (req.method === "POST" && req.url === "/resume") {
-      fs.rmSync(stopFile, { force: true });
+      fs2.rmSync(stopFile, { force: true });
+      o.machine?.resume();
       return send(200, { stopped: false });
+    }
+    if (req.method === "GET" && req.url?.startsWith("/site/")) {
+      const f = o.machine?.siteFile(req.url.slice(5));
+      if (!f || stopped()) return send(404, { error: "not found" });
+      res.statusCode = 200;
+      res.setHeader("content-type", f.type);
+      return res.end(fs2.readFileSync(f.file));
+    }
+    if (req.method === "POST" && req.url === "/machine/sites") {
+      let b = "";
+      req.on("data", (c) => {
+        b += c;
+        if (b.length > 5e3) req.destroy();
+      });
+      req.on("end", () => {
+        let j;
+        try {
+          j = JSON.parse(b);
+        } catch {
+          return send(400, { error: "bad json" });
+        }
+        const P = o.sites;
+        if (!P) return send(400, { error: "no machine" });
+        let r = { ok: true };
+        if (j.op === "add") r = P.add(String(j.host ?? ""));
+        else if (j.op === "remove") P.remove(String(j.host ?? ""));
+        else if (j.op === "any") P.setAny(!!j.on);
+        else r = { ok: false, error: "unknown op" };
+        send(r.ok ? 200 : 400, { ...r, sites: P.view() });
+      });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/machine/admin") {
+      let b = "";
+      req.on("data", (c) => {
+        b += c;
+        if (b.length > 2e3) req.destroy();
+      });
+      req.on("end", async () => {
+        let j;
+        try {
+          j = JSON.parse(b);
+        } catch {
+          return send(400, { error: "bad json" });
+        }
+        const M = o.machine;
+        if (!M) return send(400, { error: "no machine" });
+        const r = j.op === "snapshot" ? await M.snapshot(String(j.name ?? "manual")) : j.op === "restore" ? await M.restore(String(j.name ?? "")) : j.op === "reset" ? await M.reset() : { ok: false, error: "unknown op" };
+        send(r.ok ? 200 : 400, r);
+      });
+      return;
     }
     if (req.method === "POST" && req.url === "/act") {
       let b = "";
@@ -892,6 +1092,8 @@ ${pageForModel(r.text).text}
     return send(404, { error: "not found" });
   });
   return { server, act, state, stopFile, tokens, close: async () => {
+    o.machine?.stopTimer();
+    o.machine?.killAll();
     server.close();
     await o.browser.close();
   } };
@@ -1104,6 +1306,8 @@ function createEgressProxy(o = {}) {
   async function vet2(host, port2) {
     const t = checkTarget(host, port2, o.deny ?? []);
     if (!t.ok) return { ok: false, reason: t.reason };
+    if (o.allow && !net2.isIP(host) && !o.allow(host)) return { ok: false, reason: `${host} is not on the owner's allowed-sites list` };
+    if (o.allow && net2.isIP(host)) return { ok: false, reason: "the machine may only use site names from the allowed list" };
     let ips;
     try {
       ips = net2.isIP(host) ? [host] : await resolver(host);
@@ -1173,6 +1377,14 @@ function createEgressProxy(o = {}) {
     });
     req.pipe(up);
   });
+  server.on("clientError", (_e, sock) => {
+    try {
+      sock.destroy();
+    } catch {
+    }
+  });
+  server.on("connection", (sock) => sock.on("error", () => {
+  }));
   server.on("connect", async (req, client, head) => {
     const [h, p] = String(req.url ?? "").split(/:(?=\d+$)/);
     const host = (h ?? "").replace(/^\[|\]$/g, ""), port2 = Number(p || 443);
@@ -1218,16 +1430,429 @@ blocked by the workstation policy: ${reason}`);
   return { server, log };
 }
 
+// server/src/resident/workstation/machine.ts
+import fs3 from "node:fs";
+import path3 from "node:path";
+import { spawn } from "node:child_process";
+var MAX_OUT = 12e3;
+var PKG = /^[a-z0-9][a-z0-9+.\-_:=@/]{0,60}$/i;
+var SITE_TYPES = { ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".ico": "image/x-icon" };
+var Machine = class {
+  constructor(o) {
+    this.o = o;
+    this.now = o.now ?? Date.now;
+    const d = o.dir;
+    this.home = path3.join(d, "home");
+    this.root = path3.join(d, "root");
+    this.tmp = path3.join(d, "tmp");
+    this.jobsDir = path3.join(d, "jobs");
+    this.snapDir = path3.join(d, "snapshots");
+    this.stateFile = path3.join(d, "state.json");
+    for (const x of [this.home, this.root, this.tmp, this.jobsDir, this.snapDir, path3.join(this.home, "site")]) fs3.mkdirSync(x, { recursive: true });
+    try {
+      const s = JSON.parse(fs3.readFileSync(this.stateFile, "utf8"));
+      this.cron = s.cron ?? [];
+      this.seq = s.seq ?? 1;
+    } catch {
+    }
+  }
+  o;
+  home;
+  root;
+  tmp;
+  jobsDir;
+  snapDir;
+  stateFile;
+  jobs = /* @__PURE__ */ new Map();
+  cron = [];
+  seq = 1;
+  now;
+  killed = false;
+  timer = null;
+  save() {
+    try {
+      fs3.writeFileSync(this.stateFile, JSON.stringify({ cron: this.cron, seq: this.seq }));
+    } catch {
+    }
+  }
+  // ------------------------------------------------------------------ the environment a command sees: nothing from the worker
+  env() {
+    const p = this.o.proxyPort ? `http://127.0.0.1:${this.o.proxyPort}` : "";
+    const lib = path3.join(this.root, "usr/lib/x86_64-linux-gnu");
+    const e = {
+      HOME: this.home,
+      USER: "kami",
+      LOGNAME: "kami",
+      SHELL: "/bin/bash",
+      LANG: "C.UTF-8",
+      TERM: "xterm",
+      TMPDIR: this.tmp,
+      PATH: [path3.join(this.home, ".local/bin"), path3.join(this.root, "usr/bin"), path3.join(this.root, "usr/sbin"), ...this.o.pathExtra ?? [], "/usr/local/bin", "/usr/bin", "/bin"].join(":"),
+      LD_LIBRARY_PATH: `${lib}:${path3.join(this.root, "usr/lib")}`,
+      PYTHONUSERBASE: path3.join(this.home, ".local"),
+      PYTHONPATH: path3.join(this.root, "usr/lib/python3/dist-packages"),
+      NPM_CONFIG_PREFIX: path3.join(this.home, ".local"),
+      NPM_CONFIG_CACHE: path3.join(this.tmp, "npm"),
+      PIP_CACHE_DIR: path3.join(this.tmp, "pip"),
+      XDG_CONFIG_HOME: path3.join(this.home, ".config"),
+      XDG_DATA_HOME: path3.join(this.home, ".local/share"),
+      XDG_CACHE_HOME: path3.join(this.tmp, "cache"),
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_TERMINAL_PROMPT: "0"
+    };
+    if (p) Object.assign(e, { http_proxy: p, https_proxy: p, HTTP_PROXY: p, HTTPS_PROXY: p, ALL_PROXY: p, no_proxy: "", NO_PROXY: "" });
+    return e;
+  }
+  // ------------------------------------------------------------------ paths and files (always inside home)
+  resolve(p) {
+    const rel = String(p ?? "").replace(/^~\/?/, "").replace(/^\/+/, "");
+    if (!rel || rel.includes("\0") || rel.split("/").includes("..") || rel.length > 200) throw new Error("that path is not allowed");
+    const full = path3.join(this.home, rel);
+    let probe = full;
+    while (!fs3.existsSync(probe) && probe !== this.home) probe = path3.dirname(probe);
+    const real = fs3.realpathSync(probe);
+    if (real !== fs3.realpathSync(this.home) && !real.startsWith(fs3.realpathSync(this.home) + path3.sep)) throw new Error("that path leaves the home folder");
+    return full;
+  }
+  diskBytes() {
+    const sz = (d) => {
+      let n = 0;
+      try {
+        for (const e of fs3.readdirSync(d, { withFileTypes: true })) {
+          const f = path3.join(d, e.name);
+          n += e.isDirectory() ? sz(f) : e.isSymbolicLink() ? 0 : fs3.statSync(f).size;
+        }
+      } catch {
+      }
+      return n;
+    };
+    return sz(this.home) + sz(this.root);
+  }
+  roomFor(bytes) {
+    return this.diskBytes() + bytes <= (this.o.quotaBytes ?? 3e9);
+  }
+  put(p, text2) {
+    if (Buffer.byteLength(text2) > 4e5) return { ok: false, error: "that file is too big to write in one go (400 KB)" };
+    if (!this.roomFor(Buffer.byteLength(text2))) return { ok: false, error: "the machine is out of disk space" };
+    try {
+      const f = this.resolve(p);
+      fs3.mkdirSync(path3.dirname(f), { recursive: true });
+      fs3.writeFileSync(f, text2);
+      return { ok: true, text: `wrote ${path3.relative(this.home, f)} (${Buffer.byteLength(text2)} bytes)` };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+  cat(p) {
+    try {
+      const f = this.resolve(p);
+      const st = fs3.statSync(f);
+      if (st.isDirectory()) return { ok: false, error: "that is a folder; use ls" };
+      const b = fs3.readFileSync(f);
+      if (b.includes(0)) return { ok: false, error: "that looks like a binary file" };
+      return { ok: true, text: b.toString("utf8").slice(0, 6e4) + (b.length > 6e4 ? "\n[cut: file is longer]" : "") };
+    } catch (e) {
+      return { ok: false, error: e.message.replace(/ENOENT.*/, "no such file") };
+    }
+  }
+  ls(p = ".") {
+    try {
+      const f = p === "." || p === "" ? this.home : this.resolve(p);
+      const names = fs3.readdirSync(f, { withFileTypes: true }).slice(0, 200).map((e) => e.isDirectory() ? e.name + "/" : e.name);
+      return { ok: true, text: names.join("\n") || "(empty)" };
+    } catch (e) {
+      return { ok: false, error: e.message.replace(/ENOENT.*/, "no such folder") };
+    }
+  }
+  edit(p, oldText, newText) {
+    try {
+      const f = this.resolve(p);
+      const t = fs3.readFileSync(f, "utf8");
+      const n = t.split(oldText).length - 1;
+      if (!oldText || n !== 1) return { ok: false, error: n === 0 ? "that text is not in the file" : "that text appears more than once; include more around it" };
+      return this.put(p, t.replace(oldText, () => newText));
+    } catch (e) {
+      return { ok: false, error: e.message.replace(/ENOENT.*/, "no such file") };
+    }
+  }
+  // ------------------------------------------------------------------ commands
+  launch(cmd, logFd) {
+    const argv = (this.o.confine ?? ((a) => a))(["/bin/bash", "-c", cmd], { home: this.home, root: this.root, tmp: this.tmp });
+    return spawn(argv[0], argv.slice(1), { cwd: this.home, env: this.env(), detached: true, stdio: logFd !== void 0 ? ["ignore", logFd, logFd] : ["ignore", "pipe", "pipe"] });
+  }
+  running() {
+    return [...this.jobs.values()].filter((j) => j.endedAt === void 0);
+  }
+  guard(cmd) {
+    if (this.killed) return "the machine is stopped by the owner";
+    if (!cmd.trim() || cmd.length > 4e3) return "the command is empty or too long";
+    return null;
+  }
+  /** run a command and wait for it (up to `secs`), returning what it printed. */
+  async sh(cmd, secs = 60) {
+    const bad = this.guard(cmd);
+    if (bad) return { ok: false, error: bad };
+    if (!this.roomFor(0)) return { ok: false, error: "the machine is out of disk space; delete something first" };
+    const limit = Math.max(1, Math.min(300, Math.floor(secs))) * 1e3;
+    return new Promise((done) => {
+      const c = this.launch(cmd);
+      let out = "", over = false;
+      const add = (b) => {
+        if (out.length < MAX_OUT * 3) out += b.toString("utf8");
+        else over = true;
+      };
+      c.stdout?.on("data", add);
+      c.stderr?.on("data", add);
+      const t = setTimeout(() => {
+        try {
+          process.kill(-c.pid, "SIGKILL");
+        } catch {
+        }
+        done({ ok: false, error: `stopped after ${limit / 1e3}s`, text: this.trim(out, over) });
+      }, limit);
+      c.on("error", (e) => {
+        clearTimeout(t);
+        done({ ok: false, error: `could not start (${e.message})` });
+      });
+      c.on("close", (code) => {
+        clearTimeout(t);
+        try {
+          process.kill(-c.pid, "SIGKILL");
+        } catch {
+        }
+        done({ ok: code === 0, code, text: this.trim(out, over), ...code === 0 ? {} : { error: `exit code ${code}` } });
+      });
+    });
+  }
+  trim(s, over) {
+    const t = s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+    return t.length > MAX_OUT ? `${t.slice(0, MAX_OUT / 3)}
+[\u2026 cut \u2026]
+${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
+  }
+  /** start something that keeps running (a server, a long build); read it with log(), stop it with stop() */
+  start(cmd, cronId) {
+    const bad = this.guard(cmd);
+    if (bad) return { ok: false, error: bad };
+    if (this.running().length >= (this.o.maxJobs ?? 4)) return { ok: false, error: `at most ${this.o.maxJobs ?? 4} things can run at once; stop one first` };
+    const id = `j${this.seq++}`;
+    this.save();
+    const fd = fs3.openSync(path3.join(this.jobsDir, `${id}.log`), "a");
+    const job = { id, cmd: cmd.slice(0, 200), startedAt: this.now(), ...cronId ? { cron: cronId } : {} };
+    try {
+      const c = this.launch(cmd, fd);
+      job.child = c;
+      job.pid = c.pid;
+      c.on("close", (code) => {
+        job.code = code;
+        job.endedAt = this.now();
+        job.child = void 0;
+        try {
+          fs3.closeSync(fd);
+        } catch {
+        }
+      });
+      c.on("error", () => {
+        job.endedAt = this.now();
+        job.code = -1;
+      });
+      c.unref();
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+    this.jobs.set(id, job);
+    if (this.jobs.size > 40) {
+      const old = [...this.jobs.values()].find((j) => j.endedAt !== void 0);
+      if (old) this.jobs.delete(old.id);
+    }
+    return { ok: true, job: id, text: `started ${id}` };
+  }
+  jobList() {
+    return [...this.jobs.values()].map((j) => `${j.id} ${j.endedAt === void 0 ? "running" : `ended (${j.code})`} ${j.cron ? `[cron ${j.cron}] ` : ""}${j.cmd}`).join("\n") || "nothing is running";
+  }
+  log(id, tail = 4e3) {
+    if (!/^j\d+$/.test(id)) return { ok: false, error: "no such job" };
+    try {
+      const t = fs3.readFileSync(path3.join(this.jobsDir, `${id}.log`), "utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+      return { ok: true, text: t.slice(-Math.min(tail, 12e3)) || "(no output yet)" };
+    } catch {
+      return { ok: false, error: "no such job" };
+    }
+  }
+  stop(id) {
+    const j = this.jobs.get(id);
+    if (!j) return { ok: false, error: "no such job" };
+    if (j.pid && j.endedAt === void 0) {
+      try {
+        process.kill(-j.pid, "SIGKILL");
+      } catch {
+      }
+    }
+    return { ok: true, text: `stopped ${id}` };
+  }
+  /** the big red button */
+  killAll() {
+    this.killed = true;
+    for (const j of this.jobs.values()) if (j.pid && j.endedAt === void 0) {
+      try {
+        process.kill(-j.pid, "SIGKILL");
+      } catch {
+      }
+    }
+  }
+  resume() {
+    this.killed = false;
+  }
+  // ------------------------------------------------------------------ scheduled jobs it controls (cron-like, every 10 minutes at the soonest)
+  cronSet(cmd, everyMin, id) {
+    const bad = this.guard(cmd);
+    if (bad) return { ok: false, error: bad };
+    const every = Math.max(10, Math.min(1440, Math.floor(everyMin) || 60));
+    const ex = id ? this.cron.find((c) => c.id === id) : void 0;
+    if (ex) {
+      ex.cmd = cmd;
+      ex.everyMin = every;
+      this.save();
+      return { ok: true, text: `updated ${ex.id}: every ${every} min` };
+    }
+    if (this.cron.length >= 5) return { ok: false, error: "at most 5 scheduled jobs; remove one first" };
+    const e = { id: `c${this.seq++}`, cmd, everyMin: every, last: this.now() };
+    this.cron.push(e);
+    this.save();
+    return { ok: true, text: `scheduled ${e.id}: every ${every} min: ${cmd.slice(0, 80)}` };
+  }
+  cronDel(id) {
+    const n = this.cron.length;
+    this.cron = this.cron.filter((c) => c.id !== id);
+    this.save();
+    return n === this.cron.length ? { ok: false, error: "no such scheduled job" } : { ok: true, text: `removed ${id}` };
+  }
+  cronList() {
+    return this.cron.map((c) => `${c.id} every ${c.everyMin} min: ${c.cmd.slice(0, 100)}`).join("\n") || "no scheduled jobs";
+  }
+  /** call about once a minute */
+  tick() {
+    if (this.killed) return;
+    for (const c of this.cron) if (this.now() - c.last >= c.everyMin * 6e4) {
+      c.last = this.now();
+      const r = this.start(c.cmd, c.id);
+      if (!r.ok) c.last = this.now();
+    }
+    this.save();
+  }
+  startTimer() {
+    if (!this.timer) {
+      this.timer = setInterval(() => this.tick(), 6e4);
+      this.timer.unref();
+    }
+  }
+  stopTimer() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+  // ------------------------------------------------------------------ software
+  async install(via, pkgs) {
+    const list = pkgs.split(/[\s,]+/).filter(Boolean);
+    if (!list.length || list.length > 8 || !list.every((p2) => PKG.test(p2) && !p2.startsWith("-"))) return { ok: false, error: "give up to 8 plain package names" };
+    const p = list.join(" ");
+    if (via === "apt") {
+      const cmd = `set -e; mkdir -p "$TMPDIR/debs" && cd "$TMPDIR/debs"; want=$(apt-get -s -o Debug::NoLocking=1 install --no-install-recommends -y ${p} 2>/dev/null | awk '/^Inst /{print $2}'); [ -n "$want" ] || { echo "nothing new to install (already present, or not found)"; exit 0; }; echo "fetching: $want"; apt-get -o Debug::NoLocking=1 ${this.o.proxyPort ? `-o Acquire::http::Proxy=http://127.0.0.1:${this.o.proxyPort}/` : ""} download $want >/dev/null; for f in *.deb; do dpkg-deb -x "$f" "${this.root}"; done; rm -f ./*.deb; echo installed into the machine: $want`;
+      return this.sh(cmd, 240);
+    }
+    if (via === "npm") return this.sh(`npm install -g --no-audit --no-fund ${p}`, 240);
+    if (via === "pip") return this.sh(`python3 -m pip install --user --disable-pip-version-check ${p}`, 240);
+    return { ok: false, error: "install via apt, npm or pip" };
+  }
+  // ------------------------------------------------------------------ snapshots and reset
+  async snapshot(name) {
+    if (!/^[a-z0-9][a-z0-9_-]{0,24}$/i.test(name)) return { ok: false, error: "snapshot names are short letters, numbers, - and _" };
+    const have = fs3.readdirSync(this.snapDir).filter((f) => f.endsWith(".tgz")).sort();
+    if (have.length >= 3 && !have.includes(`${name}.tgz`)) return { ok: false, error: "three snapshots already exist; restore or overwrite one" };
+    const r = await this.run(["tar", "-czf", path3.join(this.snapDir, `${name}.tgz`), "-C", path3.dirname(this.home), "home", "root"]);
+    return r.ok ? { ok: true, text: `snapshot ${name} saved` } : r;
+  }
+  snapshots() {
+    return fs3.readdirSync(this.snapDir).filter((f) => f.endsWith(".tgz")).map((f) => f.replace(/\.tgz$/, ""));
+  }
+  async restore(name) {
+    if (!this.snapshots().includes(name)) return { ok: false, error: "no such snapshot" };
+    this.killAll();
+    this.resume();
+    fs3.rmSync(this.home, { recursive: true, force: true });
+    fs3.rmSync(this.root, { recursive: true, force: true });
+    const r = await this.run(["tar", "-xzf", path3.join(this.snapDir, `${name}.tgz`), "-C", path3.dirname(this.home)]);
+    fs3.mkdirSync(path3.join(this.home, "site"), { recursive: true });
+    fs3.mkdirSync(this.root, { recursive: true });
+    return r.ok ? { ok: true, text: `restored ${name}` } : r;
+  }
+  /** a clean machine again (a snapshot of the old state is kept first) */
+  async reset() {
+    const s = await this.snapshot("before-reset").catch(() => null);
+    this.killAll();
+    this.resume();
+    fs3.rmSync(this.home, { recursive: true, force: true });
+    fs3.rmSync(this.root, { recursive: true, force: true });
+    fs3.mkdirSync(path3.join(this.home, "site"), { recursive: true });
+    fs3.mkdirSync(this.root, { recursive: true });
+    this.cron = [];
+    this.save();
+    return { ok: true, text: s?.ok ? 'the machine is clean again (the old state is kept as the snapshot "before-reset")' : "the machine is clean again" };
+  }
+  run(argv) {
+    return new Promise((done) => {
+      const c = spawn(argv[0], argv.slice(1), { stdio: "ignore" });
+      c.on("error", (e) => done({ ok: false, error: e.message }));
+      c.on("close", (code) => done(code === 0 ? { ok: true } : { ok: false, error: `${argv[0]} failed (${code})` }));
+    });
+  }
+  // ------------------------------------------------------------------ its own web page: ~/site, served read-only with no scripts
+  siteFile(urlPath) {
+    let rel = decodeURIComponent(urlPath.split("?")[0]).replace(/^\/+/, "");
+    if (!rel || rel.endsWith("/")) rel += "index.html";
+    if (rel.includes("..") || rel.includes("\0") || rel.split("/").some((s) => s.startsWith("."))) return null;
+    const ext = path3.extname(rel).toLowerCase();
+    const type = SITE_TYPES[ext];
+    if (!type) return null;
+    const f = path3.join(this.home, "site", rel);
+    try {
+      const real = fs3.realpathSync(f);
+      const base = fs3.realpathSync(path3.join(this.home, "site"));
+      if (!real.startsWith(base + path3.sep) || fs3.statSync(real).size > 2e6) return null;
+      return { file: real, type };
+    } catch {
+      return null;
+    }
+  }
+  siteFiles() {
+    const out = [];
+    const walk = (d, pre) => {
+      try {
+        for (const e of fs3.readdirSync(d, { withFileTypes: true })) {
+          if (e.name.startsWith(".")) continue;
+          if (e.isDirectory()) walk(path3.join(d, e.name), `${pre}${e.name}/`);
+          else out.push(pre + e.name);
+        }
+      } catch {
+      }
+    };
+    walk(path3.join(this.home, "site"), "");
+    return out.slice(0, 50);
+  }
+  status() {
+    return { running: this.running().length, cron: this.cron.length, diskMB: Math.round(this.diskBytes() / 1e6), snapshots: this.snapshots(), site: this.siteFiles(), stopped: this.killed };
+  }
+};
+
 // server/src/resident/workstation/main.ts
 var token = process.env.WS_TOKEN ?? "";
 if (process.env.WS_TOKEN_STDIN === "1") {
   try {
-    token = fs2.readFileSync(0, "utf8").trim();
+    token = fs4.readFileSync(0, "utf8").trim();
   } catch {
     token = "";
   }
   try {
-    fs2.closeSync(0);
+    fs4.closeSync(0);
   } catch {
   }
 }
@@ -1238,8 +1863,8 @@ if (token.length < 24) {
   process.exit(1);
 }
 var port = Number(process.env.WS_PORT ?? 8791);
-var home = process.env.WS_HOME ?? path3.join(os4.homedir(), "workstation");
-fs2.mkdirSync(home, { recursive: true, mode: 448 });
+var home = process.env.WS_HOME ?? path4.join(os4.homedir(), "workstation");
+fs4.mkdirSync(home, { recursive: true, mode: 448 });
 var deny = [...selfAddresses(), ...(process.env.WS_DENY ?? "").split(",").map((s) => s.trim()).filter(Boolean)];
 var mode = process.env.WS_MODE === "chromium" ? "chromium" : "fetch";
 var preflight = credentialExposure();
@@ -1259,8 +1884,38 @@ if (mode === "chromium") {
   await b.start();
   browser = b;
 } else browser = new FetchBrowser({ deny });
-var ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, get: (u, x) => safeGet(u, { deny, ...x?.json ? { accept: "application/json" } : {} }) });
-ws.server.listen(port, "127.0.0.1", () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs2.existsSync(ws.stopFile) ? " (FROZEN: remove the STOP file to resume)" : ""}`));
+var aptHosts = () => {
+  const out = /* @__PURE__ */ new Set();
+  try {
+    for (const f of ["/etc/apt/sources.list", ...fs4.readdirSync("/etc/apt/sources.list.d").map((x) => `/etc/apt/sources.list.d/${x}`)]) {
+      const t = fs4.readFileSync(f, "utf8");
+      for (const m of t.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) out.add(m[1].toLowerCase());
+    }
+  } catch {
+  }
+  return [...out];
+};
+var sites = new SitePolicy(path4.join(home, "sites.json"), [...DEFAULT_SITES, ...aptHosts()]);
+var machine;
+var shellNet;
+var llPy = path4.join(home, "bin", "landlock-exec.py");
+if (process.env.WS_SANDBOX === "landlock" && fs4.existsSync(llPy)) {
+  const sproxy = createEgressProxy({ deny, allow: (h) => sites.allows(h), maxPerSecond: 20, maxPerDay: 2e4 });
+  const sport = Number(process.env.WS_SHELL_PROXY_PORT ?? Number(process.env.WS_PROXY_PORT ?? 0) + 1);
+  await new Promise((ok2) => sproxy.server.listen(sport, "127.0.0.1", ok2));
+  const nodeDir = path4.dirname(process.execPath);
+  shellNet = () => ({ allowed: sproxy.log.filter((l) => l.verdict === "allow").length, denied: sproxy.log.filter((l) => l.verdict === "deny").length });
+  machine = new Machine({
+    dir: path4.join(home, "machine"),
+    proxyPort: sproxy.server.address().port,
+    pathExtra: [nodeDir],
+    confine: (argv, d) => ["/usr/bin/python3", llPy, ...["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/var/lib/apt", "/var/lib/dpkg", path4.dirname(nodeDir)].flatMap((x) => ["--ro", x]), "--rw", "/dev", ...[d.home, d.root, d.tmp].flatMap((x) => ["--rw", x]), "--connect", String(sproxy.server.address().port), "--", ...argv]
+  });
+  machine.startTimer();
+  console.log(`[workstation] machine ready (${path4.join(home, "machine")}), shell network via policy proxy on :${sproxy.server.address().port}`);
+}
+var ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, machine, sites, shellNet, sandbox: process.env.WS_SANDBOX, get: (u, x) => safeGet(u, { deny, ...x?.json ? { accept: "application/json" } : {} }) });
+ws.server.listen(port, "127.0.0.1", () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs4.existsSync(ws.stopFile) ? " (FROZEN: remove the STOP file to resume)" : ""}`));
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => {
   void ws.close().finally(() => process.exit(0));
 });

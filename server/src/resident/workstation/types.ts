@@ -16,7 +16,13 @@ export type WsAction =
   | { do: 'search'; query: string }
   | { do: 'feed'; url: string }
   | { do: 'wiki'; title: string }
-  | { do: 'api'; name: string; arg?: string };
+  | { do: 'api'; name: string; arg?: string }
+  | { do: 'sh'; cmd: string; secs?: number; bg?: boolean }
+  | { do: 'jobs' } | { do: 'job_log'; id: string } | { do: 'job_stop'; id: string }
+  | { do: 'put'; path: string; text: string } | { do: 'cat'; path: string } | { do: 'ls'; path?: string } | { do: 'edit'; path: string; old: string; new: string }
+  | { do: 'install'; via: string; pkgs: string }
+  | { do: 'cron'; cmd?: string; every_min?: number; id?: string; remove?: boolean }
+  | { do: 'snapshot'; name: string } | { do: 'restore'; name: string } | { do: 'reset' };
 
 export interface WsLink { n: number; text: string; href: string }
 export interface WsView { url: string; title: string; text: string; links: WsLink[]; page: number; pages: number; forms: number }
@@ -25,9 +31,10 @@ export interface WsResult { ok: boolean; view?: WsView; needsApproval?: WsApprov
 export interface WsState {
   mode: string; stopped: boolean; url: string; title: string; actionsToday: number; busy: boolean; lastActionAt: number;
   log: Array<{ ts: number; do: string; target: string; ok: boolean; note?: string }>; files: string[]; preflight: string[]; proxy?: { allowed: number; denied: number };
+  machine?: { running: number; cron: number; diskMB: number; snapshots: string[]; site: string[]; stopped: boolean; sandbox: string; sites: { allowed: string[]; any: boolean; defaults: string[] }; shellNet: { allowed: number; denied: number } };
 }
 
-export const ACTIONS = ['open', 'click', 'type', 'submit', 'scroll', 'back', 'read', 'screenshot', 'save', 'download', 'write_file', 'read_file', 'list_files', 'search', 'feed', 'wiki', 'api'] as const;
+export const ACTIONS = ['open', 'click', 'type', 'submit', 'scroll', 'back', 'read', 'screenshot', 'save', 'download', 'write_file', 'read_file', 'list_files', 'search', 'feed', 'wiki', 'api', 'sh', 'jobs', 'job_log', 'job_stop', 'put', 'cat', 'ls', 'edit', 'install', 'cron', 'snapshot', 'restore', 'reset'] as const;
 export function isAction(a: any): a is WsAction {
   if (!a || typeof a !== 'object' || !ACTIONS.includes(a.do)) return false;
   const s = (v: any, max = 2000) => typeof v === 'string' && v.length <= max;
@@ -45,6 +52,15 @@ export function isAction(a: any): a is WsAction {
     case 'feed': return s(a.url, 600);
     case 'wiki': return s(a.title, 160);
     case 'api': return s(a.name, 20) && (a.arg === undefined || s(a.arg, 80));
+    case 'sh': return s(a.cmd, 4000) && (a.secs === undefined || Number.isFinite(a.secs)) && (a.bg === undefined || typeof a.bg === 'boolean');
+    case 'job_log': case 'job_stop': return s(a.id, 12);
+    case 'put': return s(a.path, 200) && s(a.text, 400_000);
+    case 'cat': return s(a.path, 200);
+    case 'ls': return a.path === undefined || s(a.path, 200);
+    case 'edit': return s(a.path, 200) && s(a.old, 20_000) && s(a.new, 100_000);
+    case 'install': return s(a.via, 8) && s(a.pkgs, 300);
+    case 'cron': return (a.cmd === undefined || s(a.cmd, 4000)) && (a.id === undefined || s(a.id, 12)) && (a.every_min === undefined || Number.isFinite(a.every_min));
+    case 'snapshot': case 'restore': return s(a.name, 30);
     default: return true;
   }
 }
