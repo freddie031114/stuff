@@ -6029,6 +6029,262 @@ ${wonder}
   }
 });
 
+// server/src/resident/workshop.ts
+var KINDS, ORDER, STEP_LABELS, SAFE, GENERATOR, LISTER, Workshop;
+var init_workshop = __esm({
+  "server/src/resident/workshop.ts"() {
+    "use strict";
+    init_story();
+    init_client();
+    KINDS = {
+      weather: { title: "A weather diary", why: "The sky keeps changing before I understand it. I want to write it down, day by day.", blurb: "a page of days with their weather and my mood" },
+      tally: { title: "A tally of days", why: "I want to count how many days were rainy, how many calm, so I can see what my life is made of.", blurb: "bars counting kinds of days" },
+      words: { title: "A word garden", why: "Some words keep coming back to me. I want to plant them somewhere and see what grows.", blurb: "words I keep, sized by how often they return" },
+      story: { title: "The story so far", why: "People ask what happens here. I want a page that tells it, one day at a time.", blurb: "my days, told as a story" }
+    };
+    ORDER = ["weather", "words", "tally", "story"];
+    STEP_LABELS = ["Decide what to make", "Gather the data and write the program", "Run the program and check the page", "Publish it"];
+    SAFE = /^[a-z][a-z' -]{2,28}$/i;
+    GENERATOR = `#!/usr/bin/env python3
+# written by the Resident, run on its own machine: turns data.json into a static page (no scripts, no outside links)
+import json, html, os, sys, random
+here = os.path.dirname(os.path.abspath(__file__))
+d = json.load(open(os.path.join(here, 'data.json')))
+E = lambda s: html.escape(str(s), quote=True)
+kind, title, name = d['kind'], d['title'], d.get('name', 'the Resident')
+EMO = {'clear': '\u2600\uFE0F', 'sunny': '\u2600\uFE0F', 'cloudy': '\u2601\uFE0F', 'rain': '\u{1F327}\uFE0F', 'storm': '\u26C8\uFE0F', 'fog': '\u{1F32B}\uFE0F', 'snow': '\u2744\uFE0F', 'wind': '\u{1F4A8}'}
+css = 'body{font:16px/1.5 Georgia,serif;max-width:640px;margin:0 auto;padding:16px;background:#f6f1e7;color:#2b2620}h1{font-size:26px}small,.dim{color:#7a7060}table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid #ddd2bd;text-align:left}.bar{background:#7aa57a;height:18px;border-radius:4px}.w{display:inline-block;margin:6px 10px;color:#4b6b4b}p.day{margin:.6em 0}b.d{color:#8a5a2b}a{color:#5a4bb0}'
+out = ['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style><body>' % (E(title), css), '<h1>%s</h1>' % E(title)]
+if kind == 'weather':
+    out.append('<p class="dim">One line a day: the weather and how I felt. Written by %s.</p><table><tr><th>day</th><th>sky</th><th>season</th><th>mood</th></tr>' % E(name))
+    for r in reversed(d['log']): out.append('<tr><td>%d</td><td>%s %s</td><td>%s</td><td>%s</td></tr>' % (r['day'] + 1, EMO.get(r['weather'], ''), E(r['weather']), E(r['season']), E(r['mood'])))
+    out.append('</table>')
+elif kind == 'tally':
+    out.append('<p class="dim">How many of my days were of each kind (%d days counted).</p>' % len(d['log']))
+    for key, label in (('weather', 'Sky'), ('mood', 'Mood'), ('season', 'Season')):
+        c = {}
+        for r in d['log']: c[r[key]] = c.get(r[key], 0) + 1
+        out.append('<h3>%s</h3>' % label)
+        top = max(c.values()) if c else 1
+        for k, v in sorted(c.items(), key=lambda x: -x[1]): out.append('<div>%s %s <small>%d</small><div class="bar" style="width:%d%%"></div></div>' % (EMO.get(k, ''), E(k), v, max(4, int(100 * v / top))))
+elif kind == 'words':
+    out.append('<p class="dim">Words I keep. The bigger ones came back on more days. I do not fully understand all of them yet.</p><div>')
+    rnd = random.Random(d.get('seed', 1)); ws = list(d['words']); rnd.shuffle(ws)
+    for w in ws: out.append('<span class="w" style="font-size:%dpx">%s</span>' % (14 + 6 * min(6, w[1]), E(w[0])))
+    out.append('</div>')
+    if len(ws) >= 3:
+        out.append('<h3>Little rows</h3>')
+        for i in range(4):
+            a, b, c = rnd.sample(ws, 3); out.append('<p class="day">%s, then %s, and somewhere %s.</p>' % (E(a[0]), E(b[0]), E(c[0])))
+elif kind == 'story':
+    out.append('<p class="dim">The last days, as they were told on my page.</p>')
+    for s in d['story']: out.append('<p class="day"><b class="d">Day %d</b> %s</p>' % (s['day'] + 1, E(s['text'])))
+out.append('<p class="dim">Made on day %d on %s\\'s own computer. <a href="../">All of its workshop</a></p>' % (d['day'] + 1, E(name)))
+dest = os.path.join(os.path.expanduser('~'), 'site', 'workshop', d['slug']); os.makedirs(dest, exist_ok=True)
+page = ''.join(out); open(os.path.join(dest, 'index.html'), 'w').write(page)
+print('WORKSHOP-OK %d bytes' % len(page))
+`;
+    LISTER = `#!/usr/bin/env python3
+import json, html, os
+here = os.path.dirname(os.path.abspath(__file__)); d = json.load(open(os.path.join(here, 'list.json')))
+E = lambda s: html.escape(str(s), quote=True)
+o = ['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workshop</title><style>body{font:16px/1.5 Georgia,serif;max-width:640px;margin:0 auto;padding:16px;background:#f6f1e7;color:#2b2620}li{margin:10px 0}small{color:#7a7060}a{color:#5a4bb0}</style><body><h1>%s\\'s workshop</h1><p><small>Small things I made on my own computer.</small></p><ul>' % E(d['name'])]
+for i in reversed(d['items']): o.append('<li><a href="%s/">%s</a><br><small>day %d: %s</small></li>' % (E(i['slug']), E(i['title']), i['day'] + 1, E(i['summary'])))
+o.append('</ul>')
+dest = os.path.join(os.path.expanduser('~'), 'site', 'workshop'); os.makedirs(dest, exist_ok=True)
+open(os.path.join(dest, 'index.html'), 'w').write(''.join(o))
+root = os.path.join(os.path.expanduser('~'), 'site', 'index.html')
+if not os.path.exists(root): open(root, 'w').write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My page</title><body style="font:16px/1.5 Georgia,serif;max-width:640px;margin:0 auto;padding:16px"><h1>%s\\'s page</h1><p>Small things I made on my own computer: <a href="workshop/">my workshop</a>.</p>' % E(d['name']))
+print('WORKSHOP-OK list')
+`;
+    Workshop = class {
+      constructor(r2) {
+        this.r = r2;
+        this.s = r2.mem.loadState("workshop") ?? { log: [], proj: null, done: [], count: 0, nextOkDay: 0, lastTick: -1e6 };
+        this.s.log ??= [];
+        this.s.done ??= [];
+        this.s.count ??= 0;
+        this.s.nextOkDay ??= 0;
+        this.s.lastTick ??= -1e6;
+      }
+      r;
+      s;
+      save() {
+        this.r.mem.saveState("workshop", this.s, this.r.engine.tick);
+      }
+      /** keeps its own small data log, one line per game day (it does this by itself; it is the raw material for the pages) */
+      observe() {
+        const e2 = this.r.engine, day2 = e2.time.day;
+        if (this.s.log.length && this.s.log[this.s.log.length - 1].day === day2) return;
+        this.s.log.push({ day: day2, season: String(e2.time.season), weather: String(e2.state.weather.kind), mood: String(e2.me.mood.word) });
+        if (this.s.log.length > 60) this.s.log.shift();
+        this.save();
+      }
+      /** which kind comes next: each kind once, then rebuilds (updates) of the oldest */
+      nextKind() {
+        const seen = new Set(this.s.done.map((d2) => d2.kind));
+        const fresh3 = ORDER.find((k2) => !seen.has(k2));
+        if (fresh3) return { kind: fresh3, update: false };
+        const oldest = [...ORDER].sort((a2, b2) => (this.s.done.filter((d2) => d2.kind === a2).pop()?.day ?? 0) - (this.s.done.filter((d2) => d2.kind === b2).pop()?.day ?? 0))[0];
+        return { kind: oldest, update: true };
+      }
+      words() {
+        const r2 = this.r;
+        const out = /* @__PURE__ */ new Map();
+        for (const [k2, t2] of Object.entries(r2.topics?.topics ?? {})) if (SAFE.test(k2) && t2.n >= 1) out.set(k2, Math.min(6, t2.n));
+        for (const m2 of r2.inner.s.moodDays.slice(-20)) if (SAFE.test(m2.word)) out.set(m2.word, Math.min(6, (out.get(m2.word) ?? 0) + 1));
+        for (const w2 of topicsOf(r2.follow?.s.topic ?? "", 3)) if (SAFE.test(w2)) out.set(w2, Math.max(out.get(w2) ?? 0, 2));
+        return [...out.entries()].sort((a2, b2) => b2[1] - a2[1]).slice(0, 24);
+      }
+      data(p2) {
+        const r2 = this.r, e2 = r2.engine;
+        const name = (r2.me.name ?? "the Resident").replace(/[<>&"]/g, "").slice(0, 30);
+        let story = [];
+        if (p2.kind === "story") {
+          try {
+            story = storyFeed(r2, { days: 14 }).reverse().map((d2) => ({ day: d2.day, text: String(d2.text).slice(0, 400) })).slice(-14);
+          } catch {
+          }
+        }
+        return { kind: p2.kind, title: p2.title, slug: p2.slug, name, day: e2.time.day, seed: e2.state.seed, log: this.s.log.slice(-45), words: p2.kind === "words" ? this.words() : [], story };
+      }
+      summary(p2) {
+        const log = this.s.log;
+        if (p2.kind === "weather") return `${Math.min(45, log.length)} days of sky and mood, newest first`;
+        if (p2.kind === "tally") {
+          const c2 = /* @__PURE__ */ new Map();
+          for (const l2 of log) c2.set(l2.weather, (c2.get(l2.weather) ?? 0) + 1);
+          const top2 = [...c2.entries()].sort((a2, b2) => b2[1] - a2[1])[0];
+          return top2 ? `${log.length} days counted; mostly ${top2[0]}` : "a first count";
+        }
+        if (p2.kind === "words") return `${this.words().length} words I keep`;
+        return "the last days of my story";
+      }
+      /** public, harmless view for the watch page */
+      publicView() {
+        const p2 = this.s.proj;
+        const last = this.s.done[this.s.done.length - 1] ?? null;
+        return {
+          project: p2 ? { title: p2.title, why: p2.why, since: p2.since, steps: p2.steps.map((x2, i2) => ({ label: x2.label, done: x2.day !== null, current: i2 === p2.stage })) } : null,
+          latest: last ? { title: last.title, summary: last.summary, day: last.day, url: `/its-site/workshop/${last.slug}/`, update: last.update } : null,
+          done: this.s.done.slice(-8).reverse().map((d2) => ({ title: d2.title, day: d2.day, url: `/its-site/workshop/${d2.slug}/` })),
+          list: this.s.done.length ? "/its-site/workshop/" : null,
+          day: this.r.engine.time.day
+        };
+      }
+      promptLines() {
+        const p2 = this.s.proj;
+        if (p2) return [`YOUR WORKSHOP: on your computer you are making \u201C${p2.title}\u201D (${KINDS[p2.kind].blurb}); next step: ${STEP_LABELS[Math.min(p2.stage, 3)].toLowerCase()}.`];
+        const last = this.s.done[this.s.done.length - 1];
+        return last ? [`YOUR WORKSHOP: you last finished \u201C${last.title}\u201D (day ${last.day + 1}); it is on your web page.`] : [];
+      }
+      /** Called while it is awake and between decisions; at most one step per game day. Never throws. */
+      async tick() {
+        try {
+          const r2 = this.r, e2 = r2.engine, ws = r2.workstation, day2 = e2.time.day;
+          this.observe();
+          if (!ws || r2.killed || ws.frozen || ws.queue.length) return;
+          if (e2.tick - this.s.lastTick < 60) return;
+          const n2 = e2.me.needs;
+          if (n2.hunger < 35 || n2.thirst < 35 || n2.energy < 30 || n2.health < 50) return;
+          if (!this.s.proj) {
+            if (day2 < this.s.nextOkDay || this.s.log.length < 2) return;
+            const { kind: kind2, update } = this.nextKind();
+            const k2 = KINDS[kind2];
+            const prev = this.s.done.filter((d2) => d2.kind === kind2).pop();
+            this.s.count++;
+            this.s.proj = { n: this.s.count, kind: kind2, title: update ? `${k2.title}, new pages` : k2.title, why: k2.why, slug: prev?.slug ?? `${kind2}-${this.s.count}`, since: day2, stage: 0, fails: 0, lastStageDay: -1, steps: STEP_LABELS.map((label) => ({ label, day: null })) };
+            this.save();
+          }
+          const p2 = this.s.proj;
+          if (p2.lastStageDay === day2) return;
+          this.s.lastTick = e2.tick;
+          if (p2.stage === 0) {
+            this.stagePlan(p2, day2);
+            return;
+          }
+          if (p2.stage === 1) {
+            await this.stageGather(p2, day2);
+            return;
+          }
+          if (p2.stage === 2) {
+            await this.stageBuild(p2, day2);
+            return;
+          }
+          await this.stagePublish(p2, day2);
+        } catch {
+        }
+      }
+      mark(p2, day2) {
+        p2.steps[p2.stage].day = day2;
+        p2.lastStageDay = day2;
+        p2.stage++;
+        this.save();
+      }
+      stagePlan(p2, day2) {
+        const r2 = this.r, e2 = r2.engine;
+        r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "plan", text: `I decided to make something on my computer: \u201C${p2.title}\u201D. ${p2.why}`.slice(0, 300), topics: ["workshop", "making", "computer"], valence: 0.4, arousal: 0.4, importance: 3 });
+        r2.mem.addJournal({ day: day2, tick: e2.tick, kind: "plan", title: `In my workshop: ${p2.title}`.slice(0, 80), text: `${p2.why} It will take me a few days. I will write a small program, run it, and put the page on my web page.`.slice(0, 400) });
+        e2.me.needs.creativity = Math.min(100, e2.me.needs.creativity + 6);
+        this.mark(p2, day2);
+      }
+      async stageGather(p2, day2) {
+        const r2 = this.r, ws = r2.workstation;
+        const dir = `workshop/${p2.slug}`;
+        const a2 = await ws.perform({ do: "put", path: `${dir}/data.json`, text: JSON.stringify(this.data(p2)) }, { quiet: true });
+        const b2 = a2.ok ? await ws.perform({ do: "put", path: `${dir}/make.py`, text: GENERATOR }, { quiet: true }) : a2;
+        if (!b2.ok) return this.failed(p2, day2, "I could not write my files");
+        r2.mem.addEpisode({ tick: r2.engine.tick, day: day2, kind: "computer", text: `In my workshop I wrote the data and a small program for \u201C${p2.title}\u201D.`, topics: ["workshop", "making", "computer"], valence: 0.3, arousal: 0.3, importance: 3 });
+        r2.mem.practice("crafting", 0.3, day2, r2.engine.tick);
+        this.mark(p2, day2);
+      }
+      async stageBuild(p2, day2) {
+        const r2 = this.r, ws = r2.workstation;
+        const res = await ws.perform({ do: "sh", cmd: `cd ~/workshop/${p2.slug} && python3 make.py`, secs: 30 }, { quiet: true });
+        if (!res.ok || !/WORKSHOP-OK/.test(res.text ?? "")) return this.failed(p2, day2, "the program did not run");
+        r2.mem.addEpisode({ tick: r2.engine.tick, day: day2, kind: "computer", text: `I ran my program for \u201C${p2.title}\u201D and it made a page.`, topics: ["workshop", "making", "computer"], valence: 0.5, arousal: 0.4, importance: 3 });
+        this.mark(p2, day2);
+      }
+      async stagePublish(p2, day2) {
+        const r2 = this.r, e2 = r2.engine, ws = r2.workstation;
+        const update = this.s.done.some((d2) => d2.slug === p2.slug);
+        const summary = this.summary(p2);
+        const name = (r2.me.name ?? "the Resident").replace(/[<>&"]/g, "").slice(0, 30);
+        const items = [...this.s.done.filter((d2) => d2.slug !== p2.slug), { slug: p2.slug, title: p2.title.replace(/, new pages$/, ""), day: day2, summary }].slice(-12).map((d2) => ({ slug: d2.slug, title: d2.title, day: d2.day, summary: d2.summary }));
+        const a2 = await ws.perform({ do: "put", path: "workshop/list.json", text: JSON.stringify({ name, items }) }, { quiet: true });
+        const b2 = a2.ok ? await ws.perform({ do: "put", path: "workshop/lister.py", text: LISTER }, { quiet: true }) : a2;
+        const c2 = b2.ok ? await ws.perform({ do: "sh", cmd: "cd ~/workshop && python3 lister.py", secs: 30 }, { quiet: true }) : b2;
+        if (!c2.ok || !/WORKSHOP-OK/.test(c2.text ?? "")) return this.failed(p2, day2, "I could not make the list page");
+        p2.steps[3].day = day2;
+        p2.lastStageDay = day2;
+        this.s.done = [...this.s.done.filter((d2) => d2.slug !== p2.slug), { n: p2.n, kind: p2.kind, title: p2.title.replace(/, new pages$/, ""), slug: p2.slug, day: day2, summary, update }].slice(-12);
+        this.s.proj = null;
+        this.s.nextOkDay = day2 + 1;
+        this.save();
+        const text = `I finished \u201C${p2.title.replace(/, new pages$/, "")}\u201D in my workshop: ${summary}. It is on my web page now.`;
+        r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "made", text, topics: ["workshop", "making", "computer", "web page"], valence: 0.7, arousal: 0.5, importance: 5 });
+        r2.mem.addJournal({ day: day2, tick: e2.tick, kind: "learning", title: `Finished: ${p2.title.replace(/, new pages$/, "")}`.slice(0, 80), text: `${text} I am pleased. I wonder who will read it.`.slice(0, 400) });
+        r2.moments.add({ kind: "learned", title: `Made: ${p2.title.replace(/, new pages$/, "")}`.slice(0, 70), text: `From its workshop: ${summary}`.slice(0, 220), intensity: 6 });
+        r2.mem.practice("crafting", 0.6, day2, e2.tick);
+        r2.topics?.touch(["workshop", ...topicsOf(p2.title, 1)], day2, text);
+        e2.me.needs.creativity = Math.min(100, e2.me.needs.creativity + 10);
+      }
+      failed(p2, day2, why) {
+        const r2 = this.r, e2 = r2.engine;
+        p2.fails++;
+        p2.lastStageDay = day2;
+        r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "cannot", text: `In my workshop ${why}. I will try again tomorrow.`.slice(0, 200), topics: ["workshop", "computer"], valence: -0.2, arousal: 0.3, importance: 2 });
+        if (p2.fails >= 3) {
+          r2.mem.addJournal({ day: day2, tick: e2.tick, kind: "learning", title: `I gave up on ${p2.title}`.slice(0, 80), text: `${why}, three times. I do not understand why. I will try a different thing.`.slice(0, 300) });
+          this.s.proj = null;
+          this.s.nextOkDay = day2 + 2;
+        }
+        this.save();
+      }
+    };
+  }
+});
+
 // server/src/resident/llm.ts
 function extractJson(text) {
   let t2 = text.trim();
@@ -10290,6 +10546,7 @@ var init_resident = __esm({
     init_musings();
     init_learn();
     init_follow();
+    init_workshop();
     init_llm();
     init_router();
     init_story();
@@ -10335,6 +10592,7 @@ var init_resident = __esm({
         this.works = new Works(this);
         this.topics = new TopicMemory(this);
         this.follow = new Follower(this);
+        this.workshop = new Workshop(this);
         this.inner = new InnerLife(this);
         this.interact = new Interact(this);
         this.mem.journalHook = (j2) => {
@@ -10353,6 +10611,7 @@ var init_resident = __esm({
       works;
       topics;
       follow;
+      workshop;
       moments;
       interact;
       pending = [];
@@ -10438,7 +10697,7 @@ var init_resident = __esm({
         const stable = this.stableText();
         const heard = this.inbox.splice(0, 4);
         const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -10673,7 +10932,10 @@ var init_resident = __esm({
           this.learner?.releaseLater(Date.now());
           if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
           if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
-          else if (!this.killed && (this.outside?.tools.mode("computer") ?? "auto") === "auto") await this.follow.tick();
+          else if (!this.killed && (this.outside?.tools.mode("computer") ?? "auto") === "auto") {
+            await this.follow.tick();
+            await this.workshop.tick();
+          }
         }
         e2.step();
         this.moments.sample();
@@ -81972,6 +82234,7 @@ async function buildResidentApp(d2) {
   });
   app2.get("/api/works", async () => r2.works.list(30));
   app2.get("/api/follow", async () => r2.follow.publicView());
+  app2.get("/api/workshop", async () => r2.workshop.publicView());
   app2.get("/work/:id", async (req, reply) => {
     const h2 = renderWorkCard(r2, Number(req.params.id), baseUrl(req.headers));
     return h2 ? reply.type("text/html; charset=utf-8").send(h2) : reply.code(404).type("text/plain").send("No such work");

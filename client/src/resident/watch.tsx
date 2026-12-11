@@ -68,9 +68,20 @@ export function Recap() {
     <button class="primary" onClick={() => setRc(null)}>Close</button></div>);
 }
 
+export function WorkshopCard() {
+  const w = useApi<any>('/api/workshop', 30000);
+  if (!w || (!w.latest && !w.project)) return null;
+  return (<div class="goalc workshop"><b>🛠️ Latest from its workshop</b>
+    {w.latest && <p><a class="b" href={w.latest.url} target="_blank" rel="noopener">{w.latest.title}</a><br /><small>day {w.latest.day + 1}: {w.latest.summary}{w.list ? <> · <a href={w.list} target="_blank" rel="noopener">all of it</a></> : null}</small></p>}
+    {w.project && <><small>Making now: {w.project.title}. {w.project.why}</small>
+      <ol class="steps">{w.project.steps.map((x: any, i: number) => <li key={i} class={x.done ? 'done' : x.current ? 'cur' : ''}>{x.done ? '✓ ' : x.current ? '→ ' : '· '}{x.label}</li>)}</ol></>}
+  </div>);
+}
+
 export function Feed() {
   const feed = useApi<any[]>('/api/feed?days=21', 20000); const s = useStore(state);
   return (<div class="pane"><p class="lede">The story so far, written from {s?.name ?? 'its'} highlights. Tap a moment to fly to it and watch it again.</p>
+    <WorkshopCard />
     {!feed?.length && <p class="empty">The story starts with the first day.</p>}
     {feed?.map((d) => (<article key={d.day} class="fday"><h4>Day {d.day + 1} <button class="linkish share" onClick={async () => { const m = await shareLink(`/day/${d.day + 1}`, `Day ${d.day + 1}`); if (m) alert(m); }} aria-label={`Share day ${d.day + 1}`}>↗ Share</button></h4><p>{d.text}</p>
       <div class="jumps">{d.items.slice(0, 5).map((i: any) => <button key={i.id} onClick={() => jumpTo(i.id)}>{icon(i.kind)} {i.title}</button>)}</div></article>))}

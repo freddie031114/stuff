@@ -3,6 +3,7 @@ import { freshen, inventQuestion, nearestRemembered } from './musings.js';
 import type { Learner } from './outside/learn.js';
 import { concreteQuery, dailyRead } from './outside/learn.js';
 import { Follower, TopicMemory } from './follow.js';
+import { Workshop } from './workshop.js';
 import type { Outside } from './outside/index.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
@@ -100,6 +101,7 @@ export class Resident {
   works!: Works;
   topics!: TopicMemory;
   follow!: Follower;
+  workshop!: Workshop;
   moments!: Moments;
   interact!: Interact;
   pending: Outcome[] = [];
@@ -147,6 +149,7 @@ export class Resident {
     this.works = new Works(this);
     this.topics = new TopicMemory(this);
     this.follow = new Follower(this);
+    this.workshop = new Workshop(this);
     this.inner = new InnerLife(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
@@ -203,7 +206,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -390,7 +393,7 @@ export class Resident {
       this.learner?.releaseLater(Date.now());
       if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
       if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
-      else if (!this.killed && (this.outside?.tools.mode('computer') ?? 'auto') === 'auto') await this.follow.tick();
+      else if (!this.killed && (this.outside?.tools.mode('computer') ?? 'auto') === 'auto') { await this.follow.tick(); await this.workshop.tick(); }
     }
     e.step();
     this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick();

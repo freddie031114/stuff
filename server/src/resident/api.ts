@@ -91,6 +91,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get<{ Params: { n: string } }>('/day/:n', async (req, reply) => { const h = renderDayCard(r, Number(req.params.n), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such day'); });
   app.get('/api/works', async () => r.works.list(30));
   app.get('/api/follow', async () => r.follow.publicView());
+  app.get('/api/workshop', async () => r.workshop.publicView());
   app.get<{ Params: { id: string } }>('/work/:id', async (req, reply) => { const h = renderWorkCard(r, Number(req.params.id), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such work'); });
   app.get('/blog.rss', async (req, reply) => reply.type('application/rss+xml; charset=utf-8').send(renderRss(r, `${req.protocol}://${req.headers.host ?? 'localhost'}`)));
   app.get('/api/world2', async () => r.wonders.publicView());
