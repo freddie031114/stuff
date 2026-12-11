@@ -209,3 +209,28 @@ describe('goals need real evidence over a day', () => {
     expect((w.summary.match(/I reached a goal I set myself/g) ?? []).length).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------------------------- thoughts and sleep (message 20 item 5)
+import { CHORE_LINE } from '../src/resident/colour';
+import { decide } from '../src/resident/policy';
+describe('chores do not crowd the screen, and it sleeps before it collapses', () => {
+  it('in any 12 consecutive thoughts at most 2 are chore lines, over a lived stretch; no collapse from exhaustion', async () => {
+    const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '12' } as any));
+    const seen: string[] = []; let last = '';
+    for (let i = 0; i < 144 * 7; i++) {
+      const n = r.engine.me.needs; n.hunger = Math.max(n.hunger, 55); n.thirst = Math.max(n.thirst, 55);
+      await r.runTicks(1);
+      const t = r.orch.thoughts[r.orch.thoughts.length - 1]; if (t && t !== last) { seen.push(t); last = t; }
+    }
+    expect(seen.length).toBeGreaterThan(40);
+    let worst = 0, at = 0; for (let i = 0; i + 12 <= seen.length; i++) { const c = seen.slice(i, i + 12).filter((t) => CHORE_LINE.test(t)).length; if (c > worst) { worst = c; at = i; } }
+    expect(worst, seen.slice(at, at + 12).join(' | ')).toBeLessThanOrEqual(2);
+    expect((r.engine.state.stats as any).collapses ?? 0).toBe(0);
+  });
+  it('worn out in daylight (energy 26, health 49) it chooses to sleep, not another chore', () => {
+    const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '12' } as any));
+    const n = r.engine.me.needs; n.energy = 26; n.health = 49; n.hunger = 80; n.thirst = 80; n.warmth = 80;
+    const d = decide(r.engine, {} as any); expect(['sleep', 'rest']).toContain(d.action.type);
+    n.energy = 40; n.health = 50; const d2 = decide(r.engine, {} as any); expect(['sleep', 'rest']).toContain(d2.action.type);
+  });
+});

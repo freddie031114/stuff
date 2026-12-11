@@ -62,8 +62,35 @@ export function lifeThoughts(r: Resident): string[] {
 }
 
 /** replace idle filler with something concrete from its life ~85% of the time; never repeat one used recently */
+/** a line that only says which material is missing or which small job is next */
+export const CHORE_LINE = /^(I need \d+ more|\d+ more |Off to find \d+|The fire is hungry too|I will make |I will craft |I wonder what happens if I put|I have not seen any .* I will explore|I need .*some are in the chest|The chest has|I put .* away earlier|I will build a |I will repair|My hands are full|Too much to carry)/i;
+/** what the mind says while the hands are busy and it has nothing of its own yet: the real place, weather, season and light */
+function workMind(r: Resident): string[] {
+  const e = r.engine, me = e.me, w = e.state.weather.kind, place = e.placeLabel(me.x, me.y), season = e.time.season, h = e.time.hour;
+  const part = h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+  return [
+    `Hands busy, head wandering: the ${w === 'clear' ? 'open sky' : w} over the ${place} is worth a look.`,
+    `Working in the ${part} light at the ${place}. It is the kind of ${season} light I would like to keep.`,
+    `The ${place} does not mind me working. It has seen worse.`,
+    `There is a rhythm to this. I could almost hum it, and now I am.`,
+    `A good ${part} for getting things done, and for noticing that I am getting things done.`,
+    `I wonder who first worked out that ${season} would come back every year.`,
+    `${w === 'rain' || w === 'storm' ? 'Rain on my shoulders' : w === 'snow' ? 'Snow on my sleeves' : 'The air on my hands'}: I should write this feeling down.`,
+    `While I work, the ${place} keeps changing a little. I keep missing the exact moment.`,
+  ];
+}
+const WORK = new Set(['gather', 'craft', 'combine', 'take', 'store', 'build', 'repair']);
 export function colourThought(r: Resident, d: { thought: string; action: { type: string } }, recent: string[], seed: number): string {
   const thought = d.thought;
+  // chore lines are rationed: at most one in six thoughts (so at most two in twelve); the rest of the time the body works and the mind is on its interests
+  if (WORK.has(d.action.type) && CHORE_LINE.test(thought)) {
+    const lastSix = recent.slice(-6).filter((t) => CHORE_LINE.test(t)).length, lastTwelve = recent.slice(-11).filter((t) => CHORE_LINE.test(t)).length;
+    if (lastSix === 0 && lastTwelve < 2) return thought;
+    const told = todaysTold(r.engine.state.flags, r.engine.time.day);
+    const all = [...lifeThoughts(r), ...workMind(r)].filter((t) => !CHORE_LINE.test(t));
+    const pool = all.filter((t) => !isRepeat(t, recent, told)); const loose = all.filter((t) => !recent.slice(-12).includes(t));
+    return pool.length ? pool[Math.floor((((seed * 40503) >>> 0) / 4294967296) * pool.length)] : loose.length ? loose[Math.floor((((seed * 40503) >>> 0) / 4294967296) * loose.length)]  : thought;
+  }
   if (!['wander', 'observe'].includes(d.action.type) || URGENT.test(thought)) return thought; // the words must match what the body does
   const roll = ((seed * 2654435761) >>> 0) / 4294967296;
   if (roll < 0.15) return thought; // a little honest filler is fine

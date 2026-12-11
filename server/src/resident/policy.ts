@@ -140,7 +140,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   };
   const fire = e.piecesByFn('fire')[0];
   const nearFire = fire ? Math.hypot(fire.x - me.x, fire.y - me.y) <= 2.6 : false;
-  const wantSleep = n.energy < 22 || (night && n.energy < 85) || (t.hour < 5 && n.energy < 95);
+  const wantSleep = n.energy < 30 || (n.energy < 45 && n.health < 55) || (night && n.energy < 85) || (t.hour < 5 && n.energy < 95);
   if (fire && have('branch') < 3 && (fire.fuel ?? 0) < 8 && n.energy > 30 && (wantSleep || n.warmth < 55) && n.warmth > 18 && !(t.hour >= 22 || t.hour < 5)) {
     const nodeNear = e.seenNodes().some((x) => x.kind === 'tree' && x.amount >= 1);
     const dc = fromChest(['branch'], ['The fire will need wood; there is some in the chest.', 'I kept {x} for the fire. I will fetch them.']); if (dc) return dc;
