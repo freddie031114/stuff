@@ -120,3 +120,11 @@ describe('support and account pages are not places', () => {
     expect(isMeta('https://www.nature.com/articles/d41586-025-00001-1', 'The maggot makes the Malbec | Nature')).toBe(false);
   });
 });
+
+describe('adult sites are blocked by name', () => {
+  it('blocks an adult comic and obvious adult hosts, allows ordinary ones', async () => {
+    const { checkTarget } = await import('../src/resident/workstation/policy');
+    for (const h of ['www.oglaf.com', 'oglaf.com', 'www.pornhub.com', 'xvideos.com', 'cams-xxx.example.org']) expect(checkTarget(h, 443).ok, h).toBe(false);
+    for (const h of ['xkcd.com', 'en.wikipedia.org', 'nasa.gov', 'www.sussex.ac.uk', 'essex.gov.uk']) expect(checkTarget(h, 443).ok, h).toBe(true);
+  });
+});
