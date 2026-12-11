@@ -1,3 +1,4 @@
+import { beatClause } from './text.js';
 import type { Resident } from './resident.js';
 import type { Moment } from './moments.js';
 import { DAYS_PER_SEASON, SEASONS } from './state.js';
@@ -20,7 +21,8 @@ const VERB: Record<string, (m: Moment) => string> = {
   place: (m) => m.title.replace(/^Named a place: /, 'named a place ').replace('Named a place', 'named a place'),
   design: () => 'drew up a new design',
   harvest: () => 'brought in a harvest',
-  learned: (m) => m.title.replace(/^Read about /, 'read about ').replace(/^Learned something online$/, 'learned something online'),
+  learned: (m) => (/^Learned something online$/.test(m.title) ? 'learned something online' : beatClause('learned', m.title, m.text)),
+  adventure: (m) => beatClause('adventure', m.title, m.text), dare: (m) => beatClause('dare', m.title, m.text),
   audience: (m) => m.title.replace(/^(.)/, (_x, c: string) => c.toLowerCase()),
   wonder: (m) => 'reached ' + m.title.replace(/^Wonder (\d+) of (\d+): (.)/, (_x, a: string, b: string, c: string) => `wonder ${a} of ${b}: ${c.toLowerCase()}`),
   neighbor: (m) => m.title.replace(/^(.)/, (_x, c: string) => c.toLowerCase()),

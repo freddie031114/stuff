@@ -5,6 +5,7 @@ import { screenText } from './safety.js';
 import { runScript, loadSandbox, type Effect } from './sandbox.js';
 import { problems, chooseIdea, combinedName } from './tinker.js';
 import { CAST } from './neighbors.js';
+import { InvUse } from './invuse.js';
 import dns from 'node:dns/promises';
 import { blockedIp, ALWAYS_DENY, selfAddresses } from './workstation/policy.js';
 
@@ -44,12 +45,14 @@ const FORBIDDEN_MATERIALS = new Set(['money', 'aud', 'cash', 'password', 'key'])
 
 export class Inventions {
   ready: Promise<unknown>;
+  fx: InvUse;
   constructor(private r: Resident) {
+    this.fx = new InvUse(r);
     r.engine.state.flags.inventions ??= { list: [], snaps: [], wishes: [], nextId: 1, day: -1, today: 0, runsToday: 0, wishId: 1 } satisfies IState;
     this.ready = loadSandbox().catch(() => null);
   }
   get s(): IState { return this.r.engine.state.flags.inventions as IState; }
-  onNewDay(day: number) { this.s.marksToday = 0; this.s.asksToday = 0; this.s.combosToday = 0; this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
+  onNewDay(day: number) { this.r.engine.nightSight = 5; this.s.marksToday = 0; this.s.asksToday = 0; this.s.combosToday = 0; this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
   private snap() { const s = this.s; s.snaps.push(JSON.stringify(s.list)); if (s.snaps.length > 6) s.snaps.shift(); }
   private find(name: string) { const n = name.toLowerCase().trim(); return this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase() === n) ?? this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase().includes(n)); }
 
@@ -257,16 +260,10 @@ export class Inventions {
     const home = me.places.home, nearHome = !home || Math.hypot(home.x - me.x, home.y - me.y) <= 9;
     const dusk = t.daylight < 0.4, cold = me.needs.warmth < 45 || (t.season === 'winter' && t.daylight < 0.6), rain = /rain|storm/.test(e.state.weather.kind);
     const kept = s.list.filter((i) => i.status === 'kept' && i.kind !== 'verb' && i.kind !== 'recipe' && !l.used.includes(i.name));
-    const prop = (i: Invention, k: string) => (i.found ?? i.props)[k] ?? 0;
     for (const i of kept) {
-      let text = '', thought = '';
-      if (prop(i, 'light') >= 1 && dusk && nearHome) { text = `I set my ${i.name} down at home and the corner went soft and bright.`; thought = `My ${i.name} is glowing in the corner of home, and the dark is a little less sure of itself.`; me.needs.comfort = clamp(me.needs.comfort + 5); me.needs.curiosity = clamp(me.needs.curiosity + 2); }
-      else if (prop(i, 'warmth') >= 2 && cold) { text = `I held my ${i.name} against my chest until my fingers came back.`; thought = `My ${i.name} is a small summer in my hands.`; me.needs.warmth = clamp(me.needs.warmth + 6); }
-      else if (prop(i, 'sound') >= 2 && !dusk && t.daylight > 0.5 && nearHome && (e.tick % 3 === 0)) { text = `My ${i.name} sang a little while I worked, and I hummed along.`; thought = `My ${i.name} keeps me company while I work.`; me.needs.creativity = clamp(me.needs.creativity + 4); }
-      else if (/rain|bowl|catcher/.test(i.name) && rain && nearHome) { text = `My ${i.name} is filling up. I like keeping a little of the storm.`; thought = `My ${i.name} is catching the storm a drop at a time.`; me.needs.curiosity = clamp(me.needs.curiosity + 3); }
-      else continue;
-      i.uses++; l.used.push(i.name); s.lastUse = { day: t.day, name: i.name, text, thought };
-      this.say(`In daily life: ${i.name}`, text, 3, 0.5);
+      const got = this.fx.use(i, { nearHome, dusk, cold, rain, used: l.used }); if (!got) continue;
+      i.uses++; l.used.push(i.name); s.lastUse = { day: t.day, name: i.name, text: got.text, thought: got.thought };
+      this.say(`In daily life: ${i.name}`, got.text, 3, 0.5);
       return true;
     }
     return false;

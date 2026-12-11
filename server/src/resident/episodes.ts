@@ -1,3 +1,4 @@
+import { beatClause } from './text.js';
 import type { Resident } from './resident.js';
 import type { Moment } from './moments.js';
 import { phrases } from './story.js';
@@ -53,7 +54,7 @@ export class Episodes {
     const title = `Day ${day + 1}: ${lead && !/^goal reached$/i.test(lead.title.trim()) ? clean(lead.title) : ['A quiet one', 'Not much, carefully', 'The day the fire did all the talking'][day % 3]}`;
     // beats
     const beats: string[] = [];
-    for (const m of top) { const p = phrases([m])[0]; if (p) beats.push(`${name} ${p}.`); }
+    for (const m of top) { const p = ['adventure', 'dare', 'learned'].includes(m.kind) || !phrases([m])[0] ? beatClause(m.kind, m.title, m.text) : phrases([m])[0]; if (p) beats.push(`${name} ${p}.`); }
     const season = e.time.season, wx = s.wx.day === day ? (s.wx.wet >= 3 ? 'wet' : s.wx.fine >= 6 ? 'bright' : 'grey') : 'grey';
     if (beats.length < 3) beats.push(`It was a ${wx} ${season} day, and ${name} kept busy in small ways.`);
     if (beats.length < 3) beats.push(`${name} ${rng.pick(['looked after the fire', 'counted things', 'walked the long way round', 'talked to the wind a little'])}.`);

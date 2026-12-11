@@ -268,7 +268,7 @@ describe('postcard nouns', () => {
     for (const t of T) { const th = thingFrom(t); if (th) { got++; expect(th, t).not.toMatch(BAD); expect(th.split(' ').length).toBeLessThanOrEqual(3); } }
     expect(got).toBeGreaterThan(24);
     for (const t of ['Why it matters', 'Stay rewrite climate', 'Is it ok?', 'Keep going and rethink everything']) { expect(thingFrom(t), t).toBeNull(); expect(postcard('sky', [t], new Rng(1))).toBeNull(); }
-    for (const t of T) for (const cat of ['sky', 'machine', 'life'] as Cat[]) { const c = postcard(cat, [t], new Rng(3)); if (c) expect(c, t).not.toMatch(/\b(a|an) (some|[a-z]+s)\b(?= )|\bhad stay\b|rewrite climate/); }
+    for (const t of T) for (const cat of ['sky', 'machine', 'life'] as Cat[]) { const c = postcard(cat, [t], new Rng(3)); if (c) expect(c, t).not.toMatch(/\b(a|an) (some|[a-z]*[^uis\s]s)\b(?= )|\bhad stay\b|rewrite climate/); }
   });
 });
 

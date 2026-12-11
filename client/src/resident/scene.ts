@@ -200,7 +200,7 @@ export class ResidentScene {
    * (a windmill and a water wheel turn, a kite hangs on a pole, a music box sits on a stone), shrines (a cairn), traps (a ring of sticks),
    * time capsules (a mound), and the specimen cabinet near the home. All small, instanced-free meshes (a few dozen at most).
    */
-  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean } | null) {
+  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean; bridges?: any[]; glow?: { x: number; y: number; r: number } | null; kite?: { x: number; y: number } | null; bowl?: number } | null) {
     if (!x || !this.terrain) return;
     const key = JSON.stringify(x); if (key === this.extrasKey) return; this.extrasKey = key;
     this.extras.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
@@ -229,6 +229,18 @@ export class ResidentScene {
         for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), std('#7a5a3a'), -0.27 + i * 0.18, 0.03, 0, g).rotation.x = Math.PI / 2;
         add(new THREE.BoxGeometry(0.7, 0.03, 0.12), std('#a07a4a'), 0, 0.12, 0.18, g); add(new THREE.BoxGeometry(0.7, 0.03, 0.12), std('#a07a4a'), 0, 0.12, -0.18, g); }
     }
+    // a rope bridge over narrow water: planks along the line between the two banks, two rope rails
+    for (const b of x.bridges ?? []) { if (!inside(b.ax, b.ay) || !inside(b.bx, b.by)) continue; const n = Math.max(2, Math.round(Math.hypot(b.bx - b.ax, b.by - b.ay) * 3)); const a0 = at({ x: b.ax, y: b.ay }), b0 = at({ x: b.bx, y: b.by }); const ang = Math.atan2(b0.x - a0.x, b0.z - a0.z);
+      for (let i = 0; i <= n; i++) { const f = i / n, px = a0.x + (b0.x - a0.x) * f, pz = a0.z + (b0.z - a0.z) * f, py = Math.max(a0.y, b0.y) + 0.12 - Math.sin(f * Math.PI) * 0.06; const pl = add(new THREE.BoxGeometry(0.46, 0.04, 0.2), std('#8a6a45'), px, py, pz); pl.rotation.y = ang; }
+      for (const side of [-0.24, 0.24]) { const sx = Math.cos(ang) * side, sz = -Math.sin(ang) * side, A = new THREE.Vector3(a0.x + sx, Math.max(a0.y, b0.y) + 0.32, a0.z + sz), B = new THREE.Vector3(b0.x + sx, Math.max(a0.y, b0.y) + 0.32, b0.z + sz); const g = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, A.distanceTo(B), 4), std('#d9c9a0')); g.position.copy(A).add(B).multiplyScalar(0.5); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); this.extras.add(g); } }
+    // a lit lamp at home at night: a warm glow that widens what it can see
+    const hm2 = this.world?.places?.home;
+    if (x.glow && hm2) { const l = new THREE.PointLight(0xffc870, 2.2, 7, 1.6); const hy = inside(Math.floor(hm2.x), Math.floor(hm2.y)) ? this.h(Math.floor(hm2.x), Math.floor(hm2.y)) : 0; l.position.set(hm2.x + 1.2, hy + 1.1, hm2.y + 0.4); this.extras.add(l); add(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe08a }), hm2.x + 1.2, hy + 0.9, hm2.y + 0.4); }
+    // the kite it built, flying over home on a long string (the string is a thin line down to a hand-height point)
+    if (x.kite && hm2) { const hy = inside(Math.floor(hm2.x), Math.floor(hm2.y)) ? this.h(Math.floor(hm2.x), Math.floor(hm2.y)) : 0; const g = new THREE.Group(); g.position.set(hm2.x + 4, hy + 5.5, hm2.y - 2); this.extras.add(g);
+      const k = add(new THREE.OctahedronGeometry(0.5), std('#e0553c', { side: THREE.DoubleSide, emissive: '#7a2a1c' }), 0, 0, 0, g); k.scale.set(1, 1.4, 0.12); this.spinners.push({ o: k, axis: 'z', speed: 0.15 });
+      for (let i = 1; i <= 3; i++) add(new THREE.BoxGeometry(0.18, 0.1, 0.02), std(i % 2 ? '#ffd36a' : '#5ec2a8'), 0.02 * i, -0.9 - i * 0.28, 0, g);
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 6.4, 3), std('#e8e0cc')); str.position.set(hm2.x + 3.1, hy + 2.9, hm2.y - 1.4); str.rotation.set(0.55, 0, -0.5); this.extras.add(str); }
     const home = this.world?.places?.home;
     if (home && x.specimens > 0) { const hx = home.x + 3.5, hz = home.y - 1.5; const hh = inside(Math.floor(hx), Math.floor(hz)) ? this.h(Math.floor(hx), Math.floor(hz)) : 0; add(new THREE.BoxGeometry(0.7, 1.1, 0.35), std('#7a5a3a'), hx, hh + 0.55, hz); for (let i = 0; i < Math.min(12, x.specimens); i++) add(new THREE.SphereGeometry(0.06, 6, 5), std(new THREE.Color().setHSL((i * 0.13) % 1, 0.5, 0.6)), hx - 0.22 + (i % 4) * 0.15, hh + 0.3 + Math.floor(i / 4) * 0.3, hz + 0.19); }
   }

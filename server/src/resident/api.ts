@@ -195,7 +195,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get('/api/outing', async () => r.sitelife.outingView());
   app.get('/api/sites', async () => ({ sites: r.sitelife.favourites() }));
   app.get('/api/inventions', async () => r.inventions.publicView());
-  app.get('/api/wider', async () => ({ ...r.verbs.publicView(), voyage: r.voyage.view(), urges: r.urges.report() }));
+  app.get('/api/wider', async () => { const v = r.verbs.publicView(); return { ...v, scene: { ...v.scene, bridges: r.projects.bridges(), glow: r.inventions.fx.glow(), kite: r.projects.kiteView(), bowl: r.inventions.fx.fx().bowl }, voyage: r.voyage.view(), projects: r.projects.view(), urges: r.urges.report() }; });
   app.get('/api/interests', async () => r.interests.publicView());
   app.post<{ Body: { name?: string; text?: string } }>('/api/dare', async (req, reply) => {
     const b = req.body ?? {}, k = clientKey(req), now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
@@ -227,7 +227,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
     return res.ok ? res : reply.code(400).send(res);
   });
   // ---------------------------------------------------------------- web push for the installed app (public: highlights and the daily story only)
-  app.get('/api/computer', async () => (r.workstation ? r.workstation.publicView() : { enabled: false }));
+  app.get('/api/computer', async () => (r.workstation ? { ...r.workstation.publicView(), latest: { topic: r.follow.s.topic || null, items: r.follow.s.items.slice(-4).reverse().map((i) => ({ title: i.title, source: i.source })) } } : { enabled: false }));
   app.get('/api/computer/screen.jpg', async (_req, reply) => { const b = r.workstation ? await r.workstation.screenshot() : null; return b ? reply.type('image/jpeg').header('cache-control', 'no-store').send(b) : reply.code(204).send(); });
   app.get('/api/push/key', async () => ({ enabled: !!r.push?.enabled, key: r.push?.enabled ? r.push.publicKey : '' }));
   app.post<{ Body: { subscription?: unknown } }>('/api/push/subscribe', async (req, reply) => {

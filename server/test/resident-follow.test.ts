@@ -56,7 +56,8 @@ describe('weekly follow habit', () => {
   it('never follows its own everyday words as news (workshop, garden), but does follow a real returning wonder', () => {
     const { r } = setup();
     for (const d of [1, 2, 3]) r.topics.touch(['workshop', 'garden', 'volcanoes'], d);
-    expect(r.follow.chooseTopic(10)).toBe('volcanoes');
+    expect(r.follow.chooseTopic(10)).not.toBe('volcanoes'); // it follows what it is into, not whatever keeps coming up
+    expect(FOLLOW_POOL).toContain(r.follow.s.topic || r.follow.chooseTopic(10));
     expect(isFollowable('workshop')).toBe(false); expect(isFollowable('shelter')).toBe(false); expect(isFollowable('owls')).toBe(false); // too short on purpose
     expect(isFollowable('lighthouses')).toBe(true);
   });

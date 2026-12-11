@@ -35,6 +35,8 @@ export class ResidentEngine {
   recent: string[] = [];
   private seen: Set<number>;
   private lastSeenAt = { x: -1, y: -1 };
+  /** how far it sees after dark (a lit lamp widens it); set by what it carries, reset each morning */
+  nightSight = 5;
 
   constructor(opts: { seed: number; difficulty?: Difficulty; state?: ResidentState; gen?: Generated }) {
     this.state = opts.state ?? newState(opts.seed);
@@ -57,7 +59,7 @@ export class ResidentEngine {
     const cells = (this.state.flags.cells ??= []) as number[];
     const cell = Math.floor(y / 7) * 10 + Math.floor(x / 7);
     if (!cells.includes(cell)) cells.push(cell);
-    const r = this.time.daylight > 0.25 ? SEE : 5;
+    const r = this.time.daylight > 0.25 ? SEE : this.nightSight;
     for (const n of this.world.nodesNear(x, y, r)) this.seen.add(n.id);
   }
   /** The nearest 7x7 patch of the world not yet walked through (a place worth exploring), or null. */

@@ -71,7 +71,7 @@ export class Urges {
       if (s.day !== t.day) { s.day = t.day; s.today = 0; s.invented = 0; s.rej = {}; }
       if (r.killed) return this.no('stopped');
       if (me.status === 'sleeping' || me.status === 'collapsed') return this.no('asleep');
-      try { r.voyage.tick(); } catch { /* a project that stumbles is just a project */ }
+      try { r.voyage.tick(); r.projects.tick(); } catch { /* a project that stumbles is just a project */ }
       const weak = me.needs.health < 40 || me.needs.energy < 30; // run down: only quiet things
       if (me.needs.health < 25 || me.needs.energy < 15) return this.no('too run down');
       if (e.urgent()) return this.no('urgent need');

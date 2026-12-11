@@ -1,4 +1,5 @@
 import { Rng } from '../util/rng.js';
+import { thingNP } from './text.js';
 import { nounPhrase, withArticle } from './phrases.js';
 
 /**
@@ -101,8 +102,13 @@ export function isMeta(url: string, title = ''): boolean {
 }
 
 // ------------------------------------------------------------------------------------------------ headlines worth reading
-const NOT_WORTH = /\b(nfl|nba|mlb|nhl|fifa|uefa|ufc|wwe|ncaa|premier league|touchdown|quarterbacks?|playoffs?|transfer window|football|soccer|cricket|rugby|golf|tennis|baseball|basketball|hockey|olympic\w*|tournament|coach(es)?|recruit\w*|draft pick|scores?|vs\.?|celebrit\w*|actor|actress|singer|rapper|album|movie|film|box office|red carpet|kardashian|taylor swift|royals?|prince|princess|reality tv|netflix|trailer|senator|mayor|governor|parliament|vote[sd]?|polls?|campaign|republican|democrat\w*|tory|tories|labour party|brexit|prime minister|deals?|sales?|discount\w*|coupon\w*|black friday|cyber monday|prices?|shopping|shop|buy|best \w+ to buy|gift guide|promo|subscribe|horoscope\w*|lottery|jackpot|gossip|dating|dies|dead|killed|murder\w*|arrested|lawsuit|stocks?|shares|earnings)\b/i;
+const NOT_WORTH = /\b(nfl|nba|mlb|nhl|fifa|uefa|ufc|wwe|ncaa|premier league|touchdown|quarterbacks?|playoffs?|transfer window|football|soccer|cricket|rugby|golf|tennis|baseball|basketball|hockey|olympic\w*|tournament|coach(es)?|recruit\w*|draft pick|scores?|vs\.?|celebrit\w*|actor|actress|singer|rapper|album|movie|film|box office|movies|films|documentary|red carpet|kardashian|taylor swift|royals?|prince|princess|reality tv|netflix|trailer|senator|mayor|governor|parliament|vote[sd]?|polls?|campaign|republican|democrat\w*|tory|tories|labour party|brexit|prime minister|deals?|sales?|discount\w*|coupon\w*|black friday|cyber monday|prices?|shopping|shop|buy|best \w+ to buy|gift guide|promo|subscribe|horoscope\w*|lottery|jackpot|gossip|dating|dies|dead|killed|murder\w*|arrested|lawsuit|stocks?|shares|earnings|tv|television|series|sitcom|sequel|cast|marvel|hollywood|oscars?|emmys?|grammys?|bafta|fraud|scams?|covid\w*|coronavirus|cancer|diseases?|virus(es)?|pain|surgery|hospitals?|diagnos\w*|dementia|obesity|diet|crimes?|criminals?|footballers?|premier|risk of|double the risk|billions?|bn|tax(es)?|economy|economic|inflation|market|markets|jobs?|salary|rent|mortgage|politic\w*|government|minister|president|war|ukraine|gaza|israel|russia|china|immigration|asylum|protest\w*)\b|[£$€]\s?\d/i;
 const NATURE_WORD = /\b(science|scientists?|researchers?|study|studies|discover\w*|species|nasa|space|planets?|stars?|galax\w*|moons?|solar|sun|climate|weather|ocean|seas?|rivers?|lakes?|rain|storms?|winds?|volcan\w*|earthquakes?|glaciers?|ice|snow|fossils?|animals?|birds?|fish|whales?|insects?|bees?|plants?|trees?|forests?|mushrooms?|fungi|fungus|rocks?|minerals?|caves?|telescopes?|comets?|asteroids?|meteor\w*|aurora\w*|orbit\w*|physics|chemistry|biology|geolog\w*|astronom\w*|ancient|archaeolog\w*|nature|wildlife|bacteria|cells?|genes?|brains?|robots?|machines?|engineers?|invent\w*|materials?|energy|light|sound|bridges?|lighthouses?|kites?|windmills?|clocks?|reefs?|coral|honey|owls?|otters?|beavers?|tides?|moss|seaweed|rainbows?|frogs?|foxes|fox|butterfl\w*|mystery|puzzle|odd|strange|rare|oldest|largest|smallest|tiny|deep|map|atlas)\b/i;
+/** "Tom Hiddleston stars in ...": a topic word used as a verb after a name is not about the topic */
+export function topicAsVerb(title: string, topic: string): boolean {
+  const w = topic.toLowerCase().replace(/^the\s+/, '').split(/\s+/).filter((x) => x.length >= 3);
+  return w.some((x) => new RegExp(`\\b[A-Z][a-z]+\\s+${x.replace(/s$/, '')}s?\\s+(in|as|opposite|alongside|at|with)\\b`).test(title));
+}
 /** true when a headline is sport, politics, celebrity or shopping, or (unless the topic is one of its own wonders) has nothing of nature, science, space or curiosity in it */
 export function offTopicHeadline(title: string, requireNature = true): boolean {
   if (NOT_WORTH.test(title)) return true;
@@ -224,7 +230,7 @@ export function postcard(cat: Cat, titles: string[], rng: Rng, recent: string[] 
   const used = (fn: Card) => { const parts = fn('\u00a7', '').split('\u00a7').map((x) => norm(x)).filter(Boolean); return parts.length > 0 && recent.slice(-4).map(norm).some((r) => parts.every((p) => r.includes(p))); };
   const fresh = CARDS[cat].filter((fn) => !used(fn));
   for (let i = 0; i < 24; i++) {
-    const thing = things[i % things.length], text = rng.pick(fresh.length ? fresh : CARDS[cat])(thing, '');
+    const thing = thingNP(things[i % things.length]), text = rng.pick(fresh.length ? fresh : CARDS[cat])(thing, '');
     if (!seen.has(norm(text)) && !seen8.has(norm(text).split(' ').slice(0, 8).join(' '))) return text;
   }
   return null;

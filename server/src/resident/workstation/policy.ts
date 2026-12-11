@@ -63,10 +63,13 @@ export function selfAddresses(): string[] {
 
 export const ALLOWED_PORTS = new Set([80, 443]);
 
+/** adult-content sites are not a place a wondering character goes, whatever "every public site" means: blocked by name, in every route */
+export const ADULT_HOST = /(^|[.-])(oglaf\.com|pornhub|xvideos|xnxx|xhamster|redtube|youporn|onlyfans|chaturbate|stripchat|motherless|rule34|e621|hentai|fansly|brazzers|spankbang|eporner)|(porn|xxx|sexcam|nsfw|erotic)/i;
 export interface TargetVerdict { ok: boolean; reason?: string }
 /** the name/port rules (the IP rules are applied after DNS, see blockedIp) */
 export function checkTarget(host: string, port: number, extraDeny: string[] = []): TargetVerdict {
   if (!ALLOWED_PORTS.has(port)) return { ok: false, reason: `port ${port} is not allowed (only web ports)` };
+  if (ADULT_HOST.test(host)) return { ok: false, reason: 'an adult-content site (not a place for this wanderer)' };
   if (net.isIP(host)) {
     const why = blockedIp(host, extraDeny);
     return why ? { ok: false, reason: why } : { ok: true };

@@ -180,7 +180,7 @@ export class SiteLife {
     const card = postcard(cat, titles, new Rng(hashString(`card:${o.id}:${t.day}`)), (s.cards ?? []).slice(-14).map((c) => c.text), wt ? [wt] : []);
     const hosts = [...new Set(stops.map((x) => x.host))].slice(0, 3);
     const where = hosts.length > 1 ? `${hosts.slice(0, -1).join(', ')} and ${hosts[hosts.length - 1]}` : hosts[0];
-    const text = `${o.why[0].toUpperCase()}${o.why.slice(1)}, so I looked out of the window${where ? `, at ${where}` : ''}. ${card ?? 'I read for a while and did not find the one thing to bring home.'}${liked ? ` I liked ${liked.host}.` : ''}${bad ? ` ${bad.host} nagged me, and I did not enjoy it.` : ''}`;
+    const text = `${o.why[0].toUpperCase()}${o.why.slice(1)}, so I looked out of the window${where ? `, at ${where}` : ''}. ${card ?? 'I read for a while and did not find the one thing to bring home.'}${liked ? ` I liked ${liked.host}.` : ''}${bad ? ` ${[`${bad.host} was not for me today.`, `I did not warm to ${bad.host}, and that is allowed.`, `${bad.host} had nothing for me this time.`][hashString(`bad:${bad.host}:${t.day}`) % 3]}` : ''}`;
     s.done.push({ day: o.day, label: t.label, seed: o.seed, stops: stops.map((x) => ({ host: x.host, title: x.title })).slice(0, 8), summary: text, liked: liked?.host, disliked: bad?.host, place: o.place, cat, postcard: card ?? undefined }); if (s.done.length > 30) s.done.shift();
     if (card) { (s.cards ??= []).push({ day: t.day, label: t.label, text: card, host: best.host, cat }); if (s.cards.length > 30) s.cards.shift(); }
     r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title: `Out at the window: ${o.seed}`.slice(0, 80), text });

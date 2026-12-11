@@ -1,4 +1,4 @@
-import { offTopicHeadline } from './places.js';
+import { offTopicHeadline, topicAsVerb, PLACES, type Cat } from './places.js';
 import type { Resident } from './resident.js';
 import { storyFeed } from './story.js';
 import { topicsOf } from './workstation/client.js';
@@ -51,10 +51,28 @@ export class TopicMemory {
 
 export interface FollowItem { day: number; title: string; source: string }
 export interface WeeklyNote { week: number; topic: string; day: number; text: string }
-export interface FollowState { topic: string; since: number; lastDay: number; triesToday: { day: number; n: number }; items: FollowItem[]; notes: WeeklyNote[]; outq: Array<{ kind: 'post' | 'email'; title: string; text: string }>; used: string[] }
+export interface FollowState { topic: string; query?: string; cat?: Cat; since: number; lastDay: number; triesToday: { day: number; n: number }; items: FollowItem[]; notes: WeeklyNote[]; outq: Array<{ kind: 'post' | 'email'; title: string; text: string }>; used: string[] }
 
 /** ordinary wonders for a naive mind to follow: nature, sky, craft, small machines */
 export const FOLLOW_POOL = ['aurora borealis', 'bees', 'volcanoes', 'owls', 'the moon', 'tides', 'glaciers', 'mushrooms', 'comets', 'whales', 'sourdough bread', 'lighthouses', 'bird migration', 'seaweed', 'thunderstorms', 'beavers', 'meteor showers', 'coral reefs', 'otters', 'caves', 'snowflakes', 'windmills', 'rainbows', 'honey', 'hot springs'];
+/** what it can follow: only things it is actually into, each with a search phrase that cannot be mistaken for a film or a celebrity */
+export const TOPIC_MAP: Array<{ re: RegExp; topic: string; query: string; cat: Cat }> = [
+  { re: /weather|rain|storm|cloud|wind|fog|snow|thunder|season|frost|drizzle/i, topic: 'weather', query: 'weather science atmosphere', cat: 'sky' },
+  { re: /water|river|lake|pond|sea|ocean|tide|boat|raft|island|ice|stream|reef/i, topic: 'the sea', query: 'sea ocean marine science', cat: 'water' },
+  { re: /star|sky|night|moon|comet|space|planet|aurora|meteor|dream/i, topic: 'stars', query: 'stars astronomy', cat: 'sky' },
+  { re: /light|lamp|fire|glow|lantern|moss|candle|beacon/i, topic: 'light', query: 'light physics optics', cat: 'machine' },
+  { re: /number|count|math|measure|clock|time/i, topic: 'numbers', query: 'mathematics numbers puzzle', cat: 'machine' },
+  { re: /word|stor(y|ies)|song|poem|name|language|letter|tale|myth/i, topic: 'words', query: 'words language etymology', cat: 'story' },
+  { re: /stone|rock|earth|cave|dig|mountain|mineral|volcano|ground|map/i, topic: 'stones', query: 'geology rocks minerals', cat: 'stone' },
+  { re: /fox|animal|creature|bird|owl|frog|wren|bee|deer|rabbit|turtle|fish/i, topic: 'wild animals', query: 'wildlife animals nature science', cat: 'life' },
+  { re: /plant|tree|garden|seed|flower|fung|mushroom|leaf|grow/i, topic: 'plants', query: 'plants botany nature', cat: 'life' },
+];
+/** what it is into right now -> things it could follow this week (strongest interest first), never anything it is not into */
+export function topicsFromInterests(names: string[]): Array<{ topic: string; query: string; cat: Cat }> {
+  const out: Array<{ topic: string; query: string; cat: Cat }> = [];
+  for (const n of names) { const m = TOPIC_MAP.find((x) => x.re.test(n)); if (m && !out.some((o) => o.topic === m.topic)) out.push({ topic: m.topic, query: m.query, cat: m.cat }); }
+  return out;
+}
 const BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam|horoscopes?|zodiac|hospitals?|visa|visas|tax|taxes|congress|senate|minister|president|gunman|shooting)\b/i;
 
 /** words from its own daily life or too general to search the news for: a "returning topic" like this gives shops and brand names ("Build-A-Bear Workshop"), not wonders */
@@ -62,15 +80,16 @@ export const OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shel
 export const isFollowable = (k: string) => k.length >= 5 && !BAD.test(k) && !OWN_LIFE.test(k);
 
 /** a news headline worth keeping: long enough, harmless, and about the topic. Google-style "Title - Source" is split. */
-export function cleanHeadline(raw: string, topic: string): { title: string; source: string } | null {
+export function cleanHeadline(raw: string, topic: string, opts: { anyTopic?: boolean } = {}): { title: string; source: string } | null {
   const s = raw.replace(/\s+/g, ' ').replace(/https?:\/\/\S+/g, '').trim();
   const m = /^(.*\S)\s+[-–—|]\s+([^-–—|]{2,40})$/.exec(s);
   const title = (m ? m[1] : s).slice(0, 140), source = m ? m[2].trim() : '';
   if (title.length < 20 || BAD.test(title) || /[<>{}\\]/.test(title)) return null;
   // sport, politics, celebrity and shopping are not wonders; unless the topic is one of its own wonders, the headline must also be about nature, science, space or a curiosity
-  if (offTopicHeadline(`${title} ${source}`, !FOLLOW_POOL.includes(topic.toLowerCase()))) return null;
-  const words = topic.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
-  if (words.length && !words.some((w) => title.toLowerCase().includes(w.replace(/s$/, '')))) return null;
+  if (offTopicHeadline(`${title} ${source}`, opts.anyTopic ? true : !FOLLOW_POOL.includes(topic.toLowerCase()))) return null;
+  if (topicAsVerb(title, topic)) return null;
+  const words = topic.toLowerCase().replace(/^the\s+/, '').split(/\s+/).filter((w) => w.length >= 3);
+  if (!opts.anyTopic && words.length && !words.some((w) => title.toLowerCase().includes(w.replace(/s$/, '')))) return null;
   return { title, source };
 }
 
@@ -79,14 +98,19 @@ export class Follower {
   constructor(private r: Resident) {
     this.s = r.mem.loadState<FollowState>('follow') ?? { topic: '', since: -1, lastDay: -1, triesToday: { day: -1, n: 0 }, items: [], notes: [], outq: [], used: [] };
     this.s.outq ??= []; this.s.used ??= []; this.s.notes ??= []; this.s.items ??= [];
+    // headlines kept under older, looser rules are checked again (a film, a fraud story or a health scare is not what it follows)
+    this.s.items = this.s.items.filter((i) => cleanHeadline(`${i.title}${i.source ? ` - ${i.source}` : ''}`, this.s.topic, { anyTopic: true }));
   }
   save() { this.r.mem.saveState('follow', this.s, this.r.engine.tick); }
 
-  /** a topic it keeps returning to if one is concrete and not used yet, else a naive pick from the pool */
+  /** a topic from what it is into right now (strongest interest first, one not followed lately); the pool of ordinary wonders only if nothing it is into fits */
   chooseTopic(day: number): string {
     const seed = this.r.engine.state.seed;
-    const back = this.r.topics?.returning(3).map(([k]) => k).find((k) => !this.s.used.includes(k) && k !== this.s.topic && isFollowable(k));
-    if (back) return back;
+    const names = (this.r.interests?.active ?? []).map((i: any) => `${i.name} ${i.blurb ?? ''}`);
+    const cands = topicsFromInterests(names);
+    const pick = cands.find((c) => !this.s.used.includes(c.topic) && c.topic !== this.s.topic) ?? cands.find((c) => c.topic !== this.s.topic);
+    if (pick) { this.s.query = pick.query; this.s.cat = pick.cat; return pick.topic; }
+    this.s.query = undefined; this.s.cat = undefined;
     const fresh = FOLLOW_POOL.filter((p) => !this.s.used.includes(p));
     const pool = fresh.length ? fresh : FOLLOW_POOL;
     return pool[Math.abs(Math.floor(day / 7) * 5 + seed) % pool.length];
@@ -110,20 +134,27 @@ export class Follower {
       if (this.s.outq.length && this.flushDay !== day) { this.flushDay = day; this.flushDraft(); }
       const n = e.me.needs; if (n.hunger < 35 || n.thirst < 35 || n.energy < 30 || n.health < 50) return;
       if (this.s.topic === '' || this.s.since < 0) { this.s.topic = this.chooseTopic(day); this.s.since = day; this.s.items = []; this.s.lastDay = -1; this.save(); r.mem.addEpisode({ tick: e.tick, day, kind: 'plan', text: `I decided to follow “${this.s.topic}” for a week and read what people are saying about it.`, topics: ['following', ...topicsOf(this.s.topic, 2)], valence: 0.3, arousal: 0.3, importance: 3 }); return; }
-      if (!isFollowable(this.s.topic) && !FOLLOW_POOL.includes(this.s.topic) && day - this.s.since < 7) { this.rollOver(day); return; } // an old pick that is now known to be too vague or its own everyday word
+      if (!(FOLLOW_POOL.includes(this.s.topic) || TOPIC_MAP.some((m) => m.topic === this.s.topic)) && day - this.s.since < 7) { this.rollOver(day); return; } // an old pick that is now known to be too vague or its own everyday word
       if (day - this.s.since >= 7 && this.s.items.length >= 2) { this.closeWeek(day); return; }
       if (day - this.s.since >= 9) { this.rollOver(day); return; } // a week with too little news: let it go and pick again
       if (this.s.lastDay === day) return;
       if (this.s.triesToday.day !== day) this.s.triesToday = { day, n: 0 };
       if (this.s.triesToday.n >= 2 || (this.s.triesToday.n > 0 && e.tick - this.lastTry < 120)) return;
       this.s.triesToday.n++; this.lastTry = e.tick;
-      const url = `https://news.google.com/rss/search?q=${encodeURIComponent(this.s.topic)}&hl=en`;
+      const url = `https://news.google.com/rss/search?q=${encodeURIComponent(this.s.query ?? this.s.topic)}&hl=en`;
       const res = await ws.perform({ do: 'feed', url }, { quiet: true });
       this.s.lastDay = res.ok ? day : this.s.lastDay;
       if (res.ok && res.view) {
         const seen = new Set(this.s.items.map((i) => i.title));
         const keep: FollowItem[] = [];
         for (const l of res.view.links) { const h = cleanHeadline(l.text, this.s.topic); if (h && !seen.has(h.title)) { keep.push({ day, ...h }); seen.add(h.title); if (keep.length >= 3) break; } }
+        // too little that fits: the science feeds (NASA, ScienceDaily, Nature, Smithsonian) instead of news
+        if (keep.length < 3) {
+          const feeds = PLACES.filter((p) => p.kind === 'feed' && (!this.s.cat || p.cat === this.s.cat) && /nasa|sciencedaily|nature|smithsonian/.test(p.host));
+          const pool = feeds.length ? feeds : PLACES.filter((p) => p.kind === 'feed' && /nasa|sciencedaily|nature|smithsonian/.test(p.host));
+          const f = pool[Math.abs(day + this.s.topic.length) % Math.max(1, pool.length)];
+          if (f) { const sres = await ws.perform({ do: 'feed', url: f.url! }, { quiet: true }); if (sres.ok && sres.view) for (const l of sres.view.links) { const h = cleanHeadline(l.text, this.s.topic, { anyTopic: true }); if (h && !seen.has(h.title)) { keep.push({ day, title: h.title, source: f.host }); seen.add(h.title); if (keep.length >= 3) break; } } }
+        }
         this.s.items.push(...keep); this.s.items = this.s.items.slice(-24);
         if (keep.length) {
           const first = keep[0];

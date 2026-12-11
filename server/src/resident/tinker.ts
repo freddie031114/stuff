@@ -8,7 +8,7 @@ import { Rng, hashString } from '../util/rng.js';
  * remind, combine) and nothing reaches the real world.
  */
 export interface Problem { tag: string; why: string; urgent: boolean }
-export interface Idea { kind: 'item' | 'machine' | 'creature' | 'verb'; name: string; text: string; props?: Record<string, number>; script?: string; answers: string[] }
+export interface Idea { kind: 'item' | 'machine' | 'creature' | 'verb'; name: string; text: string; props?: Record<string, number>; script?: string; answers: string[]; /** why this one, in its own words, when it is not simply the pressing problem */ why?: string }
 
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
 const q = (s: string) => clean(s);
@@ -55,17 +55,18 @@ export const IDEAS: Idea[] = [
   { kind: 'verb', name: 'rub warm', text: 'warm the hands with a small thought of summer', script: V.warm(), answers: ['cold'] },
   { kind: 'item', name: 'moss lamp', text: 'glowing moss in a clay cup, for the dark hours', props: { light: 2, warmth: 1 }, answers: ['dark'] },
   { kind: 'item', name: 'firefly jar', text: 'a jar of the small lights that come out at dusk, borrowed for one night', props: { light: 2 }, answers: ['dark'] },
-  { kind: 'verb', name: 'name the stars', text: 'count and name the stars I have not met yet', script: V.stars(), answers: ['dark', 'bored'] },
-  { kind: 'verb', name: 'count what I hold', text: 'count my pockets so nothing gets lost', script: V.count(), answers: ['forget', 'bored'] },
-  { kind: 'verb', name: 'tie a knot in the day', text: 'a note to my later self that I will actually find', script: V.remind('place I meant to return to'), answers: ['forget'] },
-  { kind: 'verb', name: 'ask the neighbors', text: 'ask whoever is near what they make of the weather', script: V.ask('weather'), answers: ['lonely', 'bored'] },
-  { kind: 'verb', name: 'mark it on my map', text: 'mark a place I liked so it stays found', script: V.mark('good place'), answers: ['forget', 'bored'] },
-  { kind: 'verb', name: 'look under the bark', text: 'look under bark for left-over sticks and secrets', script: V.bank(), answers: ['wish', 'bored'] },
-  { kind: 'verb', name: 'join two things', text: 'put two things I made together and see what they become', script: V.combine(), answers: ['wish', 'bored', 'forget'] },
-  { kind: 'item', name: 'wind chime', text: 'sticks and stones on a string, to hear the wind think', props: { sound: 3, sturdy: 1 }, answers: ['bored', 'lonely'] },
-  { kind: 'item', name: 'thinking stick', text: 'a smooth stick for walking next to a thought', props: { sturdy: 3 }, answers: ['wish', 'bored'] },
-  { kind: 'item', name: 'rain catcher', text: 'a bowl set out to keep a little of the storm', props: { sturdy: 2 }, answers: ['bored', 'wish'] },
-  { kind: 'machine', name: 'sky mirror', text: 'a bowl of still water on a post, to watch clouds without craning', props: { light: 2 }, answers: ['bored'] },
+  { kind: 'verb', name: 'name the stars', text: 'count and name the stars I have not met yet', script: V.stars(), answers: ['dark', 'bored'], why: 'there were stars up there I still had no names for' },
+  { kind: 'verb', name: 'count what I hold', text: 'count my pockets so nothing gets lost', script: V.count(), answers: ['forget', 'bored'], why: 'my pockets kept surprising me' },
+  { kind: 'verb', name: 'tie a knot in the day', text: 'a note to my later self that I will actually find', script: V.remind('place I meant to return to'), answers: ['forget'], why: 'I kept forgetting what I meant to go back to' },
+  { kind: 'verb', name: 'ask the neighbors', text: 'ask whoever is near what they make of the weather', script: V.ask('weather'), answers: ['lonely', 'bored'], why: 'I wanted to ask somebody what they made of things' },
+  { kind: 'verb', name: 'mark it on my map', text: 'mark a place I liked so it stays found', script: V.mark('good place'), answers: ['forget', 'bored'], why: 'I kept finding good places and losing them again' },
+  { kind: 'verb', name: 'look under the bark', text: 'look under bark for left-over sticks and secrets', script: V.bank(), answers: ['wish', 'bored'], why: 'I had a feeling someone had left a good stick behind' },
+  { kind: 'verb', name: 'join two things', text: 'put two things I made together and see what they become', script: V.combine(), answers: ['wish', 'bored'], why: 'I was holding two things I had made and wondered what they would be as one' },
+  { kind: 'machine', name: 'paper kite', text: 'a light frame and a long string, to ask the wind for a favour', props: { sturdy: 1, sound: 1 }, answers: ['bored', 'lonely'], why: 'Odo and Pim kept talking about their kite, and I wanted one that would really fly' },
+  { kind: 'item', name: 'wind chime', text: 'sticks and stones on a string, to hear the wind think', props: { sound: 3, sturdy: 1 }, answers: ['bored', 'lonely'], why: 'the wind had a lot to say and nothing to say it with' },
+  { kind: 'item', name: 'thinking stick', text: 'a smooth stick for walking next to a thought', props: { sturdy: 3 }, answers: ['wish', 'bored'], why: 'I wanted something to walk beside a thought with' },
+  { kind: 'item', name: 'rain catcher', text: 'a bowl set out to keep a little of the storm', props: { sturdy: 2 }, answers: ['bored', 'wish'], why: 'I wanted to keep a little of the weather' },
+  { kind: 'machine', name: 'sky mirror', text: 'a bowl of still water on a post, to watch clouds without craning', props: { light: 2 }, answers: ['bored'], why: 'my neck was tired of craning at clouds' },
   { kind: 'creature', name: 'lantern moth', text: 'a pale moth that brings its own small glow', props: { light: 2 }, answers: ['dark', 'lonely'] },
 ];
 
@@ -85,7 +86,7 @@ export function chooseIdea(r: Resident, rng: Rng, probs: Problem[], have: Set<st
   const pool = IDEAS.filter(fits);
   const first = (kindOk: (i: Idea) => boolean) => {
     // more pressing problems first
-    for (const p of probs) { const c = pool.filter((i) => i.answers.includes(p.tag) && kindOk(i)); if (c.length) return { idea: rng.pick(c), because: p.why }; }
+    for (const p of probs) { const c = pool.filter((i) => i.answers.includes(p.tag) && kindOk(i)); if (c.length) { const idea = rng.pick(c); return { idea, because: idea.why && ['forget', 'bored', 'lonely', 'wish'].includes(p.tag) ? idea.why : p.why }; } }
     return null;
   };
   const verbOk = (i: Idea) => i.kind === 'verb';
@@ -101,7 +102,7 @@ export function chooseIdea(r: Resident, rng: Rng, probs: Problem[], have: Set<st
       const name = form === 'mark' ? `map the ${subj}` : form === 'ask' ? `ask about the ${subj}` : `remember the ${subj}`;
       if (have.has(name)) continue;
       const script = form === 'mark' ? V.mark(subj) : form === 'ask' ? V.ask(subj) : V.remind(subj);
-      return { idea: { kind: 'verb', name, text: form === 'mark' ? `mark the ${subj} so it stays found` : form === 'ask' ? `ask whoever is near what they think of the ${subj}` : `leave a note for later me about the ${subj}`, script, answers: [] }, because: p0 ? p0.why : `the ${subj} would not leave my mind` };
+      return { idea: { kind: 'verb', name, text: form === 'mark' ? `mark the ${subj} so it stays found` : form === 'ask' ? `ask whoever is near what they think of the ${subj}` : `leave a note for later me about the ${subj}`, script, answers: [] }, because: form === 'mark' ? `I kept finding places like the ${subj} and losing them again` : form === 'ask' ? `I wanted to know what somebody thought of the ${subj}` : `the ${subj} would not leave my mind` };
     }
     const m = rng.pick(MATERIAL), d = rng.pick(DEVICE), name = `${m} ${d.n}`;
     if (have.has(name)) continue;
