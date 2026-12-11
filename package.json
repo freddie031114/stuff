@@ -19,7 +19,7 @@
     "sim": "npm run sim -w server --",
     "test": "vitest run",
     "test:e2e": "node scripts/e2e.mjs",
-    "typecheck": "tsc -b shared server client --noEmit false || true",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "soak": "npm run soak -w server --",

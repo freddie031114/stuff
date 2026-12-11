@@ -18,6 +18,9 @@ notify() { # title, message, click
   [ -s "$HOME/.ntfy-topic" ] || return 0
   curl -s -m 15 -o /dev/null -H "Title: $1" -H "Click: ${3:-}" -H "Priority: default" -d "$2" "https://ntfy.sh/$(tr -d '[:space:]' < "$HOME/.ntfy-topic")" || true
 }
+# keep the off-box uptime check (on the other server) pointed at the current address; best effort, a failed copy is retried next minute
+publish() { [ -s "$CURRENT" ] || return 0; [ "$(get published)" = "$(cat "$CURRENT")" ] && return 0
+  if "${SSH[@]}" 'test -d /root/resident-offsite' 2>/dev/null && scp -q -o BatchMode=yes -o ConnectTimeout=10 "$CURRENT" "$HOST:/root/resident-offsite/public-url" 2>/dev/null; then put published "$(cat "$CURRENT")"; fi; }
 get() { sed -n "s/^$1=//p" "$STATE" 2>/dev/null | head -n1; }
 put() { { grep -v "^$1=" "$STATE" 2>/dev/null || true; echo "$1=$2"; } > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"; }
 healthy() { [ "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$1/api/health")" = 200 ]; }
@@ -38,9 +41,9 @@ once() {
     echo "$url" > "$CURRENT"; update_report "$url"; put fails 0
     if [ "$ok" = yes ]; then notify "The Resident has a new address" "The public link changed. Tap to open it: $url" "$url"
     else notify "The Resident has a new address (not answering yet)" "New link $url did not answer yet; I will keep checking and restart the tunnel if needed." "$url"; fi
-    echo "$(date -Is) address changed to $url (healthy: $ok)"; return 0
+    publish; echo "$(date -Is) address changed to $url (healthy: $ok)"; return 0
   fi
-  if healthy "$url"; then put fails 0; return 0; fi
+  if healthy "$url"; then put fails 0; publish; return 0; fi
   f=$(( $(get fails) + 1 )); put fails "$f"
   if [ "$f" -ge 3 ]; then
     last="$(get restarted)"; now="$(date +%s)"

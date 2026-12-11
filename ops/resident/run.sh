@@ -73,7 +73,19 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
-  sc daemon-reload; sc enable --now resident-backup.timer >/dev/null 2>&1 || true; echo "units written to $UD"
+  cat > "$UD/resident-boot.service" <<UNIT
+[Unit]
+Description=After a reboot: bring up the Resident's computer, its tunnel and the address watcher
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=$REPO/ops/resident/boot.sh
+
+[Install]
+WantedBy=default.target
+UNIT
+  sc daemon-reload; sc enable resident-boot.service resident-app.service resident-tunnel.service >/dev/null 2>&1 || true; sc enable --now resident-backup.timer >/dev/null 2>&1 || true; echo "units written to $UD"
 }
 case "${1:-status}" in
   install) install_units ;;
