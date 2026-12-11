@@ -1,3 +1,6 @@
+import { Worker } from 'node:worker_threads';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { newQuickJSWASMModuleFromVariant, type QuickJSWASMModule, type QuickJSContext } from 'quickjs-emscripten-core';
 // the wasm is embedded in this variant, so it bundles into a single file and needs no file access
 import variant from '@jitl/quickjs-singlefile-mjs-release-sync';
@@ -33,9 +36,40 @@ export function precheck(source: string): string | null {
 let mod: Promise<QuickJSWASMModule> | null = null;
 export const loadSandbox = () => (mod ??= newQuickJSWASMModuleFromVariant(variant as any));
 
-export async function runScript(source: string, facts: Facts): Promise<RunResult> {
+/**
+ * The hard wall against a frozen server: in the released app every script runs in its own worker thread (release/sandbox-worker.mjs) that the
+ * main thread terminates on a wall-clock watchdog, so even a native built-in that ignores the CPU deadline can only freeze the worker, never
+ * the app. Without that file (tests, dev) the script runs in-process under the screen and the engine limits.
+ */
+const WATCHDOG_MS = 1500;
+export function workerFile(): string | null {
+  const env = process.env.RESIDENT_SANDBOX_WORKER; if (env) return fs.existsSync(env) ? env : null;
+  try { const f = fileURLToPath(new URL('./sandbox-worker.mjs', import.meta.url)); return fs.existsSync(f) ? f : null; } catch { return null; }
+}
+export function runInWorker(file: string, source: string, facts: Facts): Promise<RunResult> {
   const t0 = Date.now();
+  return new Promise<RunResult>((resolve) => {
+    let done = false; let w: Worker | null = null;
+    const finish = (r: RunResult) => { if (done) return; done = true; clearTimeout(timer); try { void w?.terminate(); } catch { /* already gone */ } resolve(r); };
+    const timer = setTimeout(() => finish({ ok: false, effects: [], error: 'it ran for far too long and was stopped', ms: Date.now() - t0, timedOut: true }), WATCHDOG_MS);
+    try {
+      w = new Worker(file, { workerData: { source, facts }, resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16, stackSizeMb: 2 }, env: {}, stdout: false, stderr: false });
+      w.once('message', (m: RunResult) => finish(m && typeof m === 'object' && Array.isArray(m.effects) ? { ...m, effects: m.effects.slice(0, LIMITS.effects) } : { ok: false, effects: [], error: 'no answer', ms: Date.now() - t0 }));
+      w.once('error', (e) => finish({ ok: false, effects: [], error: String((e as any)?.message ?? e).slice(0, 160), ms: Date.now() - t0 }));
+      w.once('exit', () => finish({ ok: false, effects: [], error: 'it stopped without an answer', ms: Date.now() - t0 }));
+    } catch (e: any) { finish({ ok: false, effects: [], error: String(e?.message ?? e).slice(0, 160), ms: Date.now() - t0 }); }
+  });
+}
+
+export async function runScript(source: string, facts: Facts): Promise<RunResult> {
   const bad = precheck(source); if (bad) return { ok: false, effects: [], error: bad, ms: 0 };
+  const file = workerFile();
+  return file ? runInWorker(file, source, facts) : runInProcess(source, facts);
+}
+
+/** The engine itself (what the worker runs; also the fallback when there is no worker file). Assumes the source already passed `precheck`. */
+export async function runInProcess(source: string, facts: Facts): Promise<RunResult> {
+  const t0 = Date.now();
   const QJS = await loadSandbox();
   const rt = QJS.newRuntime();
   rt.setMemoryLimit(LIMITS.memory); rt.setMaxStackSize(LIMITS.stack);

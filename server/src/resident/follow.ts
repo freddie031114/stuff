@@ -56,6 +56,10 @@ export interface FollowState { topic: string; since: number; lastDay: number; tr
 export const FOLLOW_POOL = ['aurora borealis', 'bees', 'volcanoes', 'owls', 'the moon', 'tides', 'glaciers', 'mushrooms', 'comets', 'whales', 'sourdough bread', 'lighthouses', 'bird migration', 'seaweed', 'thunderstorms', 'beavers', 'meteor showers', 'coral reefs', 'otters', 'caves', 'snowflakes', 'windmills', 'rainbows', 'honey', 'hot springs'];
 const BAD = /\b(kill(s|ed|ing)?|murder(s|ed)?|shot|shoot(s|ing)?|stabb\w*|rape\w*|assault\w*|abus\w*|arrest\w*|charged|crash(es|ed)?|dead|deaths?|dies|died|war|wars|attack\w*|bomb\w*|terror\w*|suicid\w*|porn\w*|sex\w*|nude|trump|biden|election|polic(e|ing)|court|lawsuit|stock|stocks|crypto\w*|bitcoin|casino|gambl\w*|drug\w*|victim\w*|lockdown|suspect\w*|prison|jail|sentenc\w*|hostage|missile|troops|invasion|rapist|trafficking|fraud|scam)\b/i;
 
+/** words from its own daily life or too general to search the news for: a "returning topic" like this gives shops and brand names ("Build-A-Bear Workshop"), not wonders */
+export const OWN_LIFE = /\b(workshop|workbench|computer|machine|garden|fire|shelter|home|house|branch(es)?|berries|berry|water|pond|stone|stones|roof|chest|meadow|clearing|forest|map|story|stories|song|poem|drawing|painting|journal|notes?|food|hunger|sleep|rest|tools?|seeds?|plants?|trees?|things?|world|place|time|day|night|learning|reading|thinking|making|work|project|plan|following|news|research|curiosity|weather)\b/i;
+export const isFollowable = (k: string) => k.length >= 5 && !BAD.test(k) && !OWN_LIFE.test(k);
+
 /** a news headline worth keeping: long enough, harmless, and about the topic. Google-style "Title - Source" is split. */
 export function cleanHeadline(raw: string, topic: string): { title: string; source: string } | null {
   const s = raw.replace(/\s+/g, ' ').replace(/https?:\/\/\S+/g, '').trim();
@@ -78,7 +82,7 @@ export class Follower {
   /** a topic it keeps returning to if one is concrete and not used yet, else a naive pick from the pool */
   chooseTopic(day: number): string {
     const seed = this.r.engine.state.seed;
-    const back = this.r.topics?.returning(3).map(([k]) => k).find((k) => !this.s.used.includes(k) && k !== this.s.topic && k.length >= 5 && !BAD.test(k));
+    const back = this.r.topics?.returning(3).map(([k]) => k).find((k) => !this.s.used.includes(k) && k !== this.s.topic && isFollowable(k));
     if (back) return back;
     const fresh = FOLLOW_POOL.filter((p) => !this.s.used.includes(p));
     const pool = fresh.length ? fresh : FOLLOW_POOL;

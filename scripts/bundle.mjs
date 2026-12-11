@@ -1,6 +1,7 @@
 // Builds the prebuilt release (no TypeScript, no dev dependencies needed on the server):
 //   release/server.mjs         the whole server in one file
 //   release/computer-worker.mjs the sandboxed-browser worker (for the optional second machine)
+//   release/sandbox-worker.mjs  the worker thread that runs the Resident's invented scripts (killed by a watchdog if it ever hangs)
 //   release/workstation.mjs    the Resident's own computer (worker: reader / Chromium behind a policy proxy), run on a separate machine
 //   release/client/dist/       the built website
 //   release/data/              recipes and pieces
@@ -24,6 +25,7 @@ const common = { bundle: true, platform: 'node', format: 'esm', target: 'node20'
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'server/src/index.ts')], outfile: path.join(out, 'server.mjs') });
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'server/src/resident/computer-worker.ts')], outfile: path.join(out, 'computer-worker.mjs') });
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'server/src/resident/workstation/main.ts')], outfile: path.join(out, 'workstation.mjs') });
+await esbuild.build({ ...common, entryPoints: [path.join(root, 'server/src/resident/sandbox-worker.ts')], outfile: path.join(out, 'sandbox-worker.mjs') });
 const sv = JSON.parse(fs.readFileSync(path.join(root, 'server/package.json'), 'utf8'));
 const lock = (n) => (sv.dependencies?.[n] ?? sv.optionalDependencies?.[n] ?? '*');
 fs.writeFileSync(path.join(out, 'package.json'), JSON.stringify({ name: 'resident-release', private: true, type: 'module', version: sv.version ?? '0.0.0', dependencies: { 'better-sqlite3': lock('better-sqlite3') }, optionalDependencies: { 'discord.js': lock('discord.js'), playwright: '^1.49.0' } }, null, 2) + '\n');

@@ -4,7 +4,7 @@ import { Resident } from '../src/resident/resident';
 import { ApprovalGate } from '../src/resident/outside/approvals';
 import { Tools } from '../src/resident/outside/tools';
 import { Workstation, type WsGateway } from '../src/resident/workstation/client';
-import { cleanHeadline, FOLLOW_POOL } from '../src/resident/follow';
+import { cleanHeadline, FOLLOW_POOL, isFollowable } from '../src/resident/follow';
 import { observations } from '../src/resident/musings';
 
 const HEADS = ['Owls in the village hall rafters get a new nest box - Local Paper', 'Police arrest man after owls attack - Daily Crime', 'Why barn owls hunt at dusk and what that means for farmers - Nature Weekly', 'Stock prices and owls - Market Wire', 'Scientists map how owls turn their heads so far - Science Desk', 'Completely unrelated gardening headline today - Garden Times'];
@@ -53,6 +53,13 @@ describe('topic memory', () => {
 });
 
 describe('weekly follow habit', () => {
+  it('never follows its own everyday words as news (workshop, garden), but does follow a real returning wonder', () => {
+    const { r } = setup();
+    for (const d of [1, 2, 3]) r.topics.touch(['workshop', 'garden', 'volcanoes'], d);
+    expect(r.follow.chooseTopic(10)).toBe('volcanoes');
+    expect(isFollowable('workshop')).toBe(false); expect(isFollowable('shelter')).toBe(false); expect(isFollowable('owls')).toBe(false); // too short on purpose
+    expect(isFollowable('lighthouses')).toBe(true);
+  });
   it('chooses its own first topic from an ordinary list', async () => {
     const { r } = setup(); await r.follow.tick();
     expect(FOLLOW_POOL).toContain(r.follow.s.topic); expect(r.follow.publicView().topic).toBe(r.follow.s.topic);
