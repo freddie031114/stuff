@@ -185,3 +185,11 @@ Design and build a capability-growth system so the Resident's powers are not fix
 5. **Visibility.** A "Inventions" gallery on the watch page (what it invented, how it was discovered, whether it works) and a plain-language owner view with Disable/Rollback for any invention.
 Non-negotiable walls (the scripts and inventions can never reach them): the real-world tiers and approval cards, the budget cap, secrets, the host and ops box, the network allow/deny rules, the STOP button. Scripts get no network or computer access of their own. Add tests for the sandbox (infinite loop, memory bomb, escape attempts, forbidden globals) and for rollback.
 Order: 1 then 2, with 4/5 alongside; 3 after. Tell the owner in plain words what it can invent now, with 3 real examples it invented in the live world.
+
+## 2026-12-11 — message 14 (status report request; do this FIRST, it is quick)
+The owner asks whether the headless sessions really run and whether they use the owner's Claude usage. Write a short plain-language "ops report" to OUTBOX.md:
+1. Is a work session running right now? (`ps`, `~/autopilot/lock`, newest files in `~/autopilot/logs/`; show the log file names and their last modified times, and the last ~15 lines of the newest log with anything secret-looking removed.)
+2. Which Claude account/plan do the headless runs use? Use `claude` status commands that print the account email or plan name only (never tokens/credentials; do not print or copy anything from the credentials file). Say whether it is the same account as the interactive `b3` session if you can tell.
+3. How many inbox runs and hourly runs happened today (`~/autopilot/inbox-runs-*`, `runs-*`), and did messages 10, 11, 12 and 13 start a session yet? If not, why (lock held, retry-after, daily cap, trailer check)?
+4. Give the cron line(s) in place for the watcher/autopilot.
+Then continue with message 10 onward. Also add a standing habit: every OUTBOX entry that finishes a piece of work should include one line "usage/cost of this run if known".
