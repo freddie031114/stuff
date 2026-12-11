@@ -40,7 +40,7 @@ export function NowStrip() {
   const goal = s.goals?.[0];
   return (<div class="now" role="status" aria-live="polite">
     <span class="nowline"><span class="nowico" aria-hidden="true">{s.sky ? '🌌' : DOING[kind] ?? '✨'}</span><b>{cap(doing)}</b></span>
-    <span class="nowsub">{WEATHER[s.weather] ?? ''} {night ? 'night' : s.weather} · feeling {s.mood}{s.ff ? ' · ⏩ night passing faster' : ''}{goal ? ` · goal ${Math.round(goal.progress * 100)}%` : ''}</span>
+    <span class="nowsub">{WEATHER[s.weather] ?? ''} {night ? 'night' : s.weather} · feeling {s.mood}{s.ff ? ' · ⏩ night passing faster' : ''}{goal && goal.progress >= 0.02 ? ` · goal ${Math.round(goal.progress * 100)}%` : ''}</span>
   </div>);
 }
 

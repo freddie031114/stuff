@@ -40,7 +40,7 @@ export class ChatDesk {
     for (const t of saved?.threads ?? []) this.threads.set(t.id, t);
     this.notes = saved?.notes ?? [];
     this.seq = Math.max(1, ...[...this.threads.values()].flatMap((t) => t.msgs.map((m) => m.id + 1)), ...this.notes.map((n) => n.id + 1));
-    r.listeners.push((ev) => { if (ev.type === 'moment') this.maybeNote(ev.data); });
+    r.listeners.push((ev) => { if (ev.type === 'moment') this.maybeNote(ev.data as any); });
   }
   private save() {
     const keep = [...this.threads.values()].sort((a, b) => b.updated - a.updated).slice(0, 40);
@@ -198,13 +198,16 @@ export class ChatDesk {
   workingOn(): string { return workingOn(gatherFacts(this.r)).line; }
 
   // ------------------------------------------------------------------ it starts a conversation itself (rarely)
-  private maybeNote(m?: { title?: string; intensity?: number }) {
+  private maybeNote(m?: { title?: string; text?: string; kind?: string; intensity?: number }) {
     if (!m || (m.intensity ?? 0) < 7) return;
+    if (/^(goal|wonder)\b|reached|unlocked/i.test(String(m.title ?? '')) || !String(m.text ?? '').trim()) return; // a note says one real, specific thing, never a bare label
     const r = this.r, day = r.engine.time.day;
     if (this.notesToday.day !== day) this.notesToday = { day, n: 0 };
     if (this.notesToday.n >= 2 || Date.now() - this.lastNoteAt < 3 * 3_600_000 || r.llm.resting) return;
     this.notesToday.n++; this.lastNoteAt = Date.now();
-    const text = `Something just happened that I wanted to tell someone: ${String(m.title ?? 'a moment').slice(0, 80)}. If you are here, say hello.`;
+    const body = String(m.text).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').slice(0, 220);
+    const lead = m.kind === 'adventure' ? 'I went out and did something a little reckless, and I have to tell someone.' : m.kind === 'invention' ? 'I made something up today.' : m.kind === 'creature' ? 'Something small turned up today.' : 'I keep wanting to tell someone this.';
+    const text = `${lead} ${body}`;
     const note: ChatMsg = { id: this.seq++, from: 'note', text: sanitizeOutgoing(text), at: Date.now() };
     this.notes.push(note); this.save();
     const o = this.threads.get('owner'); if (o) this.push(o, 'note', note.text);

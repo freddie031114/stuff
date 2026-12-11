@@ -19,6 +19,10 @@ export function OwnerBar({ onCount }: { onCount?: (n: number) => void }) {
     const poll = async () => {
       try {
         const h = { 'x-panel': '1' };
+        // ask first whether this browser is the owner's (always 200): a visitor never triggers a 401 in the console
+        const who = await fetch('/panel/whoami', { credentials: 'same-origin' }).then((x) => (x.ok ? x.json() : { owner: false })).catch(() => ({ owner: false }));
+        if (!who.owner) { if (!off) setItems(null); if (every < 300000) { every = 300000; clearInterval(t); t = setInterval(poll, every); } return; }
+        if (every > 20000) { every = 20000; clearInterval(t); t = setInterval(poll, every); }
         const [a, o] = await Promise.all([fetch('/panel/api/approvals', { credentials: 'same-origin', headers: h }), fetch('/panel/api/outbox', { credentials: 'same-origin', headers: h })]);
         if (!a.ok) { if (!off) setItems(null); if (a.status === 401 && every < 300000) { every = 300000; clearInterval(t); t = setInterval(poll, every); } return; } // not logged in to the panel: show nothing, and ask only every 5 minutes
         const ad = await a.json(), od = o.ok ? await o.json() : { items: [] };

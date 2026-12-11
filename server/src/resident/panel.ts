@@ -47,6 +47,7 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   app.post('/panel/logout', async (_req, reply) => { reply.header('set-cookie', 'rp=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'); return { ok: true }; });
 
   const A = { preHandler: auth };
+  app.get('/panel/whoami', async (req, reply) => reply.header('cache-control', 'no-store').send({ owner: valid(cookieOf(req)) })); // 200 either way, so a visitor's console stays clean
   app.get('/panel/api/overview', A, async () => {
     const e = r.engine;
     return { name: r.me.name ?? 'Unnamed', day: e.time.day + 1, time: e.time.label, mood: r.me.mood.word, status: r.me.status, paused: runner.paused, provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, restReason: r.llm.stats.restReason,

@@ -21,7 +21,7 @@ export class Moments {
     const id = Number(this.r.mem.db.prepare('INSERT INTO moments(tick,day,label,kind,title,text,x,y,intensity,mood,trail) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(row.tick, row.day, row.label, row.kind, row.title, row.text, row.x, row.y, row.intensity, row.mood, JSON.stringify(row.trail)).lastInsertRowid);
     const full = { id, ...row };
     for (const f of this.onAdd) { try { f(full); } catch { /* alerts never stop a life */ } }
-    this.r.emit('moment', { id, kind: row.kind, title: row.title, intensity: row.intensity });
+    this.r.emit('moment', { id, kind: row.kind, title: row.title, text: row.text, intensity: row.intensity });
     return full;
   }
   private map(x: any): Moment { return { ...x, trail: JSON.parse(x.trail || '[]') }; }
