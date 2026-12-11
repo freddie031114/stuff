@@ -6,10 +6,12 @@ import { AppLinks } from './pwa';
 import { ResidentScene } from './scene';
 import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
 import { Ambient } from '../audio/ambient';
+import { BottomBar, SECTIONS, slotOf } from './nav';
 
+const HAS_TALK = false; // switched on when the Talk tab ships
 const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
 const INNER: Array<[string, string]> = [['curiosity', 'Curiosity'], ['social', 'Company'], ['creativity', 'Creativity'], ['comfort', 'Comfort'], ['purpose', 'Purpose']];
-const TABS: Array<[string, string]> = [['feed', 'Story feed'], ['highlights', 'Highlights'], ['think', 'Watch it think'], ['inner', 'Inner life'], ['cheer', 'Cheer & vote'], ['world', 'Wonders'], ['journal', 'Journal'], ['changes', 'How I’ve changed'], ['growth', 'Growth'], ['dayone', 'Day one vs now'], ['story', 'Life story'], ['wrong', 'Things I got wrong'], ['settlement', 'Settlement'], ['knowhow', 'Know-how'], ['gallery', 'Gallery'], ['computer', 'Its computer'], ['visit', 'Visit']];
+const TABS: Array<[string, string]> = Object.entries(SECTIONS);
 
 function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean }) {
   const cls = v < 20 ? 'crit' : v < 40 ? 'low' : '';
@@ -54,6 +56,11 @@ export function App() {
     const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : '';
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
+  const [dots, setDots] = useState<Record<string, boolean>>({});
+  useEffect(() => { if (!ev) return; const g = ev.event === 'moment' || ev.event === 'found' || ev.event === 'announce' || ev.event === 'poll' ? 'watch' : ''; if (g) setDots((d) => ({ ...d, [g]: true })); }, [ev?.at]);
+  useEffect(() => { const g = slotOf(tab); if (g) setDots((d) => (d[g] ? { ...d, [g]: false } : d)); }, [tab]);
+  const ver = useRef<number | null>(null);
+  useEffect(() => { if (!s) return; if (ver.current !== null && s.selfVersion !== ver.current) setDots((d) => ({ ...d, mind: true })); ver.current = s.selfVersion; }, [s?.selfVersion]);
   useEffect(() => { if (tab && intro) { try { localStorage.setItem('introSeen', '1'); } catch { /* private mode */ } setIntro(false); } }, [tab]);
   useEffect(() => { const id = Number(new URLSearchParams(location.search).get('moment')); if (id > 0) { setTimeout(() => jumpTo(id), 1500); history.replaceState(null, '', location.pathname + location.hash); } }, []);
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
@@ -87,7 +94,7 @@ export function App() {
       <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
       <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a><AppLinks /></footer>
     </div>
-    <nav class="tabs" aria-label="Sections">{TABS.map(([k, l]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(tab === k ? null : k)}>{l}</button>)}</nav>
+    <BottomBar tab={tab} setTab={setTab} dots={dots} available={(k) => k !== 'talk' || HAS_TALK} extra={<div class="mg"><h4>Elsewhere</h4><div class="mgrid"><a class="b" href="/blog" target="_blank" rel="noopener">Its blog</a></div></div>} />
     {Panel && <section class="sheet" aria-label={tab!}><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section>}
   </div>);
 }

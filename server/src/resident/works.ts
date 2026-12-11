@@ -91,7 +91,8 @@ export class Works {
     }
     const n = w.chapters.length + 1;
     const own = c.text && c.text.length >= 90 && !/^An? (story|song|poem|drawing|carving) (about|that came)/i.test(c.text);
-    const text = own ? c.text : writeChapter(w, f, n);
+    const dream = /that came to me in a dream: (.*)$/i.exec(c.text ?? '');
+    const text = own ? c.text : writeChapter(w, f, n) + (dream ? `\n(It began in a dream: ${dream[1].trim()})` : '');
     w.chapters.push({ n, day, text, creation: c.id });
     const done = n >= w.target; if (done) w.finishedDay = day;
     this.save(w);
