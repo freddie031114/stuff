@@ -118,3 +118,4 @@ One line each: decision, why.
 - 2026-12-10 All of the Resident's web reading goes through the workstation (Learner uses WorkstationWeb), so vpn2 makes no outbound page fetches for it and the egress policy applies to everything.
 - 2026-12-10 Every LLM call has an overall deadline (18 s routine/visitor, 30 s plan, 60 s others) so a congested model chain cannot freeze the world loop.
 - 2026-12-10: Migrated the Resident to the ops box WITHOUT root: `systemd --user` services + Landlock (same lock-in as the computer) instead of a separate `resident` user. Chosen because root never arrived and the trial was healthy; the old vpn2 copy is stopped, not deleted, so rollback is one command. A deploy restarts only the app, never the tunnel, so the quick-tunnel address does not change on deploys.
+- 2026-12-11: daily read rotates by day number (8 slots) so the story feed varies; invented questions are template-based (no model call) to stay inside the free-tier budget.

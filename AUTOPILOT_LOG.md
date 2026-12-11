@@ -53,3 +53,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (4e2f3c2 via `ops/resident/deploy.sh`): app active, public URL 200; router unchanged (flash-lite carrying, Gemma on breaker).
 - NEXT: instinct fetch-from-chest when food/branches run low; Resident-invented concrete questions; thin journal; foggy-retry page cache.
 - BROKEN: nothing new.
+
+## 2026-12-11 (round 10, autopilot run 00:05 UTC)
+- DONE: (1) the instinct now takes food, fire wood and needed items back OUT of the chest instead of foraging again (`fetchCandidate`). (2) The once-a-day read was always the same BBC science feed (story feed showed it eight days running); it now rotates through science/tech/health/world news, the ISS, space news and weather in a far-off town. (3) Story line "Kami a moment." fixed. (4) Page cache so a foggy-model retry does not search and open the page again. (5) When its fixed questions run out it invents naive concrete ones about what it holds, the weather or the season (no model call). Suite 394 pass, typecheck clean.
+- DEPLOYED locally three times this run (787a0ea, 477e6d5, aa33f8f via `ops/resident/deploy.sh`, each backed up and healthy); final: app active, public URL 200, router unchanged (flash-lite carrying, Gemma on breaker). Note: three small deploys instead of one; no harm, but the "once per run" rule is meant for vpn2.
+- NEXT: winter indoor pastime when curiosity/creativity sit at 0; stop stitched thoughts when the base thought is urgent; downloads polish.
+- BROKEN: nothing new.

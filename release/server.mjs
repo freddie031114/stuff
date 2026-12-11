@@ -422,6 +422,19 @@ function visitorReply(c2) {
   const hi = pick([`Hi ${c2.name}.`, `${c2.name}, hello.`, `Oh, ${c2.name}.`, `Hello ${c2.name}.`], c2.seed + 7);
   return `${hi} ${body}${tail}`;
 }
+function inventQuestion(things, weather, season, seed, asked) {
+  const clean3 = (x2) => x2.replace(/_/g, " ");
+  const done = new Set(asked.map((q2) => q2.toLowerCase()));
+  const pool = [];
+  for (const t2 of things.map(clean3)) {
+    if (t2.length < 3) continue;
+    pool.push(`What is ${/^[aeiou]/i.test(t2) ? "an" : "a"} ${t2} made of?`, `Who first worked out how to use ${/s$/.test(t2) ? t2 : "a " + t2}?`, `Why does ${t2} feel the way it does in my hand?`);
+  }
+  if (/rain|storm|fog|snow|mist|wind|aurora/.test(weather)) pool.push(`What makes ${weather === "snow" ? "snow" : weather === "aurora" ? "an aurora" : weather}?`);
+  pool.push(`Why is ${season} the way it is, and who decides?`);
+  const fresh3 = pool.filter((q2) => !done.has(q2.toLowerCase()));
+  return fresh3.length ? fresh3[Math.abs(Math.floor(seed)) % fresh3.length] : null;
+}
 var DREAMS;
 var init_musings = __esm({
   "server/src/resident/musings.ts"() {
@@ -4999,6 +5012,8 @@ var init_learn = __esm({
       /** questions whose reading could not be thought about yet; they rejoin the queue after a pause */
       later = [];
       retries = /* @__PURE__ */ new Map();
+      /** the page opened for a question, kept a while so a retry after a foggy turn does not search and open it again */
+      pages = /* @__PURE__ */ new Map();
       laterAt = 0;
       learned = 0;
       /** called each life tick: re-queue a postponed question once the queue is empty and a few minutes have passed */
@@ -5016,14 +5031,20 @@ var init_learn = __esm({
         const r2 = this.r, e2 = r2.engine, day2 = e2.time.day;
         let hit;
         let page;
+        const cached = this.pages.get(query);
         try {
-          const hits = await this.web.search(query);
-          hit = pickHit(hits) ?? void 0;
-          if (!hit) {
-            this.fail(query, "I could not find anything useful.");
-            return true;
+          if (cached && Date.now() - cached.at < 45 * 6e4) page = cached.page;
+          else {
+            const hits = await this.web.search(query);
+            hit = pickHit(hits) ?? void 0;
+            if (!hit) {
+              this.fail(query, "I could not find anything useful.");
+              return true;
+            }
+            page = await this.web.readPage(hit.url);
+            this.pages.set(query, { page, at: Date.now() });
+            if (this.pages.size > 8) this.pages.delete(this.pages.keys().next().value);
           }
-          page = await this.web.readPage(hit.url);
         } catch (err) {
           this.fail(query, `The connection did not work (${err.message}).`);
           return true;
@@ -9726,7 +9747,15 @@ var init_resident = __esm({
           return;
         }
         if (e2.tick - this.lastTrip < 180 || n2.curiosity < 55) return;
-        const q2 = this.freshQuestion();
+        let q2 = this.freshQuestion();
+        if (!q2 && n2.curiosity >= 55) {
+          const held = [...Object.keys(e2.me.inventory).filter((k2) => (e2.me.inventory[k2] ?? 0) > 0), ...e2.state.ground.map((g2) => g2.item)];
+          const inv = inventQuestion(held, e2.state.weather.kind, e2.time.season, e2.tick, this.mem.questions().map((x2) => x2.question));
+          if (inv) {
+            this.mem.addQuestion(inv, e2.time.day, 0.6);
+            q2 = inv;
+          }
+        }
         const taste = this.mem.presentTastes().filter((t2) => t2.affect > 0.3 && t2.count >= 3 && String(t2.topic).length >= 5)[0]?.topic;
         const goal = this.inner.active[0]?.text ?? e2.state.flags.goal?.text;
         const things = [...Object.keys(e2.me.inventory).filter((k2) => (e2.me.inventory[k2] ?? 0) > 0), ...e2.state.ground.map((g2) => g2.item)];

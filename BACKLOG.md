@@ -22,12 +22,16 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Instinct thoughts could name the nearest remembered object or person instead of the place label.
 - [ ] Deploy flow changed: use `npm run bundle` then `ops/resident/deploy.sh` (local). `deploy/ops-deploy.sh` targets vpn2 and would restart the OLD copy; do not use it now.
 - [x] Repetition: instinct thoughts that repeat a recent one get a fresh observation in front (musings.ts); mock dreams use six shapes and never the same wording two nights running (2026-12-10 run 20:05).
-- [ ] Journal is thin (47 entries in 16 days): consider a short daily 'small thing I noticed' entry from the best episode even when the model is congested.
+- [x] (86 entries now; one reflection and one dream per night, so left as is) Journal is thin: consider a short daily 'small thing I noticed' entry from the best episode even when the model is congested.
 - [x] Instinct replies to visitors now follow plain intent (how are you / who are you / thanks / question), vary, and always say it is an AI (musings.ts `visitorReply`, 2026-12-10 21:00).
 - [x] One unanswered question is no longer announced over and over: per-question lookup cooldown (~70 min); two works never share a title ("Autumn Fog II").
 - [x] Lookups open reference pages (Wikipedia, .edu/.gov, BBC etc.) and never shops, maps, video or social pages (`pickHit` in outside/learn.ts; 2026-12-10 22:05). Saw it open a retailer's product page and windy.com before.
 - [x] "A afternoon" grammar and "never in snow winter afternoon" wording fixed; hunger/cold thoughts now vary.
-- [ ] The open-question pool is 19 fixed philosophical questions; once answered or tried 3 times they are gone. Let the Resident invent new concrete questions from what it has touched/seen (needs a model turn; keep naive).
-- [ ] Foggy-model retries re-search the same question up to 3 times; cache the page text so the retry does not re-open it.
+- [x] When its questions run out it invents a naive concrete one about what it holds, the weather or the season (`inventQuestion` in musings.ts, no model turn; 2026-12-11).
+- [x] Foggy-model retries reuse the page already opened (45 min cache in Learner; 2026-12-11).
 - [x] Full hands loop ("My hands are full; I will eat/rest" repeated while needing branches): it now stores surplus in the chest (`stashCandidate` in policy.ts); "5 more branch" now "branches" (2026-12-10 23:10).
-- [ ] Nothing ever takes things back out of the chest: let the instinct fetch food/branches from the chest when low.
+- [x] Instinct fetches food, fire wood and needed items back out of the chest (`fetchCandidate` in policy.ts; 2026-12-11).
+- [x] Daily read rotated: story feed showed 'read about News: science and environment' eight days running; now science news, ISS, space news, tech/health/world news, weather in a far-off town (`dailyRead`).
+- [x] Story line 'Kami a moment.' fixed (gather moments are 'a good haul'; generic titles become sentences).
+- [ ] Curiosity/social/creativity needs sit at 0 all winter: the instinct engine does survival chores only. Give it a winter indoor pastime (carve, sketch, tell the fire a story) when fed and warm.
+- [ ] Thought sentences are still stitched ('I am carrying digging stick and stone axe. It makes me feel prepared. I am freezing; ...'): make `freshen` skip the observation when the base thought is already urgent (cold/thirst).
