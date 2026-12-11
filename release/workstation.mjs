@@ -348,8 +348,10 @@ function selfAddresses() {
   return out;
 }
 var ALLOWED_PORTS = /* @__PURE__ */ new Set([80, 443]);
+var ADULT_HOST = /(^|[.-])(oglaf\.com|pornhub|xvideos|xnxx|xhamster|redtube|youporn|onlyfans|chaturbate|stripchat|motherless|rule34|e621|hentai|fansly|brazzers|spankbang|eporner)|(porn|xxx|sexcam|nsfw|erotic)/i;
 function checkTarget(host, port2, extraDeny = []) {
   if (!ALLOWED_PORTS.has(port2)) return { ok: false, reason: `port ${port2} is not allowed (only web ports)` };
+  if (ADULT_HOST.test(host)) return { ok: false, reason: "an adult-content site (not a place for this wanderer)" };
   if (net.isIP(host)) {
     const why = blockedIp(host, extraDeny);
     return why ? { ok: false, reason: why } : { ok: true };

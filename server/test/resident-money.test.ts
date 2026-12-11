@@ -137,6 +137,8 @@ describe('outside actions and the kill switch', () => {
       await tick();
       for (const l of o.shop.listings.filter((x) => x.status === 'active' && x.sold === 0)) pay.simulateSale(l);
     }
+    // whether the scripted life lists something by itself in 20 days depends on how its days happened to go; make sure one exists so the invariants below are checked
+    if (!o.shop.listings.length) { const t = withPoem(r); o.shop.propose(t, 3); for (const a of o.gate.pending()) o.gate.decide(a.id, true, 'test-owner'); await tick(); }
     await o.nightly();
     expect(o.wallet.reconcile(await pay.sales()).ok).toBe(true);
     expect(o.shop.listings.length).toBeGreaterThan(0);

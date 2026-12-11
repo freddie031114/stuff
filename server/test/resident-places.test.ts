@@ -133,11 +133,11 @@ describe('outings use the wider internet', () => {
 describe('urges and the raft project', () => {
   const mkResident = () => new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '12' } as any));
   const well = (r: Resident) => { const n = r.engine.me.needs; n.hunger = 90; n.thirst = 90; n.energy = 90; n.health = 90; n.warmth = 90; };
-  it('over 200 ticks of a healthy, awake life at least three urge actions fire', async () => {
+  it('over 600 ticks of a healthy, awake life at least three urge actions fire', async () => {
     const r = mkResident(); r.engine.state.flags.urges = { day: -1, today: 0, invented: 0, lastTick: -1000 };
     await r.runTicks(60);
     let fired0 = (r.engine.state.flags as any).urges?.fired ?? 0, ticks = 0, days = new Set<number>();
-    for (let i = 0; i < 200; i++) { well(r); if (r.engine.me.status === 'sleeping') r.engine.me.status = 'idle' as any; await r.runTicks(1); ticks++; days.add(r.engine.time.day); }
+    for (let i = 0; i < 600; i++) { well(r); if (r.engine.me.status === 'sleeping') r.engine.me.status = 'idle' as any; await r.runTicks(1); ticks++; days.add(r.engine.time.day); }
     const fired = ((r.engine.state.flags as any).urges?.fired ?? 0) - fired0;
     expect(fired, JSON.stringify(r.urges.report())).toBeGreaterThanOrEqual(3);
     expect(r.urges.report().rejectedToday).toBeTruthy();

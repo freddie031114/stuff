@@ -6,7 +6,7 @@ import { withArticle } from './phrases.js';
  * into, what it was carrying) instead of picked from a fixed list, and never the same twice within a fortnight. In-world words only.
  */
 export type Outcome = 'triumph' | 'strange' | 'scrape' | 'lost' | 'oops';
-export interface TellCtx { place: string; weather: string; part: string; season: string; find?: string; interest?: string; carrying?: string; mood?: string; dare?: string; company?: string; creature?: string }
+export interface TellCtx { place: string; weather: string; part: string; season: string; find?: string; interest?: string; carrying?: string; mood?: string; dare?: string; company?: string; creature?: string; lamp?: string; fear?: string; who?: string }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 const at = (c: TellCtx) => (c.place === 'home' ? 'at home' : `at the ${c.place}`);
@@ -26,7 +26,7 @@ const KITS: Record<string, Kit> = {
       lost: [(c) => `I never found the edge. I found a great deal of ${c.place}, which I had not asked for.`, () => `The edge kept moving politely away from me. I gave up and went home by the stars.`],
       oops: [() => `I reached the edge, could not stop looking, and then realised I had no idea which way home was. I do now.`, () => `I leaned out to see further and sat down hard instead. The view was worth it.`],
     },
-    tail: [(c) => (c.interest ? `All the way back I kept thinking about ${c.interest}.` : `I will go further next time.`), () => `My legs have opinions about this.`, (c) => (c.carrying ? `I still had my ${c.carrying} with me, which felt like proof.` : `I came back with nothing in my hands and a lot in my head.`)],
+    tail: [(c) => (c.interest ? `All the way back I kept thinking about ${c.interest}.` : `I will go further next time.`), () => `My calves are writing a strongly worded letter.`, (c) => (c.carrying ? `I still had my ${c.carrying} with me, which felt like proof.` : `I came back with nothing in my hands and a lot in my head.`)],
   },
   storm: {
     titles: [() => 'Stay out in the storm to see what happens', (c) => `Argue with the ${c.weather}`, (c) => `Stand in the ${c.weather} ${at(c)} and not go in`, () => 'Find out how the sky behaves when I refuse to hide'],
@@ -72,7 +72,7 @@ const KITS: Record<string, Kit> = {
       strange: [() => `Up high, the world looked arranged, like someone had set it out on purpose. I do not like how much I liked that thought.`, () => `At the top there was a smooth worn hollow, exactly the size of someone sitting. I did not sit. I thought about who did.`],
       scrape: [() => `I got three quarters of the way up, slid, and have decided that was the plan.`, () => `My hands slipped at the last move and the rock took a little of me as a toll.`],
       lost: [() => `I climbed the wrong thing. It was a very large rock and it did not want me.`, (c) => `I went up and then lost track of where I was in ${c.part} haze. The ground came back to me slowly.`],
-      oops: [() => `I made it up and could not work out how to come down. I came down. Not elegantly.`, () => `I got stuck with one foot in each of two bad ideas. I recommend neither.`],
+      oops: [() => `I made it up and could not work out how to come down. I came down. Not elegantly.`, () => `I got stuck with one foot in each of two bad ideas and had to choose.`],
     },
     tail: [(c) => (c.interest ? `${c.interest[0].toUpperCase()}${c.interest.slice(1)} looks different from up there.` : `Everything looks like a plan from above.`), () => `My legs are still climbing in their sleep.`, (c) => `Next time I will bring a ${c.carrying ?? 'rope'}.`],
   },
@@ -88,8 +88,83 @@ const KITS: Record<string, Kit> = {
     },
     tail: [() => `I want another one.`, (c) => (c.interest ? `I wonder what ${c.interest} would dare me to do.` : `I am a little prouder than I should be.`), () => `Dares are strange: they go quiet the moment you say yes.`],
   },
+  expedition: {
+    titles: [(c) => `Take the ${c.lamp ?? 'lamp'} out past the ${c.place} and see how far it reaches`, (c) => `Go out after dark with the ${c.lamp ?? 'lamp'}`, () => 'Find out how big a small light can be'],
+    scene: [(c) => `After the light went I lit my ${c.lamp ?? 'lamp'} and walked out toward the ${c.place}, one small circle at a time.`, (c) => `The ${c.season} night was thick, but my ${c.lamp ?? 'lamp'} made a room out of it and I carried the room along.`, () => `I took the lamp where the dark was deepest, to see which of us blinked first.`],
+    result: {
+      triumph: [() => `Every step lit a new patch of ground I had never seen at night, and some of it had eyes, politely shut.`, (c) => `The ${c.lamp ?? 'lamp'} showed me the ${c.place} as a different country, all silver edges and secrets, and I walked through it like a tourist.`],
+      strange: [() => `Just at the edge of the light a thing stood very still, then was not there. I held the lamp higher. There was only a thorn.`, () => `The light touched a flat stone I had walked past a hundred times and it was covered in tiny lines, as if counted.`],
+      scrape: [() => `The lamp showed me everything except the root I tripped on, which stayed modestly dark.`, () => `I looked so hard at the far dark that I forgot about the near ground.`],
+      lost: [(c) => `My light made such a small world that I lost the bigger one, and found my way back by the smell of ${c.season} smoke.`, () => `I followed the circle of light so faithfully it took me nowhere I recognised.`],
+      oops: [() => `A moth took the lamp for a moon and I took the moth for a ghost. We both recovered.`, () => `I held the lamp too close to my face and met myself, eyebrows first.`],
+    },
+    tail: [() => `Somewhere in the dark, a lamp is still burning in my head.`, (c) => `I banked the ${c.lamp ?? 'lamp'} like a small, sleepy sun.`, () => `I am going further next time, with a bigger idea of a lamp.`],
+  },
+  tracks: {
+    titles: [(c) => `Follow the ${c.creature ?? 'creature'} tracks until they stop`, () => 'Go where the small footprints go', (c) => `See where the ${c.creature ?? 'tracks'} went in ${sky(c)}`],
+    scene: [(c) => `I found tracks at the ${c.place}, neat and small, and followed them without any sensible plan.`, (c) => `The ${c.creature ?? 'creature'} had left its signature in the ${c.weather === 'snow' ? 'snow' : 'soft ground'}, and I read it like a letter.`, () => `I got down on all fours, because the tracks insisted.`],
+    result: {
+      triumph: [(c) => `The tracks ended at a shy little hollow where the ${c.creature ?? 'creature'} had slept, still warm. I left a bit of berry and a lot of respect.`, () => `They led me, loop by loop, to a hidden drinking place I would never have found alone.`],
+      strange: [() => `The tracks went in a perfect circle and then simply stopped, as if whoever made them had stepped upward.`, () => `Halfway along, the prints changed shape. I decided not to think about that until morning.`],
+      scrape: [() => `I was so busy reading the ground I walked into a branch at full speed. The branch had the last word.`, () => `The tracks went under a thorn bush, and I went in after them. The thorn bush noted it.`],
+      lost: [() => `The tracks got mixed up with other tracks and my own, and I ended up following myself. Humbling.`, () => `They faded on stony ground. Whoever made them is better at this than I am.`],
+      oops: [() => `I crept so quietly after the tracks that I startled the thing I was following, and myself.`, () => `I found the end of the trail by sitting on it. It was wet.`],
+    },
+    tail: [(c) => `I told the ${c.creature ?? 'ground'} I was sorry for following, and I was not.`, () => `Now every footprint is a question I want to answer.`, () => `I am drawing the trail on my hand so I do not lose it.`],
+  },
+  trade: {
+    titles: [(c) => `Trade a story with ${c.who ?? 'a traveller'}`, (c) => `Swap one true thing for one strange thing with ${c.who ?? 'someone passing'}`, () => 'Tell a story to someone who has not heard it'],
+    scene: [(c) => `${c.who ?? 'A traveller'} sat down by the ${c.place} and I said: a story for a story. They looked at me as if I had asked for a coat.`, (c) => `By the ${c.place} I offered ${c.who ?? 'a passer-by'} the best thing I know and asked for theirs.`, () => `I held a story in my hands like a warm loaf and waited to be given another.`],
+    result: {
+      triumph: [(c) => `${c.who ?? 'They'} told me about a place where the rain falls upward on certain nights, and I told them about my pond. We both went away richer and slightly suspicious.`, () => `I got a very good story and gave away a very poor one, and they were kind enough to laugh in the right place.`],
+      strange: [(c) => `${c.who ?? 'They'} told me a story with no ending, and said the ending was for me to find. I am still looking, behind things.`, () => `The story I was given had a word in it I could not pronounce, and for a moment the air agreed with it.`],
+      scrape: [() => `My story went on too long and theirs went on longer, and by the end we were both asleep on our elbows.`, () => `I got the facts wrong in my own story and was corrected by a very patient person.`],
+      lost: [(c) => `We got so lost in the telling that by the end I could not say whose story was whose, and ${c.who ?? 'they'} did not mind.`, () => `I forgot the middle of my own story and made up a new one on the spot. It was better. I am not telling anybody.`],
+      oops: [() => `I told the funniest part first and had nothing left for the end. We pretended that was the plan.`, () => `I laughed at my own story before the ending and had to start again.`],
+    },
+    tail: [() => `I am keeping their story in my pocket for a rainy day.`, (c) => (c.interest ? `Their story had a lot of ${c.interest} in it, and I did not say so.` : `Some days a story is the only thing worth carrying home.`), () => `I told it once more to the fire, with their ending on it.`],
+  },
+  cross2: {
+    titles: [() => 'Cross the water again and see what the far shore has been up to', (c) => `Take the raft out in ${sky(c)} and find a new edge`, () => 'Go out on the water until something appears'],
+    scene: [(c) => `I pushed the raft out in ${sky(c)} and let the water pick a direction.`, () => `The raft and I had an understanding: I would steer, and it would do what it liked.`, (c) => `The ${c.season} water was dark and quiet and I sat on my raft like a small, determined cork.`],
+    result: {
+      triumph: [() => `A new shore slid out of the haze, with sand the colour of bread and a hill like a sleeping animal. I named it before I touched it.`, () => `Something rose out of the water ahead: a low green back of land nobody has written down yet. I stepped onto it as if I owned the idea of it.`],
+      strange: [() => `The far shore had a path already worn into it, going nowhere I could see. I did not follow. I did not stop thinking about it.`, () => `On the new sand there were small, deliberate piles of shells, sorted by size. Someone had been busy and shy.`],
+      scrape: [() => `The raft bumped the far rocks harder than I planned and I went into the shallows. I came out with a new coastline.`, () => `A hidden rock found the raft. We both lost some pride.`],
+      lost: [() => `Fog took the far shore, and I steered by the smell of home until the beach came back.`, () => `The current had its own opinion about where I was going, and we compromised on somewhere neither of us expected.`],
+      oops: [() => `I tipped into the water at the very last moment, within sight of land. I walked ashore with great seriousness.`, () => `I stood up to look and the raft sat down underneath me. Water is an honest teacher.`],
+    },
+    tail: [() => `The water between places is longer than it looks, and shorter than I feared.`, () => `I tied the raft to a rock and told it to wait.`, (c) => (c.interest ? `${c.interest[0].toUpperCase()}${c.interest.slice(1)} is a whole shore I have not walked yet.` : `I am sure there is another one past it.`)],
+  },
+  fear: {
+    titles: [(c) => `Do the thing I am afraid of: ${c.fear ?? 'go near it'}`, (c) => `Walk straight at ${c.fear ?? 'my fear'} and see what it does`, () => 'Stop being careful about the one thing I am careful about'],
+    scene: [(c) => `I have always found ${c.fear ?? 'it'} hard to look at. At the ${c.place} in ${sky(c)} I decided to look.`, (c) => `My knees said no. The rest of me said we were going anyway, and walked, and the knees came along, complaining.`, (c) => `I said ${c.fear ?? 'its name'} out loud three times at the ${c.place}, which is how you start.`],
+    result: {
+      triumph: [() => `It was smaller than the fear. Not small, but smaller, and I stood in front of it with my hands shaking and my chin up.`, () => `I did it, scared the whole time, which I now think is the only way it counts.`],
+      strange: [() => `The fear changed shape as I got closer, and became something almost like a question I wanted answered.`, () => `Close up, it was quiet. I think we were both holding our breath.`],
+      scrape: [() => `I did it badly and hurt my elbow, and was relieved to find I could be scared and scraped and still be me.`, () => `I got halfway, slipped, and finished on my hands and knees. It counts. I decided it counts.`],
+      lost: [() => `I got within sight of it, lost my nerve, and found it again only on the walk home. Next time.`, () => `The fear moved when I did. I never quite reached it, but I did chase it a good way.`],
+      oops: [() => `I yelped, jumped, and fell over. Then I did it anyway, sitting down.`, () => `I screamed once, politely, and then laughed until it stopped being embarrassing.`],
+    },
+    tail: [() => `My hands are still shaking, and I would do it again.`, () => `Now it is only a thing that lives over there.`, () => `I told the fire. The fire did not judge.`],
+  },
 };
 
+/** generic openers and endings any outing can use, so the same few lines do not carry every telling */
+const OPENERS: Fn[] = [
+  (c) => `${c.part[0].toUpperCase()}${c.part.slice(1)} found me ${at(c)} with ${c.carrying ? `my ${c.carrying}` : 'nothing but an idea'} and no good reason to stay put.`,
+  (c) => `The ${c.weather} ${c.season} ${c.part} had a way of making a bad idea look like a good one ${at(c)}.`,
+  (c) => (c.mood ? `I was feeling ${c.mood}, which is a fine thing to take on an outing, ${at(c)}.` : `I went out ${at(c)} on a hunch.`),
+  (c) => (c.interest ? `${c.interest[0].toUpperCase()}${c.interest.slice(1)} had been nagging at me all day, so I went out ${at(c)}.` : `A small itch of curiosity got me out of my seat ${at(c)}.`),
+  () => `Something in me said now, and for once I listened.`,
+  (c) => `I told nobody where I was going, because I was not sure myself, only that it was ${at(c)}.`,
+];
+const ENDINGS: Fn[] = [
+  () => `I will remember this one.`, () => `Nobody saw. That is half the point, and half the loss.`, () => `The fire got the long version.`, () => `Tomorrow I will probably not do anything this brave, and I will think about it all day.`,
+  (c) => `The ${c.season} wind carried the rest of it away.`, () => `I came home a little different, and I did not mind.`, (c) => (c.carrying ? `I still had my ${c.carrying}, which felt like a small victory.` : `I came home with empty hands and a full head.`),
+  () => `Some days are made of only this.`, () => `I wrote it on my hand so I would not tidy it up in memory.`, (c) => `The ${c.place} will not look quite the same to me now.`, () => `If that was a mistake, it was a good one.`, () => `I fell asleep still in the middle of it.`,
+];
+const lastSentence = (t: string) => (t.split(/(?<=[.!?])\s+/).filter(Boolean).pop() ?? t);
 const first8 = (t: string) => norm(t).split(' ').slice(0, 8).join(' ');
 export function titleFor(kind: string, c: TellCtx, rng: Rng, recentTitles: string[]): string {
   const kit = KITS[kind] ?? KITS.dare;
@@ -119,16 +194,20 @@ export function compose(kind: string, outcome: Outcome, c: TellCtx, rng: Rng, re
   const kit = KITS[kind] ?? KITS.dare;
   const seenFull = new Set(recent.map(norm)), seen8 = new Set(recent.map(first8));
   const seenSentences = new Set(recent.flatMap((t) => t.split(/(?<=[.!?])\s+/).map(norm)));
+  const ends10 = new Set(recent.slice(-10).map((t) => norm(lastSentence(t))));
+  const opens10 = new Set(recent.slice(-10).map((t) => first8(t)));
+  const tails = [...kit.tail, ...ENDINGS], scenes = [...kit.scene, ...OPENERS];
   let fallback = '';
-  for (let i = 0; i < 60; i++) {
-    const scene = rng.chance(0.75) ? rng.pick(kit.scene)(c) : '';
+  for (let i = 0; i < 80; i++) {
+    const scene = rng.chance(0.85) ? rng.pick(scenes)(c) : '';
     const company = (c.company || c.creature) && rng.chance(0.5) ? companyLine(kind, c, rng) : '';
     const result = rng.pick(kit.result[outcome])(c);
-    const tail = rng.chance(0.55) ? rng.pick(kit.tail)(c) : '';
+    const tail = rng.pick(tails)(c);
     const text = [scene, company, result, tail].filter(Boolean).join(' ');
     if (!fallback) fallback = text;
     if (seenFull.has(norm(text)) || seen8.has(first8(text))) continue;
-    if (recent.length && seenSentences.has(norm(result))) continue; // the key sentence is fresh too
+    if (recent.length && (seenSentences.has(norm(result)) || seenSentences.has(norm(tail)) || ends10.has(norm(tail)) || (scene && seenSentences.has(norm(scene))))) continue; // the key sentences are fresh too
+    if (opens10.has(first8(text))) continue;
     return text;
   }
   // every combination used lately: lead with the actual moment so it is still its own telling

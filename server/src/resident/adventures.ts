@@ -14,9 +14,9 @@ const OUTSIDE = /\b(AI|A\.I\.|simulation|simulated|artificial|language model|the
  * scraped, lost or embarrassed, but never beyond recovery (health never goes below 25 here). Every outing becomes a short telling in
  * its journal. Nothing here touches the real world; a visitor's dare is just text it may accept or refuse.
  */
-export interface Adventure { id: number; day: number; label: string; title: string; telling: string; outcome: 'triumph' | 'strange' | 'scrape' | 'lost' | 'oops'; place: string; momentId?: number }
+export interface Adventure { id: number; kind?: string; day: number; label: string; title: string; telling: string; outcome: 'triumph' | 'strange' | 'scrape' | 'lost' | 'oops'; place: string; momentId?: number }
 export interface Dare { id: number; from: string; text: string; at: number; status: 'queued' | 'accepted' | 'refused' | 'done'; reply?: string }
-interface Pending { waiting?: number; kind: string; title: string; x: number; y: number; start: number; until: number; dare?: number; text?: string }
+interface Pending { waiting?: number; extra?: { creature?: string; lamp?: string; fear?: string; who?: string }; kind: string; title: string; x: number; y: number; start: number; until: number; dare?: number; text?: string }
 export interface AdvState { llmKey?: string; llmN?: number; boldness: number; pending: Pending | null; log: Adventure[]; dares: Dare[]; nextId: number; day: number; today: number; nextDare: number }
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
@@ -25,7 +25,22 @@ const DARE_LEN = 140;
 interface Kind { id: string; ok: (r: Resident) => boolean; target: (r: Resident, rng: Rng) => { x: number; y: number }; title: (place: string) => string; hold: number }
 const edgeSpot = (r: Resident, rng: Rng) => { const side = rng.int(0, 3); const x = side === 0 ? 2 : side === 1 ? W - 3 : rng.int(4, W - 5), y = side === 2 ? 2 : side === 3 ? H - 3 : rng.int(4, H - 5); return r.engine.world.walkable(x, y) ? { x, y } : r.engine.world.freeSpotNear(x, y, 6) ?? { x: r.engine.me.x, y: r.engine.me.y }; };
 const nearby = (r: Resident, rng: Rng, d: number) => { const m = r.engine.me; const x = Math.max(2, Math.min(W - 3, m.x + rng.int(-d, d))), y = Math.max(2, Math.min(H - 3, m.y + rng.int(-d, d))); return r.engine.world.walkable(x, y) ? { x, y } : r.engine.world.freeSpotNear(x, y, 4) ?? { x: m.x, y: m.y }; };
+const FEARS = ['deep water', 'the high ledge', 'the dark under the roots', 'the loud rock where thunder lands', 'the fox\'s long stare', 'the very cold pond'];
+/** a spot in a place it has not been to lately: it tries several, and takes the first whose name is not among the last six outings (else the least recent) */
+export function freshSpot(r: Resident, rng: Rng, pick: (g: Rng) => { x: number; y: number }): { x: number; y: number } {
+  const recent = (r.adventures.s.log.slice(-6)).map((a) => a.place), e = r.engine; let best: { x: number; y: number } | null = null, bestRank = 99;
+  for (let i = 0; i < 14; i++) { const sp = pick(rng), label = e.placeLabel(sp.x, sp.y), k = recent.lastIndexOf(label), rank = k < 0 ? -1 : k; if (rank < bestRank) { best = sp; bestRank = rank; } if (rank < 0) break; }
+  return best ?? pick(rng);
+}
+const lampOf = (r: Resident) => r.inventions.s.list.find((i) => i.status === 'kept' && ((i.found ?? i.props).light ?? 0) >= 1 && i.kind !== 'verb')?.name;
+const nearCreature = (r: Resident) => { const me = r.engine.me; return r.creatures.s.list.map((c) => ({ c, d: Math.hypot(c.x - me.x, c.y - me.y) })).filter((x) => x.d < 30).sort((a, b) => a.d - b.d)[0]?.c; };
+const waterSpot = (r: Resident, g: Rng) => { const me = r.engine.me; return r.engine.world.nearestWater(me.x + g.int(-8, 8), me.y + g.int(-8, 8)) ?? { x: me.x, y: me.y }; };
 const KINDS: Kind[] = [
+  { id: 'expedition', ok: (r) => r.engine.time.daylight < 0.35 && !!lampOf(r), target: (r, g) => nearby(r, g, 16), title: () => 'Take the lamp out into the dark', hold: 12 },
+  { id: 'tracks', ok: (r) => !!nearCreature(r), target: (r, g) => { const c = nearCreature(r); return c ? { x: Math.round(c.x), y: Math.round(c.y) } : nearby(r, g, 10); }, title: () => 'Follow the tracks', hold: 10 },
+  { id: 'trade', ok: (r) => r.neighbors?.here().length > 0, target: (r, g) => nearby(r, g, 4), title: () => 'Trade a story', hold: 6 },
+  { id: 'cross2', ok: (r) => r.verbs.s.raft && r.voyage.s.stage === 'done' && r.engine.time.day - r.voyage.s.doneDay >= 3 && r.verbs.s.regions.filter((g) => g.biome === 'second shore').length < 2 && r.engine.time.daylight > 0.4, target: waterSpot, title: () => 'Cross the water again', hold: 14 },
+  { id: 'fear', ok: (r) => r.engine.me.needs.health >= 55 && r.engine.time.daylight > 0.3, target: (r, g) => nearby(r, g, 12), title: () => 'Do the thing I am afraid of', hold: 10 },
   { id: 'edge', ok: () => true, target: edgeSpot, title: () => 'Follow the rumour to the edge of the map', hold: 8 },
   { id: 'storm', ok: (r) => ['rain', 'storm'].includes(r.engine.state.weather.kind), target: (r, g) => nearby(r, g, 3), title: () => 'Stay out in the storm to see what happens', hold: 18 },
   { id: 'night', ok: (r) => r.engine.time.daylight < 0.3, target: (r, g) => nearby(r, g, 14), title: () => 'Walk out alone in the dark and listen', hold: 10 },
@@ -70,7 +85,10 @@ export class Adventures {
     if (q && rng.next() < 0.25 + s.boldness * 0.4) { this.considerDare(q, rng); return; }
     if (rng.next() > (owed ? 0.07 : 0.015) + s.boldness * 0.08 + (late ? 0.18 : 0)) return;
     const ok = KINDS.filter((k) => k.ok(r) && k.id !== 'dare');
-    const kind = rng.pick(ok.length ? ok : KINDS);
+    // a different shape of outing from the last three whenever it can be; the rarer, richer shapes (a lamp night, tracks, a trade, a crossing, a fear) are favoured when they are possible
+    const lastKinds = s.log.slice(-3).map((a) => a.kind), fresh = ok.filter((k) => !lastKinds.includes(k.id));
+    const pool = fresh.length ? fresh : ok, rich = pool.filter((k) => ['expedition', 'tracks', 'trade', 'cross2', 'fear'].includes(k.id));
+    const kind = rng.pick(rich.length && rng.chance(0.6) ? rich : pool.length ? pool : KINDS);
     this.begin(kind, rng);
   }
 
@@ -88,10 +106,16 @@ export class Adventures {
 
   private begin(kind: Kind, rng: Rng, dare?: Dare) {
     const e = this.r.engine, s = this.s;
-    const to = kind.target(this.r, rng), place = e.placeLabel(to.x, to.y);
-    const t = e.time, ctx0 = this.ctx(place), recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.title);
+    const to = kind.id === 'tracks' || kind.id === 'cross2' ? kind.target(this.r, rng) : freshSpot(this.r, rng, (g) => kind.target(this.r, g)), place = e.placeLabel(to.x, to.y);
+    const t = e.time, recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.title);
+    const extra: NonNullable<Pending['extra']> = {};
+    if (kind.id === 'expedition') extra.lamp = lampOf(this.r);
+    if (kind.id === 'tracks') { const c = nearCreature(this.r); if (c) extra.creature = DEFS.find((d) => d.kind === c.kind)?.label ?? c.kind; }
+    if (kind.id === 'trade') { const n = this.r.neighbors.here()[0]; if (n) extra.who = n.id[0].toUpperCase() + n.id.slice(1); }
+    if (kind.id === 'fear') extra.fear = rng.pick(FEARS);
+    const ctx0 = { ...this.ctx(place), ...extra };
     const title = dare ? `Dare from ${dare.from}: ${dare.text}` : kind.id === 'dare' ? `Dare to myself: ${rng.pick(SELF_DARES)}` : titleFor(kind.id, ctx0, rng, recent);
-    s.pending = { kind: kind.id, title, x: to.x, y: to.y, start: e.tick, until: e.tick + 36 + kind.hold, dare: dare?.id };
+    s.pending = { kind: kind.id, title, x: to.x, y: to.y, start: e.tick, until: e.tick + 36 + kind.hold, dare: dare?.id, extra };
     s.today++;
     e.act({ type: 'move_to', x: to.x, y: to.y });
     e.note({ kind: 'adventure', text: `I am going to do something a little reckless: ${title.toLowerCase()}.`, valence: 0.2 });
@@ -126,7 +150,7 @@ export class Adventures {
     const find = p.kind === 'dig' && outcome === 'triumph' ? rng.pick(['stone', 'flint', 'clay', 'sand', 'bent copper ring', 'flat blue pebble']) : undefined;
     const dareText = p.kind === 'dare' ? p.title.replace(/^[^:]*: /, '') : undefined;
     const recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.telling);
-    const telling = compose(p.kind, outcome, { ...this.ctx(place), find: find?.replace(/_/g, ' '), dare: dareText }, rng, recent);
+    const telling = compose(p.kind, outcome, { ...this.ctx(place), ...(p.extra ?? {}), find: find?.replace(/_/g, ' '), dare: dareText }, rng, recent);
     // consequences: recoverable, part of the story
     if (outcome === 'scrape') { n.health = Math.max(25, n.health - 9); n.warmth = clamp(n.warmth - 4); }
     if (outcome === 'oops') { n.health = Math.max(25, n.health - 5); n.comfort = clamp(n.comfort - 8); }
@@ -158,7 +182,7 @@ export class Adventures {
       });
       if (res.mocked) return null;
       const txt = res.value.telling.replace(/\s+/g, ' ').trim(), n8 = (x: string) => x.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 8).join(' ');
-      if (OUTSIDE.test(txt) || /^i\b/i.test(txt) || recent.some((x) => n8(x) === n8(txt))) return null;
+      if (OUTSIDE.test(txt) || /legs have opinions|recommend neither|forbidden dirt/i.test(txt) || /^i\b/i.test(txt) || recent.some((x) => n8(x) === n8(txt))) return null;
       return txt;
     } catch { return null; }
   }
@@ -168,15 +192,28 @@ export class Adventures {
     if (!s.pending || s.pending !== p && s.pending.start !== p.start) return;
     if (outcome === 'strange') r.interests.notice(telling, t.day, 'find');
     if (outcome === 'triumph' || outcome === 'strange') r.interests.notice(telling, t.day, 'saw');
-    const a: Adventure = { id: s.nextId++, day: t.day, label: t.label, title: p.title, telling, outcome, place };
+    const a: Adventure = { id: s.nextId++, kind: p.kind, day: t.day, label: t.label, title: p.title, telling, outcome, place };
     try { a.momentId = r.moments.add({ kind: 'adventure', title: p.title.slice(0, 78), text: telling, intensity: outcome === 'triumph' || outcome === 'strange' ? 7 : 5, x: me.x, y: me.y }).id; } catch { /* a missing highlight never stops a life */ }
     s.log.push(a); if (s.log.length > 40) s.log.shift();
     s.pending = null;
+    if (p.kind === 'cross2' && outcome !== 'lost') this.newShore(t.day);
     r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title: `Adventure: ${p.title.length > 70 ? p.title.slice(0, 68) + '…' : p.title}`, text: telling });
     r.mem.addEpisode({ tick: e.tick, day: t.day, kind: 'adventure', text: `${p.title}. ${telling}`, topics: ['adventure', p.kind], valence: outcome === 'triumph' ? 0.7 : outcome === 'strange' ? 0.4 : -0.1, importance: 6 });
     e.note({ kind: 'adventure', text: telling, valence: outcome === 'triumph' ? 0.6 : 0 });
     r.emit('adventure', { title: p.title, outcome });
     if (p.dare !== undefined) { const d = s.dares.find((x) => x.id === p.dare); if (d) { d.status = 'done'; d.reply = telling; } }
+  }
+
+  /** a second crossing finds a new shore: a named region with a creature of its own (at most two this way) */
+  private newShore(day: number) {
+    const r = this.r, v = r.verbs.s, rng = new Rng(hashString(`shore:${day}:${r.engine.state.seed}`));
+    const NAMES = ['Gull\'s Lean', 'the Salt Doorstep', 'Driftwood Reach', 'the Quiet Spit', 'Low Tide Hill', 'Sandpiper Row'], taken = new Set(v.regions.map((g) => g.name));
+    const name = rng.pick(NAMES.filter((n) => !taken.has(n)).length ? NAMES.filter((n) => !taken.has(n)) : NAMES);
+    const CREATURES = [['sand otter', 'an otter that wore the beach like a coat'], ['stilt heron', 'a heron on legs far too long for its dignity'], ['shell hermit', 'a crab in a shell far too big, steering like a ship']];
+    const [kind] = rng.pick(CREATURES), find = rng.pick(['a ring of driftwood set up like seats', 'a rusty bell half-buried in sand', 'a line of white stones leading nowhere', 'a pool that held the whole sky']);
+    v.regions.push({ id: v.nextId++, name, biome: 'second shore', day, features: [find, `${kind}s`], visited: 1, named: true } as any);
+    if (v.creatures.length < 20 && !v.creatures.some((c) => c.name === kind)) v.creatures.push({ name: kind, trust: 0, fed: 0, first: day, note: 'only seen on the second shore' });
+    r.moments.add({ kind: 'venture', title: `Found a new shore: ${name}`, text: `Across the water again, and this time I found ${name}: ${find}.`, intensity: 6 });
   }
 
   publicView() {

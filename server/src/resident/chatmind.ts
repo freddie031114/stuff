@@ -153,6 +153,10 @@ function gatherBits(r: Resident): { jokes: string[]; offers: string[]; stories: 
   try {
     const e = r.engine;
     if (r.inventions.s.list.some((x) => /moss lamp/i.test(x.name) && x.status !== 'discarded')) { jokes.push('My moss lamp has been showing off again; the corner of the room is very impressed.'); offers.push('the moss lamp, after dark'); }
+    const fx = r.inventions.fx.fx(); if (fx.bowl >= 1) { jokes.push(`My rain catcher is ${fx.bowl >= 4 ? 'nearly full' : fx.bowl >= 2 ? 'about half full' : 'just wetting its bottom'} of last night's weather. I am very rich.`); offers.push('a mouthful from my rain catcher'); }
+    if (r.projects?.get('kite')?.stage === 'done') { stories.push('I made a kite and flew it. It went up crooked and argued with the wind, and then stayed up there, small and red and certain.'); }
+    if (r.projects?.get('beacon')?.stage === 'done') offers.push('the beacon I lit at the water\'s edge, once it is dark');
+    if (r.projects?.get('bridge')?.stage === 'done') stories.push('I built a rope bridge over the narrow water. It sways, and it sings when the wind leans on it.');
     if (r.neighbors?.s.n.some((n) => n.id === 'odo' && n.rel.pim?.tag === 'project')) jokes.push('Odo says the kite is almost done. Odo has said that for a while.');
     if (r.neighbors?.s.n.some((n) => n.id === 'pim') && !r.neighbors.s.lanternBack) jokes.push('Pim still has my lantern. It has, I hear, seen a lot of stars.');
     if (r.creatures?.s.log.some((o) => o.kind === 'fox')) { jokes.push('The fox has watched me eat more times than I can count and has never once asked for a bite.'); offers.push('the fox, next time it sits in the grass'); }
