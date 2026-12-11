@@ -35,7 +35,7 @@ describe.skipIf(!real)('fake root inside the real sandbox (guards)', () => {
     try {
       const r = await m.sh(`id -u; ls ${os.homedir()} 2>&1 | head -1; cat ${secret} 2>&1 | head -1; cat /etc/resident/resident.env 2>&1 | head -1; ls /proc 2>&1 | head -1; ls /run 2>&1 | head -1; ls ${os.homedir()}/.ssh 2>&1 | head -1; echo done`, 30);
       expect(r.text).toMatch(/^0\b/);
-      const denied = (r.text.match(/Permission denied|No such file/g) ?? []).length;
+      const denied = ((r.text ?? '').match(/Permission denied|No such file/g) ?? []).length;
       expect(denied).toBeGreaterThanOrEqual(6);
       expect(r.text).not.toMatch(/AIza|ghp_|ntfy|BEGIN/);
       // it can write in its own root and home
