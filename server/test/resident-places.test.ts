@@ -13,7 +13,7 @@ function setup() {
   const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '12' } as any));
   const opened: string[] = [];
   const mk = (url: string, host: string) => ({
-    url, title: `Dispatch from ${host}`, text: LONG, page: 1, pages: 1, forms: 0,
+    url, title: `A tiny river that runs uphill, seen from ${host}`, text: LONG, page: 1, pages: 1, forms: 0,
     links: [
       { n: 1, text: 'Weather: Revision history - Wikipedia', href: 'https://en.wikipedia.org/w/index.php?title=Weather&action=history' },
       { n: 2, text: 'Log in to continue', href: 'https://auth.wikimedia.org/login' },
@@ -84,7 +84,7 @@ describe('postcards', () => {
     expect(thingFrom('Hubble Spots a Spiral Galaxy Behind the Veil - NASA')).toBeTruthy();
     expect(postcard('sky', ['Where the International Space Station is'], new Rng(2), [], ['the space station'])).toMatch(/the space station/);
     expect(thingFrom('Is it ok?')).toBeNull();
-    expect(thingFrom('The AI Avalanche Continues to Sweep Over Math')).not.toMatch(/\bai\b|model|server|simulation/i);
+    expect(String(thingFrom('The AI Avalanche Continues to Sweep Over Math'))).not.toMatch(/\bai\b|model|server|simulation/i);
     expect(String(thingFrom('Large Language Model Simulation Server Update'))).not.toMatch(/model|simulation|server/i);
   });
   it('does not repeat a recent card', () => {
@@ -235,5 +235,17 @@ describe('chores do not crowd the screen, and it sleeps before it collapses', ()
     const n = r.engine.me.needs; n.energy = 26; n.health = 49; n.hunger = 80; n.thirst = 80; n.warmth = 80;
     const d = decide(r.engine, {} as any); expect(['sleep', 'rest']).toContain(d.action.type);
     n.energy = 40; n.health = 50; const d2 = decide(r.engine, {} as any); expect(['sleep', 'rest']).toContain(d2.action.type);
+  });
+});
+
+describe('postcard nouns', () => {
+  const T = ['128,000-year-old ice in Tibet could rewrite climate history | ScienceDaily','Scientists say deep lakes stay warm in winter','Why the moon looks bigger at the horizon','New fossil shows how birds learned to fly','Rain falls on Mars for first time','Tiny frogs sing in the rain','Study finds bees can count to four','Bats navigate by memory of maps','A glowing mushroom found in a cave in Brazil','How to build a windmill from a bicycle wheel','Octopus escapes from tank again','Researchers measure the speed of a glacier','Ancient bridge uncovered by drought','Volcano erupts under the sea','The strange sound of the Arctic ice','Moss can survive in space for months','Stars appear to dance in the northern sky','Giant squid filmed in the deep sea','Beavers return to the river','Wind farms spin quietly off the coast','Tides shift as the moon moves away','Scientists rethink how rivers form','Lightning strikes twice in the same tower','Seeds sleep for a thousand years','An old lighthouse keeps its light','Honeybees dance to share directions','Comet will pass Earth next week','Lakes freeze faster than predicted','Scientists find water beneath the ice','Fog rolls in over the harbour'];
+  const BAD = /\b(stay|rewrite|count|measure|share|freeze|learned|falls|sing|navigate|escapes|erupts|shift|form|strikes|sleep|appear|spin|return|months|thousand|next|again)\b/;
+  it('a postcard thing is never a lone verb or a bare adjective, and a title with no real noun gives no postcard', () => {
+    let got = 0;
+    for (const t of T) { const th = thingFrom(t); if (th) { got++; expect(th, t).not.toMatch(BAD); expect(th.split(' ').length).toBeLessThanOrEqual(3); } }
+    expect(got).toBeGreaterThan(24);
+    for (const t of ['Why it matters', 'Stay rewrite climate', 'Is it ok?', 'Keep going and rethink everything']) { expect(thingFrom(t), t).toBeNull(); expect(postcard('sky', [t], new Rng(1))).toBeNull(); }
+    for (const t of T) for (const cat of ['sky', 'machine', 'life'] as Cat[]) { const c = postcard(cat, [t], new Rng(3)); if (c) expect(c, t).not.toMatch(/\b(a|an) (some|[a-z]+s)\b(?= )|\bhad stay\b|rewrite climate/); }
   });
 });

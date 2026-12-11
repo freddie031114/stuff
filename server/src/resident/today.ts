@@ -22,7 +22,7 @@ export function todayView(r: Resident) {
   if (accepted) items.push({ kind: 'dare', icon: '🎲', label: 'Dare', text: `${accepted.from} dared it: ${accepted.text}`, tab: 'cheer' });
   else if (queued.length) items.push({ kind: 'dare', icon: '🎲', label: 'Dare waiting', text: `${queued[0].from} dared it: ${queued[0].text}`, tab: 'cheer' });
   const inv = r.inventions.s.list.filter((i) => i.status !== 'discarded' && i.status !== 'disabled').slice(-1)[0];
-  if (inv && day - inv.day <= 6) items.push({ kind: 'invention', icon: '💡', label: inv.status === 'trial' ? 'Trying out' : 'Made up', text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: 'world' });
+  if (inv && day - inv.day <= 6) items.push({ kind: 'invention', icon: '💡', label: inv.status === 'trial' ? 'Trying' : 'Made up', text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: 'world' });
   const wish = r.inventions.s.wishes.filter((w) => w.from === 'it' && w.status === 'open' && w.kind === 'have' && day - w.day <= 6).slice(-1)[0];
   if (wish && !(lu && lu.day === day)) items.push({ kind: 'invention', icon: '🙏', label: 'I wish', text: `I wish I had ${wish.text}`.slice(0, 140), tab: 'world' });
   const top = r.interests.top();

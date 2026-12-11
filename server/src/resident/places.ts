@@ -1,5 +1,5 @@
 import { Rng } from '../util/rng.js';
-import { nounPhrase } from './phrases.js';
+import { nounPhrase, withArticle } from './phrases.js';
 
 /**
  * Where it can wander on the internet, by what it is into. The internet is a set of "windows" onto far-off places; each window here is
@@ -128,30 +128,42 @@ export function thingFrom(title: string): string | null {
   if (q) { const place = nounPhrase(q[1].trim().split(/\s+/).slice(0, 2).join(' ').toLowerCase()); return place ? `a tremor near ${place}` : 'a tremor'; }
   const cleaned = String(title ?? '').replace(/https?:\/\/\S+/g, ' ').replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '').replace(/^[A-Za-z .]{2,16}:\s+/, '').replace(/\([^)]*\)/g, ' ');
   const raw = cleaned.split(/\s+/).filter(Boolean);
-  const toks = raw.map((w) => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')), brk = raw.map((w) => /[,;:.!?]$/.test(w)); // a comma or colon ends a phrase
-  const ok = (w: string) => /^[A-Za-z]{3,18}$/.test(w) && !STOP.has(w.toLowerCase()) && !OUT_OF_WORLD.test(w) && !/ly$/i.test(w) && !/^(why|how|what)/i.test(w);
+  const toks = raw.map((w) => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').toLowerCase()), brk = raw.map((w) => /[,;:.!?]$/.test(w)); // a comma or colon ends a phrase
+  // only a word known to be a thing can end the phrase (a verb or a bare adjective never can); up to two describing words before it
   const cands: string[] = [];
   for (let i = 0; i < toks.length; i++) {
-    if (!ok(toks[i])) continue;
-    const run = [toks[i]]; while (run.length < 4 && i + run.length < toks.length && !brk[i + run.length - 1] && ok(toks[i + run.length])) run.push(toks[i + run.length]);
-    i += run.length - 1;
-    // a noun phrase ends in a noun: drop trailing verbs, headline words and adjectives, and a leading "-ing" word
-    while (run.length && (VERBY.test(run[run.length - 1]) || ADJ_END.test(run[run.length - 1]))) run.pop();
-    while (run.length > 1 && /ing$/i.test(run[0])) run.shift();
-    if (!run.length) continue;
-    const two = run.slice(-2).join(' ').toLowerCase(), one = run[run.length - 1].toLowerCase();
-    const ph = nounPhrase(two) ?? nounPhrase(one); if (ph && ph.length >= 4) cands.push(ph);
+    const n = singular(toks[i]); if (!NOUNS.has(n) || OUT_OF_WORLD.test(toks[i]) || toks[i].length < 3) continue;
+    const run = [toks[i]];
+    for (let j = i - 1; j >= 0 && run.length < 3 && !brk[j]; j--) {
+      const w = toks[j]; if (!w || STOP.has(w) || OUT_OF_WORLD.test(w) || !(ADJ_OK.has(w) || NOUNS.has(singular(w)))) break;
+      run.unshift(w);
+    }
+    const ph = run.join(' '); if (ph.length >= 3) cands.push(ph);
   }
   if (!cands.length) return null;
   return cands.sort((a, b) => b.split(' ').length - a.split(' ').length || b.length - a.length)[0];
 }
 
+const singular = (w: string) => (/ies$/.test(w) ? w.slice(0, -3) + 'y' : /(ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) && !/(us|is)$/.test(w) ? w.slice(0, -1) : w);
+/** things (not verbs, not adjectives) a postcard may be about; singular forms */
+const NOUNS = new Set(('water honeybee galaxy comet asteroid planet moon star sun sky cloud storm rain snow ice glacier fog mist wind tide wave sea ocean lake river pond stream creek spring waterfall reef coral shore beach island cave canyon mountain hill valley desert forest tree seed leaf flower moss fungus mushroom lichen seaweed kelp grass root orchid fern ' +
+  'bee ant beetle butterfly moth spider frog toad fish whale dolphin shark octopus squid crab turtle bird owl crow raven eagle swan duck goose heron penguin bat fox wolf bear deer rabbit hare otter beaver squirrel mouse badger hedgehog horse cow sheep goat cat dog snake lizard worm insect ' +
+  'rock stone pebble crystal mineral fossil bone amber volcano earthquake tremor lava ash dust sand clay mud salt iron copper gold silver ' +
+  'bridge tower lighthouse windmill watermill wheel clock watch compass map atlas chart telescope microscope lens mirror lamp lantern candle fire furnace kiln oven engine motor machine robot gear spring lever pendulum kite balloon boat raft ship sail anchor ' +
+  'tool hammer saw knife needle thread rope net basket pot jar bottle bowl cup tin box chest book story poem song tune melody bell drum flute violin piano harp whistle letter word ' +
+  'house hut cabin barn shed castle ruin temple shrine statue wall gate road path trail garden field farm village town city harbour harbor port market ' +
+  'aurora rainbow lightning thunder meteor eclipse orbit shadow light echo sound silence season winter summer autumn spring night dawn sunrise sunset ' +
+  'bacteria cell gene brain nerve heart lung tooth egg nest hive cocoon web shell feather wing tail paw ' +
+  'pyramid labyrinth maze puzzle mystery riddle map statue mosaic painting drawing sculpture ' +
+  'rover probe satellite station spacecraft rocket crater ridge dune plateau cliff peak summit iceberg tundra marsh swamp meadow orchard vineyard ' +
+  'honey bread cheese tea soup flour grain wheat rice corn potato apple berry nut').split(' '));
+const ADJ_OK = new Set(('spiral giant tiny small little old oldest ancient frozen northern southern eastern western deep deepest bright dark hidden lost secret strange odd rare wild warm cold hot cool glowing singing floating flying sleeping buried silent loud ' +
+  'golden silver red blue green white black grey gray orange purple pink wooden stone iron glass paper clay tidal polar arctic antarctic solar lunar stellar volcanic coastal alpine tropical desert mountain river lake sea ocean forest night winter summer spring autumn ' +
+  'tall long short round flat sharp slow fast heavy light single wandering migrating hungry sleepy curious clever mighty great grand huge enormous baby young').split(' '));
+
 /** words from the real world of machines that it does not have in its own: a title about them is not brought home as a thing */
 const OUT_OF_WORLD = /^(artificial|intelligence|simulation|simulated|simulations|model|models|server|servers|program|programs|token|tokens|chatbot|chatbots|algorithm|algorithms|software|neural|llm|gpt|openai|google|microsoft|chatgpt|computer|computers|digital|internet|cyber|bitcoin|crypto|startup|startups|ipo)$/i;
-/** trailing words that are verbs, headline filler or adjectives, not the thing itself */
-const VERBY = /^(continues?|sweeps?|says?|shows?|helps?|makes?|gets?|finds?|reveals?|spots?|hits?|takes?|goes|comes?|turns?|grows?|keeps?|looks?|wins?|podcasts?|episodes?|updates?|reviews?|newsletters?|weekly|news|returns?|launch(es)?|explained|revisited|reconsidered|found|built|made|called|named|wanko|known)$/i;
-const ADJ_END = /^(giant|basic|common|biggest|bigger|big|small|smaller|tiny|medieval|spanish|english|french|german|american|european|british|ancient|modern|magnetic|electric|electronic|mechanical|[a-z]*(ic|ous|ive|ish|ful|less|ian|ese|ary|ent|ant))$/i;
-const A = (t: string) => (/^[aeiou]/i.test(t) ? 'an' : 'a');
+const A = (t: string) => withArticle(t).split(' ')[0];
 type Card = (thing: string, look: string) => string;
 const CARDS: Record<Cat, Card[]> = {
   sky: [

@@ -79,6 +79,7 @@ export class Urges {
       // using what it made, as a person would: first, and not counted against the adventurous urges below
       if (!weak && r.inventions.lifeUse()) return;
       if (!weak && r.inventions.advanceTrial()) return;
+      if (!weak && r.inventions.tinker()) { s.lastTick = e.tick; return; }
       const since = e.tick - s.lastTick;
       if (since < 14) return this.no('rested from the last one');
       const rng = new Rng(hashString(`urge:${e.tick}:${t.day}`));
@@ -143,7 +144,7 @@ export class Urges {
     const mine = new Set(inv.s.list.filter((i) => i.status !== 'discarded').map((i) => i.name.toLowerCase()));
     const interests = r.interests.active.slice(0, 4).map((i) => i.name).join(' ');
     if (t.day >= 6 && rng.next() < 0.3) {
-      const fresh = SCRIPTS.filter((x) => !mine.has(x.name)); if (fresh.length) { const p = rng.pick(fresh); return inv.invent({ kind: 'verb', name: p.name, text: p.text, script: p.script }).ok; }
+      const fresh = SCRIPTS.filter((x) => !mine.has(x.name)); if (fresh.length) { const p = rng.pick(fresh); return inv.invent({ kind: 'verb', name: p.name, text: p.text, script: p.script }, { because: 'I had an idea while my hands were idle' }).ok; }
     }
     const fresh = SEEDS.filter((x) => !mine.has(x.name)); if (!fresh.length) return false;
     const liked = fresh.filter((x) => x.like?.test(interests));
@@ -151,7 +152,7 @@ export class Urges {
     // only things it can make from nothing but ideas and one thing from its pockets: it is naive about materials
     const held = Object.keys(r.engine.me.inventory).filter((k) => (r.engine.me.inventory[k] ?? 0) > 0 && ['stone', 'clay', 'flint', 'sand', 'seeds', 'stick', 'reeds', 'herbs'].includes(k));
     const needs = held.length && rng.next() < 0.5 ? { [rng.pick(held)]: 1 } : undefined;
-    return inv.invent({ kind: p.kind, name: p.name, text: p.text, props: p.props, needs }).ok;
+    return inv.invent({ kind: p.kind, name: p.name, text: p.text, props: p.props, needs }, { because: interests ? `${interests.split(' ')[0]} had been on my mind` : 'my hands wanted something to make' }).ok;
   }
 
   /** try the invention it has used least (an untested thing reveals what it really does) */

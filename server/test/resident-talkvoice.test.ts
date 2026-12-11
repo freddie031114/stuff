@@ -42,6 +42,7 @@ describe('talk with neighbors is composed from its real state', () => {
       const t = kamiSide(r, ['Pim', 'Odo', 'Mira'][(i + k) % 3], 'hello', tag, rng, recent); all.push(t);
       expect(recent.slice(-10)).not.toContain(t); recent.push(t);
       expect(t).not.toMatch(/funnily enough|undefined/); expect(t.length).toBeGreaterThan(20);
+      expect(t, 'lowercase i after a name').not.toMatch(/(^|[.!?,]\s+)i\b(?!\.e)/);
     }
     expect(all.length).toBe(30);
     expect(all.filter((t) => /water|moss lamp/i.test(t)).length).toBeGreaterThan(5);

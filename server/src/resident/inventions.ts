@@ -3,6 +3,8 @@ import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { screenText } from './safety.js';
 import { runScript, loadSandbox, type Effect } from './sandbox.js';
+import { problems, chooseIdea, combinedName } from './tinker.js';
+import { CAST } from './neighbors.js';
 import dns from 'node:dns/promises';
 import { blockedIp, ALWAYS_DENY, selfAddresses } from './workstation/policy.js';
 
@@ -26,14 +28,16 @@ export type InventInput = z.infer<typeof InventSchema>;
 type Status = 'trial' | 'kept' | 'disabled' | 'discarded';
 export interface Invention {
   id: number; kind: (typeof KINDS)[number]; name: string; text: string; day: number; status: Status; props: Record<string, number>; found: Record<string, number> | null;
-  needs: Record<string, number>; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
+  needs: Record<string, number>; because?: string; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
 }
 export interface Wish { id: number; text: string; day: number; from: 'it' | 'a watcher'; status: 'open' | 'seen' | 'done' | 'declined'; /** 'have': "I wish I had <text>" (a thing it ran into a wall without); default: "I wish the world could <text>" */ kind?: 'have' | 'could' }
 export interface LifeUse { day: number; name: string; text: string; thought: string }
-interface IState { lastUse?: LifeUse; life?: { day: number; used: string[]; trialDay: number }; importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
+interface IState { lastInventDay?: number; reminders?: { text: string; due: number }[]; marksToday?: number; asksToday?: number; combosToday?: number; lastUse?: LifeUse; life?: { day: number; used: string[]; trialDay: number }; importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
 
 const GIVE_OK = new Set(['stone', 'clay', 'flint', 'sand', 'seeds', 'berries', 'nuts', 'stick', 'reeds', 'herbs']);
 const NEEDS = new Set(['comfort', 'curiosity', 'creativity', 'purpose', 'social']);
+/** kept and trial things at once: the list stays tidy, the least-used kept one is retired when a new one needs room */
+export const ACTIVE_CAP = 12;
 const MAX_INVENTIONS = 40, MAX_PER_DAY = 3, RUNS_PER_DAY = 20, TRIAL_USES = 3;
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const FORBIDDEN_MATERIALS = new Set(['money', 'aud', 'cash', 'password', 'key']);
@@ -45,7 +49,7 @@ export class Inventions {
     this.ready = loadSandbox().catch(() => null);
   }
   get s(): IState { return this.r.engine.state.flags.inventions as IState; }
-  onNewDay(day: number) { this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
+  onNewDay(day: number) { this.s.marksToday = 0; this.s.asksToday = 0; this.s.combosToday = 0; this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
   private snap() { const s = this.s; s.snaps.push(JSON.stringify(s.list)); if (s.snaps.length > 6) s.snaps.shift(); }
   private find(name: string) { const n = name.toLowerCase().trim(); return this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase() === n) ?? this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase().includes(n)); }
 
@@ -62,13 +66,14 @@ export class Inventions {
 
   // ------------------------------------------------------------------ inventing
   /** Propose something new. Data things are kept after validation; verbs go through a dry run first (async, applied when it finishes). */
-  invent(raw: unknown, opts: { imported?: boolean } = {}): { ok: boolean; msg: string } {
+  invent(raw: unknown, opts: { imported?: boolean; because?: string } = {}): { ok: boolean; msg: string } {
     const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
     const p = InventSchema.safeParse(raw); if (!p.success) return { ok: false, msg: 'That idea did not hold together; I need a kind, a name and a few small properties.' };
     const a = p.data, sc = screenText(`${a.name} ${a.text ?? ''}`);
     if (sc.severity >= 2) return { ok: false, msg: 'I would rather not make that.' };
     const imp = !!opts.imported;
     if (imp ? (s.importedToday ?? 0) >= 10 : s.today >= MAX_PER_DAY) return { ok: false, msg: 'My head is full of new things for today.' };
+    this.retireIfFull();
     if (s.list.filter((i) => i.status !== 'discarded').length >= MAX_INVENTIONS) return { ok: false, msg: 'I have too many inventions; I should let one go first.' };
     if (this.find(a.name)) return { ok: false, msg: `I already have something called ${a.name}.` };
     const needs = imp ? {} : a.needs ?? {};
@@ -79,10 +84,10 @@ export class Inventions {
     for (const [k, v] of Object.entries(needs)) { me.inventory[k] -= v; if (me.inventory[k] <= 0) delete me.inventory[k]; }
     if (imp) s.importedToday = (s.importedToday ?? 0) + 1; else s.today++;
     this.snap();
-    const inv: Invention = { id: s.nextId++, kind: a.kind, name: a.name, text: (a.text ?? '').slice(0, 200), day: t.day, status: a.kind === 'verb' ? 'trial' : 'kept', props: { ...(a.props ?? {}) } as any, found: null, needs, script: a.script, uses: 0, clean: 0, strikes: 0, log: [] };
-    s.list.push(inv);
+    const inv: Invention = { id: s.nextId++, kind: a.kind, name: a.name, text: (a.text ?? '').slice(0, 200), day: t.day, status: a.kind === 'verb' ? 'trial' : 'kept', props: { ...(a.props ?? {}) } as any, found: null, needs, because: opts.because?.slice(0, 160), script: a.script, uses: 0, clean: 0, strikes: 0, log: [] };
+    s.list.push(inv); s.lastInventDay = t.day;
     me.needs.creativity = clamp(me.needs.creativity + 14); me.needs.purpose = clamp(me.needs.purpose + 6);
-    this.say(`Invented: ${a.name}`, `I made up a ${a.kind === 'verb' ? 'new way of doing things' : a.kind}: ${a.name}. ${inv.text}`, 6, 0.8);
+    this.say(`Invented: ${a.name}`, `${opts.because ? `${opts.because[0].toUpperCase()}${opts.because.slice(1)}, so ` : ''}I made up a ${a.kind === 'verb' ? 'new way of doing things' : a.kind}: ${a.name}. ${inv.text}`, 6, 0.8);
     if (a.kind === 'verb') void this.dryRun(inv);
     return { ok: true, msg: `invented ${a.name}` };
   }
@@ -115,7 +120,15 @@ export class Inventions {
     return { ok: true, msg: `used ${inv.name}` };
   }
 
-  private facts(inv: Invention, salt: number) { const e = this.r.engine; return { tick: e.tick, day: e.time.day, energy: e.me.needs.energy, hour: Math.floor(e.time.hour ?? 0), weather: e.state.weather.kind, inv: { ...e.me.inventory }, seed: hashString(`${inv.id}:${e.tick}:${salt}`), web: inv.web }; }
+  private facts(inv: Invention, salt: number) { const e = this.r.engine; return { tick: e.tick, day: e.time.day, energy: e.me.needs.energy, hour: Math.floor(e.time.hour ?? 0), weather: e.state.weather.kind, inv: { ...e.me.inventory }, seed: hashString(`${inv.id}:${e.tick}:${salt}`), web: inv.web, near: this.nearNames(), kept: this.keptNames() }; }
+  /** neighbors who are here and creatures within a few steps: the only ones a script may ask */
+  private nearNames(): string[] {
+    const r = this.r, me = r.engine.me, out: string[] = [];
+    try { for (const n of r.neighbors.here()) { const c = CAST.find((x) => x.id === n.id); if (c) out.push(c.name); } } catch { /* none */ }
+    try { for (const c of r.creatures.s.list) if (Math.hypot(c.x - me.x, c.y - me.y) <= 10 && !out.includes(c.kind)) out.push(c.kind); } catch { /* none */ }
+    return out.slice(0, 6);
+  }
+  private keptNames(): string[] { return this.s.list.filter((i) => i.status === 'kept' && i.kind !== 'verb' && i.kind !== 'recipe').map((i) => i.name).slice(0, 10); }
 
   private async runVerb(inv: Invention) {
     try {
@@ -152,8 +165,81 @@ export class Inventions {
       if (ef.t === 'say' || ef.t === 'note') { const sc = screenText(ef.text); if (sc.severity >= 1 || ef.text.length < 2) continue; said.push(ef.text); n++; }
       else if (ef.t === 'give') { if (!GIVE_OK.has(ef.item) || given >= maxGive) continue; const k = Math.max(1, Math.min(maxGive - given, ef.n)); if (e.receiveGift(ef.item, k)) { given += k; n++; said.push(`I found ${k} ${ef.item}.`); } }
       else if (ef.t === 'mood') { if (!NEEDS.has(ef.need)) continue; const d = Math.max(-5, Math.min(6, ef.delta)); (me.needs as any)[ef.need] = clamp(((me.needs as any)[ef.need] ?? 50) + d); n++; }
+      else if (ef.t === 'mark') { const m = this.markPlace(ef.text); if (m) { said.push(m); n++; } }
+      else if (ef.t === 'ask') { const m = this.askNear(ef.who, ef.text); if (m) { said.push(m); n++; } }
+      else if (ef.t === 'remind') { const m = this.remindMe(ef.text, ef.hours); if (m) { said.push(m); n++; } }
+      else if (ef.t === 'combine') { const m = this.combine(ef.a, ef.b); if (m) { said.push(m); n++; } }
     }
     return said.slice(0, 3).join(' ');
+  }
+
+  // ------------------------------------------------------------------ the small requests a script may make (each one clamped and logged)
+  /** a mark on its own map: 3 a day, short clean text, becomes a carving-like mark where it stands */
+  private markPlace(text: string): string {
+    const r = this.r, e = r.engine, me = e.me, s = this.s, vs = r.verbs.s;
+    const t = text.replace(/[^A-Za-z0-9 ,.'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
+    if (t.length < 3 || screenText(t).severity >= 1 || (s.marksToday ?? 0) >= 3) return '';
+    s.marksToday = (s.marksToday ?? 0) + 1; if (vs.marks.length >= 60) vs.marks.shift();
+    vs.marks.push({ id: vs.nextId++, kind: 'carving', text: t, x: Math.round(me.x), y: Math.round(me.y), day: e.time.day, place: e.placeLabel(me.x, me.y) });
+    return `I marked it on my map: “${t}”.`;
+  }
+  private static readonly ANSWERS = ['looked at me for a long time and then at the sky, which I took as an opinion', 'said "hm" in a way that had a whole afternoon in it', 'said it depends on the wind, which is what everybody says', 'told me something small and strange that I will keep', 'shrugged, and somehow that was helpful', 'asked me a better question back'];
+  /** ask someone who is truly near (a neighbor here or a creature close by); at most 3 a day; the answer is a small canned line, never model text */
+  private askNear(who: string, text: string): string {
+    const s = this.s, near = this.nearNames(); const w = near.find((x) => x.toLowerCase() === who.toLowerCase());
+    if (!w || (s.asksToday ?? 0) >= 3) return '';
+    const t = text.replace(/[^A-Za-z ,'?-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); if (screenText(t).severity >= 1) return '';
+    s.asksToday = (s.asksToday ?? 0) + 1;
+    const a = Inventions.ANSWERS[hashString(`${w}:${t}:${this.r.engine.time.day}`) % Inventions.ANSWERS.length];
+    const person = CAST.some((c) => c.name === w);
+    return person ? `I asked ${w}: “${t}?” ${w} ${a}.` : `I asked the ${w}: “${t}?” It ${a.replace(/^said /, 'did not say ').replace(/^told me/, 'told me nothing, but')}.`;
+  }
+  /** a note to its later self: at most 3 waiting at once, comes back as a thought when due */
+  private remindMe(text: string, hours: number): string {
+    const s = this.s, e = this.r.engine, t = text.replace(/[^A-Za-z0-9 ,.'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    if (t.length < 4 || screenText(t).severity >= 1) return '';
+    const list = (s.reminders ??= []); if (list.length >= 3) return '';
+    list.push({ text: t, due: e.tick + Math.max(1, Math.min(48, hours)) * 6 }); return `I left a note for later me: “${t}”.`;
+  }
+  /** two kept things become a third (the least-used one is retired if the list is full); once a day */
+  private combine(a: string, b: string): string {
+    const s = this.s, ia = this.find(a), ib = this.find(b);
+    if (!ia || !ib || ia === ib || ia.status !== 'kept' || ib.status !== 'kept' || ia.kind === 'verb' || ib.kind === 'verb' || (s.combosToday ?? 0) >= 1) return '';
+    const name = combinedName(ia.name, ib.name); if (this.find(name)) return '';
+    const props: Record<string, number> = {}; for (const k of ['warmth', 'light', 'food', 'sound', 'sturdy']) { const v = Math.max((ia.found ?? ia.props)[k] ?? 0, (ib.found ?? ib.props)[k] ?? 0); if (v > 0) props[k] = Math.min(5, v); }
+    s.combosToday = (s.combosToday ?? 0) + 1;
+    const res = this.invent({ kind: 'item', name, text: `my ${ia.name} and my ${ib.name}, put together`, props }, { because: `I wondered what my ${ia.name} and my ${ib.name} would be as one thing` });
+    return res.ok ? `I put my ${ia.name} and my ${ib.name} together and got a ${name}.` : '';
+  }
+  /** keep the list tidy: when the active list is full, the least-used kept thing is retired (not deleted) to make room */
+  private retireIfFull() {
+    const s = this.s, act = s.list.filter((i) => i.status === 'kept' || i.status === 'trial');
+    if (act.length < ACTIVE_CAP) return;
+    const old = act.filter((i) => i.status === 'kept').sort((a, b) => a.uses - b.uses || a.day - b.day)[0]; if (!old) return;
+    old.status = 'discarded'; old.log.push('retired to make room');
+    this.say(`Let go: ${old.name}`, `I have too many things to keep track of, so I let my ${old.name} go. It had been used ${old.uses} time${old.uses === 1 ? '' : 's'}.`, 3, 0);
+  }
+
+  // ------------------------------------------------------------------ tinkering: inventing as a habit
+  /** at most once a game day, while awake and well: when it has not made anything for two days (or a pressing problem is waiting for a day), it makes something that answers a real problem. Returns true if it made something. */
+  tinker(): boolean {
+    const r = this.r, e = r.engine, me = e.me, t = e.time, s = this.s;
+    const l = (s.life ??= { day: t.day, used: [], trialDay: -1 }) as any;
+    if (l.tinkerDay === t.day || t.hour < 10 || t.day < 2 || t.daylight < 0.25) return false;
+    if (me.needs.health < 45 || me.needs.energy < 35 || e.urgent()) return false;
+    const last = s.lastInventDay ?? -9, probs = problems(r);
+    const pressing = probs.some((p) => p.urgent);
+    if (!(t.day - last >= 2 || (pressing && t.day - last >= 1))) return false;
+    l.tinkerDay = t.day;
+    const have = new Set(s.list.filter((i) => i.status !== 'discarded').map((i) => i.name.toLowerCase()));
+    const verbs = s.list.filter((i) => i.kind === 'verb' && i.status !== 'discarded').length, data = s.list.filter((i) => i.kind !== 'verb' && i.status !== 'discarded').length;
+    const rng = new Rng(hashString(`tinker:${t.day}:${s.nextId}`));
+    const pick = chooseIdea(r, rng, probs, have, verbs <= data);
+    if (!pick) return false;
+    const i = pick.idea;
+    const res = this.invent({ kind: i.kind, name: i.name, text: i.text, props: i.props, script: i.script }, { because: pick.because });
+    if (res.ok) { const w = s.wishes.find((x) => x.status === 'open' && ((/\b(raft|boat|cross)\b/.test(x.text) && i.answers.includes('water')) || (/\b(dig|digging)\b/.test(x.text) && i.answers.includes('dig')))); if (w) w.status = 'seen'; }
+    return res.ok;
   }
 
   private fail(inv: Invention, why: string, dry: boolean) {
@@ -185,7 +271,16 @@ export class Inventions {
     return false;
   }
   /** things it used lately, as thoughts (the most recent first) */
-  thoughtLines(): string[] { const u = this.s.lastUse; return u && this.r.engine.time.day - u.day <= 1 ? [u.thought] : []; }
+  thoughtLines(): string[] {
+    const s = this.s, u = s.lastUse, tick = this.r.engine.tick, due = (s.reminders ?? []).filter((x) => x.due <= tick);
+    if (due.length) { s.reminders = (s.reminders ?? []).filter((x) => x.due > tick); return [`A note I left myself says: ${due[0].text}.`]; }
+    return u && this.r.engine.time.day - u.day <= 1 ? [u.thought] : [];
+  }
+  /** one line for the Today strip: the invention it is trying out right now (a trial, or used today) */
+  trying(): string | null {
+    const s = this.s, d = this.r.engine.time.day, tr = s.list.find((i) => i.status === 'trial' && i.kind === 'verb'); if (tr) return tr.name;
+    return s.lastUse && s.lastUse.day === d ? s.lastUse.name : null;
+  }
   /** at most once a game day, while awake, a verb still in trial gets one more careful try, so a trial does not sit for days */
   advanceTrial(): boolean {
     const t = this.r.engine.time, s = this.s, l = (s.life ??= { day: t.day, used: [], trialDay: -1 });
@@ -209,7 +304,7 @@ export class Inventions {
     if (importance >= 6) r.moments.add({ kind: 'invention', title, text: text.slice(0, 200), intensity: Math.min(5, importance - 2) });
   }
 
-  publicView() { return { list: this.s.list.filter((i) => i.status !== 'discarded').slice(-30).reverse().map((i) => ({ id: i.id, kind: i.kind, name: i.name, text: i.text, day: i.day, status: i.status, found: i.found, uses: i.uses, log: i.log.slice(-3) })), wishes: this.s.wishes.slice(-12).reverse() }; }
+  publicView() { return { list: this.s.list.filter((i) => i.status !== 'discarded').slice(-30).reverse().map((i) => ({ id: i.id, kind: i.kind, name: i.name, text: i.text, day: i.day, status: i.status, found: i.found, uses: i.uses, because: i.because ?? null, log: i.log.slice(-3) })), wishes: this.s.wishes.slice(-12).reverse() }; }
   ownerView() { return { list: this.s.list.slice(-40).reverse(), snapshots: this.s.snaps.length, wishes: this.s.wishes.slice().reverse(), runsToday: this.s.runsToday }; }
   promptLines(): string[] {
     const s = this.s, mine = s.list.filter((i) => i.status === 'kept' || i.status === 'trial').slice(-6).map((i) => `${i.name} (${i.kind})`);

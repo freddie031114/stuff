@@ -8,7 +8,8 @@ import { Rng } from '../util/rng.js';
  */
 export type NbTag = 'friendship' | 'rivalry' | 'crush' | 'debt' | 'project' | 'gossip';
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
-const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** lower-case the first letter to join after a name, but never the pronoun "I" ("I", "I'd", "I'll") or a name */
+const lc = (s: string) => (/^I(\s|'|’|$)/.test(s) || /^[A-Z][a-z]+\b/.test(s) && /^(Odo|Mira|Pim|Kami)\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const CHORE = /\b(need \d|more (branch|stone|flint|reeds|log)|will make|hungry|thirsty|cold|tired|sleep|eat the|carrying)\b/i;
 
 /** things it could truly say about its own life right now, each one about a real noun */

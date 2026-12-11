@@ -16,8 +16,12 @@ export type Effect =
   | { t: 'give'; item: string; n: number }
   | { t: 'mood'; need: string; delta: number }
   | { t: 'note'; text: string }
-  | { t: 'fetch'; url: string };
-export interface Facts { tick: number; day: number; energy: number; hour: number; weather: string; inv: Record<string, number>; seed: number; web?: Record<string, string> }
+  | { t: 'fetch'; url: string }
+  | { t: 'mark'; text: string }
+  | { t: 'ask'; who: string; text: string }
+  | { t: 'remind'; text: string; hours: number }
+  | { t: 'combine'; a: string; b: string };
+export interface Facts { tick: number; day: number; energy: number; hour: number; weather: string; inv: Record<string, number>; seed: number; web?: Record<string, string>; near?: string[]; kept?: string[] }
 export interface RunResult { ok: boolean; effects: Effect[]; error?: string; ms: number; timedOut?: boolean }
 
 export const LIMITS = { ms: 50, memory: 2 * 1024 * 1024, stack: 256 * 1024, source: 2000, effects: 12, text: 140 };
@@ -87,12 +91,17 @@ export async function runInProcess(source: string, facts: Facts): Promise<RunRes
     fn('give', (i, n) => { push({ t: 'give', item: str(i).slice(0, 24), n: Math.round(num(n)) || 1 }); });
     fn('mood', (k, d) => { push({ t: 'mood', need: str(k).slice(0, 16), delta: num(d) }); });
     fn('note', (t) => { push({ t: 'note', text: str(t).slice(0, LIMITS.text) }); });
+    // small requests about its own world; the host validates and caps each one (a mark on its map, a question for someone near, a note to its later self, two kept things made into a third)
+    fn('mark', (t) => { push({ t: 'mark', text: str(t).slice(0, 60) }); });
+    fn('ask', (w, t) => { push({ t: 'ask', who: str(w).slice(0, 24), text: str(t).slice(0, 80) }); });
+    fn('remind', (t, h) => { push({ t: 'remind', text: str(t).slice(0, 100), hours: Math.max(1, Math.min(48, Math.round(num(h)) || 6)) }); });
+    fn('combine', (a, b) => { push({ t: 'combine', a: str(a).slice(0, 40), b: str(b).slice(0, 40) }); });
     // a connection of sorts: world.get(url) returns the text of a page the host already fetched, or null and asks the host to fetch it for next time
     fn('get', (u) => { const url = str(u).slice(0, 300); const hit = facts.web?.[url]; if (hit === undefined) { push({ t: 'fetch', url }); return null as any; } return hit; });
     // read-only facts as plain data, and a deterministic random number (so a dry run and a real run agree)
     let s = facts.seed >>> 0 || 1; fn('rand', () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; });
-    const data = ctx.evalCode(`(${JSON.stringify({ tick: facts.tick, day: facts.day, energy: Math.round(facts.energy), hour: facts.hour, weather: facts.weather, inv: facts.inv })})`);
-    if (data.error) { data.error.dispose(); } else { for (const k of ['tick', 'day', 'energy', 'hour', 'weather', 'inv']) { const v = ctx.getProp(data.value, k); ctx.setProp(world, k, v); v.dispose(); } data.value.dispose(); }
+    const data = ctx.evalCode(`(${JSON.stringify({ tick: facts.tick, day: facts.day, energy: Math.round(facts.energy), hour: facts.hour, weather: facts.weather, inv: facts.inv, near: (facts.near ?? []).slice(0, 6), kept: (facts.kept ?? []).slice(0, 10) })})`);
+    if (data.error) { data.error.dispose(); } else { for (const k of ['tick', 'day', 'energy', 'hour', 'weather', 'inv', 'near', 'kept']) { const v = ctx.getProp(data.value, k); ctx.setProp(world, k, v); v.dispose(); } data.value.dispose(); }
     ctx.setProp(ctx.global, 'world', world); world.dispose();
     const res = ctx.evalCode(`"use strict";\n${source}\n;(typeof run === 'function') ? run(world) : (function(){ throw new Error('no run function'); })();`, 'invention.js');
     if (res.error) { const err = ctx.dump(res.error); res.error.dispose(); return { ok: false, effects: [], error: String(err?.message ?? err).slice(0, 160), ms: Date.now() - t0, timedOut }; }

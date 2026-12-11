@@ -106,3 +106,46 @@ describe('inventions: data, verbs, trials, wishes, rollback', () => {
     const t = r.mem.journal({ limit: 200 }).map((j: any) => `${j.title} ${j.text}`).join('\n'); expect(t).not.toMatch(/\b(AI|simulation|language model|the owner|tokens?)\b/);
   });
 });
+
+describe('tinkering: inventing is a steady habit that answers real problems (message 21)', () => {
+  const well = (r: Resident) => { const n = r.engine.me.needs; n.hunger = 90; n.thirst = 90; n.energy = 90; n.health = 90; n.warmth = 90; };
+  it('over a lived 10-day mock at least three inventions appear, at least two are script verbs, each says why, and the list stays tidy', async () => {
+    const r = mk(12);
+    r.engine.state.flags.inventions.wishes.push({ id: 90, text: 'a raft or a boat sturdy enough to cross the water', day: 1, from: 'it', status: 'open', kind: 'have' });
+    for (let i = 0; i < 144 * 10; i++) { well(r); if (r.engine.me.status === 'sleeping' && r.engine.time.hour >= 8) r.engine.me.status = 'idle' as any; await r.runTicks(1); if (i % 20 === 0) await tick(); }
+    await tick();
+    const all = r.inventions.s.list;
+    expect(all.length, JSON.stringify(all.map((x) => x.name))).toBeGreaterThanOrEqual(3);
+    expect(all.filter((x) => x.kind === 'verb').length).toBeGreaterThanOrEqual(2);
+    for (const x of all) { expect(x.because, x.name).toBeTruthy(); expect(x.status).not.toBe('disabled'); }
+    expect(all.filter((x) => x.status === 'kept' || x.status === 'trial').length).toBeLessThanOrEqual(12);
+    expect(r.inventions.publicView().list[0]).toHaveProperty('because');
+  });
+  it('the whole catalog and every generated script passes the sandbox screen and runs', async () => {
+    const { IDEAS, chooseIdea, problems } = await import('../src/resident/tinker');
+    const { precheck } = await import('../src/resident/sandbox'); const { Rng } = await import('../src/util/rng');
+    const r = mk(12); const scripts = IDEAS.filter((i) => i.script).map((i) => i.script!);
+    for (let k = 0; k < 40; k++) { const p = chooseIdea(r, new Rng(k + 1), problems(r), new Set(), true); if (p?.idea.script) scripts.push(p.idea.script); }
+    for (const sc of scripts) { expect(precheck(sc), sc).toBeNull(); const res = await runScript(sc, { ...F, near: ['Odo'], kept: ['moss lamp', 'wind chime'] }); expect(res.ok, sc + res.error).toBe(true); }
+  });
+  it('the new requests are clamped: marks, asks, notes and combinations have daily caps, and only real neighbors can be asked', async () => {
+    const r = mk(12); const inv = r.inventions as any; r.engine.me.x = 10; r.engine.me.y = 10;
+    for (let i = 0; i < 6; i++) inv.markPlace(`a place ${i}`); expect(r.verbs.s.marks.length).toBe(3);
+    expect(inv.markPlace('<script>x</script>'.repeat(4))).toBeTypeOf('string');
+    r.neighbors.s.n[0].here = true; const who = r.neighbors.here()[0].id; const name = who[0].toUpperCase() + who.slice(1);
+    expect(inv.askNear('Nobody', 'hello')).toBe(''); expect(inv.askNear(name, 'what is the sky')).toMatch(new RegExp(name));
+    for (let i = 0; i < 6; i++) inv.askNear(name, 'again ' + i); expect(inv.s.asksToday).toBe(3);
+    for (let i = 0; i < 6; i++) inv.remindMe(`remember number ${i} well`, 500); expect(inv.s.reminders.length).toBe(3);
+    expect(inv.s.reminders.every((x: any) => x.due - r.engine.tick <= 48 * 6)).toBe(true);
+    // two kept things become a third, once a day; verbs and unknown names cannot be combined
+    r.engine.me.inventory = { clay: 3, reeds: 3 };
+    expect(r.inventions.invent({ kind: 'item', name: 'moss lamp', props: { light: 2 } }).ok).toBe(true); expect(r.inventions.invent({ kind: 'item', name: 'wind chime', props: { sound: 3 } }).ok).toBe(true);
+    expect(inv.combine('moss lamp', 'nothing here')).toBe(''); expect(inv.combine('moss lamp', 'wind chime')).toMatch(/moss chime/); expect(inv.combine('wind chime', 'moss lamp')).toBe('');
+    const c = r.inventions.s.list.find((x) => x.name === 'moss chime')!; expect(c.props.light).toBe(2); expect(c.props.sound).toBe(3); expect(c.because).toMatch(/moss lamp/);
+  });
+  it('a script that asks for the new requests in a loop is clamped to 12 requests, and a runaway script is still killed', async () => {
+    const res = await runScript("function run(world){ for (var i = 0; i < 50; i++) { world.mark('x' + i); world.ask('Odo', 'q'); world.remind('r', 5); world.combine('a', 'b'); } }", { ...F, near: ['Odo'] });
+    expect(res.ok).toBe(true); expect(res.effects.length).toBe(12);
+    const t0 = Date.now(); const loop = await runScript('function run(world){ while(true){ world.mark("x"); } }', F); expect(loop.ok).toBe(false); expect(Date.now() - t0).toBeLessThan(1500);
+  });
+});
