@@ -18,6 +18,6 @@ get /api/computer | python3 -c "
 import sys,json
 d=json.load(sys.stdin);print('Computer: mode=%s reachable=%s frozen=%s actions today=%s' % (d.get('mode'),d.get('reachable'),d.get('stopped'),d.get('actionsToday')))" 2>/dev/null || echo "Computer: unknown"
 for u in resident-app resident-tunnel resident-workstation resident-workstation-tunnel resident-urlwatch; do printf '  %-30s %s\n' "$u" "$(systemctl --user is-active $u 2>/dev/null)"; done
-ls -1t "$BASE"/backups/resident-*.db.gz 2>/dev/null | head -1 | sed 's/^/Last backup here: /'
+ls -1t "$BASE"/backups/*.db.gz 2>/dev/null | head -1 | sed 's/^/Last backup here: /'
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" 'echo "Other server: resident=$(systemctl is-active resident) tunnel=$(systemctl is-active resident-tunnel); VPN-side listeners: $(ss -ltnH | wc -l); newest offsite copy: $(ls -1t /root/resident-offsite/resident-*.db.gz 2>/dev/null | head -1)"' 2>/dev/null
 df -h / | tail -1 | awk '{print "Disk here: "$4" free ("$5" used)"}'

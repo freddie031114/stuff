@@ -9014,7 +9014,9 @@ var init_works = __esm({
         }
         const n2 = w2.chapters.length + 1;
         const own = c2.text && c2.text.length >= 90 && !/^An? (story|song|poem|drawing|carving) (about|that came)/i.test(c2.text);
-        const text = own ? c2.text : writeChapter(w2, f2, n2);
+        const dream = /that came to me in a dream: (.*)$/i.exec(c2.text ?? "");
+        const text = own ? c2.text : writeChapter(w2, f2, n2) + (dream ? `
+(It began in a dream: ${dream[1].trim()})` : "");
         w2.chapters.push({ n: n2, day: day2, text, creation: c2.id });
         const done = n2 >= w2.target;
         if (done) w2.finishedDay = day2;
