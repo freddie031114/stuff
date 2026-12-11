@@ -53,3 +53,21 @@ describe('fresh words: no leaks, no glued text, no repeats', () => {
     const nm = r.verbs.s.specimens[r.verbs.s.specimens.length - 1]?.name ?? ''; expect(nm).not.toMatch(/examining|dirt in the/); expect(nounPhrase(nm) ?? nm).toBeTruthy(); expect(res).toBeTruthy();
   });
 });
+
+describe('adventures: frequent, composed from the moment, never repeated within 14 days', () => {
+  it('goes out about once or twice a game day and never repeats a title or the first 8 words of a telling inside 14 days', async () => {
+    for (const seed of [41, 7, 99]) {
+      const r = mk(seed); await r.runTicks(144 * 20);
+      const log = r.adventures.s.log; expect(log.length).toBeGreaterThanOrEqual(12);
+      const w8 = (t: string) => t.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 8).join(' ');
+      for (let i = 0; i < log.length; i++) for (let j = i + 1; j < log.length; j++) {
+        if (log[j].day - log[i].day > 14) continue;
+        expect(w8(log[j].telling), `${log[i].telling} | ${log[j].telling}`).not.toBe(w8(log[i].telling));
+        expect(w8(log[j].title), `${log[i].title} | ${log[j].title}`).not.toBe(w8(log[i].title));
+        expect(log[j].telling).not.toBe(log[i].telling);
+      }
+      for (const a of log) { expect(a.telling).not.toMatch(/\ba (sand|clay)\b/); expect(a.title).not.toMatch(/\(again\)/); }
+      expect(r.engine.me.needs.health).toBeGreaterThanOrEqual(0);
+    }
+  }, 60000);
+});

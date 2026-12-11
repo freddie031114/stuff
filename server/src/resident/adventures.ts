@@ -2,7 +2,10 @@ import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { W, H } from './state.js';
 import { screenText } from './safety.js';
+import { z } from 'zod';
+import { DEFS } from './creatures.js';
 import { compose, titleFor, type TellCtx } from './tellings.js';
+const OUTSIDE = /\b(AI|A\.I\.|simulation|simulated|artificial|language model|the model|the server|the owner|tokens?|programme?d?|chatbot|algorithm|computers?|software|internet|google|gemini|openai)\b/i;
 
 /**
  * Daring. Boldness is a trait that moves with what happens to it. Now and then it does something a careful creature would not:
@@ -13,8 +16,8 @@ import { compose, titleFor, type TellCtx } from './tellings.js';
  */
 export interface Adventure { id: number; day: number; label: string; title: string; telling: string; outcome: 'triumph' | 'strange' | 'scrape' | 'lost' | 'oops'; place: string; momentId?: number }
 export interface Dare { id: number; from: string; text: string; at: number; status: 'queued' | 'accepted' | 'refused' | 'done'; reply?: string }
-interface Pending { kind: string; title: string; x: number; y: number; start: number; until: number; dare?: number; text?: string }
-export interface AdvState { boldness: number; pending: Pending | null; log: Adventure[]; dares: Dare[]; nextId: number; day: number; today: number; nextDare: number }
+interface Pending { waiting?: number; kind: string; title: string; x: number; y: number; start: number; until: number; dare?: number; text?: string }
+export interface AdvState { llmKey?: string; llmN?: number; boldness: number; pending: Pending | null; log: Adventure[]; dares: Dare[]; nextId: number; day: number; today: number; nextDare: number }
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const DARE_LEN = 140;
@@ -59,11 +62,13 @@ export class Adventures {
     if (s.pending) { this.progress(s.pending); return; }
     if (me.needs.health < 40 || me.needs.energy < 25 || e.urgent()) return;
     if (s.today >= (s.boldness > 0.65 ? 3 : 2)) return;
+    // a bold life has an outing or two most days: the later it gets without one, the likelier it goes
+    const hour = t.hour, late = s.today === 0 && hour >= 13 && hour <= 20, owed = s.today === 0 && hour >= 9 && hour <= 20;
     const rng = new Rng(hashString(`adv:${e.tick}:${t.day}:${s.nextId}`));
     // a queued dare is thought about first; the bold accept more
     const q = s.dares.find((d) => d.status === 'queued');
     if (q && rng.next() < 0.25 + s.boldness * 0.4) { this.considerDare(q, rng); return; }
-    if (rng.next() > 0.012 + s.boldness * 0.05) return;
+    if (rng.next() > (owed ? 0.07 : 0.015) + s.boldness * 0.08 + (late ? 0.18 : 0)) return;
     const ok = KINDS.filter((k) => k.ok(r) && k.id !== 'dare');
     const kind = rng.pick(ok.length ? ok : KINDS);
     this.begin(kind, rng);
@@ -94,6 +99,7 @@ export class Adventures {
 
   private progress(p: Pending) {
     const e = this.r.engine, me = e.me;
+    if (p.waiting) { if (e.tick - p.waiting > 40) p.waiting = 0; else return; } // a model telling is being written
     const near = Math.hypot(me.x - p.x, me.y - p.y) <= 2.2;
     if (!near && e.tick < p.until && !me.plan) e.act({ type: 'move_to', x: p.x, y: p.y }); // keep going if something interrupted the walk
     if (!near && e.tick < p.until) return;
@@ -104,7 +110,9 @@ export class Adventures {
     const e = this.r.engine, t = e.time, h = t.hour;
     const part = h < 5 ? 'night' : h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
     const held = Object.entries(e.me.inventory).filter(([, n]) => n > 0).map(([k]) => k.replace(/_/g, ' '));
-    return { place, weather: e.state.weather.kind, part, season: t.season, interest: this.r.interests.top()?.name, carrying: held[0], mood: e.me.mood.word };
+    const nb = this.r.neighbors?.here()[0]; const me = e.me;
+    const near = this.r.creatures?.s.list.map((c) => ({ c, d: Math.hypot(c.x - me.x, c.y - me.y) })).filter((x) => x.d < 9).sort((a, b) => a.d - b.d)[0];
+    return { place, weather: e.state.weather.kind, part, season: t.season, interest: this.r.interests.top()?.name, carrying: held[0], mood: e.me.mood.word, company: nb ? nb.id[0].toUpperCase() + nb.id.slice(1) : undefined, creature: near ? (DEFS.find((d) => d.kind === near.c.kind)?.label ?? near.c.kind) : undefined };
   }
 
   private resolve(p: Pending, arrived: boolean) {
@@ -125,8 +133,40 @@ export class Adventures {
     if (outcome === 'lost') { n.energy = clamp(n.energy - 10); }
     if (p.kind === 'storm') n.warmth = clamp(n.warmth - 14);
     if (outcome === 'triumph') { n.purpose = clamp(n.purpose + 10); n.curiosity = clamp(n.curiosity + 8); s.boldness = Math.min(0.95, s.boldness + 0.025); if (find && ['stone', 'flint', 'clay', 'sand'].includes(find)) e.receiveGift(find, 1); }
-    else if (outcome === 'strange') { n.curiosity = clamp(n.curiosity + 12); r.interests.notice(telling, t.day, 'find'); }
+    else if (outcome === 'strange') { n.curiosity = clamp(n.curiosity + 12); }
     else if (outcome === 'oops' || outcome === 'scrape') s.boldness = Math.max(0.15, s.boldness - 0.015);
+    const facts = `${p.title}. Outcome: ${outcome}. Place: ${place}. Weather: ${w}, ${this.ctx(place).part}, ${t.season}.${find ? ` It found: ${find.replace(/_/g, ' ')}.` : ''}${this.ctx(place).company ? ` ${this.ctx(place).company} was along.` : ''}${this.ctx(place).creature ? ` ${this.ctx(place).creature} was near.` : ''}`;
+    if (this.llmOk()) {
+      p.waiting = e.tick; this.s.llmN = (this.s.llmN ?? 0) + 1;
+      void this.modelTelling(p, facts, telling, recent).then((txt) => this.finish(p, outcome, place, txt ?? telling, txt ? 'model' : 'script'));
+    } else this.finish(p, outcome, place, telling, 'script');
+  }
+
+  private llmOk(): boolean {
+    const s = this.s, key = new Date().toISOString().slice(0, 10);
+    if (s.llmKey !== key) { s.llmKey = key; s.llmN = 0; }
+    return (s.llmN ?? 0) < Number(process.env.RESIDENT_ADVENTURE_LLM_PER_DAY ?? 6) && this.r.llm.live && !this.r.llm.resting && !this.r.killed;
+  }
+  /** the telling written by a small routine-chain call (a few a day; the composed telling stands when no model answers or the answer is not good) */
+  private async modelTelling(p: Pending, facts: string, composed: string, recent: string[]): Promise<string | null> {
+    try {
+      const res = await this.r.llm.call<{ telling: string }>({
+        role: 'routine', kind: 'adventure', chain: 'routine', effort: 'off', maxTokens: 220,
+        stable: 'You are Kami, a curious, slightly reckless wanderer on a small wild island. You tell what just happened in two or three short sentences, first person, past tense, concrete and a little funny. Name the real place, weather or creature given. Never start with "I". You know nothing outside this island. Reply ONLY JSON: {"telling":"..."}',
+        dynamic: `What happened: ${facts}\nA plainer version, for reference only (do not copy it): ${composed}`,
+        schema: z.object({ telling: z.string().trim().min(30).max(420) }), mock: () => ({ telling: composed }),
+      });
+      if (res.mocked) return null;
+      const txt = res.value.telling.replace(/\s+/g, ' ').trim(), n8 = (x: string) => x.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 8).join(' ');
+      if (OUTSIDE.test(txt) || /^i\b/i.test(txt) || recent.some((x) => n8(x) === n8(txt))) return null;
+      return txt;
+    } catch { return null; }
+  }
+
+  private finish(p: Pending, outcome: Adventure['outcome'], place: string, telling: string, via: string) {
+    const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
+    if (!s.pending || s.pending !== p && s.pending.start !== p.start) return;
+    if (outcome === 'strange') r.interests.notice(telling, t.day, 'find');
     if (outcome === 'triumph' || outcome === 'strange') r.interests.notice(telling, t.day, 'saw');
     const a: Adventure = { id: s.nextId++, day: t.day, label: t.label, title: p.title, telling, outcome, place };
     try { a.momentId = r.moments.add({ kind: 'adventure', title: p.title.slice(0, 78), text: telling, intensity: outcome === 'triumph' || outcome === 'strange' ? 7 : 5, x: me.x, y: me.y }).id; } catch { /* a missing highlight never stops a life */ }

@@ -29,7 +29,7 @@ export function observations(c: MusingCtx): string[] {
 
 const URGENT = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sleep|rest|full)/i;
 
-/** Returns the thought unchanged if it is fresh; otherwise an unused observation + the thought (or the thought if nothing fresh is left). */
+/** Returns the thought unchanged if it is fresh; otherwise an unused observation in its place (or the thought if nothing fresh is left). */
 export function freshen(thought: string, recent: string[], c: MusingCtx): string {
   const norm = (s: string) => s.toLowerCase();
   const seen = new Set(recent.map(norm));
@@ -37,7 +37,7 @@ export function freshen(thought: string, recent: string[], c: MusingCtx): string
   if (URGENT.test(thought)) return thought; // an urgent thought stands alone; no chatter in front of it
   const fresh = observations(c).filter((o) => !seen.has(norm(o)) && !recent.some((r) => norm(r).includes(norm(o))));
   if (!fresh.length) return thought;
-  return `${pick(fresh, c.seed)} ${thought}`;
+  return pick(fresh, c.seed); // the repeated line is dropped; a fresh observation about the real surroundings stands instead
 }
 
 const DREAMS = [
