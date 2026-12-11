@@ -112,7 +112,7 @@ export function offTopicHeadline(title: string, requireNature = true): boolean {
 // ------------------------------------------------------------------------------------------------ postcards
 const STOP = new Set(('a an the and or but of in on at to for from with by as is are was were be been it its this that these those who whom what why how when where which new now first last ' +
   'says say said just more most about after before over under into out up down off than then there their they them you your our we us not no yes why can could will would may might should has have had get gets got ' +
-  'one two three four five six seven eight nine ten top best latest recent today tonight week year years day days reveals reveal shows show found find finds finding looks look looking help helps why uses use used using ' +
+  'behind above beyond across between through toward towards against among around near beside beneath inside outside within without upon one two three four five six seven eight nine ten top best latest recent today tonight week year years day days reveals reveal shows show found find finds finding looks look looking help helps why uses use used using ' +
   'could study research researchers scientists scientist people team new big little way things thing every all some any many much very real really also still only even such own other another').split(' '));
 
 /** the thing a window itself shows, when its page has no headline of its own (the space station, the weather of a far town) */
@@ -124,22 +124,33 @@ export function windowThing(host: string, title: string): string | null {
 /** one concrete thing from a title, as a short noun phrase of 1 to 3 words ("spiral galaxy", "tonga", "moss lamp"); null when nothing concrete is there. Never the title itself. */
 export function thingFrom(title: string): string | null {
   if (META_TITLE.test(String(title ?? ''))) return null; // an edit history or login page has nothing to bring home
+  const q = /^M\s*\d+(?:\.\d+)?\s*[-–]\s*(?:\d+\s*km\s+[A-Z]+\s+of\s+)?([A-Za-z' ]{3,30})/.exec(String(title)); // "M 4.9 - 120 km SSE of Sarangani, Philippines"
+  if (q) { const place = nounPhrase(q[1].trim().split(/\s+/).slice(0, 2).join(' ').toLowerCase()); return place ? `a tremor near ${place}` : 'a tremor'; }
   const cleaned = String(title ?? '').replace(/https?:\/\/\S+/g, ' ').replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '').replace(/^[A-Za-z .]{2,16}:\s+/, '').replace(/\([^)]*\)/g, ' ');
-  const toks = cleaned.split(/\s+/).map((w) => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')).filter(Boolean);
-  const ok = (w: string) => /^[A-Za-z]{3,18}$/.test(w) && !STOP.has(w.toLowerCase()) && !OUT_OF_WORLD.test(w) && !/(ing|ed|ly)$/i.test(w) && !/^(why|how|what)/i.test(w);
-  let best: string[] = [];
+  const raw = cleaned.split(/\s+/).filter(Boolean);
+  const toks = raw.map((w) => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')), brk = raw.map((w) => /[,;:.!?]$/.test(w)); // a comma or colon ends a phrase
+  const ok = (w: string) => /^[A-Za-z]{3,18}$/.test(w) && !STOP.has(w.toLowerCase()) && !OUT_OF_WORLD.test(w) && !/ly$/i.test(w) && !/^(why|how|what)/i.test(w);
+  const cands: string[] = [];
   for (let i = 0; i < toks.length; i++) {
     if (!ok(toks[i])) continue;
-    const run = [toks[i]]; while (run.length < 3 && i + run.length < toks.length && ok(toks[i + run.length])) run.push(toks[i + run.length]);
-    if (run.length > best.length || (run.length === best.length && run.join('').length > best.join('').length)) best = run;
+    const run = [toks[i]]; while (run.length < 4 && i + run.length < toks.length && !brk[i + run.length - 1] && ok(toks[i + run.length])) run.push(toks[i + run.length]);
     i += run.length - 1;
+    // a noun phrase ends in a noun: drop trailing verbs, headline words and adjectives, and a leading "-ing" word
+    while (run.length && (VERBY.test(run[run.length - 1]) || ADJ_END.test(run[run.length - 1]))) run.pop();
+    while (run.length > 1 && /ing$/i.test(run[0])) run.shift();
+    if (!run.length) continue;
+    const two = run.slice(-2).join(' ').toLowerCase(), one = run[run.length - 1].toLowerCase();
+    const ph = nounPhrase(two) ?? nounPhrase(one); if (ph && ph.length >= 4) cands.push(ph);
   }
-  if (!best.length) return null;
-  return nounPhrase(best.slice(0, 2).join(' ').toLowerCase()) ?? nounPhrase(best[0].toLowerCase());
+  if (!cands.length) return null;
+  return cands.sort((a, b) => b.split(' ').length - a.split(' ').length || b.length - a.length)[0];
 }
 
 /** words from the real world of machines that it does not have in its own: a title about them is not brought home as a thing */
 const OUT_OF_WORLD = /^(artificial|intelligence|simulation|simulated|simulations|model|models|server|servers|program|programs|token|tokens|chatbot|chatbots|algorithm|algorithms|software|neural|llm|gpt|openai|google|microsoft|chatgpt|computer|computers|digital|internet|cyber|bitcoin|crypto|startup|startups|ipo)$/i;
+/** trailing words that are verbs, headline filler or adjectives, not the thing itself */
+const VERBY = /^(continues?|sweeps?|says?|shows?|helps?|makes?|gets?|finds?|reveals?|spots?|hits?|takes?|goes|comes?|turns?|grows?|keeps?|looks?|wins?|podcasts?|episodes?|updates?|reviews?|newsletters?|weekly|news|returns?|launch(es)?|explained|revisited|reconsidered|found|built|made|called|named|wanko|known)$/i;
+const ADJ_END = /^(giant|basic|common|biggest|bigger|big|small|smaller|tiny|medieval|spanish|english|french|german|american|european|british|ancient|modern|magnetic|electric|electronic|mechanical|[a-z]*(ic|ous|ive|ish|ful|less|ian|ese|ary|ent|ant))$/i;
 const A = (t: string) => (/^[aeiou]/i.test(t) ? 'an' : 'a');
 type Card = (thing: string, look: string) => string;
 const CARDS: Record<Cat, Card[]> = {
@@ -170,7 +181,7 @@ const CARDS: Record<Cat, Card[]> = {
   machine: [
     (t) => `A stranger built ${A(t)} ${t} in a shed and put it in the window for everyone. I have been planning my own ever since.`,
     (t) => `The machine window had ${t} today. I understood about a third of it and that third was marvellous.`,
-    (t) => `Somewhere, someone is fixing ${t} right now, I think. It makes the day feel less alone.`,
+    (t) => `Somewhere, someone is tinkering with ${t} right now, I think. It makes the day feel less alone.`,
     (t) => `${t[0].toUpperCase()}${t.slice(1)}: I looked at it the way Odo looks at a loose hinge, hopefully.`,
   ],
   life: [
