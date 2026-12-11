@@ -19,7 +19,9 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 - **Movement check:** `scripts/filmstrip.mjs` takes frames at 390 px over 10 s; `docs/screenshots/movement-filmstrip.png` shows it walking a curve and turning, not just bobbing.
 - **Smoother deploys:** a systemd socket holds the port while the app restarts, so no more 502 bursts.
 
-**Latest (11:50 Taiwan time, 11 Dec), the owner's four requests are built and live:**
+**Latest (2026-12-11 12:14 Taiwan time, 11 Dec), round 2 of your requests:** visitor chat now answers with the real model (and I fixed the bug that made even your own chat fall back to a plain reply); deploys no longer cause a 502; the repeated "I am an AI" lines are gone (one quiet mention remains in the footer); its browser now remembers logins and it can ask you (one approval card) to make an account, never solving CAPTCHAs or phone checks. **Needs you:** run `ops/workstation/install-proot.sh` on the ops box if you still want fake root (the safety layer blocked my download). Details: `deploy/OUTBOX.md`.
+
+**Before that (11:50 Taiwan time, 11 Dec), the owner's four requests are built and live:**
 - **Bottom bar:** now 5 slots (Watch, Talk, Mind, Computer, More) with sub-pages in a pop-up; remembers the last tab; a dot shows what is new. Checked at 360 and 412 px wide.
 - **Talk:** a Talk tab to chat with Kami (always says it is an AI; you also have a Talk tab in the panel). Visitors are rate limited, short messages only, and a small daily budget; the owner's budget is bigger. Visitors' words only reach a paid model if `RESIDENT_PAID_TIER_CONFIRMED=true` (today they get honest simple answers; your own chat does reach the model but often falls back while the free Gemini tier is busy). Chats become memories. The world shows "talking with someone".
 - **A real computer:** a private Linux home (shell, files, background jobs, scheduled jobs, install software without root, snapshots, a web page at `/its-site/`) locked in a sandbox. Sites it may reach are on a list you control (Computer tab in the panel), plus a big STOP EVERYTHING NOW button.
