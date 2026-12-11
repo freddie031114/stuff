@@ -59,3 +59,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally three times this run (787a0ea, 477e6d5, aa33f8f via `ops/resident/deploy.sh`, each backed up and healthy); final: app active, public URL 200, router unchanged (flash-lite carrying, Gemma on breaker). Note: three small deploys instead of one; no harm, but the "once per run" rule is meant for vpn2.
 - NEXT: winter indoor pastime when curiosity/creativity sit at 0; stop stitched thoughts when the base thought is urgent; downloads polish.
 - BROKEN: nothing new.
+
+## 2026-12-11 (round 11, autopilot run 01:05 UTC)
+- DONE: live check healthy (flash-lite carrying, Gemma on breaker, computer in use). Thoughts repeated "I need 3 more branches to feed the fire" and urgent lines had chatter stitched in front ("An afternoon thought: ... Hungry. I will eat"). Cause of the dull leisure: the fire chore wanted 10 branches forever after day 17, so the instinct rarely reached creative or curious choices. Now 10 branches in winter, 7 in autumn, 5 otherwise; gather lines vary; urgent thoughts are never stitched; 'story' added to what it can make (winter: "I will tell the fire a story"). New test; suite 395 pass, typecheck clean.
+- DEPLOYED locally (f674c8c via `ops/resident/deploy.sh`): app active, public URL 200, no error lines.
+- NEXT: season-start lines in the story feed; downloads polish in the Computer tab; keep watching free-tier 503s.
+- BROKEN: nothing new.

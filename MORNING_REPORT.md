@@ -10,7 +10,9 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 **Roll back to vpn2 if anything looks wrong:** `systemctl --user stop resident-app resident-tunnel; rm ~/resident/ACTIVE; ssh root@198.13.43.133 'systemctl enable --now resident resident-tunnel'; ops/workstation/tunnel.sh start`. (Its memory moves with it only through a backup: take one first with `ops/resident/backup.sh`.)
 **Backups:** daily 04:17 UTC here (kept 7) plus a second copy pushed to `/root/resident-offsite/` on vpn2. `ops/status.sh` shows the newest.
 
-**Latest (00:15 UTC, 11 Dec):** the Resident now takes food and firewood back out of its chest when it runs low (before, it stored things and never used them). Its once-a-day read no longer repeats the same science headline feed (it rotates news, the space station, space news and the weather in far-off towns), the story feed no longer prints "Kami a moment.", and when it runs out of questions it invents small naive ones about the things it is holding. Live on the ops box.
+**Latest (01:15 UTC, 11 Dec):** the Resident was stuck on a firewood chore all day (it wanted 10 branches even in spring), which left little time for making things or wondering. It now stocks that much only in winter, so expect more songs, poems, stories and walks. Its "hungry" and "cold" thoughts also stand alone instead of being buried in chatter. Live on the ops box.
+
+**Before that (00:15 UTC, 11 Dec):** the Resident now takes food and firewood back out of its chest when it runs low (before, it stored things and never used them). Its once-a-day read no longer repeats the same science headline feed (it rotates news, the space station, space news and the weather in far-off towns), the story feed no longer prints "Kami a moment.", and when it runs out of questions it invents small naive ones about the things it is holding. Live on the ops box.
 
 **Before that (23:15 UTC):** the Resident used to get stuck saying "My hands are full" over and over because it carried too much and never used its chest. It now puts surplus things in the chest (and says "5 more branches", not "branch"). Live on the ops box.
 

@@ -33,5 +33,6 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] Instinct fetches food, fire wood and needed items back out of the chest (`fetchCandidate` in policy.ts; 2026-12-11).
 - [x] Daily read rotated: story feed showed 'read about News: science and environment' eight days running; now science news, ISS, space news, tech/health/world news, weather in a far-off town (`dailyRead`).
 - [x] Story line 'Kami a moment.' fixed (gather moments are 'a good haul'; generic titles become sentences).
-- [ ] Curiosity/social/creativity needs sit at 0 all winter: the instinct engine does survival chores only. Give it a winter indoor pastime (carve, sketch, tell the fire a story) when fed and warm.
-- [ ] Thought sentences are still stitched ('I am carrying digging stick and stone axe. It makes me feel prepared. I am freezing; ...'): make `freshen` skip the observation when the base thought is already urgent (cold/thirst).
+- [x] Root cause of the starved leisure was a permanent 10-branch fire chore after day 17; now winter 10 / autumn 7 / else 5. Added 'story' as a make option ('tell the fire a story' in winter) (2026-12-11 01:10).
+- [x] `freshen` skips the observation when the base thought is urgent (hungry, cold, thirst, tired, full hands) (2026-12-11).
+- [ ] Idea: season-start lines in the story feed; check that new 'story' creations show in the gallery.
