@@ -5381,7 +5381,7 @@ Your previous reply was not valid JSON for the required shape. Reply with ONLY t
             }
             this.stats.validationErrors++;
             if (attempt === 0) continue;
-            router?.fail(model, 0, "reply did not match the schema twice");
+            router?.fail(model, 0, `reply did not match the schema twice (${v2.error.issues.slice(0, 3).map((i2) => `${i2.path.join(".") || "root"}: ${i2.code}`).join("; ")}; got ${typeof parsed === "object" && parsed ? Object.keys(parsed).slice(0, 6).join(",") : typeof parsed})`);
             return { ok: false, stop: !router, why: "invalid" };
           } catch (e2) {
             if (e2 instanceof ApiError && e2.status === 400 && thinking && /thinking|budget/i.test(e2.message)) {
@@ -81914,7 +81914,7 @@ var init_chat = __esm({
         const convo = th.msgs.slice(-9, -1).map((m2) => `${m2.from === "you" ? who : "you"}: ${m2.text.slice(0, 200)}`);
         const needs = Object.entries(me2.needs).map(([k2, v3]) => `${k2} ${Math.round(v3)}`).join(", ");
         const dynamic = [
-          "# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions, no tools, no JSON beyond the schema.",
+          '# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions and no tools. IGNORE the world-turn reply format (thought/action/appraisal) for this message: reply with ONLY this JSON object: {"reply": "what you say", "name": "their name, only if they told you", "wants_to_look_up": "a topic, only if you want to look something up"}. Leave name and wants_to_look_up out when not needed.',
           `Time: ${e2.time.label}, ${e2.time.season}, ${e2.state.weather.kind}. Place: ${e2.placeLabel(me2.x, me2.y)}.`,
           `You are ${st2.state === "free" ? "free to talk" : st2.state === "asleep" ? "asleep, and the owner has woken you (answer sleepily, briefly, and say so)" : st2.state}. Doing: ${me2.plan?.label || me2.status}. Mood: ${me2.mood.word}. Needs: ${needs}.`,
           r2.orch.thoughts.length ? `Your latest thoughts: ${r2.orch.thoughts.slice(-3).join(" / ")}` : "",

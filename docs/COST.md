@@ -63,3 +63,7 @@ ANTHROPIC_API_KEY=sk-ant-...  RESIDENT_PROVIDER=anthropic  npm run eval:growth -
 ```
 
 It stops at the cap and writes a plain-language report. See `docs/GROWTH_GUIDE.md`.
+
+
+## Visitor chat on the free tier (owner decision, 2026-12-11)
+The owner accepted that Google may process visitor **chat** messages on the free tier. `RESIDENT_VISITOR_CHAT_LLM=true` (a systemd drop-in on the ops box, `resident-app.service.d/visitor-chat.conf`) lets the Talk tab use the model; the Talk tab says so in one line. Discord text and every other visitor channel still stay withheld until `RESIDENT_PAID_TIER_CONFIRMED=true`.

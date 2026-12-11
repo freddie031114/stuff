@@ -154,7 +154,7 @@ export class ChatDesk {
     const convo = th.msgs.slice(-9, -1).map((m) => `${m.from === 'you' ? who : 'you'}: ${m.text.slice(0, 200)}`);
     const needs = Object.entries(me.needs).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ');
     const dynamic = [
-      '# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions, no tools, no JSON beyond the schema.',
+      '# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions and no tools. IGNORE the world-turn reply format (thought/action/appraisal) for this message: reply with ONLY this JSON object: {"reply": "what you say", "name": "their name, only if they told you", "wants_to_look_up": "a topic, only if you want to look something up"}. Leave name and wants_to_look_up out when not needed.',
       `Time: ${e.time.label}, ${e.time.season}, ${e.state.weather.kind}. Place: ${e.placeLabel(me.x, me.y)}.`,
       `You are ${st.state === 'free' ? 'free to talk' : st.state === 'asleep' ? 'asleep, and the owner has woken you (answer sleepily, briefly, and say so)' : st.state}. Doing: ${me.plan?.label || me.status}. Mood: ${me.mood.word}. Needs: ${needs}.`,
       r.orch.thoughts.length ? `Your latest thoughts: ${r.orch.thoughts.slice(-3).join(' / ')}` : '',

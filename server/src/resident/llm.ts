@@ -298,7 +298,7 @@ export class MindLLM {
         }
         this.stats.validationErrors++;
         if (attempt === 0) continue;
-        router?.fail(model, 0, 'reply did not match the schema twice');
+        router?.fail(model, 0, `reply did not match the schema twice (${v.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'root'}: ${i.code}`).join('; ')}; got ${typeof parsed === 'object' && parsed ? Object.keys(parsed as object).slice(0, 6).join(',') : typeof parsed})`);
         return { ok: false, stop: !router, why: 'invalid' };
       } catch (e: any) {
         if (e instanceof ApiError && e.status === 400 && thinking && /thinking|budget/i.test(e.message)) {
