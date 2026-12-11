@@ -81785,11 +81785,11 @@ var init_chat = __esm({
         e2.me.needs.social = Math.min(100, e2.me.needs.social + 8);
         if (owner) r2.inbox.push(`<owner_message>${s2.text}</owner_message>`);
         let text, status = "replied";
-        if (st2.state === "asleep") {
+        if (st2.state === "asleep" && !owner) {
           text = this.asleepReply(who);
           status = "asleep";
         } else if (st2.state === "resting" || !this.budgetOk(owner)) {
-          text = this.restingReply(who);
+          text = this.restingReply(owner ? "" : who);
           status = "resting";
         } else if (!owner && r2.withholdVisitors) {
           text = this.withheldReply(who, s2.text);
@@ -81826,10 +81826,10 @@ var init_chat = __esm({
       }
       // ------------------------------------------------------------------ replies
       asleepReply(who) {
-        return `Zzz\u2026 I am asleep right now, ${who}. I kept your message and I will read it when I wake.`;
+        return `Zzz\u2026 I am asleep right now${who ? ", " + who : ""}. I kept your message and I will read it when I wake.`;
       }
       restingReply(who) {
-        return `I am resting at the moment, ${who}. I can still read what you write, but I cannot think properly until I have more energy. Please come back a little later.`;
+        return `I am resting at the moment${who ? ", " + who : ""}. I can still read what you write, but I cannot think properly until I have more energy. Please come back a little later.`;
       }
       /** no model is allowed to read a stranger's words yet: a warm, honest, in-character answer built from what it is really doing */
       withheldReply(who, text) {
@@ -81845,7 +81845,7 @@ var init_chat = __esm({
         const dynamic = [
           "# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions, no tools, no JSON beyond the schema.",
           `Time: ${e2.time.label}, ${e2.time.season}, ${e2.state.weather.kind}. Place: ${e2.placeLabel(me2.x, me2.y)}.`,
-          `You are ${st2.state === "free" ? "free to talk" : st2.state}. Doing: ${me2.plan?.label || me2.status}. Mood: ${me2.mood.word}. Needs: ${needs}.`,
+          `You are ${st2.state === "free" ? "free to talk" : st2.state === "asleep" ? "asleep, and the owner has woken you (answer sleepily, briefly, and say so)" : st2.state}. Doing: ${me2.plan?.label || me2.status}. Mood: ${me2.mood.word}. Needs: ${needs}.`,
           r2.orch.thoughts.length ? `Your latest thoughts: ${r2.orch.thoughts.slice(-3).join(" / ")}` : "",
           e2.state.flags.goal?.text ? `Your goal: ${e2.state.flags.goal.text}` : "",
           past.length ? `Things you remember that may relate:
@@ -81882,7 +81882,8 @@ ${convo.join("\n")}` : "",
         return v2.reply;
       }
       /** what it says when the model is unreachable: honest, short, and still about its real state */
-      mockReply(who, text) {
+      mockReply(who0, text) {
+        const who = who0 === "the owner" ? "friend" : who0;
         const me2 = this.r.engine.me, doing = (me2.plan?.label || me2.status || "wandering").toLowerCase();
         if (/\b(are you|r u) (a )?(human|real|person|bot|ai)\b/i.test(text)) return `I am an AI, ${who}. A real one, as far as I know, living in a small world and trying to make something of it.`;
         if (/\b(hi|hello|hey|hiya|g'?day)\b/i.test(text)) return `Hello${who === "a visitor" ? "" : " " + who}! I am ${doing} and feeling ${me2.mood.word}. What brought you here?`;
