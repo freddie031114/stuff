@@ -5,7 +5,7 @@ import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, 
 import { AppLinks } from './pwa';
 import { Talk } from './talk';
 import { ResidentScene } from './scene';
-import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
+import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story, Looking } from './tabs';
 import { Ambient } from '../audio/ambient';
 import { BottomBar, SECTIONS, slotOf } from './nav';
 import { OwnerBar } from './ownerbar';
@@ -44,18 +44,20 @@ export function App() {
     connect();
     const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc; sc.onMode = setMode;
     const pollWorld = () => { api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); }; pollWorld(); const wid = setInterval(pollWorld, 20000);
+    const pollCreatures = () => { if (document.hidden) return; api('/api/creatures').then((c) => sc.setCreatures(c.scene)).catch(() => {}); api('/api/neighbors').then((n) => sc.setNeighbors(n.here)).catch(() => {}); }; pollCreatures(); const cid = setInterval(pollCreatures, 4000);
     const pollPoll = () => api('/api/poll').then((p) => setPollOpen(!!p.poll)).catch(() => {}); pollPoll(); const pid = setInterval(pollPoll, 20000);
     const refresh = async () => { try { sc.setWorld(await api('/api/world')); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); } catch { /* retry on next state */ } };
     const off = onState((st: RState) => { sc.update(st); if (st.rev !== lastRev.current) { lastRev.current = st.rev; refresh(); } });
     api<RState>('/api/resident').then((st) => { state.value = st; sc.update(st); lastRev.current = st.rev; refresh(); }).catch(() => {});
-    return () => { off(); clearInterval(wid); clearInterval(pid); sc.dispose(); };
+    return () => { off(); clearInterval(wid); clearInterval(cid); clearInterval(pid); sc.dispose(); };
   }, []);
   useEffect(() => { if (s && ambient.current && sound) ambient.current.update({ daylight: s.time.daylight, weather: s.weather === 'cloudy' ? 'clear' : s.weather }); }, [s?.time.daylight, s?.weather, sound]);
   useEffect(() => {
     if (!ev) return; const d = ev.data ?? {};
     if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) { sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime((d.intensity ?? 0) >= 8 ? 'bell' : 'sparkle'); }
     if (ev.event === 'announce' && sound) ambient.current?.chime('bell');
-    const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : '';
+    if (ev.event === 'milestone') { sceneRef.current?.celebrate(); sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime('bell'); }
+    const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : ev.event === 'milestone' ? `Wonder ${d.n} of ${d.total}: ${d.title}` : '';
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
   const chatTimer = useRef<any>(0);
@@ -70,11 +72,11 @@ export function App() {
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
+  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, looking: Looking, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">
-        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">living alone, building a world from nothing</span></div>
+        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">building a small world, with neighbors who come and go</span></div>
         <div class="clock"><b>{s?.time.label ?? '…'}</b><span>{s?.time.season} · {s?.weather}</span></div>
         <NowStrip />
         <TodayStrip onTab={(t) => setTab(t as any)} />

@@ -94,9 +94,19 @@ export function WorkshopCard() {
   </div>);
 }
 
+/** the latest daily episode: title, beats, a funny line, a cliffhanger and tomorrow's hook, with a share button */
+function EpisodeCard() {
+  const eps = useApi<any>('/api/episodes?limit=3', 60000); const ep = eps?.latest; if (!ep) return null;
+  return (<article class="episode" aria-label="Latest episode"><small>Episode {ep.n}</small><h3>{ep.title}</h3>
+    <ol>{ep.beats.map((b: string, i: number) => <li key={i}>{b}</li>)}</ol>
+    <p class="joke">😄 {ep.joke}</p><p class="cliff">{ep.cliff}</p><p class="hook"><b>{ep.hook}</b></p>
+    <button class="linkish share" onClick={async () => { const m = await shareLink(`/day/${ep.day + 1}`, ep.title); if (m) alert(m); }} aria-label="Share this episode">↗ Share this episode</button></article>);
+}
+
 export function Feed() {
   const feed = useApi<any[]>('/api/feed?days=21', 20000); const s = useStore(state);
   return (<div class="pane"><p class="lede">The story so far, written from {s?.name ?? 'its'} highlights. Tap a moment to fly to it and watch it again.</p>
+    <EpisodeCard />
     <WorkshopCard />
     {!feed?.length && <p class="empty">The story starts with the first day.</p>}
     {feed?.map((d) => (<article key={d.day} class="fday"><h4>Day {d.day + 1} <button class="linkish share" onClick={async () => { const m = await shareLink(`/day/${d.day + 1}`, `Day ${d.day + 1}`); if (m) alert(m); }} aria-label={`Share day ${d.day + 1}`}>↗ Share</button></h4><p>{d.text}</p>
@@ -135,27 +145,35 @@ export function Think() {
 }
 
 export function Inner() {
-  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
+  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const wild = useApi<any>('/api/creatures', 20000); const nbs = useApi<any>('/api/neighbors', 15000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
   const md: Array<{ day: number; valence: number; word: string }> = life?.moodDays ?? [];
   const pts = md.map((d, i) => `${md.length > 1 ? (i / (md.length - 1)) * 300 : 150},${30 - d.valence * 26}`).join(' ');
   return (<div class="pane"><p class="lede">How it has changed since day one: what it wants, how it feels, who it knows, what it believes.</p>
     <h3>Mood over the days</h3>{md.length > 1 ? <svg viewBox="0 0 300 60" class="spark" role="img" aria-label="Mood over recent days"><line x1="0" x2="300" y1="30" y2="30" class="mid" /><polyline points={pts} fill="none" stroke="#e8b84a" stroke-width="2" /></svg> : <p class="empty">Mood history builds up day by day.</p>}
     {life?.mood?.streak && <p class="note">{life.mood.streak}</p>}
+    {nbs?.here?.length || nbs?.away?.length ? <h3>Neighbors</h3> : null}
+    {nbs?.here?.map((n: any) => <div key={n.id} class="goalc"><b>{n.name}</b><small> · {n.trait} · {n.job}{n.feel > 40 ? ' · a friend' : n.feel > 15 ? ' · friendly' : ''}</small>{n.memory && <div>{n.memory}</div>}</div>)}
+    {nbs?.away?.length ? <p class="note">Away: {nbs.away.map((n: any) => `${n.name} (back about day ${n.back})`).join(', ')}.</p> : null}
+    {nbs?.talks?.slice(0, 3).map((c: any) => <div key={c.id} class="goalc"><small>{c.a} &amp; {c.b} · {c.tag} · day {c.day + 1}</small>{c.lines.map((l: any, i: number) => <div key={i}><b>{l.who}:</b> {l.text}</div>)}</div>)}
+    {nbs?.web?.filter((w: any) => w.tag !== 'friendship').length ? <p class="note">{nbs.web.filter((w: any) => w.tag !== 'friendship').slice(0, 4).map((w: any) => `${w.from} → ${w.to}: ${w.tag}`).join(' · ')}</p> : null}
     <h3>What it is into right now</h3>{!ints?.length && <p class="empty">It is still looking around.</p>}
     {ints?.filter((i: any) => i.status === 'active').slice(0, 5).map((i: any) => <div key={i.id} class="goalc"><b>{i.name}</b><small> since day {i.since} · {i.depth >= 2 ? 'deep in the rabbit hole' : i.depth >= 1 ? 'getting hooked' : 'just curious'}</small><div class="progress"><div style={{ width: `${i.strength}%` }} /></div><small>{i.origin}</small></div>)}
-    <h3>Adventures</h3>{!adv?.log?.length && <p class="empty">Nothing reckless yet.</p>}
+    {adv?.log?.length || adv?.pending ? <h3>Adventures</h3> : null}
     {adv?.pending && <p class="note">Right now: {adv.pending.title}</p>}
     {adv?.log?.slice(0, 5).map((a: any) => <div key={a.id} class="goalc"><b>{a.title}</b><small> · day {a.day + 1} · {a.outcome}</small><div>{a.telling}</div></div>)}
-    <h3>The wider world</h3>{!wide?.regions?.length && !wide?.marks?.length && <p class="empty">It has not been past the edge yet.</p>}
+    {wild?.here?.length || wild?.notes?.length ? <h3>Out in the grass</h3> : null}
+    {wild?.here?.length ? <p class="note">Out and about: {wild.here.map((c: any) => `${c.n > 1 ? c.n + ' × ' : ''}${c.label.replace(/^an? /, '')}`).join(', ')}.</p> : null}
+    {wild?.notes?.slice(0, 3).map((n: any, i: number) => <p key={i} class="note">🐾 {n.text} <small>day {n.day + 1}</small></p>)}
+    {wild?.met?.length ? <p class="note">Met so far: {wild.met.map((m: any) => m.label.replace(/^an? /, '')).join(', ')}.</p> : null}
+    {wide?.regions?.length || wide?.marks?.length || wide?.creatures?.length || wide?.specimens?.length ? <h3>The wider world</h3> : null}
     {wide?.regions?.slice(0, 5).map((g: any) => <div key={g.id} class="goalc"><b>🧭 {g.name}</b><small> · {g.biome} · found day {g.day + 1}</small><div>{g.features.join('; ')}</div></div>)}
     {wide?.visitors?.length ? <p class="note">Visitors from elsewhere: {wide.visitors.map((v: any) => `${v.name} (from ${v.from})`).join('; ')}.</p> : null}
     {wide?.creatures?.length ? <p class="note">Creatures that know it: {wide.creatures.map((c: any) => `${c.name} (${c.note ?? '…'}, trust ${c.trust})`).join('; ')}.</p> : null}
     {wide?.marks?.slice(0, 5).map((m: any) => <p key={m.id} class="note">{m.kind === 'carving' ? '🪨' : '🎨'} “{m.text}” <small>at {m.place}, day {m.day + 1}</small></p>)}
     {wide?.specimens?.length ? <p class="note">In its cabinet: {wide.specimens.slice(0, 8).map((x: any) => x.name).join('; ')}.</p> : null}
     {wide?.machines?.length || wide?.beacons?.length || wide?.raft ? <p class="note">{wide.raft ? 'A raft. ' : ''}{wide.machines?.map((m: any) => m.kind).join(', ')}{wide.beacons?.length ? ` · ${wide.beacons.length} beacon(s) burning` : ''}</p> : null}
-    <h3>Inventions</h3>{!invs?.list?.length && <p class="empty">It has not made anything up yet.</p>}
+    {invs?.list?.length ? <h3>Inventions</h3> : null}
     {invs?.list?.slice(0, 8).map((i: any) => <div key={i.id} class="goalc"><b>{i.kind === 'verb' ? '⚙️' : i.kind === 'creature' ? '🪲' : i.kind === 'machine' ? '🛠️' : '✨'} {i.name}</b><small> · {i.kind} · day {i.day + 1} · {i.status === 'trial' ? 'being tried carefully' : i.status === 'disabled' ? 'switched off' : 'kept'}</small><div>{i.text}</div>{i.found ? <small>Found out: {Object.entries(i.found).filter(([, v]: any) => v > 0).map(([k, v]: any) => `${k} ${v}/5`).join(', ') || 'not much, but proudly'}</small> : null}</div>)}
-    {invs?.wishes?.length ? <p class="note">Wishes: {invs.wishes.slice(0, 4).map((w: any) => w.text).join(' · ')}</p> : null}
     <h3>Goals it chose</h3>{!life?.goals?.length && <p class="empty">It hasn't chosen a long-term goal yet.</p>}
     {life?.goals?.map((g: any) => <div key={g.id} class={`goalc ${g.status}`}><b>{g.status === 'achieved' ? '✅' : g.status === 'dropped' ? '🍂' : '🎯'} {g.text}</b><small>chosen day {g.born + 1}{g.endedDay != null ? ` · ${g.status} day ${g.endedDay + 1}` : ''}</small>{g.why && <p class="note">{g.why}</p>}<Bar v={g.progress * 100} c={g.status === 'achieved' ? '#00a888' : '#338ced'} /></div>)}
     <h3>What it is following this week</h3>{!fol?.topic && <p class="empty">It has not picked a topic yet.</p>}
@@ -171,8 +189,11 @@ export function Inner() {
 }
 
 export function WorldTab() {
-  const w = useApi<any>('/api/world2', 15000);
+  const w = useApi<any>('/api/world2', 15000); const lad = useApi<any>('/api/ladder', 30000);
   return (<div class="pane"><p class="lede">Strange and lovely things in this world: rare skies, hidden places and small mysteries.</p>
+    {lad && <><h3>Wonders {lad.done} of {lad.total}</h3><div class="ladder" role="img" aria-label={`${lad.done} of ${lad.total} wonders reached`}>{lad.rungs.map((x: any) => <i key={x.id} class={x.done ? 'on' : ''} title={x.done ? `${x.title} (day ${x.day + 1})` : '???'} />)}</div>
+      {lad.recent.slice(0, 3).map((x: any) => <p key={x.id} class="note">🪜 <b>{x.title}</b> <small>day {x.day + 1}</small><br />{x.line}</p>)}
+      {lad.next.length ? <p class="note">Next, maybe: {lad.next.map((x: any) => x.title).join(' · ')}</p> : null}</>}
     <h3>Mysteries</h3>{!w?.mysteries?.length && <p class="empty">Nothing mysterious has appeared yet.</p>}
     {w?.mysteries?.map((m: any) => <div key={m.id} class="mystery"><b>{m.status === 'solved' ? '🗝️ Solved: ' : '❓ '}{m.title}</b><p class="note">{m.intro}</p>
       <ol>{m.clues.map((c: any, i: number) => <li key={i}>{c ? <><b>{c.title}.</b> {c.text}</> : <i>an undiscovered clue…</i>}</li>)}</ol>{m.reveal && <p class="reveal">{m.reveal}</p>}</div>)}

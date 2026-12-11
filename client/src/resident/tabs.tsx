@@ -155,6 +155,7 @@ export function Visit() {
   const [name, setName] = useState(localStorage.getItem('vname') ?? ''); const [text, setText] = useState(''); const [msg, setMsg] = useState('');
   const [item, setItem] = useState('berries'); const [title, setTitle] = useState(''); const [body, setBody] = useState('');
   const [replies, setReplies] = useState<any[]>([]); const [dare, setDare] = useState('');
+  const aud = useApi<any>('/api/audience', [], 15000); const [tg, setTg] = useState(''); const [newName, setNewName] = useState('');
   const ev = useStore(lastEvent);
   useEffect(() => { api<any[]>('/api/replies').then((r) => setReplies(r.slice(-8))).catch(() => {}); }, [ev?.at]);
   const post = async (url: string, payload: any, ok: string) => {
@@ -169,6 +170,11 @@ export function Visit() {
     <button class="primary" disabled={!text.trim()} onClick={() => post('/api/whisper', { text }, 'Whispered. It may answer in a moment.')}>Whisper</button>
     <h3>Dare it</h3><input value={dare} maxLength={140} onInput={(e) => setDare((e.target as HTMLInputElement).value)} placeholder="I dare you to…" />
     <button disabled={dare.trim().length < 4} onClick={() => { post('/api/dare', { text: dare }, 'Dare sent. It decides whether it dares.'); setDare(''); }}>Send the dare</button>
+    <h3>Name something</h3>
+    {aud?.targets?.length ? <><div class="row"><select value={tg} onChange={(e) => setTg((e.target as HTMLSelectElement).value)}><option value="">Pick something to name…</option>{aud.targets.map((t: any) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
+      <input value={newName} maxLength={20} onInput={(e) => setNewName((e.target as HTMLInputElement).value)} placeholder="A name (2 to 20 letters)" />
+      <button disabled={!tg || newName.trim().length < 2} onClick={() => { const t = aud.targets.find((x: any) => x.id === tg); post('/api/audience/name', { kind: t?.kind, target: tg, newName }, 'Sent. It will think about it and decide.'); setNewName(''); }}>Suggest the name</button></> : <p class="empty">Nothing is close enough to name right now.</p>}
+    {aud?.recent?.slice(0, 3).map((x: any) => <p key={x.id} class="note">{x.who}: “{x.name}” for {x.what}: {x.status === 'pending' ? 'being thought about' : x.status === 'accepted' ? 'kept' : 'not this time'}{x.reply ? ` — ${x.reply}` : ''}</p>)}
     <h3>Leave a small gift</h3><div class="row"><select value={item} onChange={(e) => setItem((e.target as HTMLSelectElement).value)}>{['berries', 'fruit', 'nuts', 'herbs', 'grain', 'branch', 'stone', 'flint', 'clay', 'sand', 'reeds', 'fish', 'mushrooms'].map((i) => <option key={i}>{i}</option>)}</select><button onClick={() => post('/api/offer', { item, n: 2 }, `Left 2 ${item} nearby.`)}>Offer 2</button></div>
     <h3>Add to the gallery</h3><input value={title} maxLength={60} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} placeholder="Title" /><textarea value={body} maxLength={280} rows={2} onInput={(e) => setBody((e.target as HTMLTextAreaElement).value)} placeholder="A few lines, a tiny story…" />
     <button disabled={!title.trim() || !body.trim()} onClick={() => post('/api/exhibit', { title, text: body }, 'Added to the gallery.')}>Submit (moderated)</button>
@@ -196,5 +202,14 @@ export function Computer() {
     <h4>Recent actions</h4>
     {!c.log?.length && <p class="empty">Nothing yet.</p>}
     <ul class="wslog">{c.log?.map((l: any, i: number) => <li key={i} class={l.ok ? '' : 'bad'}><small>{new Date(l.ts).toLocaleTimeString()}</small> {l.do} {l.target}</li>)}</ul>
+  </div>);
+}
+
+/** Five slow, similar "how it has changed" pages folded into one: each part opens on tap and only loads then. The old links still open each part on its own. */
+export function Looking() {
+  const parts: Array<[string, string, () => any]> = [['story', 'Life story', Story], ['changes', 'How it has changed', Changes], ['growth', 'Growth', Growth], ['dayone', 'Day one and now', DayOne], ['wrong', 'Things it got wrong', Wrong]];
+  const [open, setOpen] = useState<string | null>('story');
+  return (<div class="pane"><p class="lede">The slow story of who it has become. Tap a part to open it.</p>
+    {parts.map(([id, label, C]) => <section key={id} class="fold"><button class={`foldh ${open === id ? 'on' : ''}`} aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{label}<span aria-hidden="true">{open === id ? '–' : '+'}</span></button>{open === id && <C />}</section>)}
   </div>);
 }

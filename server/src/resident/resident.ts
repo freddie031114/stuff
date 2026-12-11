@@ -1,6 +1,11 @@
 import { Interests } from './interests.js';
 import { Adventures } from './adventures.js';
 import { SiteLife } from './sitelife.js';
+import { Creatures } from './creatures.js';
+import { Neighbors } from './neighbors.js';
+import { Ladder } from './ladder.js';
+import { Episodes } from './episodes.js';
+import { Audience } from './audience.js';
 import { colourThought } from './colour.js';
 import fs from 'node:fs';
 import { freshen, inventQuestion, nearestRemembered } from './musings.js';
@@ -112,6 +117,11 @@ export class Resident {
   interests!: Interests;
   adventures!: Adventures;
   sitelife!: SiteLife;
+  creatures!: Creatures;
+  neighbors!: Neighbors;
+  ladder!: Ladder;
+  episodes!: Episodes;
+  audience!: Audience;
   verbs!: WorldVerbs;
   inventions!: Inventions;
   bridge!: Bridge;
@@ -173,6 +183,11 @@ export class Resident {
     this.interests = new Interests(this);
     this.adventures = new Adventures(this);
     this.sitelife = new SiteLife(this);
+    this.creatures = new Creatures(this);
+    this.neighbors = new Neighbors(this);
+    this.ladder = new Ladder(this);
+    this.episodes = new Episodes(this);
+    this.audience = new Audience(this);
     this.verbs = new WorldVerbs(this);
     this.inventions = new Inventions(this);
     this.bridge = new Bridge(this);
@@ -232,7 +247,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -425,6 +440,11 @@ export class Resident {
     }
     e.step();
     try { this.sitelife.tick(); } catch { /* the windows never stop a life */ }
+    try { this.creatures.tick(); } catch { /* small things never stop a life */ }
+    try { this.neighbors.tick(); } catch { /* neighbors never stop a life */ }
+    try { this.ladder.tick(); } catch { /* the ladder never stops a life */ }
+    try { this.episodes.tick(); } catch { /* an episode never stops a life */ }
+    try { if (e.tick % 3 === 0) this.audience.tick(); } catch { /* names never stop a life */ }
     this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 90 === 17) void this.bridge.pass(); if (e.tick % 6 === 5) this.urges.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);

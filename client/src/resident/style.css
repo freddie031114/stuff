@@ -185,3 +185,20 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .todayline .dots { display:flex; gap:3px; } .todayline .dots i { width:5px; height:5px; border-radius:50%; background:#58627c; } .todayline .dots i.on { background:#9fd8ff; }
 .today .replay { flex:0 0 44px; min-height:44px; border-radius:12px; border:1px solid #3a4560; background:#1d2230d9; color:#9fd8ff; font-size:16px; cursor:pointer; }
 @media (max-width: 900px) { .banner, .toast, .rcard { top:166px; } }
+
+/* wonders ladder: one small tick per rung */
+.ladder{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 8px}
+.ladder i{width:10px;height:10px;border-radius:3px;background:rgba(255,255,255,.14);display:block}
+.ladder i.on{background:#ffd36a;box-shadow:0 0 6px rgba(255,211,106,.55)}
+
+/* the daily episode card */
+.episode{background:rgba(255,211,106,.08);border:1px solid rgba(255,211,106,.28);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.episode small{text-transform:uppercase;letter-spacing:.08em;color:#e8b84a;font-size:12px}
+.episode h3{margin:2px 0 6px;font-size:18px}
+.episode ol{margin:6px 0 8px 18px;padding:0}.episode li{margin:3px 0}
+.episode .joke{font-style:italic}.episode .cliff{opacity:.85}.episode .hook{margin:6px 0 4px}
+
+/* "Looking back": folded sections */
+.fold{border-top:1px solid rgba(255,255,255,.1);padding:2px 0}
+.foldh{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;background:none;border:0;color:inherit;font:600 15px system-ui,sans-serif;text-align:left;padding:8px 2px;cursor:pointer}
+.foldh.on{color:#ffd36a}
