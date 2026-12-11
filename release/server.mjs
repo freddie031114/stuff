@@ -3891,7 +3891,7 @@ var init_types = __esm({
         });
       }
       exclude(values, newDef = this._def) {
-        return _ZodEnum.create(this.options.filter((opt) => !values.includes(opt)), {
+        return _ZodEnum.create(this.options.filter((opt2) => !values.includes(opt2)), {
           ...this._def,
           ...newDef
         });
@@ -29483,9 +29483,9 @@ var require_core = __commonJS({
     exports.default = Ajv;
     function checkOptions(checkOpts, options, msg, log = "error") {
       for (const key in checkOpts) {
-        const opt = key;
-        if (opt in options)
-          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
+        const opt2 = key;
+        if (opt2 in options)
+          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt2]}`);
       }
     }
     function getSchEnv(keyRef) {
@@ -29524,8 +29524,8 @@ var require_core = __commonJS({
     }
     function getMetaSchemaOptions() {
       const metaOpts = { ...this.opts };
-      for (const opt of META_IGNORE_OPTIONS)
-        delete metaOpts[opt];
+      for (const opt2 of META_IGNORE_OPTIONS)
+        delete metaOpts[opt2];
       return metaOpts;
     }
     var noLogs = { log() {
@@ -39853,9 +39853,9 @@ var require_core3 = __commonJS({
     exports.default = Ajv;
     function checkOptions(checkOpts, options, msg, log = "error") {
       for (const key in checkOpts) {
-        const opt = key;
-        if (opt in options)
-          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
+        const opt2 = key;
+        if (opt2 in options)
+          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt2]}`);
       }
     }
     function getSchEnv(keyRef) {
@@ -39894,8 +39894,8 @@ var require_core3 = __commonJS({
     }
     function getMetaSchemaOptions() {
       const metaOpts = { ...this.opts };
-      for (const opt of META_IGNORE_OPTIONS)
-        delete metaOpts[opt];
+      for (const opt2 of META_IGNORE_OPTIONS)
+        delete metaOpts[opt2];
       return metaOpts;
     }
     var noLogs = { log() {
@@ -47905,9 +47905,9 @@ var require_core5 = __commonJS({
     exports.default = Ajv;
     function checkOptions(checkOpts, options, msg, log = "error") {
       for (const key in checkOpts) {
-        const opt = key;
-        if (opt in options)
-          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
+        const opt2 = key;
+        if (opt2 in options)
+          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt2]}`);
       }
     }
     function getSchEnv(keyRef) {
@@ -47946,8 +47946,8 @@ var require_core5 = __commonJS({
     }
     function getMetaSchemaOptions() {
       const metaOpts = { ...this.opts };
-      for (const opt of META_IGNORE_OPTIONS)
-        delete metaOpts[opt];
+      for (const opt2 of META_IGNORE_OPTIONS)
+        delete metaOpts[opt2];
       return metaOpts;
     }
     var noLogs = { log() {
@@ -72873,8 +72873,8 @@ var require_ast = __commonJS({
         }
         return c2;
       }
-      static #parseAST(str, ast, pos, opt, extDepth) {
-        const maxDepth = opt.maxExtglobRecursion ?? 2;
+      static #parseAST(str, ast, pos, opt2, extDepth) {
+        const maxDepth = opt2.maxExtglobRecursion ?? 2;
         let escaping = false;
         let inBrace = false;
         let braceStart = -1;
@@ -72906,12 +72906,12 @@ var require_ast = __commonJS({
               acc2 += c2;
               continue;
             }
-            const doRecurse = !opt.noext && isExtglobType(c2) && str.charAt(i3) === "(" && extDepth <= maxDepth;
+            const doRecurse = !opt2.noext && isExtglobType(c2) && str.charAt(i3) === "(" && extDepth <= maxDepth;
             if (doRecurse) {
               ast.push(acc2);
               acc2 = "";
               const ext = new _a2(c2, ast);
-              i3 = _a2.#parseAST(str, ext, i3, opt, extDepth + 1);
+              i3 = _a2.#parseAST(str, ext, i3, opt2, extDepth + 1);
               ast.push(ext);
               continue;
             }
@@ -72948,7 +72948,7 @@ var require_ast = __commonJS({
             acc += c2;
             continue;
           }
-          const doRecurse = !opt.noext && isExtglobType(c2) && str.charAt(i2) === "(" && /* c8 ignore start - the maxDepth is sufficient here */
+          const doRecurse = !opt2.noext && isExtglobType(c2) && str.charAt(i2) === "(" && /* c8 ignore start - the maxDepth is sufficient here */
           (extDepth <= maxDepth || ast && ast.#canAdoptType(c2));
           if (doRecurse) {
             const depthAdd = ast && ast.#canAdoptType(c2) ? 0 : 1;
@@ -72956,7 +72956,7 @@ var require_ast = __commonJS({
             acc = "";
             const ext = new _a2(c2, part);
             part.push(ext);
-            i2 = _a2.#parseAST(str, ext, i2, opt, extDepth + depthAdd);
+            i2 = _a2.#parseAST(str, ext, i2, opt2, extDepth + depthAdd);
             continue;
           }
           if (c2 === "|") {
@@ -81747,13 +81747,17 @@ function nameFrom(text) {
   const n2 = m2?.[1] ?? "";
   return /^(a|an|the|not|just|here|sorry|fine|good|ok|okay|tired|sad|happy|bored|new|back|human|real|curious|wondering|interested|alone)$/i.test(n2) ? "" : n2.charAt(0).toUpperCase() + n2.slice(1);
 }
-var ReplySchema, MAX_LEN, MAX_MSGS, SLICE, ChatDesk;
+var opt, ReplySchema, MAX_LEN, MAX_MSGS, SLICE, ChatDesk;
 var init_chat = __esm({
   "server/src/resident/chat.ts"() {
     "use strict";
     init_zod();
     init_safety();
-    ReplySchema = external_exports.object({ reply: external_exports.string().trim().min(1).max(700), name: external_exports.string().trim().max(24).optional(), wants_to_look_up: external_exports.string().trim().max(120).optional() });
+    opt = (n2) => external_exports.string().nullish().transform((v2) => {
+      const t2 = (v2 ?? "").trim().slice(0, n2);
+      return t2 || void 0;
+    });
+    ReplySchema = external_exports.object({ reply: external_exports.string().trim().min(1).transform((t2) => t2.slice(0, 700)), name: opt(24), wants_to_look_up: opt(120) });
     MAX_LEN = 300;
     MAX_MSGS = 40;
     SLICE = { visitor: { cost: 0.15, calls: 60 }, owner: { cost: 0.35, calls: 200 } };
@@ -87039,9 +87043,9 @@ var require_packer_async = __commonJS({
     var Stream2 = __require("stream");
     var constants = require_constants4();
     var Packer = require_packer();
-    var PackerAsync = module.exports = function(opt) {
+    var PackerAsync = module.exports = function(opt2) {
       Stream2.call(this);
-      let options = opt || {};
+      let options = opt2 || {};
       this._packer = new Packer(options);
       this._deflate = this._packer.createDeflate();
       this.readable = true;
@@ -87374,13 +87378,13 @@ var require_packer_sync = __commonJS({
     }
     var constants = require_constants4();
     var Packer = require_packer();
-    module.exports = function(metaData, opt) {
+    module.exports = function(metaData, opt2) {
       if (!hasSyncZlib) {
         throw new Error(
           "To use the sync capability of this library in old node versions, please pin pngjs to v2.3.0"
         );
       }
-      let options = opt || {};
+      let options = opt2 || {};
       let packer = new Packer(options);
       let chunks = [];
       chunks.push(Buffer.from(constants.PNG_SIGNATURE));
@@ -88493,7 +88497,7 @@ function registerPanel(app2, d2) {
     const w2 = outside.workstation;
     if (!w2) return { enabled: false };
     await w2.refreshState();
-    return { enabled: true, mode: w2.last?.mode ?? "unknown", reachable: w2.publicView().reachable, frozen: w2.frozen, preflight: w2.last?.preflight ?? [], toolMode: outside.tools.mode("computer"), view: w2.publicView(), log: w2.last?.log.slice(-40).reverse() ?? [], files: w2.last?.files ?? [], proxy: w2.last?.proxy ?? null, queued: w2.queue.length, machine: w2.last?.machine ?? null };
+    return { enabled: true, mode: w2.last?.mode ?? "unknown", reachable: w2.publicView().reachable, frozen: w2.frozen, preflight: w2.last?.preflight ?? [], toolMode: outside.tools.mode("computer"), view: w2.publicView(), log: w2.last?.log.slice(-40).reverse() ?? [], files: w2.last?.files ?? [], fileInfo: w2.last?.fileInfo ?? [], proxy: w2.last?.proxy ?? null, queued: w2.queue.length, machine: w2.last?.machine ?? null };
   });
   app2.post("/panel/api/machine/sites", A2, async (req, reply) => {
     const w2 = outside.workstation;
@@ -88676,7 +88680,7 @@ async computer(m){const d=await api('computer');if(!d.enabled){m.replaceChildren
  h('div',{class:'card'},h('h3',{},'Now on screen'),h('div',{class:'dim'},v.url?(v.title+' \xB7 '+v.url+' \xB7 page '+v.page):'Nothing open.'),h('div',{},v.excerpt)),
  h('div',{class:'card'},h('h3',{},'Safety checks'),(d.preflight.length?d.preflight:['No problems found.']).map(x=>h('div',{class:'dim'},x))),
  h('div',{class:'card'},h('h3',{},'What it did'),h('table',{},d.log.map(l=>h('tr',{},h('td',{},new Date(l.ts).toLocaleTimeString()),h('td',{},l.do),h('td',{},String(l.target).slice(0,60)),h('td',{},l.ok?'ok':'no'))))),
- h('div',{class:'card'},h('h3',{},'Its files'),h('div',{class:'dim'},d.files.length?d.files.join(', '):'None yet.')))},
+ h('div',{class:'card'},h('h3',{},'Its files'),(d.fileInfo&&d.fileInfo.length?d.fileInfo.slice(0,40).map(f=>h('div',{class:'row'},h('span',{style:'flex:1;word-break:break-all'},f.name),h('span',{class:'dim'},(f.size<1024?f.size+' B':f.size<1048576?(f.size/1024).toFixed(1)+' KB':(f.size/1048576).toFixed(1)+' MB')+' \xB7 '+(f.at?new Date(f.at).toLocaleString():''))):h('div',{class:'dim'},d.files.length?d.files.join(', '):'None yet.'))))},
 async tools(m){const d=await api('tools');
  m.replaceChildren(h('div',{class:'card'},h('h3',{},'What it may do on its own'),h('div',{class:'dim'},'Auto = just does it and logs it. Ask = waits for your tap. Off = never. The hard no-go rules (no CAPTCHA tricks, no pretending to be human, no adult/gambling/crypto sites, no card details) and the kill switch always apply.')),
   ...d.tools.map(t=>h('div',{class:'card'},h('h3',{},t.label),h('div',{class:'dim'},t.help),h('div',{class:'seg'},t.modes.map(md=>h('button',{class:md===t.mode?'on':'',onclick:async()=>{await post('tools',{tool:t.id,mode:md});show()}},md[0].toUpperCase()+md.slice(1)))))),
@@ -96197,7 +96201,7 @@ __export(main_exports, {
 function banner(cfg2, live) {
   const lines = [`[resident] provider=${cfg2.provider}${live ? " (LIVE: real API calls cost money)" : " (mock: no cost, no network)"}  world seed ${cfg2.worldSeed}  difficulty ${cfg2.difficulty}  speed ${cfg2.lifeSpeed} game days/day`];
   if (live) {
-    lines.push("", "################################################################", "#  PAID API KEYS ONLY.                                          #", "#  Free Gemini tier: Google may TRAIN on your prompts.           #", "#  Discord forbids using message content to train AI.           #", "#  Visitor and Discord text is never sent to a provider whose    #", "#  tier is unknown. See docs/COST.md.                            #", "################################################################", "");
+    lines.push("", cfg2.paidTierConfirmed ? "[resident] paid tier confirmed: visitor and Discord text may be sent to the provider." : cfg2.visitorChatLlm ? "[resident] free tier: visitor CHAT messages may be processed by the provider (the owner accepted this); Discord text is never sent." : "[resident] free tier: visitor and Discord text is NOT sent to the provider (set RESIDENT_VISITOR_CHAT_LLM=true to allow visitor chat). See docs/COST.md.");
     lines.push(`[resident] daily budget cap: $${cfg2.dailyBudgetUsd.toFixed(2)} (RESIDENT_DAILY_BUDGET_USD); at the cap the Resident rests.`);
   }
   return lines;

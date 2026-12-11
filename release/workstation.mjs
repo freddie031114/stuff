@@ -761,6 +761,14 @@ function createWorkstation(o) {
   };
   const dirSize = (d) => fs2.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? dirSize(path.join(d, e.name)) : fs2.statSync(path.join(d, e.name)).size), 0);
   const listFiles = (d = filesDir, pre = "") => fs2.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? listFiles(path.join(d, e.name), pre + e.name + "/") : [pre + e.name]).slice(0, 200);
+  const fileInfo = () => listFiles().map((n) => {
+    try {
+      const st = fs2.statSync(path.join(filesDir, n));
+      return { name: n, size: st.size, at: st.mtimeMs };
+    } catch {
+      return { name: n, size: 0, at: 0 };
+    }
+  }).sort((a, b) => b.at - a.at);
   const saveFile = (name, data, tidy = true) => {
     const full = safeName(tidy ? name.replace(/[^A-Za-z0-9._\-/]/g, "_").slice(0, 79) : name);
     const bytes = Buffer.byteLength(data);
@@ -992,7 +1000,7 @@ ${pageForModel(r.text).text}
       busy = false;
     }
   }
-  const state = () => ({ ...o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? "none", sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}, mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), preflight: o.preflight ?? [], ...o.proxyStats ? { proxy: o.proxyStats() } : {} });
+  const state = () => ({ ...o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? "none", sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}, mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), fileInfo: fileInfo(), preflight: o.preflight ?? [], ...o.proxyStats ? { proxy: o.proxyStats() } : {} });
   const server = http2.createServer((req, res) => {
     const send = (code, body) => {
       res.statusCode = code;
