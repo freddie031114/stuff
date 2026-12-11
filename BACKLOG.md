@@ -16,7 +16,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] Learner: when the model is congested, do not journal raw page text as "notes"; retry the question later (2026-12-10).
 - [x] Instinct thoughts: more varied, place/weather/season aware; larger pool of naive questions.
 - [x] "What it learned" digest line in the daily story feed (junk page text filtered; 2026-12-10).
-- [ ] Downloads polish in the workstation (show file name/size in the Computer tab).
+- [x] Downloads polish (see Round 2 line).
 - [x] Measure computer use: 42 actions on its first day on this box, no prompt change needed (2026-12-10).
 - [x] Question quality (curious trips now skip abstract words and ask about a concrete thing it holds): vague questions ("what is interesting about discovery") give dictionary pages; have the instinct engine prefer concrete questions (things it has touched or seen).
 - [ ] Instinct thoughts could name the nearest remembered object or person instead of the place label.
@@ -46,7 +46,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] R1 still open: a persistent garden/shelter that visibly grows with the seasons; recurring animals in the world scene; a daily timelapse; a real PNG preview image per card (needs an image library; today the card uses the house icon).
 - [ ] R2 still open: smoother camera on phones (measure), light theme (the UI is dark by design).
 - [ ] R4 real-world capability: drafts for the owner (summary email, a post about its day), remembered topic notes, weekly news note goal using the computer.
-- [ ] Downloads polish in the Computer tab (file name/size).
+- [x] Downloads polish: the panel Computer tab lists its files with size and time (committed 2026-12-11, goes live with the next deploy).
 - [ ] Instinct thoughts could name the nearest remembered object or person.
 - [ ] Off-box check could also confirm a recent backup exists on vpn2 (the first night's offsite copy arrives at 04:17 UTC 2026-12-11).
 - [x] Message 5/6 round: visitor chat via model, AI-disclaimer cleanup, sign-up proposal flow, persistent profile, vault bridge, filmstrip script (2026-12-11).
