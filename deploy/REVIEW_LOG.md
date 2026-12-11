@@ -14,3 +14,9 @@
 - Found: internet life is 7 hosts, mostly Wikimedia (including auth/foundation hosts), last outing day 81 ending on a "Revision history" page; follow topic gave a sports headline. Wider world stalled (2 regions, last day 73; raft false; the boat wish open since day 81). Episode titled "Day 84: Goal reached" with a goal chosen and reached the same day; weekly review repeats a phrase three times. Kami's reply in all three neighbor talks is the same stock line; Talk notes leak system text and an inventory dump; 4 of 12 thoughts are chore lines; it collapsed from exhaustion; Today strip text still cut off at 390 px.
 - Not verified: 3D look of creatures and neighbors (no GPU).
 - Next round: message 20 (internet breadth, wider world and raft, real goals and episodes, neighbor and Talk voice, chore thoughts and sleep, phone and evidence).
+
+## 2026-12-12 ~19:15 UTC — review of message 20, wrote message 21
+- Tests: 593 pass, 1 skipped; typecheck clean. Live at 390 px (Watch, Talk, Mind, Computer, More): no horizontal scroll, no console errors. Live /api/sites 10 hosts, /api/wider 3 regions and raft false, /api/inventions 5 (last day 80, only one script verb), neighbor talk and Today strip show first-version text.
+- Three live Talk replies were in character, bold and funny, with honest uncertainty about the world. Found: replies open with the cut-down visitor name ("Oh, rev,") every time; the Computer tab opens on a raw Wikipedia nav-text dump; postcard "had stay in it" (fixed in git, not deployed); lowercase "i" in a Kami neighbor line; goal stuck at "95% of the way there"; invention pace stalled since day 80.
+- Not verified: the 3D look (no GPU); the committed-but-undeployed changes (not live).
+- Next round: message 21 (deploy and prove, steady inventing with more verbs, raft and wider world movement, goal next-steps, Talk/Computer polish, evidence).
