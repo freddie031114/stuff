@@ -94,3 +94,16 @@ describe('weekly follow habit', () => {
     await app.close();
   });
 });
+
+describe('nearest remembered thing', () => {
+  it('names a close remembered object, a named place or one of its own pieces, and nothing far away', async () => {
+    const { nearestRemembered, observations } = await import('../src/resident/musings');
+    const e: any = { me: { x: 10, y: 10, places: { home: { x: 10, y: 10 }, Lookout: { x: 14, y: 10 } } }, state: { structures: [{ kind: 'fire_pit', x: 12, y: 10 }, { kind: 'wall', x: 10, y: 11 }] }, seenNodes: () => [{ kind: 'berry_bush', x: 30, y: 30 }, { kind: 'fruit_tree', x: 10, y: 17 }] };
+    expect(nearestRemembered(e)).toEqual({ name: 'fire pit', dist: 2 });
+    e.state.structures = []; expect(nearestRemembered(e)!.name).toBe('Lookout');
+    e.me.places = {}; expect(nearestRemembered(e)!.name).toBe('fruit tree');
+    e.seenNodes = () => [{ kind: 'berry_bush', x: 30, y: 30 }]; expect(nearestRemembered(e)).toBeUndefined();
+    const o = observations({ place: 'meadow', weather: 'rain', season: 'autumn', hour: 9, mood: 'calm', carrying: [], seed: 1, near: { name: 'fruit tree', dist: 7 } });
+    expect(o.some((x) => /remember a fruit tree not far/.test(x))).toBe(true);
+  });
+});

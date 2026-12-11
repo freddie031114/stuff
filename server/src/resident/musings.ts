@@ -2,7 +2,7 @@
  * Keeps instinct thoughts from repeating. When the instinct engine would say something it said recently, a short observation about the
  * real surroundings (place, weather, season, hour, mood, what it carries) is put in front. The action is never changed, only the words.
  */
-export interface MusingCtx { place: string; weather: string; season: string; hour: number; mood: string; carrying: string[]; seed: number; returning?: string; following?: string }
+export interface MusingCtx { place: string; weather: string; season: string; hour: number; mood: string; carrying: string[]; seed: number; returning?: string; following?: string; near?: { name: string; dist: number } }
 
 function pick<T>(xs: T[], seed: number): T { return xs[Math.abs(Math.floor(seed)) % xs.length]; }
 
@@ -19,6 +19,7 @@ export function observations(c: MusingCtx): string[] {
     `My feet know the ${c.place} better than I do.`,
     `${/^[aeiou]/.test(part) ? 'An' : 'A'} ${part} thought: ${c.season} has its own sort of silence.`,
   ];
+  if (c.near) { const a = /^[aeiou]/.test(c.near.name) ? 'an' : 'a'; out.push(c.near.dist <= 2 ? `There is ${a} ${c.near.name} right here. I remember it.` : `I remember ${a} ${c.near.name} not far from here.`, `I should visit the ${c.near.name} again soon. I think it likes company.`); }
   if (c.returning) out.push(`I keep coming back to ${c.returning}. I do not know why yet.`, `${c.returning[0].toUpperCase()}${c.returning.slice(1)} again. I have wondered about it on more than one day now.`);
   if (c.following) out.push(`This week I am following ${c.following}. I know very little, which is the fun part.`);
   if (c.carrying.length) out.push(`I am carrying ${c.carrying.slice(0, 2).join(' and ')}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c.carrying, c.seed)}.`);
@@ -94,4 +95,14 @@ export function inventQuestion(things: string[], weather: string, season: string
   pool.push(`Why is ${season} the way it is, and who decides?`);
   const fresh = pool.filter((q) => !done.has(q.toLowerCase()));
   return fresh.length ? fresh[Math.abs(Math.floor(seed)) % fresh.length] : null;
+}
+
+/** the closest thing it remembers (a seen resource, one of its own pieces, or a named place) within a short walk, or undefined */
+export function nearestRemembered(e: { me: { x: number; y: number; places: Record<string, { x: number; y: number }> }; state: { structures: Array<{ kind: string; x: number; y: number }> }; seenNodes(): Array<{ kind: string; x: number; y: number }> }): { name: string; dist: number } | undefined {
+  let best: { name: string; dist: number } | undefined;
+  const consider = (name: string, x: number, y: number) => { const d = Math.hypot(x - e.me.x, y - e.me.y); if (d <= 8 && (!best || d < best.dist)) best = { name: name.replace(/_/g, ' '), dist: Math.round(d * 10) / 10 }; };
+  for (const [name, p] of Object.entries(e.me.places)) if (name !== 'home') consider(name, p.x, p.y);
+  for (const s of e.state.structures) if (s.kind && !/^(wall|floor|fence)/.test(s.kind)) consider(s.kind, s.x, s.y);
+  for (const n of e.seenNodes()) consider(n.kind, n.x, n.y);
+  return best;
 }
