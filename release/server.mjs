@@ -96645,6 +96645,7 @@ function registerPanel(app2, d2) {
   const log = d2.log ?? console.log;
   const password = r2.cfg.panelPassword;
   if (password.length < 8) {
+    app2.get("/panel/whoami", async (_req, reply) => reply.header("cache-control", "no-store").send({ owner: false }));
     log("[resident] the owner panel is off: set RESIDENT_PANEL_PASSWORD (8+ characters) to enable /panel.");
     return false;
   }

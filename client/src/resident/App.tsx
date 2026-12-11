@@ -21,7 +21,7 @@ function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean })
 }
 
 const STEPS: Array<{ h: string; body: (n: string) => ComponentChildren }> = [
-  { h: 'You are watching a small world live', body: (n) => <><b>{n}</b> lives alone in this little world, day and night, and decides for itself what to do and what to build. Nobody tells it what to do.</> },
+  { h: 'You are watching a small world live', body: (n) => <><b>{n}</b> lives in this little world with a few neighbors who come and go, and decides for itself what to do, what to build and where to wander. Nobody tells it what to do.</> },
   { h: 'Tap the speech bubble', body: () => <>The bubble at the bottom is what it is thinking right now, with what it plans to do next. Tap it to watch it think.</> },
   { h: 'Catch up and join in', body: () => <>Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</> },
 ];

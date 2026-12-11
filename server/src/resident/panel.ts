@@ -21,7 +21,7 @@ const eq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from
 export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: ResidentRunner; desk: VisitorDesk; outside: Outside; chat?: ChatDesk; log?: (s: string) => void }) {
   const { r, runner, desk, outside } = d; const log = d.log ?? console.log;
   const password = r.cfg.panelPassword;
-  if (password.length < 8) { log('[resident] the owner panel is off: set RESIDENT_PANEL_PASSWORD (8+ characters) to enable /panel.'); return false; }
+  if (password.length < 8) { app.get('/panel/whoami', async (_req, reply) => reply.header('cache-control', 'no-store').send({ owner: false })); log('[resident] the owner panel is off: set RESIDENT_PANEL_PASSWORD (8+ characters) to enable /panel.'); return false; }
   let key = r.mem.loadState<string>('panelKey');
   if (!key) { key = randomBytes(32).toString('hex'); r.mem.saveState('panelKey', key, 0); }
   const sign = (exp: number) => `${exp}.${createHmac('sha256', key!).update(String(exp)).digest('hex')}`;
