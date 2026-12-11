@@ -99,7 +99,7 @@ export function App() {
       <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
       <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a><AppLinks /></footer>
     </div>
-    <BottomBar tab={tab} setTab={setTab} dots={dots} available={(k) => k !== 'talk' || HAS_TALK} extra={<div class="mg"><h4>Elsewhere</h4><div class="mgrid"><a class="b" href="/blog" target="_blank" rel="noopener">Its blog</a></div></div>} />
+    <BottomBar tab={tab} setTab={setTab} dots={dots} available={(k) => k !== 'talk' || HAS_TALK} extra={<div class="mg"><h4>Elsewhere</h4><div class="mgrid"><a class="b" href="/blog" target="_blank" rel="noopener">Its blog</a><a class="b" href="/panel" target="_blank" rel="noopener">Owner panel</a></div></div>} />
     {Panel && <section class="sheet" aria-label={tab!}><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section>}
   </div>);
 }
