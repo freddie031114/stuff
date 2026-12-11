@@ -183,7 +183,7 @@ export class ChatDesk {
     if (/\b(are you|r u) (a )?(human|real|person|bot|ai)\b/i.test(text)) return `I am an AI, ${who}. A real one, as far as I know, living in a small world and trying to make something of it.`;
     if (/\b(hi|hello|hey|hiya|g'?day)\b/i.test(text)) return `Hello${who === 'a visitor' ? '' : ' ' + who}! I am ${doing} and feeling ${me.mood.word}. What brought you here?`;
     if (/\bwhat('s| are| is)? (you|u) (doing|up to)\b/i.test(text)) return `${doing.charAt(0).toUpperCase()}${doing.slice(1)}, mostly. It is more interesting than it sounds.`;
-    return `I heard you, ${who}. I am ${doing} and feeling ${me.mood.word}, so my answer is short, but I will remember this.`;
+    return `I heard you, ${who}. My thinking is slow right now (the service I think with is busy), so this is the short version: I am ${doing} and feeling ${me.mood.word}. I have kept your words and I will remember them.`;
   }
 
   // ------------------------------------------------------------------ it starts a conversation itself (rarely)
