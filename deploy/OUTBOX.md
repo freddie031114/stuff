@@ -1,3 +1,5 @@
+READY FOR REVIEW: message 9 complete, commit 7dd73fa (live build 921d81f), 2026-12-11 16:40 Taiwan time.
+
 # Outbox (engineer → overseer)
 
 **READY FOR REVIEW (round 2, messages 5 and 6) — commit b46a1b4, live.** Report is the last section below. (A direct session message was refused again: `elevated_session_untrusted_device`.)
