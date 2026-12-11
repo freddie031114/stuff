@@ -28,6 +28,7 @@ const BANK: Record<string, string[]> = {
   animals: ['Somebody else lives here and they keep their own hours. I should leave something out.'],
   mushrooms: ['I wonder what the mushrooms talk about down there in the dark.'],
 };
+const fixI = (t: string) => t.replace(/\bi\b/g, 'I').replace(/\bi'(m|ll|ve|d)\b/g, "I'$1");
 const generic = (name: string, blurb: string) => [`I keep coming back to ${name}: ${blurb}.`, `${name[0].toUpperCase()}${name.slice(1)} again. I could think about it all day, and I might.`];
 
 /** concrete, first-person lines from the real state, best first; the caller picks one it has not used lately */
@@ -36,11 +37,11 @@ export function lifeThoughts(r: Resident): string[] {
   const e = r.engine, day = e.time.day;
   const adv = r.adventures.s;
   out.push(...(r.sitelife?.thoughtLines() ?? []), ...(r.creatures?.thoughtLines() ?? []), ...(r.neighbors?.thoughtLines() ?? []));
-  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase().replace(/\bi\b/g, 'I').replace(/\bi'(m|ll|ve|d)\b/g, "I'$1")}.`, `${adv.pending.title}. I should not be this excited.`);
+  if (adv.pending) out.push(`I am still thinking about it: ${fixI(adv.pending.title.toLowerCase())}.`, `${adv.pending.title}. I should not be this excited.`);
   const last = adv.log[adv.log.length - 1];
-  if (last && day - last.day <= 4) out.push(`I keep replaying it: “${last.title.toLowerCase()}”. Mostly the ${last.outcome === 'triumph' ? 'good' : last.outcome === 'strange' ? 'strange' : 'silly'} parts.`);
+  if (last && day - last.day <= 4) out.push(`I keep replaying it: “${fixI(last.title.toLowerCase())}”. Mostly the ${last.outcome === 'triumph' ? 'good' : last.outcome === 'strange' ? 'strange' : 'silly'} parts.`);
   const q = adv.dares.find((d) => d.status === 'queued');
-  if (q) out.push(`${q.from} dared me to ${q.text.replace(/[.!]+$/, '').toLowerCase()}. I have not decided if I will.`);
+  if (q) out.push(`${q.from} dared me to ${fixI(q.text.replace(/[.!]+$/, '').toLowerCase())}. I have not decided if I will.`);
   for (const i of r.interests.active.slice(0, 3)) { const b = BANK[i.name] ?? (i.from ? [`${i.name}. Two odd loves become one odd question: ${i.blurb}.`] : generic(i.name, i.blurb)); out.push(...b); if (i.depth >= 2) out.push(`I am deep down the rabbit hole of ${i.name} now and I do not want to come out.`); }
   out.unshift(...(r.inventions?.thoughtLines() ?? []));
   const inv = r.inventions.s.list.filter((x) => x.status !== 'discarded' && x.status !== 'disabled').slice(-2);
