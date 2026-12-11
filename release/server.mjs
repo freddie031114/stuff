@@ -6044,11 +6044,11 @@ var init_neighbors = __esm({
             const key2 = [A3.id, B2.id].sort().join("+");
             if (e2.tick - (s2.pairLast[key2] ?? -999) < 80) continue;
             const drama = Math.abs(A3.rel[B2.id].score) / 50 + (A3.rel[B2.id].tag === "crush" || B2.rel[A3.id].tag === "crush" ? 1 : 0);
-            cands.push({ a: A3, b: B2, w: 1 + drama });
+            cands.push({ a: A3, b: B2, w: 2.5 + drama * 2 });
           }
           const A2 = here2[i2], d2 = Math.hypot(A2.x - e2.me.x, A2.y - e2.me.y);
           const key = `${A2.id}+kami`;
-          if (d2 <= 4.5 && e2.me.status !== "sleeping" && e2.tick - (s2.pairLast[key] ?? -999) >= 70) cands.push({ a: A2, b: null, w: 1.5 + Math.max(0, A2.relKami) / 60 });
+          if (d2 <= 4.5 && e2.me.status !== "sleeping" && e2.tick - (s2.pairLast[key] ?? -999) >= 70) cands.push({ a: A2, b: null, w: 1 + Math.max(0, A2.relKami) / 80 });
         }
         if (!cands.length) return null;
         const rng = new Rng(hashString(`pair:${e2.state.seed}:${e2.tick}`));
@@ -6067,6 +6067,7 @@ var init_neighbors = __esm({
         const ab = a3.rel[b2.id], ba = b2.rel[a3.id];
         const pool = [ab.tag, ba.tag, "gossip"];
         if (ab.tag === "friendship") pool.push("friendship");
+        if (ab.tag === "crush" || ba.tag === "crush") pool.push("crush", "crush");
         return rng.pick(pool);
       }
       // ------------------------------------------------------------------ talk
@@ -6088,8 +6089,12 @@ var init_neighbors = __esm({
       }
       async converse(p2) {
         this.busy = true;
-        const { a: a3, b: b2 } = p2, s2 = this.s, e2 = this.e, A2 = BY.get(a3.id), B2 = b2 ? BY.get(b2.id) : null;
-        const tag = this.tagFor(a3, b2), rng = new Rng(hashString(`talk:${e2.state.seed}:${e2.tick}:${a3.id}:${b2?.id ?? "k"}`));
+        let { a: a3, b: b2 } = p2;
+        const s2 = this.e.state.flags.neighbors, e2 = this.e;
+        const tag = this.tagFor(a3, b2);
+        if (b2 && tag === "crush" && a3.rel[b2.id].tag !== "crush" && b2.rel[a3.id].tag === "crush") [a3, b2] = [b2, a3];
+        const A2 = BY.get(a3.id), B2 = b2 ? BY.get(b2.id) : null;
+        const rng = new Rng(hashString(`talk:${e2.state.seed}:${e2.tick}:${a3.id}:${b2?.id ?? "k"}`));
         s2.lastTalk = e2.tick;
         s2.pairLast[[a3.id, b2?.id ?? "kami"].sort().join("+")] = e2.tick;
         let lines = this.scripted(a3, b2, tag, rng), via = "script", shift = tag === "rivalry" ? -3 : tag === "crush" ? 2 : 3, memory = "";
@@ -89068,7 +89073,7 @@ function todayView(r2) {
   else if (last && day2 - last.day <= 2) items.push({ kind: "adventure", icon: "\u{1F9ED}", label: day2 === last.day ? "Today" : "Yesterday", text: `${last.title}: ${last.telling}`.slice(0, 160), tab: "world", momentId: last.momentId });
   const nb = r2.neighbors.here();
   const talk = r2.neighbors.s.log[r2.neighbors.s.log.length - 1];
-  if (nb.length) items.push({ kind: "neighbors", icon: "\u{1F465}", label: "Neighbors", text: `${nb.map((n2) => n2.id[0].toUpperCase() + n2.id.slice(1)).join(" and ")} ${nb.length > 1 ? "are" : "is"} here${talk && day2 - talk.day <= 1 ? `: \u201C${talk.lines[0].text}\u201D`.slice(0, 110) : ""}`, tab: "inner" });
+  if (nb.length) items.push({ kind: "neighbors", icon: "\u{1F465}", label: "Neighbors", text: `${nb.map((n2) => n2.id[0].toUpperCase() + n2.id.slice(1)).join(" and ")} ${nb.length > 1 ? "are" : "is"} here${talk && day2 - talk.day <= 1 ? `. ${talk.lines[0].who}: \u201C${talk.lines[0].text}\u201D`.slice(0, 120) : ""}`, tab: "inner" });
   const accepted = adv.dares.find((d2) => d2.status === "accepted");
   const queued = adv.dares.filter((d2) => d2.status === "queued");
   if (accepted) items.push({ kind: "dare", icon: "\u{1F3B2}", label: "Dare", text: `${accepted.from} dared it: ${accepted.text}`, tab: "cheer" });
