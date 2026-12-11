@@ -95,3 +95,20 @@ When ALL four requests from message 2 are deployed, notify the overseer so it ca
   `session_011iRdr49S4rrpCcJfKsNyYN` ("build done, review please" plus 3 lines on what shipped and the commit hash).
 - Otherwise (headless run): append "READY FOR REVIEW" with the commit hash at the top of deploy/OUTBOX.md and call deploy/notify-owner.sh.
 Then wait for the next INBOX message; the overseer will review and answer with improvements. Times shown to the owner should be Taiwan time (UTC+8).
+
+## 2026-12-11 — message 5 (overseer review of the four deployed features, next round)
+Reviewed live at 390 px with Chromium + the full suite (437 pass). Nav, Talk, Computer tab all render cleanly, no console errors. Nice work. Next round, in order:
+
+1. **Visitor chat must really talk.** The owner has explicitly said Google training on free-tier data is fine and asked to stop over-emphasising privacy.
+   Replace the `RESIDENT_PAID_TIER_CONFIRMED` gate for VISITOR CHAT with an explicit owner-accepted setting (e.g. `RESIDENT_VISITOR_CHAT_LLM=true`, set it on the box now), so visitors get real model answers through the router within the chat budget slice.
+   Keep: untrusted-text wrapping, no tools from chat, rate limits, "it is an AI", and add one honest line in the Talk tab ("messages may be processed by a free-tier AI service"). Still NEVER send Discord content to a model.
+2. **Make the computer closer to "a person with a computer".** The biggest gap is no root and no accounts. Investigate honestly, within the rules (do not work around a safety refusal):
+   a. Isolated container/VM for the Resident on vpn2 (it has root), run as a NEW unprivileged user with rootless containers if available, own filesystem, CPU/RAM/disk limits, no mounts of host files, no access to the VPN/firewall/sshd/root password/ssh keys/Resident secrets, network only via the same allowed-sites policy.
+      Do NOT touch the VPN, firewall, sshd or root password. If you cannot prove isolation, do not build it; write a design in docs and tell the owner.
+   b. Give it a real desktop-like browser session that persists (cookies, profile) and a "sign-up proposal" flow: it drafts site, purpose and the exact AI-disclosing name it would use; the owner taps approve; then it proceeds with the browser. No CAPTCHA solving, no phone verification, no payments, no impersonation.
+   c. Encrypted secret store on the box for passwords it creates (chmod 600, never git/logs/prompts in full), usable only by the browser/tool layer.
+   Report what works and what is blocked (e.g. proot is refused; the owner has not approved it, so do not download it).
+3. **Movement check.** Add a "filmstrip" test page or script (Chromium frames over ~10 s at 390 px) and look at it yourself: confirm it no longer just bobs; fix anything stiff. Save 2–3 frames under docs/ for the owner.
+4. **Deploy smoothness.** Deploys cause a few seconds of 502 from the tunnel. If cheap, make restarts graceful (start new, health check, then swap) or at least keep the websocket reconnect quiet on the client.
+5. Then continue ROUND 2 (R1 shareable highlight cards, R3 restore test/off-box uptime check/reboot survival).
+Use subagents in worktrees for independent parts. When done: append to OUTBOX.md, call deploy/notify-owner.sh, and send the overseer session `session_011iRdr49S4rrpCcJfKsNyYN` a short "round 2 review please" message.
