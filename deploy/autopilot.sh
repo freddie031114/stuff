@@ -15,6 +15,8 @@ export PATH="$HOME_DIR/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
 mkdir -p "$STATE/logs"
 [ -e "$STATE/STOP" ] && exit 0
+# Make sure the per-minute inbox watcher (messages from the overseer) is scheduled. Idempotent.
+[ -x "$REPO/deploy/inbox-install.sh" ] && "$REPO/deploy/inbox-install.sh" >/dev/null 2>&1 || true
 exec 9>"$STATE/lock"
 flock -n 9 || exit 0 # a run is already going
 

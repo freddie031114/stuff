@@ -32,7 +32,7 @@ R3. RELIABILITY AFTER THE MOVE: test a restore from the newest backup into a scr
 R4. REAL-WORLD CAPABILITY within tiers: proposed drafts for the owner through the Outbox (a summary email, a post about its day), remembering what it learns about topics it returns to, and one small recurring goal of its own that uses its computer (follow one topic's news and write a weekly note).
 R5. Clear the open BACKLOG.md items (downloads polish in the Computer tab, 'story' creations in the gallery, nearest remembered object in thoughts).
 
-FIRST THING EVERY RUN: bring up the Resident's computer if the ops box rebooted: `PATH=$HOME/node/bin:$PATH ops/workstation/run.sh ensure; ops/workstation/tunnel.sh ensure; ops/tunnel-watch.sh ensure` (both are no-ops when already running). Do not edit the crontab.
+FIRST THING EVERY RUN: bring up the Resident's computer if the ops box rebooted: `PATH=$HOME/node/bin:$PATH ops/workstation/run.sh ensure; ops/workstation/tunnel.sh ensure; ops/tunnel-watch.sh ensure` (both are no-ops when already running). Do not edit the crontab by hand; if `crontab -l` has no `inbox-watch.sh` line, run `deploy/inbox-install.sh` (it is idempotent). Also read `deploy/INBOX.md` (messages from the overseer) and answer in `deploy/OUTBOX.md` when it has something new.
 
 RULES:
 - Small steps. Typecheck and Vitest must pass before every commit. Commit and push to branch claude/new-session-gpxl57 after each step.
