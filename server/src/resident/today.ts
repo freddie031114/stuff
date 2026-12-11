@@ -4,10 +4,11 @@ import type { Resident } from './resident.js';
  * "Today": the short list a watcher reads first. What it is in the middle of (an adventure or a dare), what it last made up, what it
  * is into, and the last adventure with a replay. Built only from its own state, in its own words.
  */
-export interface TodayItem { kind: 'adventure' | 'dare' | 'invention' | 'interest' | 'project' | 'neighbors' | 'wonder'; icon: string; label: string; text: string; tab?: string; momentId?: number }
+export interface TodayItem { kind: 'outing' | 'adventure' | 'dare' | 'invention' | 'interest' | 'project' | 'neighbors' | 'wonder'; icon: string; label: string; text: string; tab?: string; momentId?: number }
 
 export function todayView(r: Resident) {
   const e = r.engine, day = e.time.day, items: TodayItem[] = [];
+  try { const o = r.sitelife.outingView(); if (o.out) items.push({ kind: 'outing', icon: '🪟', label: 'At a window', text: `${o.comment ?? 'Looking out at far-off places'}${o.here ? ` (${o.here.host})` : ''}`.slice(0, 150), tab: 'computer' }); } catch { /* never breaks the strip */ }
   const adv = r.adventures.s, last = adv.log[adv.log.length - 1];
   if (adv.pending) items.push({ kind: 'adventure', icon: '🧭', label: 'Right now', text: adv.pending.title, tab: 'world' });
   else if (last && day - last.day <= 2) items.push({ kind: 'adventure', icon: '🧭', label: day === last.day ? 'Today' : 'Yesterday', text: `${last.title}: ${last.telling}`.slice(0, 160), tab: 'world', momentId: last.momentId });

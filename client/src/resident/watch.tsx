@@ -94,6 +94,23 @@ export function WorkshopCard() {
   </div>);
 }
 
+
+/** Where it is right now when it is out looking through the windows: the page, what it makes of it, and the trip so far */
+export function OutingCard() {
+  const o = useApi<any>('/api/outing', 8000); if (!o || (!o.out && !o.lastTrip)) return null;
+  return (<div class="goalc outing"><b>🪟 {o.out ? 'Out at the windows right now' : 'Back from the windows'}</b>
+    {o.out ? <><p>{o.comment}</p>{o.here && <small>{o.here.host} · {o.here.title}</small>}<small> · {o.reason ? `${o.reason}. ` : ''}{o.hops} place{o.hops === 1 ? '' : 's'} so far</small></>
+      : <><p>{o.lastTrip.summary}</p><small>day {o.lastTrip.day}: {o.lastTrip.stops.map((x: any) => x.host).join(' → ')}</small></>}
+  </div>);
+}
+
+/** the places it has come to like, avoid or visit by habit */
+export function Places() {
+  const d = useApi<any>('/api/sites', 60000); const list = d?.sites?.filter((x: any) => x.visits >= 2) ?? [];
+  if (!list.length) return null;
+  return (<><h3>Places it goes to</h3>{list.slice(0, 8).map((x: any) => <div key={x.host} class="goalc"><b>{x.tag === 'like' ? '💛 ' : x.tag === 'avoid' ? '🚫 ' : ''}{x.host}</b><small> · {x.habit}</small><div>{x.line}</div></div>)}</>);
+}
+
 /** the latest daily episode: title, beats, a funny line, a cliffhanger and tomorrow's hook, with a share button */
 function EpisodeCard() {
   const eps = useApi<any>('/api/episodes?limit=3', 60000); const ep = eps?.latest; if (!ep) return null;
@@ -106,6 +123,7 @@ function EpisodeCard() {
 export function Feed() {
   const feed = useApi<any[]>('/api/feed?days=21', 20000); const s = useStore(state);
   return (<div class="pane"><p class="lede">The story so far, written from {s?.name ?? 'its'} highlights. Tap a moment to fly to it and watch it again.</p>
+    <OutingCard />
     <EpisodeCard />
     <WorkshopCard />
     {!feed?.length && <p class="empty">The story starts with the first day.</p>}
@@ -156,6 +174,7 @@ export function Inner() {
     {nbs?.away?.length ? <p class="note">Away: {nbs.away.map((n: any) => `${n.name} (back about day ${n.back})`).join(', ')}.</p> : null}
     {nbs?.talks?.slice(0, 3).map((c: any) => <div key={c.id} class="goalc"><small>{c.a} &amp; {c.b} · {c.tag} · day {c.day + 1}</small>{c.lines.map((l: any, i: number) => <div key={i}><b>{l.who}:</b> {l.text}</div>)}</div>)}
     {nbs?.web?.filter((w: any) => w.tag !== 'friendship').length ? <p class="note">{nbs.web.filter((w: any) => w.tag !== 'friendship').slice(0, 4).map((w: any) => `${w.from} → ${w.to}: ${w.tag}`).join(' · ')}</p> : null}
+    <Places />
     <h3>What it is into right now</h3>{!ints?.length && <p class="empty">It is still looking around.</p>}
     {ints?.filter((i: any) => i.status === 'active').slice(0, 5).map((i: any) => <div key={i.id} class="goalc"><b>{i.name}</b><small> since day {i.since} · {i.depth >= 2 ? 'deep in the rabbit hole' : i.depth >= 1 ? 'getting hooked' : 'just curious'}</small><div class="progress"><div style={{ width: `${i.strength}%` }} /></div><small>{i.origin}</small></div>)}
     {adv?.log?.length || adv?.pending ? <h3>Adventures</h3> : null}
