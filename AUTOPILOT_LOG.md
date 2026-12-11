@@ -156,3 +156,8 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - COMMITTED, NOT LIVE: postcard templates no longer repeat back to back (6 shapes for water and sky).
 - NEXT: deploy the postcard change; teach neighbors to remember what Kami said; creature tracks; daily timelapse.
 - BROKEN: nothing known.
+
+## 2026-12-12 (inbox run, ~23:25 UTC, day 101)
+- DONE: message 21 was already answered; checked live, fixed lowercase "i" in quoted adventure/dare titles (colour.ts `fixI`), deployed 56e670e (postcard variety plus this). 607 tests pass, typecheck clean, app healthy, public URL 200.
+- NEXT: once-per-day joke limit in thoughts ("nag the plants"), neighbors remembering what Kami said, creature tracks, daily timelapse.
+- BROKEN: nothing known.

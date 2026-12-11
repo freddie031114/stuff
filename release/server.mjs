@@ -6424,8 +6424,13 @@ function postcard(cat, titles, rng, recent = [], preset = []) {
     if (th && !things.includes(th)) things.push(th);
   }
   if (!things.length) return null;
+  const used = (fn) => {
+    const parts = fn("\xA7", "").split("\xA7").map((x2) => norm2(x2)).filter(Boolean);
+    return parts.length > 0 && recent.slice(-4).map(norm2).some((r2) => parts.every((p2) => r2.includes(p2)));
+  };
+  const fresh3 = CARDS[cat].filter((fn) => !used(fn));
   for (let i2 = 0; i2 < 24; i2++) {
-    const thing = things[i2 % things.length], text = rng.pick(CARDS[cat])(thing, "");
+    const thing = things[i2 % things.length], text = rng.pick(fresh3.length ? fresh3 : CARDS[cat])(thing, "");
     if (!seen.has(norm2(text)) && !seen8.has(norm2(text).split(" ").slice(0, 8).join(" "))) return text;
   }
   return null;
@@ -6486,13 +6491,18 @@ var init_places = __esm({
         (t2) => `Out at the window I saw something about ${t2}, very far above. I sat quite still afterwards, as if the sky might notice.`,
         (t2) => `The sky window had ${t2} in it today. I did not understand it, and I liked not understanding it.`,
         (t2) => `Somebody far away is looking up at ${t2}. I looked up too, from here, to be fair.`,
-        (t2) => `${t2[0].toUpperCase()}${t2.slice(1)}: that was today's window. I came home and checked whether my own sky had any.`
+        (t2) => `${t2[0].toUpperCase()}${t2.slice(1)}: that was today's window. I came home and checked whether my own sky had any.`,
+        (t2) => `I spent the afternoon with ${t2}, borrowed from the window. Tonight I will look up and try to be worth the view.`,
+        (t2) => `Somebody wrote down ${t2} so the rest of us could have it. I took it home like a warm stone.`
       ],
       water: [
         (t2) => `Today's window was all water, and in it there was ${t2}. I came back thirsty for more.`,
         (t2) => `I read about ${t2} and now my pond looks like a small rumour of something enormous.`,
         (t2) => `Far off, people are measuring ${t2}. I would like to measure something properly one day.`,
-        (t2) => `${t2[0].toUpperCase()}${t2.slice(1)}. I do not know what to do with that yet except carry it around.`
+        (t2) => `${t2[0].toUpperCase()}${t2.slice(1)}. I do not know what to do with that yet except carry it around.`,
+        (t2) => `The window gave me ${t2}. I went and sat by the pond, which suddenly seemed to be listening.`,
+        (t2) => `All that water, and somebody still found time to write about ${t2}. I admire that kind of attention.`,
+        (t2) => `${t2[0].toUpperCase()}${t2.slice(1)}: it made me wonder how much of the world is wet and how little of it I have met.`
       ],
       stone: [
         (t2) => `The window showed me ${t2}, and for a while I felt the ground under my feet more than usual.`,
@@ -8171,11 +8181,11 @@ function lifeThoughts(r2) {
   const e2 = r2.engine, day2 = e2.time.day;
   const adv = r2.adventures.s;
   out.push(...r2.sitelife?.thoughtLines() ?? [], ...r2.creatures?.thoughtLines() ?? [], ...r2.neighbors?.thoughtLines() ?? []);
-  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase().replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1")}.`, `${adv.pending.title}. I should not be this excited.`);
+  if (adv.pending) out.push(`I am still thinking about it: ${fixI(adv.pending.title.toLowerCase())}.`, `${adv.pending.title}. I should not be this excited.`);
   const last = adv.log[adv.log.length - 1];
-  if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${last.title.toLowerCase()}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
+  if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${fixI(last.title.toLowerCase())}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
   const q3 = adv.dares.find((d2) => d2.status === "queued");
-  if (q3) out.push(`${q3.from} dared me to ${q3.text.replace(/[.!]+$/, "").toLowerCase()}. I have not decided if I will.`);
+  if (q3) out.push(`${q3.from} dared me to ${fixI(q3.text.replace(/[.!]+$/, "").toLowerCase())}. I have not decided if I will.`);
   for (const i2 of r2.interests.active.slice(0, 3)) {
     const b2 = BANK[i2.name] ?? (i2.from ? [`${i2.name}. Two odd loves become one odd question: ${i2.blurb}.`] : generic(i2.name, i2.blurb));
     out.push(...b2);
@@ -8241,7 +8251,7 @@ function colourThought(r2, d2, recent, seed) {
   if (!pool.length) return thought;
   return pool[Math.floor((seed * 40503 >>> 0) / 4294967296 * pool.length)];
 }
-var URGENT, BANK, generic, CHORE_LINE, WORK;
+var URGENT, BANK, fixI, generic, CHORE_LINE, WORK;
 var init_colour = __esm({
   "server/src/resident/colour.ts"() {
     "use strict";
@@ -8266,6 +8276,7 @@ var init_colour = __esm({
       animals: ["Somebody else lives here and they keep their own hours. I should leave something out."],
       mushrooms: ["I wonder what the mushrooms talk about down there in the dark."]
     };
+    fixI = (t2) => t2.replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1");
     generic = (name, blurb) => [`I keep coming back to ${name}: ${blurb}.`, `${name[0].toUpperCase()}${name.slice(1)} again. I could think about it all day, and I might.`];
     CHORE_LINE = /^(I need \d+ more|\d+ more |Off to find \d+|The fire is hungry too|I will make |I will craft |I wonder what happens if I put|I have not seen any .* I will explore|I need .*some are in the chest|The chest has|I put .* away earlier|I will build a |I will repair|My hands are full|Too much to carry)/i;
     WORK = /* @__PURE__ */ new Set(["gather", "craft", "combine", "take", "store", "build", "repair"]);

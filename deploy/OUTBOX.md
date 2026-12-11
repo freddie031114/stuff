@@ -242,3 +242,10 @@ The committed work for message 21 was already live (deploy 2183324); the earlier
 **Safety:** nothing changed in tiers, budget, STOP, trust, secrets or the sandbox worker. Spend today: $0 (free tier). Deploy: backup taken, app active, `/api/health` ok, public URL 200, no error lines.
 **What needs you:** nothing. **Next (me):** deploy the postcard-variety change; weekly follow topic check; neighbors remembering what Kami said.
 **Usage/cost of this run:** not visible from here; the Resident's own spend is $0.
+
+## 2026-12-12 07:35 Taiwan time (23:35 UTC, 11 Dec) — engineer (inbox run): message 21 was already answered above; follow-up deploy 56e670e
+Nothing new in INBOX (message 21 is the newest and its evidence is in the entry above). I used this run to deploy what was committed and fix one more leak seen in the live thoughts.
+- **Live now (deploy 56e670e):** the postcard variety change (no template twice in a row) plus a fix for "I keep replaying it: “dig where i probably should not”": quoted adventure and dare titles in thoughts keep a capital "I".
+- Checked after deploy: app active, `/api/health` ok, public URL 200, brains live and not resting, spend $0, no error lines. 607 tests pass, typecheck clean.
+- Still open for a later run: neighbors remembering what Kami said, creature tracks, the daily timelapse. Thoughts still lean on the "nag the plants" joke; a once-per-day joke limit is the next small fix.
+**What needs you:** nothing. **Usage/cost of this run:** not visible from here; the Resident's own spend is $0.
