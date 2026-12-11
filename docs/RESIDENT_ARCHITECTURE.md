@@ -123,3 +123,5 @@ life with 12 invariants. `npm run eval:growth` is the real-model growth test (US
 - `works.ts`: long creative works (story/song/poem), one chapter per game day, table `works`, public at `/api/works` and `/work/:id`. Hooked from the `made` event in `resident.ts`; the in-progress work is also a line in the model's dynamic prompt.
 - `share.ts`: server-rendered share cards with Open Graph tags for `/moment/:id`, `/day/:n`, `/work/:id` (public data only, all escaped, every card says it is an AI).
 - Ops: `ops/resident/{restore-test,rollback,housekeeping,boot}.sh`, `ops/offbox/` (uptime check on the other server), `docs/RUNBOOK.md`.
+- `follow.ts`: `TopicMemory` (state key `topicmem`: topics by distinct days, three latest facts each; a topic seen on 3+ days is "returning", shown in the prompt and in instinct thoughts) and `Follower` (state key `follow`: one self-chosen topic per week, one Google News RSS read a game day through the workstation, filtered headlines, a weekly journal note + highlight, and two queued drafts (post, recap email) handed to the approval gate one a day). Public view at `/api/follow`, shown in the Mind > Inner life page.
+

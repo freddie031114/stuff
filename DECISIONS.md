@@ -129,3 +129,6 @@ One line each: decision, why.
 - 2026-12-11: Chat: visitor text is wrapped as untrusted data, never triggers tools, and only reaches a model when the paid tier is confirmed; the owner can always wake it and chat uses a separate spend slice (owner larger). Typing effect is client-side, not true streaming.
 - 2026-12-11: Daily rhythm (morning intention / midday check / evening reflection) is generated from its own goal, needs and top episodes with no extra model calls, so it costs nothing; the goal stays self-chosen.
 - 2026-12-11: visitor chat reaches the model by owner decision (RESIDENT_VISITOR_CHAT_LLM); sign-ups only via owner-approved flow with AI-disclosing handle; proot waits for the owner (download refused, not worked around); no container on vpn2 (isolation unprovable).
+- 2026-12-11: Weekly follow habit is deterministic (no model call) and reads through the workstation like any Tier 0 read; headlines are filtered for violence, crime, finance, adult content and must mention the topic; drafts for the owner go through the existing `draft` approval path, at most one a day from the habit, never sent by the Resident.
+- 2026-12-11: Garden dressing and the wren/fox are drawn client-side from day count and season so they cost the server nothing and need no new state.
+

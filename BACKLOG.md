@@ -19,7 +19,6 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] Downloads polish (see Round 2 line).
 - [x] Measure computer use: 42 actions on its first day on this box, no prompt change needed (2026-12-10).
 - [x] Question quality (curious trips now skip abstract words and ask about a concrete thing it holds): vague questions ("what is interesting about discovery") give dictionary pages; have the instinct engine prefer concrete questions (things it has touched or seen).
-- [ ] Instinct thoughts could name the nearest remembered object or person instead of the place label.
 - [ ] Deploy flow changed: use `npm run bundle` then `ops/resident/deploy.sh` (local). `deploy/ops-deploy.sh` targets vpn2 and would restart the OLD copy; do not use it now.
 - [x] Repetition: instinct thoughts that repeat a recent one get a fresh observation in front (musings.ts); mock dreams use six shapes and never the same wording two nights running (2026-12-10 run 20:05).
 - [x] (86 entries now; one reflection and one dream per night, so left as is) Journal is thin: consider a short daily 'small thing I noticed' entry from the best episode even when the model is congested.
@@ -43,11 +42,13 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] R3 reliability: restore test (`ops/resident/restore-test.sh`), off-box uptime check on vpn2 (`ops/offbox/`), reboot survival (`resident-boot.service`, linger on), housekeeping + backup retention fix, `rollback.sh`, `docs/RUNBOOK.md` (2026-12-11).
 - [x] R2 phone first impression: "right now" strip under the header, 3-step quick tour, header overlap fixed, hashed assets cached for a year (2026-12-11). Checked at 360 and 412 px with the workstation's Chromium: no horizontal scroll, no console errors.
 - [x] R1 shareable cards: `/moment/:id`, `/day/:n`, `/work/:id` with link previews, Share buttons; long works (story/song/poem over days) with a recurring character.
-- [ ] R1 still open: a persistent garden/shelter that visibly grows with the seasons; recurring animals in the world scene; a daily timelapse; a real PNG preview image per card (needs an image library; today the card uses the house icon).
+- [x] R1: home garden flowers that spread with the days and change colour with the season (snow mounds in winter), and a recurring wren (fox at dusk in winter) (client scene.ts, visual only; 2026-12-11).
+- [ ] R1 still open: a daily timelapse; a real PNG preview image per card (needs an image library; today the card uses the house icon); the wren could be named and mentioned in the story feed.
+- [ ] The weekly follow habit uses Google News RSS search; if that feed is ever blocked or noisy, fall back to BBC topic feeds. Check `/api/follow` for items after a few days.
 - [ ] R2 still open: smoother camera on phones (measure), light theme (the UI is dark by design).
-- [ ] R4 real-world capability: drafts for the owner (summary email, a post about its day), remembered topic notes, weekly news note goal using the computer.
+- [x] R4 real-world capability: topic memory (`TopicMemory`), a weekly follow-a-topic habit that reads news on its computer and writes a weekly note, and two drafts a week for the owner (a post and a week-recap email) through the Outbox (`follow.ts`; 2026-12-11).
 - [x] Downloads polish: the panel Computer tab lists its files with size and time (committed 2026-12-11, goes live with the next deploy).
-- [ ] Instinct thoughts could name the nearest remembered object or person.
+- [x] Instinct thoughts name the nearest remembered object, place or piece within 8 tiles (`nearestRemembered`, musings.ts; 2026-12-11). Person still open.
 - [ ] Off-box check could also confirm a recent backup exists on vpn2 (the first night's offsite copy arrives at 04:17 UTC 2026-12-11).
 - [x] Message 5/6 round: visitor chat via model, AI-disclaimer cleanup, sign-up proposal flow, persistent profile, vault bridge, filmstrip script (2026-12-11).
 - [ ] proot fake-root: waiting for the owner to run `ops/workstation/install-proot.sh`, then wire `proot -0` into the machine shell and test isolation.
