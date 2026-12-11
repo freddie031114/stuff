@@ -36,6 +36,12 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('store'), item: short, n: z.number().int().min(1).max(40).optional() }),
   z.object({ type: z.literal('take'), item: short, n: z.number().int().min(1).max(40).optional() }),
   z.object({ type: z.literal('name_place'), name: short }),
+  // the wider world: one cheap verb at a time (explore, dig, fish, boat, carve, paint, tame, beacon, trap, specimen, shrine, climb, machine, name, capsule)
+  // making things up: new items/creatures/machines/recipes as data, new ways of doing things as small scripts, and wishes
+  z.object({ type: z.literal('invent'), kind: z.enum(['item', 'creature', 'machine', 'recipe', 'verb']), name: short, text: txt(200).optional(), props: z.object({ warmth: z.number().int().min(0).max(5).optional(), light: z.number().int().min(0).max(5).optional(), food: z.number().int().min(0).max(5).optional(), sound: z.number().int().min(0).max(5).optional(), sturdy: z.number().int().min(0).max(5).optional() }).optional(), needs: z.record(z.string().max(20), z.number().int().min(1).max(4)).optional(), script: z.string().max(2000).optional() }),
+  z.object({ type: z.literal('use_invention'), name: short }),
+  z.object({ type: z.literal('wish'), text: txt(200) }),
+  z.object({ type: z.literal('venture'), verb: z.enum(['explore', 'dig', 'fish', 'boat', 'carve', 'paint', 'tame', 'beacon', 'trap', 'specimen', 'shrine', 'climb', 'machine', 'name', 'capsule']), text: txt(120).optional() }),
   // the outside world (each needs a connection and a person's approval; otherwise it fails politely)
   z.object({ type: z.literal('request_account'), site: short, why: txt(160), handle: short.optional() }),
   z.object({ type: z.literal('list_for_sale'), title: txt(80), price_aud: z.number().min(1).max(100) }),
@@ -70,6 +76,9 @@ export const ACTION_HELP = `Actions (one per turn, JSON in "action"):
 - {"type":"build","piece":"wall","x":30,"y":28} or {"type":"build","blueprint":"my hut","x":30,"y":28}   {"type":"repair","x":..,"y":..}
 - {"type":"design_blueprint","name":"hut","pieces":[{"kind":"wall","dx":0,"dy":0}, ...]}   (pieces: ${'{PIECES}'})
 - {"type":"plant","seed":"seeds"} (next to a garden bed)   {"type":"harvest"}   {"type":"store","item":"x","n":1} / {"type":"take",...} (near a chest)
+- {"type":"venture","verb":"explore|dig|fish|boat|carve|paint|tame|beacon|trap|specimen|shrine|climb|machine|name|capsule","text":"short phrase"}  the wider world: explore = go past the edge and find a new country; dig; fish (at water); boat (needs a raft of 4 logs); carve/paint = leave words or a picture where you stand (text = what); tame = sit with a creature, feed it (text = which); beacon (logs/sticks); trap; specimen (text = what to keep); shrine (leave a small gift); climb; machine (windmill, water wheel, music box, kite); name (text = a name for the last far place); capsule (text = a note to open in a few days)
+- {"type":"invent","kind":"item|creature|machine|recipe|verb","name":"...","text":"what it is","props":{"warmth":0-5,"light":0-5,"food":0-5,"sound":0-5,"sturdy":0-5},"needs":{"stone":1}}  make up something new (it is tried to find out what it really does). For kind verb give "script": function run(world){ world.say('...'); world.give('stone',1); world.mood('curiosity',3); world.note('...'); if (world.rand()<0.5) world.say('...'); } (a tiny helper idea; it is tried on a pretend copy first, then carefully; world.energy/hour/weather/inv can be read)
+- {"type":"use_invention","name":"..."}  try something you invented   {"type":"wish","text":"I wish I could ..."}  wish for something the world cannot do yet
 - {"type":"move_to","x":..,"y":..} or {"place":"name"}   {"type":"wander"}   {"type":"observe"}
 - {"type":"practice","skill":"crafting"}   {"type":"make","what":"poem|drawing|song|carving|story","title":"...","text":"..."}
 - {"type":"write_journal","text":"..."}   {"type":"think","thought":"..."}   {"type":"pursue_goal","goal":"..."}   {"type":"ask_a_question","question":"..."}

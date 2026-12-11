@@ -121,7 +121,7 @@ export function Think() {
 }
 
 export function Inner() {
-  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
+  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
   const md: Array<{ day: number; valence: number; word: string }> = life?.moodDays ?? [];
   const pts = md.map((d, i) => `${md.length > 1 ? (i / (md.length - 1)) * 300 : 150},${30 - d.valence * 26}`).join(' ');
   return (<div class="pane"><p class="lede">How it has changed since day one: what it wants, how it feels, who it knows, what it believes.</p>
@@ -132,6 +132,16 @@ export function Inner() {
     <h3>Adventures</h3>{!adv?.log?.length && <p class="empty">Nothing reckless yet.</p>}
     {adv?.pending && <p class="note">Right now: {adv.pending.title}</p>}
     {adv?.log?.slice(0, 5).map((a: any) => <div key={a.id} class="goalc"><b>{a.title}</b><small> · day {a.day + 1} · {a.outcome}</small><div>{a.telling}</div></div>)}
+    <h3>The wider world</h3>{!wide?.regions?.length && !wide?.marks?.length && <p class="empty">It has not been past the edge yet.</p>}
+    {wide?.regions?.slice(0, 5).map((g: any) => <div key={g.id} class="goalc"><b>🧭 {g.name}</b><small> · {g.biome} · found day {g.day + 1}</small><div>{g.features.join('; ')}</div></div>)}
+    {wide?.visitors?.length ? <p class="note">Visitors from elsewhere: {wide.visitors.map((v: any) => `${v.name} (from ${v.from})`).join('; ')}.</p> : null}
+    {wide?.creatures?.length ? <p class="note">Creatures that know it: {wide.creatures.map((c: any) => `${c.name} (${c.note ?? '…'}, trust ${c.trust})`).join('; ')}.</p> : null}
+    {wide?.marks?.slice(0, 5).map((m: any) => <p key={m.id} class="note">{m.kind === 'carving' ? '🪨' : '🎨'} “{m.text}” <small>at {m.place}, day {m.day + 1}</small></p>)}
+    {wide?.specimens?.length ? <p class="note">In its cabinet: {wide.specimens.slice(0, 8).map((x: any) => x.name).join('; ')}.</p> : null}
+    {wide?.machines?.length || wide?.beacons?.length || wide?.raft ? <p class="note">{wide.raft ? 'A raft. ' : ''}{wide.machines?.map((m: any) => m.kind).join(', ')}{wide.beacons?.length ? ` · ${wide.beacons.length} beacon(s) burning` : ''}</p> : null}
+    <h3>Inventions</h3>{!invs?.list?.length && <p class="empty">It has not made anything up yet.</p>}
+    {invs?.list?.slice(0, 8).map((i: any) => <div key={i.id} class="goalc"><b>{i.kind === 'verb' ? '⚙️' : i.kind === 'creature' ? '🪲' : i.kind === 'machine' ? '🛠️' : '✨'} {i.name}</b><small> · {i.kind} · day {i.day + 1} · {i.status === 'trial' ? 'being tried carefully' : i.status === 'disabled' ? 'switched off' : 'kept'}</small><div>{i.text}</div>{i.found ? <small>Found out: {Object.entries(i.found).filter(([, v]: any) => v > 0).map(([k, v]: any) => `${k} ${v}/5`).join(', ') || 'not much, but proudly'}</small> : null}</div>)}
+    {invs?.wishes?.length ? <p class="note">Wishes: {invs.wishes.slice(0, 4).map((w: any) => w.text).join(' · ')}</p> : null}
     <h3>Goals it chose</h3>{!life?.goals?.length && <p class="empty">It hasn't chosen a long-term goal yet.</p>}
     {life?.goals?.map((g: any) => <div key={g.id} class={`goalc ${g.status}`}><b>{g.status === 'achieved' ? '✅' : g.status === 'dropped' ? '🍂' : '🎯'} {g.text}</b><small>chosen day {g.born + 1}{g.endedDay != null ? ` · ${g.status} day ${g.endedDay + 1}` : ''}</small>{g.why && <p class="note">{g.why}</p>}<Bar v={g.progress * 100} c={g.status === 'achieved' ? '#00a888' : '#338ced'} /></div>)}
     <h3>What it is following this week</h3>{!fol?.topic && <p class="empty">It has not picked a topic yet.</p>}

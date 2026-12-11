@@ -180,6 +180,8 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   // ---------------------------------------------------------------- dares from watchers: data it may accept or refuse, with cooldowns
   const dareHits = new Map<string, number[]>(); let dareDay = ''; let dareToday = 0;
   app.get('/api/adventures', async () => r.adventures.publicView());
+  app.get('/api/inventions', async () => r.inventions.publicView());
+  app.get('/api/wider', async () => r.verbs.publicView());
   app.get('/api/interests', async () => r.interests.publicView());
   app.post<{ Body: { name?: string; text?: string } }>('/api/dare', async (req, reply) => {
     const b = req.body ?? {}, k = clientKey(req), now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
@@ -235,6 +237,10 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.post<{ Params: { id: string } }>('/api/admin/block/:id', { preHandler: requireAdmin }, async (req) => { desk.block(req.params.id); return { ok: true }; });
   app.post<{ Params: { id: string } }>('/api/admin/exhibit/:id/hide', { preHandler: requireAdmin }, async (req) => { desk.hideExhibit(Number(req.params.id)); return { ok: true }; });
   app.get('/api/admin/status', { preHandler: requireAdmin }, async () => ({ llm: r.llm.stats, memory: m().stats(), paused: runner.paused, lastError: runner.lastError }));
+  app.get('/api/admin/inventions', { preHandler: requireAdmin }, async () => r.inventions.ownerView());
+  app.post<{ Params: { id: string; on: string } }>('/api/admin/inventions/:id/:on', { preHandler: requireAdmin }, async (req) => ({ ok: r.inventions.disable(Number(req.params.id), req.params.on !== 'enable') }));
+  app.post('/api/admin/inventions-rollback', { preHandler: requireAdmin }, async () => ({ ok: r.inventions.rollback() }));
+  app.post<{ Params: { id: string; status: string } }>('/api/admin/wishes/:id/:status', { preHandler: requireAdmin }, async (req) => ({ ok: ['open', 'seen', 'done', 'declined'].includes(req.params.status) && r.inventions.setWish(Number(req.params.id), req.params.status as any) }));
   if (d.extra) await d.extra(app);
 
   // ---------------------------------------------------------------- websocket: a small state message every tick

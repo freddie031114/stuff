@@ -134,3 +134,7 @@ One line each: decision, why.
 
 - 2026-12-11: The panel Health view is read-only and fed by a 5-minute host snapshot file (ops/resident/health-snapshot.sh, systemd user timer) because the sandboxed app cannot look at the host; the file holds no secrets.
 - 2026-12-11: Talk answers draw only on real state (goal, workshop piece, long work, weekly topic, journal); the model is told to say it has not seen a thing rather than invent one, and the instinct fallback never repeats a recent reply and never shows coordinates.
+
+- 2026-12-11: Inventions run in QuickJS (WASM, single-file variant so it bundles) with host functions that only record requests; the host validates and caps them. A source deny-list blocks built-ins that run long in native code, since the CPU deadline cannot interrupt them (found by testing: a huge array fill held the thread 3 s).
+- 2026-12-11: The wider-world verbs are one action (`venture` + verb + short text) so a turn stays cheap for the model; results are written as data and journal lines, and always recoverable.
+- 2026-12-11: Any public website is now on by default for its machine (owner can switch it off in the panel; STOP and the private-address blocks stay).

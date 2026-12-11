@@ -1,0 +1,94 @@
+import { describe, it, expect } from 'vitest';
+import { Resident } from '../src/resident/resident';
+import { loadResidentConfig } from '../src/resident/config';
+import { runScript, type Facts } from '../src/resident/sandbox';
+import { ActionSchema } from '../src/resident/actions';
+
+const mk = (seed = 52) => new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: String(seed), RESIDENT_DIFFICULTY: 'gentle' } as any));
+const F: Facts = { tick: 5, day: 1, energy: 70, hour: 9, weather: 'clear', inv: { stone: 2 }, seed: 9 };
+const tick = () => new Promise((r) => setTimeout(r, 30));
+const GOOD = "function run(world){ world.say('A tiny bell rings in the grass.'); world.mood('curiosity', 3); if (world.rand() < 2) world.give('stone', 1); }";
+
+describe('sandbox: scripts cannot hurt anything', () => {
+  it('runs a normal script and records requests only', async () => {
+    const r = await runScript(GOOD, F); expect(r.ok).toBe(true); expect(r.effects.map((e) => e.t)).toEqual(['say', 'mood', 'give']);
+  });
+  it('stops an infinite loop within the time limit', async () => {
+    const t0 = Date.now(); const r = await runScript('function run(){ while(true){} }', F);
+    expect(r.ok).toBe(false); expect(r.timedOut).toBe(true); expect(Date.now() - t0).toBeLessThan(1500);
+  });
+  it('survives a memory bomb and runaway recursion', async () => {
+    const m = await runScript('function run(){ var a=[]; while(true){ a.push({x:[1,2,3]}); } }', F); expect(m.ok).toBe(false);
+    for (const bomb of ['var a=[]; while(true){ a.push(new Array(100000).fill(1)); }', "var s='x'; while(true){ s=s.repeat(1000); }", "var a=[1]; while(true){ a=a.concat(a); }", "var f=[]['fi'+'ll']; f.call([],1)", "[].constructor.constructor('x')", "var a=[1,2]; a[`fill`](1)"]) {
+      const t0 = Date.now(); const b = await runScript(`function run(){ ${bomb} }`, F); expect(b.ok).toBe(false); expect(Date.now() - t0).toBeLessThan(500);
+    }
+    const s = await runScript('function run(){ function f(){ return f()+1 } f(); }', F); expect(s.ok).toBe(false);
+    const big = await runScript('function run(){ var s="x"; while(true){ s=s+s; } }', F); expect(big.ok).toBe(false);
+  });
+  it('has no way out: no process, require, fetch, files, timers, modules, or host objects', async () => {
+    for (const probe of ['process', 'require', 'fetch', 'module', 'Buffer', 'setTimeout', 'XMLHttpRequest', 'WebAssembly', 'globalThis.process', "(function(){return this})().process", "Function('return process')()", "eval('require')", "[].constructor.constructor('return process')()"]) {
+      const r = await runScript(`function run(world){ var v; try { v = ${probe}; } catch (e) { return; } if (v !== undefined) world.say('ESCAPED ' + String(v)); }`, F);
+      expect(r.effects.some((e: any) => /ESCAPED/.test(e.text ?? ''))).toBe(false);
+    }
+  });
+  it('rejects empty, huge or run-less scripts and caps how many requests one run can make', async () => {
+    expect((await runScript('', F)).ok).toBe(false); expect((await runScript('x'.repeat(2500), F)).ok).toBe(false); expect((await runScript('var a=1;', F)).ok).toBe(false);
+    const many = await runScript("function run(world){ for (var i=0;i<500;i++) world.say('hello there'); }", F); expect(many.ok).toBe(true); expect(many.effects.length).toBeLessThanOrEqual(12);
+  });
+});
+
+describe('inventions: data, verbs, trials, wishes, rollback', () => {
+  it('invents data things, which reveal their properties by trying', async () => {
+    const r = mk(); await r.runTicks(30); r.engine.me.inventory.stone = 3; r.engine.me.inventory.sand = 3;
+    expect(ActionSchema.safeParse({ type: 'invent', kind: 'item', name: 'warm stone', props: { warmth: 3 } }).success).toBe(true);
+    expect(ActionSchema.safeParse({ type: 'invent', kind: 'item', name: 'x', props: { warmth: 99 } }).success).toBe(false);
+    expect(r.inventions.invent({ kind: 'item', name: 'humming stone', text: 'a stone that hums when held', props: { sound: 3, warmth: 1 }, needs: { stone: 1 } }).ok).toBe(true);
+    expect(r.engine.me.inventory.stone).toBe(2);
+    expect(r.inventions.invent({ kind: 'item', name: 'humming stone' }).ok).toBe(false);
+    expect(r.inventions.invent({ kind: 'item', name: 'gold coin', needs: { money: 1 } }).ok).toBe(false);
+    expect(r.inventions.invent({ kind: 'item', name: 'dream cheese', needs: { cheese: 2 } }).ok).toBe(false);
+    expect(r.inventions.use('humming').ok).toBe(true);
+    const v = r.inventions.publicView().list.find((i) => i.name === 'humming stone')!; expect(v.found).toBeTruthy(); expect(v.uses).toBe(1);
+    expect(r.mem.journal({ kind: 'note', limit: 50 }).some((j: any) => /Tested: humming stone/.test(j.title))).toBe(true);
+  });
+  it('a verb script is dry-run, trialled, then kept after clean runs', async () => {
+    const r = mk(); await r.runTicks(30); await r.inventions.ready;
+    expect(r.inventions.invent({ kind: 'verb', name: 'listen to the grass', text: 'a small way to hear things', script: GOOD }).ok).toBe(true);
+    const inv = r.inventions.s.list[0]; expect(inv.status).toBe('trial'); await tick();
+    expect(inv.log.some((l) => /dry run ok/.test(l))).toBe(true);
+    for (let i = 0; i < 3; i++) { r.inventions.use('listen to the grass'); await tick(); }
+    expect(inv.status).toBe('kept'); expect(inv.clean).toBeGreaterThanOrEqual(3);
+  });
+  it('a broken or hostile script is discarded in the dry run, or switched off after two failures', async () => {
+    const r = mk(); await r.runTicks(30); await r.inventions.ready;
+    r.inventions.invent({ kind: 'verb', name: 'endless song', script: 'function run(){ while(true){} }' }); await tick();
+    expect(r.inventions.s.list[0].status).toBe('discarded');
+    r.inventions.invent({ kind: 'verb', name: 'sometimes fine', script: "function run(world){ if (world.day > 0) { throw new Error('nope'); } world.say('fine fine'); }" });
+    const inv = r.inventions.s.list[1]; inv.status = 'kept'; inv.strikes = 0; inv.script = "function run(){ throw new Error('boom'); }";
+    r.inventions.use('sometimes fine'); await tick(); r.inventions.use('sometimes fine'); await tick();
+    expect(inv.status).toBe('disabled'); expect(r.inventions.use('sometimes fine').ok).toBe(false);
+  });
+  it('script effects are capped: unknown items, huge numbers, and unseemly words are dropped; the daily budget holds', async () => {
+    const r = mk(); await r.runTicks(30); await r.inventions.ready; const before = r.engine.me.needs.curiosity;
+    r.inventions.invent({ kind: 'verb', name: 'greedy', script: "function run(world){ world.give('gold', 99); world.give('stone', 99); world.mood('curiosity', 9999); world.mood('health', 50); world.say('hi there friend'); }" }); await tick();
+    const inv = r.inventions.s.list[0]; inv.status = 'kept';
+    r.engine.me.needs.health = 60; r.inventions.use('greedy'); await tick();
+    expect(r.engine.me.needs.health).toBe(60); expect(r.engine.me.inventory.gold).toBeUndefined(); expect(r.engine.me.needs.curiosity - before).toBeLessThanOrEqual(8);
+    r.inventions.s.runsToday = 20; expect(r.inventions.use('greedy').ok).toBe(false);
+  });
+  it('owner can disable and roll back; wishes are listed and moderated', async () => {
+    const r = mk(); await r.runTicks(30); r.engine.me.inventory.stone = 3;
+    r.inventions.invent({ kind: 'item', name: 'first thing', props: { light: 2 } }); r.inventions.invent({ kind: 'creature', name: 'lamp moth', props: { light: 4 } });
+    expect(r.inventions.s.list.length).toBe(2);
+    expect(r.inventions.rollback()).toBe(true); expect(r.inventions.s.list.length).toBe(1);
+    expect(r.inventions.disable(r.inventions.s.list[0].id)).toBe(true); expect(r.inventions.use('first thing').ok).toBe(false);
+    expect(r.inventions.wish('I wish the river could carry my boat to the sea by itself').ok).toBe(true);
+    expect(r.inventions.wish('hi').ok).toBe(false);
+    expect(r.inventions.publicView().wishes.length).toBe(1); expect(r.inventions.setWish(1, 'seen')).toBe(true);
+  });
+  it('stays in-world: nothing it writes mentions what it is not supposed to know', async () => {
+    const r = mk(); await r.runTicks(30); await r.inventions.ready; r.engine.me.inventory.stone = 3;
+    r.inventions.invent({ kind: 'verb', name: 'bell', script: GOOD }); await tick(); r.inventions.use('bell'); await tick();
+    const t = r.mem.journal({ limit: 200 }).map((j: any) => `${j.title} ${j.text}`).join('\n'); expect(t).not.toMatch(/\b(AI|simulation|language model|the owner|tokens?)\b/);
+  });
+});

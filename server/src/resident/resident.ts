@@ -23,6 +23,8 @@ import { SelfStore, emptyDoc, renderDoc, SECTIONS, MAX_CHANGES_PER_REVISION, typ
 import { InnerLife } from './inner.js';
 import { Wonders } from './wonders.js';
 import { Works } from './works.js';
+import { WorldVerbs } from './worldverbs.js';
+import { Inventions } from './inventions.js';
 import { Moments } from './moments.js';
 import { Interact } from './interact.js';
 import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
@@ -32,6 +34,10 @@ const MOMENT_TITLE: Record<string, string> = { discovery: 'A discovery', build: 
 export function describeAction(a: Action): string {
   switch (a.type) {
     case 'move_to': return a.place ? `go to ${a.place}` : 'walk somewhere';
+    case 'invent': return `invent ${a.kind} ${a.name}`;
+    case 'use_invention': return `try ${a.name}`;
+    case 'wish': return 'make a wish';
+    case 'venture': return `${a.verb}${a.text ? `: ${a.text.slice(0, 40)}` : ''}`;
     case 'gather': return `gather ${a.what}`;
     case 'eat': return `eat ${a.item}`;
     case 'craft': case 'cook': return `${a.type} ${a.recipe}`;
@@ -101,6 +107,8 @@ export class Resident {
   inner!: InnerLife;
   interests!: Interests;
   adventures!: Adventures;
+  verbs!: WorldVerbs;
+  inventions!: Inventions;
   wonders!: Wonders;
   works!: Works;
   topics!: TopicMemory;
@@ -157,6 +165,8 @@ export class Resident {
     this.inner = new InnerLife(this);
     this.interests = new Interests(this);
     this.adventures = new Adventures(this);
+    this.verbs = new WorldVerbs(this);
+    this.inventions = new Inventions(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
     const pend = this.mem.loadState<Outcome[]>('pending');
@@ -212,7 +222,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -280,6 +290,8 @@ export class Resident {
         return;
       }
       case 'think': e.me.lastTurnTick = e.tick; return;
+      case 'invent': case 'use_invention': case 'wish': { const res = a.type === 'invent' ? this.inventions.invent(a) : a.type === 'wish' ? this.inventions.wish(a.text) : this.inventions.use(a.name); e.me.lastTurnTick = e.tick; if (!res.ok) e.note({ kind: 'cannot', text: res.msg, valence: -0.05, importance: 1, topics: ['inventing'] }); return; }
+      case 'venture': { const res = this.verbs.do(a.verb, a.text); if (!res.ok) e.note({ kind: 'cannot', text: res.msg, valence: -0.05, importance: 1, topics: [a.verb] }); return; }
       case 'request_account': case 'list_for_sale': case 'request_spend': {
         e.me.lastTurnTick = e.tick;
         const res = this.outside ? this.outside.act(a) : { ok: false, why: 'I have no connection to the world outside.' };
@@ -416,7 +428,7 @@ export class Resident {
     const e = this.engine;
     switch (ev.type) {
       case 'slept': if (e.tick - this.orch.lastReflectTick > 60) await this.nightly(); break;
-      case 'day': this.interests.onNewDay(ev.day); this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); this.dailySummary(ev.day); break;
+      case 'day': this.interests.onNewDay(ev.day); this.verbs.onNewDay(ev.day); this.inventions.onNewDay(ev.day); this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); this.dailySummary(ev.day); break;
       case 'say': this.orch.outbox.push({ tick: ev.tick, text: String(ev.data?.text ?? ''), to: ev.data?.to }); if (this.orch.outbox.length > 50) this.orch.outbox.shift(); this.emit('say', ev.data); break;
       case 'question': { const q = this.mem.addQuestion(String(ev.data.question), ev.day); if (q.isNew) this.emit('question', ev.data); break; }
       case 'made': { try { this.works.onMade(Number(ev.data?.id)); } catch { /* a writing hiccup never stops a life */ } const c = this.engine.state.creations.find((x) => x.id === ev.data?.id); if (c) ev.data = { ...ev.data, title: c.title }; this.noteMoment(ev); this.emit('made', ev.data); break; }

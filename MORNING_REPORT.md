@@ -4,6 +4,8 @@ _Plain language. Older reports: [docs/history/](docs/history/)._
 
 ## Read this first
 
+**Newest (2026-12-11, Taiwan afternoon):** it now has interests, boldness and adventures, a wondering self-image (it does not call itself an AI), any public website on by default for its machine, a set of wider-world verbs (explore past the edge, dig, fish, boat, carve/paint, tame, beacon, trap, shrine, climb, machines, time capsules), and a way to invent things (items, creatures, machines, and small sandboxed scripts). The owner panel has a new Inventions tab to switch things off or roll back. Details: docs/WORLD_GROWTH.md.
+
 **Public address:** https://most-described-kenneth-elderly.trycloudflare.com (a free quick tunnel; it changes if the tunnel restarts: you get an ntfy message with the new one, it is also in `~/resident-public-url` on the ops box, and `ops/resident/run.sh url` prints it).
 **Where it lives now:** the Resident moved to the OVH (ops) box at about 18:08 UTC on 2026-12-10. It runs as two `systemd --user` services (`resident-app`, `resident-tunnel`) locked into its own folders by Landlock, with the same memory and CPU limits as before. The old copy on vpn2 is **stopped and disabled, not deleted**; the VPN there was not touched.
 **Panel:** the same address plus `/panel`. The password is `RESIDENT_PANEL_PASSWORD` in `~/resident/resident.env` on the ops box (same value as before; I do not put passwords in git).
