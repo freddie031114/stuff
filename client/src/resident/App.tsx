@@ -5,7 +5,7 @@ import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, 
 import { AppLinks } from './pwa';
 import { Talk } from './talk';
 import { ResidentScene } from './scene';
-import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
+import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story, Looking } from './tabs';
 import { Ambient } from '../audio/ambient';
 import { BottomBar, SECTIONS, slotOf } from './nav';
 import { OwnerBar } from './ownerbar';
@@ -72,7 +72,7 @@ export function App() {
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
+  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, looking: Looking, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">

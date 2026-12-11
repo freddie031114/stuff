@@ -197,3 +197,8 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .episode h3{margin:2px 0 6px;font-size:18px}
 .episode ol{margin:6px 0 8px 18px;padding:0}.episode li{margin:3px 0}
 .episode .joke{font-style:italic}.episode .cliff{opacity:.85}.episode .hook{margin:6px 0 4px}
+
+/* "Looking back": folded sections */
+.fold{border-top:1px solid rgba(255,255,255,.1);padding:2px 0}
+.foldh{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;background:none;border:0;color:inherit;font:600 15px system-ui,sans-serif;text-align:left;padding:8px 2px;cursor:pointer}
+.foldh.on{color:#ffd36a}

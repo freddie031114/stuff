@@ -204,3 +204,12 @@ export function Computer() {
     <ul class="wslog">{c.log?.map((l: any, i: number) => <li key={i} class={l.ok ? '' : 'bad'}><small>{new Date(l.ts).toLocaleTimeString()}</small> {l.do} {l.target}</li>)}</ul>
   </div>);
 }
+
+/** Five slow, similar "how it has changed" pages folded into one: each part opens on tap and only loads then. The old links still open each part on its own. */
+export function Looking() {
+  const parts: Array<[string, string, () => any]> = [['story', 'Life story', Story], ['changes', 'How it has changed', Changes], ['growth', 'Growth', Growth], ['dayone', 'Day one and now', DayOne], ['wrong', 'Things it got wrong', Wrong]];
+  const [open, setOpen] = useState<string | null>('story');
+  return (<div class="pane"><p class="lede">The slow story of who it has become. Tap a part to open it.</p>
+    {parts.map(([id, label, C]) => <section key={id} class="fold"><button class={`foldh ${open === id ? 'on' : ''}`} aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{label}<span aria-hidden="true">{open === id ? '–' : '+'}</span></button>{open === id && <C />}</section>)}
+  </div>);
+}

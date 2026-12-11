@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 
 /** Every section keeps its old id (so old #links still work); they are just grouped behind five calm slots. */
 export const SECTIONS: Record<string, string> = {
-  feed: 'Story feed', highlights: 'Highlights', cheer: 'Cheer & vote', world: 'Wonders',
+  feed: 'Story feed', highlights: 'Highlights', cheer: 'Cheer & vote', world: 'Wonders', looking: 'Looking back',
   talk: 'Talk',
   think: 'Watch it think', inner: 'Inner life', journal: 'Journal', changes: 'How I’ve changed', growth: 'Growth', dayone: 'Day one vs now', story: 'Life story', wrong: 'Things I got wrong',
   computer: 'Its computer',
@@ -13,7 +13,7 @@ export interface Slot { id: string; icon: string; label: string; direct?: string
 export const SLOTS: Slot[] = [
   { id: 'watch', icon: 'eye', label: 'Watch', groups: [{ title: 'What is happening', items: ['feed', 'highlights', 'world'] }, { title: 'Join in', items: ['cheer'] }] },
   { id: 'talk', icon: 'chat', label: 'Talk', direct: 'talk' },
-  { id: 'mind', icon: 'mind', label: 'Mind', groups: [{ title: 'Right now', items: ['think', 'inner'] }, { title: 'Looking back', items: ['journal', 'story', 'changes', 'growth', 'dayone', 'wrong'] }] },
+  { id: 'mind', icon: 'mind', label: 'Mind', groups: [{ title: 'Right now', items: ['think', 'inner'] }, { title: 'Looking back', items: ['journal', 'looking'] }] },
   { id: 'computer', icon: 'screen', label: 'Computer', direct: 'computer' },
   { id: 'more', icon: 'more', label: 'More', groups: [{ title: 'Its world', items: ['settlement', 'knowhow', 'gallery'] }, { title: 'You', items: ['visit'] }] },
 ];

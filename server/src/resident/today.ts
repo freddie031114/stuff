@@ -11,18 +11,20 @@ export function todayView(r: Resident) {
   const adv = r.adventures.s, last = adv.log[adv.log.length - 1];
   if (adv.pending) items.push({ kind: 'adventure', icon: '🧭', label: 'Right now', text: adv.pending.title, tab: 'world' });
   else if (last && day - last.day <= 2) items.push({ kind: 'adventure', icon: '🧭', label: day === last.day ? 'Today' : 'Yesterday', text: `${last.title}: ${last.telling}`.slice(0, 160), tab: 'world', momentId: last.momentId });
+  const nb = r.neighbors.here(); const talk = r.neighbors.s.log[r.neighbors.s.log.length - 1];
+  if (nb.length) items.push({ kind: 'neighbors', icon: '👥', label: 'Neighbors', text: `${nb.map((n) => n.id[0].toUpperCase() + n.id.slice(1)).join(' and ')} ${nb.length > 1 ? 'are' : 'is'} here${talk && day - talk.day <= 1 ? `: “${talk.lines[0].text}”`.slice(0, 110) : ''}`, tab: 'inner' });
   const accepted = adv.dares.find((d) => d.status === 'accepted');
   const queued = adv.dares.filter((d) => d.status === 'queued');
   if (accepted) items.push({ kind: 'dare', icon: '🎲', label: 'Dare', text: `${accepted.from} dared it: ${accepted.text}`, tab: 'cheer' });
   else if (queued.length) items.push({ kind: 'dare', icon: '🎲', label: 'Dare waiting', text: `${queued[0].from} dared it: ${queued[0].text}`, tab: 'cheer' });
   const inv = r.inventions.s.list.filter((i) => i.status !== 'discarded' && i.status !== 'disabled').slice(-1)[0];
   if (inv && day - inv.day <= 6) items.push({ kind: 'invention', icon: '💡', label: inv.status === 'trial' ? 'Trying out' : 'Made up', text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: 'world' });
-  const nb = r.neighbors.here(); const talk = r.neighbors.s.log[r.neighbors.s.log.length - 1];
-  if (nb.length) items.push({ kind: 'neighbors', icon: '👥', label: 'Neighbors', text: `${nb.map((n) => n.id[0].toUpperCase() + n.id.slice(1)).join(' and ')} ${nb.length > 1 ? 'are' : 'is'} here${talk && day - talk.day <= 1 ? `: “${talk.lines[0].text}”`.slice(0, 110) : ''}`, tab: 'inner' });
   const top = r.interests.top();
   if (top) items.push({ kind: 'interest', icon: '🔍', label: 'Into', text: `${top.name}${top.depth >= 2 ? ' (deep down the rabbit hole)' : ''}: ${top.blurb}`, tab: 'inner' });
   if (items.length < 4) { const w = r.workshop.publicView().project; if (w) items.push({ kind: 'project', icon: '🛠️', label: 'Making', text: w.title, tab: 'world' }); }
   const lad = r.ladder.publicView(); const nx = lad.next[0];
-  if (items.length < 4 && nx) items.push({ kind: 'wonder', icon: '🪜', label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: 'world' });
-  return { day: day + 1, items: items.slice(0, 4), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
+  if (items.length < 3 && nx) items.push({ kind: 'wonder', icon: '🪜', label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: 'world' });
+  const poll = r.interact.view().poll;
+  const can: TodayItem = { kind: 'wonder', icon: '👆', label: 'You can', text: poll ? `vote: ${poll.question}` : 'send a dare, name a creature, cheer it on', tab: poll ? 'cheer' : 'visit' };
+  return { day: day + 1, items: [...items.slice(0, 3), can], lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
 }
