@@ -138,3 +138,4 @@ One line each: decision, why.
 - 2026-12-11: Inventions run in QuickJS (WASM, single-file variant so it bundles) with host functions that only record requests; the host validates and caps them. A source deny-list blocks built-ins that run long in native code, since the CPU deadline cannot interrupt them (found by testing: a huge array fill held the thread 3 s).
 - 2026-12-11: The wider-world verbs are one action (`venture` + verb + short text) so a turn stays cheap for the model; results are written as data and journal lines, and always recoverable.
 - 2026-12-11: Any public website is now on by default for its machine (owner can switch it off in the panel; STOP and the private-address blocks stay).
+- 2026-12-11: offsite-copy age on the Health view comes from a marker file touched by backup.sh after a successful push (no ssh from the sandboxed app). The garden critter is named by year (`critterLine`) and appears in the story feed on days where day%3==1.

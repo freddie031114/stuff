@@ -17,11 +17,11 @@ CRON=$(crontab -l 2>/dev/null | grep -c 'inbox-watch.sh'); AP=$(crontab -l 2>/de
 LASTRUN=$(newest "$HOME/autopilot/logs/run-*.log")
 STOP=false; [ -e "$HOME/autopilot/STOP" ] && STOP=true
 WSFROZEN=false; [ -e "$WS/STOP" ] && WSFROZEN=true
-# the offsite copy is checked by the other server's timer; here we only record what that check last reported, if it did
+# the offsite copy: backup.sh touches data/offsite-ok after a successful push to the other server; its age is shown here
 python3 - "$TMP" <<PY
 import json,sys,time
 d={"at":int(time.time()*1000),"diskUsedPct":$USED,"diskFreeBytes":$FREE,
- "backup":{"newest":"$(basename "${BK:-none}")","ageSeconds":$(age "$BK")},
+ "backup":{"newest":"$(basename "${BK:-none}")","ageSeconds":$(age "$BK"),"offsiteAgeSeconds":$(age "$BASE/data/offsite-ok")},
  "services":{"app":"$(svc resident-app)","tunnel":"$(svc resident-tunnel)","computer":"$(svc resident-workstation)","computerTunnel":"$(svc resident-workstation-tunnel)","addressWatch":"$(svc resident-urlwatch)","backupTimer":"$(svc resident-backup.timer)"},
  "watcher":{"inboxCron":$CRON>0,"autopilotCron":$AP>0,"stopFileSet":$( [ "$STOP" = true ] && echo True || echo False ),"lastRunLogAgeSeconds":$(age "$LASTRUN")},
  "computerFrozen":$( [ "$WSFROZEN" = true ] && echo True || echo False )}

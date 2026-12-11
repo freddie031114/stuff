@@ -19,5 +19,5 @@ if [ "${1:-}" != local ]; then
   # nightly run: tidy logs and scratch space too
   [ -x "$(dirname "$0")/housekeeping.sh" ] && "$(dirname "$0")/housekeeping.sh" || true
   ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST" 'mkdir -p /root/resident-offsite' && scp -q -o BatchMode=yes "$T.gz" "$OUT/self-$STAMP.tgz" "$HOST:/root/resident-offsite/" && \
-  ssh -o BatchMode=yes "$HOST" 'ls -1t /root/resident-offsite/resident-*.db.gz 2>/dev/null | tail -n +15 | xargs -r rm -f; ls -1t /root/resident-offsite/self-*.tgz 2>/dev/null | tail -n +15 | xargs -r rm -f' && echo "second copy on the other server" || echo "(second copy failed)"
+  ssh -o BatchMode=yes "$HOST" 'ls -1t /root/resident-offsite/resident-*.db.gz 2>/dev/null | tail -n +15 | xargs -r rm -f; ls -1t /root/resident-offsite/self-*.tgz 2>/dev/null | tail -n +15 | xargs -r rm -f' && { touch "$BASE/data/offsite-ok"; echo "second copy on the other server"; } || echo "(second copy failed)"
 fi

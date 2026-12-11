@@ -6,7 +6,7 @@ import type { ResidentRunner } from './runner.js';
 /** Host-side facts written every 5 minutes by ops/resident/health-snapshot.sh into the data folder (the app is sandboxed and cannot look at the host itself). */
 export interface HostSnapshot {
   at: number; diskUsedPct: number; diskFreeBytes: number;
-  backup: { newest: string; ageSeconds: number | null };
+  backup: { newest: string; ageSeconds: number | null; offsiteAgeSeconds?: number | null };
   services: Record<string, string>;
   watcher: { inboxCron: boolean; autopilotCron: boolean; stopFileSet: boolean; lastRunLogAgeSeconds: number | null };
   computerFrozen: boolean;
@@ -34,6 +34,8 @@ export function hostLines(host: HostSnapshot | null, ageSeconds: number | null):
   if (!host) { lines.push({ label: 'Host facts', value: 'not available yet (run ops/resident/run.sh install, then wait 5 minutes)', level: 'warn' }); return lines; }
   const b = host.backup.ageSeconds;
   lines.push({ label: 'Last backup', value: b === null ? 'none found' : `${hours(b)} ago (${host.backup.newest})`, level: b === null || b > 26 * 3600 ? 'bad' : b > 25 * 3600 ? 'warn' : 'ok' });
+  const o = host.backup.offsiteAgeSeconds;
+  if (o !== undefined) lines.push({ label: 'Copy on the other server', value: o === null ? 'no successful push recorded yet' : `${hours(o)} ago`, level: o === null ? 'warn' : o > 27 * 3600 ? 'bad' : o > 26 * 3600 ? 'warn' : 'ok' });
   lines.push({ label: 'Disk', value: `${host.diskUsedPct}% used, ${(host.diskFreeBytes / 1e9).toFixed(0)} GB free`, level: host.diskUsedPct >= 90 ? 'bad' : host.diskUsedPct >= 80 ? 'warn' : 'ok' });
   const names: Record<string, string> = { app: 'The Resident', tunnel: 'Public address (tunnel)', computer: 'Its computer', computerTunnel: 'Computer link', addressWatch: 'Address watcher', backupTimer: 'Nightly backup timer' };
   for (const [k, label] of Object.entries(names)) { const v = host.services[k]; if (v !== undefined) lines.push({ label, value: v, level: v === 'active' ? 'ok' : 'bad' }); }

@@ -22,6 +22,13 @@ describe('owner Health view', () => {
     expect(l.every((x) => x.level === 'ok')).toBe(true);
     expect(l.find((x) => x.label === 'Last backup')?.value).toMatch(/1\.0 h|60 min/);
   });
+  it('shows the age of the copy on the other server and flags a stale or missing one', () => {
+    const by = (l: ReturnType<typeof hostLines>, n: string) => l.find((x) => x.label === n)!;
+    expect(by(hostLines(snap({ backup: { newest: 'a', ageSeconds: 60, offsiteAgeSeconds: 7200 } }), 30), 'Copy on the other server').level).toBe('ok');
+    expect(by(hostLines(snap({ backup: { newest: 'a', ageSeconds: 60, offsiteAgeSeconds: 30 * 3600 } }), 30), 'Copy on the other server').level).toBe('bad');
+    expect(by(hostLines(snap({ backup: { newest: 'a', ageSeconds: 60, offsiteAgeSeconds: null } }), 30), 'Copy on the other server').level).toBe('warn');
+    expect(hostLines(snap(), 30).find((x) => x.label === 'Copy on the other server')).toBeUndefined();
+  });
   it('flags an old backup, a full disk, a stopped service and a missing watcher', () => {
     const l = hostLines(snap({ backup: { newest: 'a', ageSeconds: 30 * 3600 }, diskUsedPct: 93, services: { app: 'active', tunnel: 'failed' }, watcher: { inboxCron: false, autopilotCron: true, stopFileSet: true, lastRunLogAgeSeconds: null } }), 30);
     const by = (k: string) => l.find((x) => x.label === k)!;

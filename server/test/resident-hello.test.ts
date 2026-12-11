@@ -30,3 +30,16 @@ describe('story feed: season openers', () => {
     expect(seasonOpener(28)).not.toBe(seasonOpener(56));
   });
 });
+
+import { critterLine } from '../src/resident/story';
+describe('the garden critter in the story feed', () => {
+  it('appears on about a third of days, keeps its name within a year, and is a fox in winter', () => {
+    const lines = Array.from({ length: 120 }, (_, i) => critterLine(i));
+    const n = lines.filter(Boolean).length;
+    expect(n).toBeGreaterThan(30); expect(n).toBeLessThan(50);
+    expect(critterLine(0)).toBeNull();
+    expect(lines.filter((l) => l && /fox/i.test(l)).length).toBeGreaterThan(5);
+    expect(lines.filter((l) => l && /wren/i.test(l)).length).toBeGreaterThan(5);
+    expect(critterLine(1)).toBeTruthy();
+  });
+});

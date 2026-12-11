@@ -43,7 +43,7 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] R2 phone first impression: "right now" strip under the header, 3-step quick tour, header overlap fixed, hashed assets cached for a year (2026-12-11). Checked at 360 and 412 px with the workstation's Chromium: no horizontal scroll, no console errors.
 - [x] R1 shareable cards: `/moment/:id`, `/day/:n`, `/work/:id` with link previews, Share buttons; long works (story/song/poem over days) with a recurring character.
 - [x] R1: home garden flowers that spread with the days and change colour with the season (snow mounds in winter), and a recurring wren (fox at dusk in winter) (client scene.ts, visual only; 2026-12-11).
-- [ ] R1 still open: a daily timelapse; a real PNG preview image per card (needs an image library; today the card uses the house icon); the wren could be named and mentioned in the story feed.
+- [ ] R1 still open: a daily timelapse; a real PNG preview image per card (needs an image library; today the card uses the house icon); (done: the wren/fox is named by year and mentioned about one day in three in the story feed, `critterLine`).
 - [ ] The weekly follow habit uses Google News RSS search; if that feed is ever blocked or noisy, fall back to BBC topic feeds. Check `/api/follow` for items after a few days.
 - [ ] R2 still open: smoother camera on phones (measure), light theme (the UI is dark by design).
 - [x] R4 real-world capability: topic memory (`TopicMemory`), a weekly follow-a-topic habit that reads news on its computer and writes a weekly note, and two drafts a week for the owner (a post and a week-recap email) through the Outbox (`follow.ts`; 2026-12-11).
@@ -59,5 +59,5 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] 5 Chat quality: answers from real goal/workshop/long work/topic, ask chips on Talk, varied instinct replies (`chatmind.ts`).
 - [x] 6 Owner Health view on the panel (`health.ts`, `ops/resident/health-snapshot.sh`, timer `resident-health.timer`).
 - [ ] Winter loop: cold -> shelter -> branches -> cold fills most thoughts; give it cosy indoor things to do when warmth is fine (watch with `scripts/watch-audit.mjs`).
-- [ ] Health view could show the age of the offsite copy (today only the off-box timer on vpn2 checks it and sends ntfy).
+- [x] Health view shows the age of the copy on the other server (`backup.sh` touches `data/offsite-ok` after a successful push; 2026-12-11 run 3).
 - [ ] A daily timelapse clip is still open (the /day card with a PNG exists).

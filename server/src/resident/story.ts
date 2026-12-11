@@ -75,6 +75,20 @@ export function seasonOpener(day: number): string | null {
   return opts[Math.floor(day / (DAYS_PER_SEASON * 4)) % opts.length];
 }
 
+const WREN_NAMES = ['Tuppence', 'Biscuit', 'Nib', 'Pocket'];
+const FOX_NAMES = ['Ember', 'Rusty', 'Dusk'];
+const WREN_LINES = ['{n} the wren was hopping about the garden again.', 'The wren, {n}, sang from the roof for a while.', '{n} the wren stole a crumb and looked pleased about it.'];
+const FOX_LINES = ['{n}, the fox, came by the house at dusk and left without a word.', 'A fox it has named {n} watched the fire from a distance.', 'Fresh fox prints by the door: {n} again.'];
+/** the recurring garden critter (a wren, a fox in winter), named by the year so the name is steady within it; a line on about one day in three, null otherwise */
+export function critterLine(day: number): string | null {
+  if (day <= 0 || day % 3 !== 1) return null;
+  const season = SEASONS[Math.floor((day % (DAYS_PER_SEASON * 4)) / DAYS_PER_SEASON)];
+  const year = Math.floor(day / (DAYS_PER_SEASON * 4));
+  const fox = season === 'winter';
+  const names = fox ? FOX_NAMES : WREN_NAMES, lines = fox ? FOX_LINES : WREN_LINES;
+  return lines[Math.floor(day / 3) % lines.length].replace('{n}', names[year % names.length]);
+}
+
 export interface FeedDay { day: number; text: string; mood: string | null; learned: string[]; items: Array<{ id: number; tick: number; kind: string; title: string; intensity: number; x: number; y: number }> }
 
 export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] {
@@ -92,8 +106,8 @@ export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] 
     const text = top.length ? `${name} ${join(phrases(top))}.${mood ? ` Feeling ${mood}.` : ''}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ''}.`;
     const learned = learnedOnDay(r, d);
     const learnedText = learned.length ? ` It wrote down what it learned: “${learned[0]}”` : '';
-    const opener = seasonOpener(d);
-    out.push({ day: d, text: (opener ? `${opener} ` : '') + text.replace(/\.\.$/, '.') + learnedText, mood, learned, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
+    const opener = seasonOpener(d), critter = critterLine(d);
+    out.push({ day: d, text: (opener ? `${opener} ` : '') + text.replace(/\.\.$/, '.') + learnedText + (critter ? ` ${critter}` : ''), mood, learned, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
   }
   return out;
 }
