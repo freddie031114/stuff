@@ -102,3 +102,7 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED once (e8f1c90 via `ops/resident/deploy.sh`), `run.sh install` run to add the health timer; app and tunnel active, public URL 200.
 - NEXT (not yet live): ten look-it-up phrasings and the shorter working-on line; winter loop (cold, shelter, branches) still fills most thoughts; offsite-copy age in the Health view; daily timelapse.
 - BROKEN: nothing known. The last chat reply history showed the older canned fallback; new replies use the new instinct.
+## 2026-12-11 (message 9 wrap-up, run 08:30 UTC)
+- DONE: verified message 9 items 1-6 all committed; 480 tests pass, typecheck clean; deployed 921d81f (backup taken, healthy, public URL 200, no errors); OUTBOX and MORNING_REPORT updated.
+- NEXT: winter thought loop, offsite age in Health view, daily timelapse (BACKLOG).
+- BROKEN: nothing known. Note: `/opt/resident/bin/tunnel-url.sh` does not exist on this box; use `ops/resident/run.sh url`.
