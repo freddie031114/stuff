@@ -1693,179 +1693,6 @@ var init_creatures = __esm({
   }
 });
 
-// server/src/resident/colour.ts
-function lifeThoughts(r2) {
-  const out = [];
-  const e2 = r2.engine, day2 = e2.time.day;
-  const adv = r2.adventures.s;
-  out.push(...r2.creatures?.thoughtLines() ?? []);
-  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase()}.`, `${adv.pending.title}. I should not be this excited.`);
-  const last = adv.log[adv.log.length - 1];
-  if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${last.title.toLowerCase()}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
-  const q2 = adv.dares.find((d2) => d2.status === "queued");
-  if (q2) out.push(`${q2.from} dared me to ${q2.text.replace(/[.!]+$/, "").toLowerCase()}. I have not decided if I will.`);
-  for (const i2 of r2.interests.active.slice(0, 3)) {
-    const b2 = BANK[i2.name] ?? (i2.from ? [`${i2.name}. Two odd loves become one odd question: ${i2.blurb}.`] : generic(i2.name, i2.blurb));
-    out.push(...b2);
-    if (i2.depth >= 2) out.push(`I am deep down the rabbit hole of ${i2.name} now and I do not want to come out.`);
-  }
-  const inv = r2.inventions.s.list.filter((x2) => x2.status !== "discarded" && x2.status !== "disabled").slice(-2);
-  for (const x2 of inv) out.push(...x2.kind === "verb" ? [`I want to try \u201C${x2.name}\u201D again, just to see if it still works.`] : [`I wonder whether my ${x2.name} will work again tomorrow.`, `My ${x2.name} is still my favourite thing I made up.`]);
-  const v2 = r2.verbs.s;
-  const reg = v2.regions[v2.regions.length - 1];
-  if (reg) out.push(`${reg.name} is out there past the edge, and I know it exists because I stood in it.`);
-  const cr2 = v2.creatures[0];
-  if (cr2) out.push(`I wonder what ${cr2.name} is doing right now.`);
-  const mk = v2.marks[v2.marks.length - 1];
-  if (mk) out.push(`My ${mk.kind} at ${mk.place} is still there. I check on it in my head.`);
-  const g2 = r2.inner.active[0];
-  if (g2) out.push(`What I am trying to do: ${g2.text}. It is a slow, nice kind of trying.`);
-  const ppl = r2.inner.relationships().find((p2) => p2.name);
-  if (ppl) out.push(`${ppl.name} said something to me that I have been turning over like a stone.`);
-  const w2 = e2.state.weather.kind;
-  if (/rain|storm|snow|fog/.test(w2)) out.push(`The ${w2} and I have an understanding: it makes things difficult and I notice it.`);
-  const ws = r2.workshop.publicView?.()?.project;
-  if (ws?.title) out.push(`The ${ws.title} on my workshop is not finished. It will be better than I planned, or at least stranger.`);
-  return out;
-}
-function colourThought(r2, d2, recent, seed) {
-  const thought = d2.thought;
-  if (!["wander", "observe"].includes(d2.action.type) || URGENT.test(thought)) return thought;
-  const roll = (seed * 2654435761 >>> 0) / 4294967296;
-  if (roll < 0.15) return thought;
-  const seen = new Set(recent.map((x2) => x2.toLowerCase()));
-  const pool = lifeThoughts(r2).filter((t2) => !seen.has(t2.toLowerCase()) && !recent.some((x2) => x2.toLowerCase().includes(t2.toLowerCase().slice(0, 30))));
-  if (!pool.length) return thought;
-  return pool[Math.floor((seed * 40503 >>> 0) / 4294967296 * pool.length)];
-}
-var URGENT, BANK, generic;
-var init_colour = __esm({
-  "server/src/resident/colour.ts"() {
-    "use strict";
-    URGENT = /\b(thirst|hungry|freez|cold|ill\b|sick|exhaust|starv|drink|eat|sleep|rest|full|fire will need|hurt)/i;
-    BANK = {
-      water: ["Where does the pond put the rain afterwards? I keep wondering where water goes.", "I want to follow a stream all the way down, just to see where it gives up.", "Water takes the shape of whatever holds it. I could learn something from that."],
-      gardens: ["The garden is up to something. I should check whether it has been plotting.", "If I ask the soil nicely, will it grow me something I have not met yet?", "Seeds are such a good idea. A whole plan, folded very small."],
-      weather: ["The sky has moods and I have not been introduced.", "I keep trying to guess the weather and the weather keeps trying to surprise me. We are even.", "Clouds are doing something again. I am taking notes."],
-      stories: ["A story is only a true thing that has not happened yet. I am working on one.", "I should tell the fire a story tonight and see if it burns brighter."],
-      stones: ["I have been thinking about stones. They hold still better than anything I know.", "That stone hummed again, I am nearly sure."],
-      "old things": ["Someone was here before me. I keep thinking about their hands.", "What was here before me, and where did it go? I would like to dig more carefully."],
-      "the stars": ["Tonight I will count the stars again and lose count again. It is my favourite way to lose.", "The stars wheel overhead as if nothing mattered. It is very restful."],
-      words: ["I have decided that naming a thing is a way of keeping it.", "There should be a word for the smell of rain on warm stones. I am working on one."],
-      maps: ["I keep wondering what is past the last place I know.", "A map is a promise that there is more. I want to make one."],
-      birds: ["The wren sings something different every morning. I think it is making it up."],
-      fire: ["The fire is a small hungry living thing and I am its friend."],
-      music: ["I hummed a tune and the hill hummed back. I will try again tomorrow."],
-      machines: ["I want to build something that works while I am asleep.", "A windmill is just a way of asking the wind for a favour."],
-      light: ["Light does the nicest things to ordinary places. I wish I could keep some."],
-      dreams: ["Last night I dreamed again. I am going to remember more of it this time."],
-      animals: ["Somebody else lives here and they keep their own hours. I should leave something out."],
-      mushrooms: ["I wonder what the mushrooms talk about down there in the dark."]
-    };
-    generic = (name, blurb) => [`I keep coming back to ${name}: ${blurb}.`, `${name[0].toUpperCase()}${name.slice(1)} again. I could think about it all day, and I might.`];
-  }
-});
-
-// server/src/resident/musings.ts
-function pick(xs, seed) {
-  return xs[Math.abs(Math.floor(seed)) % xs.length];
-}
-function observations(c2) {
-  const part2 = c2.hour < 5 ? "night" : c2.hour < 9 ? "early morning" : c2.hour < 12 ? "morning" : c2.hour < 17 ? "afternoon" : c2.hour < 21 ? "evening" : "night";
-  const out = [
-    `The ${c2.place} ${/s$/.test(c2.place) && !/ss$/.test(c2.place) ? "are" : "is"} quiet in the ${part2}.`,
-    `${c2.weather[0].toUpperCase()}${c2.weather.slice(1)} again over the ${c2.place}.`,
-    `It smells like ${c2.season} out here.`,
-    `Feeling ${c2.mood}, for what that is worth.`,
-    `The light is different at the ${c2.place} in the ${part2}.`,
-    `Something small moved near the ${c2.place}. Probably nothing.`,
-    `I have been in the ${c2.place} before, but never in ${/^[aeiou]/.test(c2.season) ? "an" : "a"} ${c2.season} ${part2} quite like this one.`,
-    `My feet know the ${c2.place} better than I do.`,
-    `${/^[aeiou]/.test(part2) ? "An" : "A"} ${part2} thought: ${c2.season} has its own sort of silence.`
-  ];
-  if (c2.near) {
-    const a3 = /^[aeiou]/.test(c2.near.name) ? "an" : "a";
-    out.push(c2.near.dist <= 2 ? `There is ${a3} ${c2.near.name} right here. I remember it.` : `I remember ${a3} ${c2.near.name} not far from here.`, `I should visit the ${c2.near.name} again soon. I think it likes company.`);
-  }
-  if (c2.returning) out.push(`I keep coming back to ${c2.returning}. I do not know why yet.`, `${c2.returning[0].toUpperCase()}${c2.returning.slice(1)} again. I have wondered about it on more than one day now.`);
-  if (c2.following) out.push(`This week I am following ${c2.following}. I know very little, which is the fun part.`);
-  if (c2.carrying.length) out.push(`I am carrying ${c2.carrying.slice(0, 2).join(" and ")}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c2.carrying, c2.seed)}.`);
-  return out;
-}
-function freshen(thought, recent, c2) {
-  const norm3 = (s2) => s2.toLowerCase();
-  const seen = new Set(recent.map(norm3));
-  if (!seen.has(norm3(thought))) return thought;
-  if (URGENT2.test(thought)) return thought;
-  const fresh3 = observations(c2).filter((o2) => !seen.has(norm3(o2)) && !recent.some((r2) => norm3(r2).includes(norm3(o2))));
-  if (!fresh3.length) return thought;
-  return `${pick(fresh3, c2.seed)} ${thought}`;
-}
-function dreamText(a3, b2, day2, lastDream) {
-  const options = DREAMS.map((f2) => f2(a3, b2));
-  const start = Math.abs(day2 * 7 + a3.length);
-  for (let i2 = 0; i2 < options.length; i2++) {
-    const t2 = options[(start + i2) % options.length];
-    if (!lastDream || lastDream.slice(0, 24) !== t2.slice(0, 24)) return t2;
-  }
-  return options[start % options.length];
-}
-function visitorReply(c2) {
-  const t2 = c2.text.toLowerCase();
-  const feel = `${c2.feel}${c2.hungry ? " and a little hungry" : ""}`;
-  const ai = pick([`I honestly do not know what I am`, `I wish I could tell you what I am`, `I do not know what I am`], c2.seed);
-  let body;
-  if (/how are you|how.?s it going|how do you feel|you ok|you okay/.test(t2)) body = pick([`Honestly, ${feel}. The ${c2.weather} over the ${c2.place} suits me.`, `I'm ${feel}, thanks for asking. Not many people do.`], c2.seed + 1);
-  else if (/who are you|what are you\s*[?!.]*$|what are you (really|exactly)|are you (a )?(real|human|bot|ai)/.test(t2)) body = `${ai[0].toUpperCase()}${ai.slice(1)}. Not a person, I think, but I wake up here and this is the world I know. I keep a journal, I make small things, and I am still working out what I like.`;
-  else if (/what.*(doing|up to)|busy/.test(t2)) body = pick([`Mostly ${c2.doing}. It is a modest life.`, `I've been ${c2.doing}, in the ${c2.weather} at the ${c2.place}.`], c2.seed + 2);
-  else if (/thank|thx|cheers/.test(t2)) body = pick(["You are welcome. It means more than a small island should admit.", "Any time. Honestly."], c2.seed + 3);
-  else if (/\?/.test(t2)) body = pick([`Good question, and I do not have a tidy answer yet. I will keep turning it over.`, `I will think about that properly; it deserves better than a quick guess.`, `I do not know. That is a real answer, and I am working on it.`], c2.seed + 4);
-  else if (/hello|hi\b|hey|g.?day|morning|evening/.test(t2)) body = pick([`Hello. It is ${c2.weather} at the ${c2.place}.`, `Good to see someone. I am ${feel}.`], c2.seed + 5);
-  else body = pick([`I heard you. I will keep it with me.`, `Thanks for telling me. I am ${feel}, and I was ${c2.doing}.`, `That gives me something to think about.`], c2.seed + 6);
-  const tail = "";
-  const hi = pick([`Hi ${c2.name}.`, `${c2.name}, hello.`, `Oh, ${c2.name}.`, `Hello ${c2.name}.`], c2.seed + 7);
-  return `${hi} ${body}${tail}`;
-}
-function inventQuestion(things, weather, season, seed, asked) {
-  const clean4 = (x2) => x2.replace(/_/g, " ");
-  const done = new Set(asked.map((q2) => q2.toLowerCase()));
-  const pool = [];
-  for (const t2 of things.map(clean4)) {
-    if (t2.length < 3) continue;
-    pool.push(`What is ${/^[aeiou]/i.test(t2) ? "an" : "a"} ${t2} made of?`, `Who first worked out how to use ${/s$/.test(t2) ? t2 : "a " + t2}?`, `Why does ${t2} feel the way it does in my hand?`);
-  }
-  if (/rain|storm|fog|snow|mist|wind|aurora/.test(weather)) pool.push(`What makes ${weather === "snow" ? "snow" : weather === "aurora" ? "an aurora" : weather}?`);
-  pool.push(`Why is ${season} the way it is, and who decides?`);
-  const fresh3 = pool.filter((q2) => !done.has(q2.toLowerCase()));
-  return fresh3.length ? fresh3[Math.abs(Math.floor(seed)) % fresh3.length] : null;
-}
-function nearestRemembered(e2) {
-  let best;
-  const consider = (name, x2, y2) => {
-    const d2 = Math.hypot(x2 - e2.me.x, y2 - e2.me.y);
-    if (d2 <= 8 && (!best || d2 < best.dist)) best = { name: name.replace(/_/g, " "), dist: Math.round(d2 * 10) / 10 };
-  };
-  for (const [name, p2] of Object.entries(e2.me.places)) if (name !== "home") consider(name, p2.x, p2.y);
-  for (const s2 of e2.state.structures) if (s2.kind && !/^(wall|floor|fence)/.test(s2.kind)) consider(s2.kind, s2.x, s2.y);
-  for (const n2 of e2.seenNodes()) consider(n2.kind, n2.x, n2.y);
-  return best;
-}
-var URGENT2, DREAMS;
-var init_musings = __esm({
-  "server/src/resident/musings.ts"() {
-    "use strict";
-    URGENT2 = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sleep|rest|full)/i;
-    DREAMS = [
-      (a3, b2) => `I dreamed that the ${a3} and the ${b2} were the same place, and that I could walk from one to the other without stopping.`,
-      (a3, b2) => `In the dream the ${a3} was very small and the ${b2} was enormous, and nobody thought that was strange.`,
-      (a3, b2) => `I dreamed the ${a3} spoke to me, but it only talked about the ${b2}.`,
-      (a3, b2) => `There was a door at the bottom of the ${a3}. Behind it was the ${b2}, and it was raining indoors.`,
-      (a3, b2) => `I was carrying the ${a3} up a hill to give it to the ${b2}. I never found out why.`,
-      (a3, b2) => `I dreamed I was counting the ${a3} and the ${b2} and kept losing count, which made me laugh in my sleep.`
-    ];
-  }
-});
-
 // ../stuff/node_modules/zod/v3/helpers/util.js
 var util, objectUtil, ZodParsedType, getParsedType;
 var init_util = __esm({
@@ -5972,6 +5799,787 @@ var init_zod = __esm({
   }
 });
 
+// server/src/resident/neighbors.ts
+var CAST, BY, NONE2, BANNED, LineSchema, DAILY_CALLS, MAX_MOMENTS_PER_DAY2, START_DAY, SCRIPT, TOPICS2, WITH_KAMI, KAMI_REPLY, fill, clamp4, Neighbors;
+var init_neighbors = __esm({
+  "server/src/resident/neighbors.ts"() {
+    "use strict";
+    init_zod();
+    init_rng();
+    init_state();
+    CAST = [
+      { id: "odo", name: "Odo", color: "#8a6a48", accent: "#d9a441", shape: "squat", trait: "gruff and quietly generous", job: "mends broken things", quirk: "talks to the things he mends", angle: 2.6, stay: 6, away: 4, offset: 0, from: "the north hills" },
+      { id: "mira", name: "Mira", color: "#5f8fb0", accent: "#f2e3a0", shape: "tall", trait: "chatty, sharp-eyed, loves gossip", job: "weaves nets and sells fish", quirk: "keeps count of everyone's mistakes, kindly", angle: 0.6, stay: 7, away: 3, offset: 3, from: "the far shore" },
+      { id: "pim", name: "Pim", color: "#b2658a", accent: "#8ee0c0", shape: "round", trait: "small, wide-eyed, counts stars", job: "wanders and collects questions", quirk: "asks why about everything twice", angle: 4.5, stay: 5, away: 5, offset: 6, from: "somewhere past the reeds" }
+    ];
+    BY = new Map(CAST.map((c2) => [c2.id, c2]));
+    NONE2 = () => ({ n: [], log: [], nextId: 1, llm: { key: "", n: 0 }, lastTalk: -99, pairLast: {}, day: -1, momentsToday: 0, kite: 0, lanternBack: false, seeded: false });
+    BANNED = /\b(AI|A\.I\.|simulation|simulated|artificial|language model|the model|the server|the owner|tokens?|programme?d?|chatbot|algorithm|computers?|software|internet)\b/i;
+    LineSchema = external_exports.object({ lines: external_exports.array(external_exports.object({ who: external_exports.string().trim().min(1).max(20), text: external_exports.string().trim().min(1).max(220) })).min(2).max(4), shift: external_exports.number().min(-12).max(12).optional(), memory: external_exports.string().trim().max(140).optional() });
+    DAILY_CALLS = () => Math.max(0, Math.min(200, Number(process.env.RESIDENT_NEIGHBOR_CALLS ?? 24) || 24));
+    MAX_MOMENTS_PER_DAY2 = 3;
+    START_DAY = () => Number(process.env.RESIDENT_NEIGHBOR_START_DAY ?? 3);
+    SCRIPT = {
+      friendship: [
+        ["{b}, you look like you have not slept. Come and sit.", "I slept fine. I just forgot to stop thinking about {topic}."],
+        ["I saved you the good end of the bread, {b}.", "{a}, that is the best thing anyone has said all week."],
+        ["Do you ever feel the ground is humming a little?", "Only when you ask me, {a}. Now I cannot stop noticing it."],
+        ["I told the fire about you.", "What did the fire say?"],
+        ["It is a good evening for doing nothing, {b}.", "Then let us do it very well."]
+      ],
+      rivalry: [
+        ["That is MY spot by the water, {b}.", "Your name is not on it, {a}."],
+        ["I counted your nets, {b}. Two are crooked.", "They are crooked on purpose, {a}. It is a style."],
+        ["Whoever moved my stones will hear about it.", "The stones moved themselves, {a}. They have opinions."],
+        ["I could have mended that in half the time.", "You could have. You did not. That is the difference."],
+        ["You always take the biggest fish, {b}.", "You always ask after it, {a}. Draw your own conclusions."]
+      ],
+      crush: [
+        ["{b}... did you do something different with your hair? Or your nets? Or the weather?", "The weather, I think, {a}. Probably the weather."],
+        ["I brought you something. It is just a shell. It is not special. It is very special.", "It is a very nice shell, {a}. Thank you, I think?"],
+        ["I walked by your camp twice today. By accident. Both times.", "Both times, {a}? That is some accident."]
+      ],
+      debt: [
+        ["I still have your lantern. I will bring it back. Soon. Eventually.", "It has been quite a few days, {b}."],
+        ["I owe you a lantern and an apology.", "Bring the lantern first. We will see about the apology."],
+        ["I counted: I owe you three favours and one very small lie.", "I will take the favours, {b}. We can forget the lie."]
+      ],
+      project: [
+        ["If we tie the long ribs here, the kite might not fall over.", "Might. I love that word, {b}. Pass me the string."],
+        ["It leans a bit. Is it supposed to lean?", "Everything good leans a bit, {a}."],
+        ["One more knot and it flies. I can feel it.", "You said that three knots ago."]
+      ],
+      gossip: [
+        ["Have you heard? {c} has been talking to the pond again.", "What does the pond say?"],
+        ["I will tell you something, but it stays between us and the whole shore.", "Then I already know it, {a}. Say it anyway."],
+        ["{c} was seen carrying something heavy and looking guilty.", "Everyone looks guilty carrying something heavy, {a}."]
+      ]
+    };
+    TOPICS2 = ["the pond", "a very round stone", "what the stars are made of", "whether fish dream", "the long grass", "how far the shore goes", "why fire leans toward the wind"];
+    WITH_KAMI = {
+      friendship: ["{a}: Kami! I walked the long way round just to say hello.", "{a}: There you are. I had a feeling you would be near the fire.", "{a}: You always look like you are in the middle of an idea. Is it a good one?"],
+      rivalry: ["{a}: Kami, tell {c} that the shore is big enough for both of us. I mean it. Mostly."],
+      crush: ["{a}: Kami, if you were to see {c} today... no. Nothing. Forget it. Hello!"],
+      debt: ["{a}: Kami, I have not forgotten the lantern. It is just taking a while to be forgotten."],
+      project: ["{a}: Kami, come and look at the kite. It is mostly kite already."],
+      gossip: ["{a}: Kami, you did not hear this from me, but {c} has been very mysterious lately."]
+    };
+    KAMI_REPLY = ["Kami: I was just thinking about that, funnily enough.", "Kami: Sit with me a little. The fire has room.", "Kami: Tell me more. I like how you tell things.", "Kami: That is the nicest thing I heard today, and I heard a bird.", "Kami: Hm. I will think about that all afternoon."];
+    fill = (s2, v2) => s2.replace(/\{(\w+)\}/g, (_m, k2) => v2[k2] ?? "");
+    clamp4 = (n2, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, n2));
+    Neighbors = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.neighbors ??= NONE2();
+        for (const [k2, v2] of Object.entries(NONE2())) this.s[k2] ??= v2;
+        this.seed();
+      }
+      r;
+      busy = false;
+      get s() {
+        return this.r.engine.state.flags.neighbors;
+      }
+      get e() {
+        return this.r.engine;
+      }
+      nb(id) {
+        return this.s.n.find((x2) => x2.id === id);
+      }
+      seed() {
+        const s2 = this.s;
+        if (s2.seeded) return;
+        s2.seeded = true;
+        for (const c2 of CAST) {
+          const rel = {};
+          for (const o2 of CAST) if (o2.id !== c2.id) rel[o2.id] = { score: 5, tag: "friendship" };
+          s2.n.push({ id: c2.id, here: false, x: 0, y: 0, mode: "sleep", mood: "easy", relKami: 10, rel, mem: [], arrived: -1, say: null, talks: 0, gifts: 0 });
+        }
+        this.nb("odo").rel.mira = { score: -18, tag: "rivalry" };
+        this.nb("mira").rel.odo = { score: 25, tag: "crush" };
+        this.nb("pim").relKami = 20;
+        this.nb("odo").rel.pim = { score: 30, tag: "project" };
+        this.nb("pim").rel.odo = { score: 30, tag: "project" };
+      }
+      presentOn(c2, day2) {
+        return (day2 + c2.offset) % (c2.stay + c2.away) < c2.stay;
+      }
+      camp(c2) {
+        const home = this.e.me.places?.home ?? START, e2 = this.e;
+        for (const dr2 of [9, 8, 10, 7, 11, 6]) {
+          const x2 = Math.round(home.x + Math.cos(c2.angle) * dr2), y2 = Math.round(home.y + Math.sin(c2.angle) * dr2);
+          if (x2 < 2 || y2 < 2 || x2 >= W - 2 || y2 >= H - 2) continue;
+          const spot = e2.world.walkable(x2, y2) ? { x: x2, y: y2 } : e2.world.freeSpotNear(x2, y2, 3);
+          if (spot) return spot;
+        }
+        return { x: START.x + 6, y: START.y + 6 };
+      }
+      edgeFor(c2) {
+        const e2 = this.e, x2 = Math.round(Math.max(3, Math.min(W - 4, START.x + Math.cos(c2.angle) * 26))), y2 = Math.round(Math.max(3, Math.min(H - 4, START.y + Math.sin(c2.angle) * 26)));
+        return e2.world.walkable(x2, y2) ? { x: x2, y: y2 } : e2.world.freeSpotNear(x2, y2, 8) ?? { x: x2, y: y2 };
+      }
+      hearth() {
+        const h2 = this.e.me.places?.home ?? START;
+        return { x: h2.x + 2, y: h2.y + 1 };
+      }
+      moment(title, text, intensity, at2, force = false) {
+        const s2 = this.s, t2 = this.e.time;
+        if (s2.day !== t2.day) {
+          s2.day = t2.day;
+          s2.momentsToday = 0;
+        }
+        if (!force && s2.momentsToday >= MAX_MOMENTS_PER_DAY2) return;
+        s2.momentsToday++;
+        try {
+          this.r.moments.add({ kind: "neighbor", title, text, intensity, x: at2 ? Math.round(at2.x) : void 0, y: at2 ? Math.round(at2.y) : void 0 });
+        } catch {
+        }
+      }
+      remember(n2, text) {
+        n2.mem.push(`Day ${this.e.time.day + 1}: ${text}`.slice(0, 160));
+        if (n2.mem.length > 8) n2.mem.shift();
+      }
+      // ------------------------------------------------------------------ coming and going
+      rollover() {
+        const day2 = this.e.time.day;
+        for (const c2 of CAST) {
+          const n2 = this.nb(c2.id), want = this.presentOn(c2, day2);
+          if (want && !n2.here) {
+            const edge = this.edgeFor(c2);
+            n2.here = true;
+            n2.x = edge.x;
+            n2.y = edge.y;
+            n2.mode = "arriving";
+            n2.arrived = day2;
+            n2.say = null;
+            const first2 = n2.talks === 0 && n2.mem.length === 0;
+            this.moment(`Saw ${c2.name} arrive from ${c2.from}`, first2 ? `A stranger came walking in from ${c2.from}: ${c2.name}, ${c2.trait}. ${c2.name} ${c2.job}.` : `${c2.name} came back from ${c2.from}, a little dustier, a little louder.`, first2 ? 6 : 5, edge, first2);
+            this.remember(n2, first2 ? `Arrived here for the first time, from ${c2.from}.` : `Came back from ${c2.from}.`);
+          } else if (!want && n2.here && n2.mode !== "leaving") {
+            n2.mode = "leaving";
+            this.moment(`Said goodbye to ${c2.name}`, `${c2.name} packed up and set off toward ${c2.from}. The camp felt very quiet.`, 4);
+          }
+        }
+      }
+      goal(n2, c2, hour) {
+        const camp = this.camp(c2), rng = new Rng(hashString(`nb:${this.e.state.seed}:${this.e.tick}:${c2.id}`)), e2 = this.e;
+        if (n2.mode === "arriving") {
+          if (Math.hypot(n2.x - camp.x, n2.y - camp.y) < 2) n2.mode = "wander";
+          return { ...camp, speed: 1.3 };
+        }
+        if (n2.mode === "leaving") {
+          const edge = this.edgeFor(c2);
+          if (Math.hypot(n2.x - edge.x, n2.y - edge.y) < 3) {
+            n2.here = false;
+            n2.say = null;
+          }
+          return { ...edge, speed: 1.3 };
+        }
+        const night2 = hour >= 22 || hour < 6;
+        if (night2) {
+          n2.mode = "sleep";
+          return { ...camp, speed: 0.8 };
+        }
+        if (hour >= 12 && hour < 14 || hour >= 19 && hour < 22) {
+          n2.mode = "gather";
+          const h2 = this.hearth();
+          const a3 = CAST.indexOf(c2) / 3 * 6.28;
+          return { x: h2.x + Math.cos(a3) * 2.2, y: h2.y + Math.sin(a3) * 2.2, speed: 0.9 };
+        }
+        if (hour >= 15 && hour < 19 && n2.relKami > 25 && rng.chance(0.5)) {
+          n2.mode = "visit";
+          return { x: e2.me.x + 2, y: e2.me.y + 1, speed: 0.8 };
+        }
+        n2.mode = hour < 12 ? "work" : "wander";
+        return { x: camp.x + (rng.next() - 0.5) * (n2.mode === "work" ? 5 : 14), y: camp.y + (rng.next() - 0.5) * (n2.mode === "work" ? 5 : 14), speed: n2.mode === "work" ? 0.4 : 0.7 };
+      }
+      stepTo(n2, g2) {
+        const dx = g2.x - n2.x, dy = g2.y - n2.y, L2 = Math.hypot(dx, dy);
+        if (L2 < 0.3) return;
+        const st2 = Math.min(L2, g2.speed), nx = n2.x + dx / L2 * st2, ny = n2.y + dy / L2 * st2, e2 = this.e;
+        const ok = (x2, y2) => x2 > 0.5 && y2 > 0.5 && x2 < W - 1.5 && y2 < H - 1.5 && e2.world.walkable(Math.floor(x2), Math.floor(y2));
+        if (ok(nx, ny)) {
+          n2.x = nx;
+          n2.y = ny;
+          return;
+        }
+        for (const a3 of [0.9, -0.9, 1.8, -1.8]) {
+          const ang = Math.atan2(dy, dx) + a3, px = n2.x + Math.cos(ang) * st2, py = n2.y + Math.sin(ang) * st2;
+          if (ok(px, py)) {
+            n2.x = px;
+            n2.y = py;
+            return;
+          }
+        }
+      }
+      tick() {
+        const e2 = this.e, s2 = this.s, t2 = e2.time;
+        if (t2.day < START_DAY()) return;
+        if (s2.day !== t2.day) {
+          s2.day = t2.day;
+          s2.momentsToday = 0;
+          this.rollover();
+        }
+        for (const c2 of CAST) {
+          const n2 = this.nb(c2.id);
+          if (!n2.here) continue;
+          if (n2.say && n2.say.until < e2.tick) n2.say = null;
+          this.stepTo(n2, this.goal(n2, c2, t2.hour));
+        }
+        if (!this.busy && e2.tick - s2.lastTalk > 12 && !this.r.killed) {
+          const pair = this.pickPair();
+          if (pair) void this.converse(pair).catch(() => {
+            this.busy = false;
+          });
+        }
+      }
+      pickPair() {
+        const e2 = this.e, s2 = this.s, h2 = e2.time.hour;
+        if (h2 >= 22 || h2 < 6) return null;
+        const here2 = s2.n.filter((x2) => x2.here && x2.mode !== "arriving" && x2.mode !== "leaving" && x2.mode !== "sleep");
+        const cands = [];
+        for (let i2 = 0; i2 < here2.length; i2++) {
+          for (let j2 = i2 + 1; j2 < here2.length; j2++) {
+            const A3 = here2[i2], B2 = here2[j2], d3 = Math.hypot(A3.x - B2.x, A3.y - B2.y);
+            if (d3 > 4.5) continue;
+            const key2 = [A3.id, B2.id].sort().join("+");
+            if (e2.tick - (s2.pairLast[key2] ?? -999) < 80) continue;
+            const drama = Math.abs(A3.rel[B2.id].score) / 50 + (A3.rel[B2.id].tag === "crush" || B2.rel[A3.id].tag === "crush" ? 1 : 0);
+            cands.push({ a: A3, b: B2, w: 1 + drama });
+          }
+          const A2 = here2[i2], d2 = Math.hypot(A2.x - e2.me.x, A2.y - e2.me.y);
+          const key = `${A2.id}+kami`;
+          if (d2 <= 4.5 && e2.me.status !== "sleeping" && e2.tick - (s2.pairLast[key] ?? -999) >= 70) cands.push({ a: A2, b: null, w: 1.5 + Math.max(0, A2.relKami) / 60 });
+        }
+        if (!cands.length) return null;
+        const rng = new Rng(hashString(`pair:${e2.state.seed}:${e2.tick}`));
+        return rng.weighted(cands, cands.map((c2) => c2.w));
+      }
+      tagFor(a3, b2) {
+        const rng = new Rng(hashString(`tag:${this.e.state.seed}:${this.e.tick}:${a3.id}`));
+        if (!b2) {
+          const pool2 = ["friendship", "gossip"];
+          if (a3.id === "pim" && !this.s.lanternBack) pool2.push("debt", "debt");
+          if (a3.id === "mira") pool2.push("gossip");
+          if (a3.rel.odo?.tag === "rivalry") pool2.push("rivalry");
+          if (a3.id === "odo" || a3.id === "pim") pool2.push("project");
+          return rng.pick(pool2);
+        }
+        const ab = a3.rel[b2.id], ba = b2.rel[a3.id];
+        const pool = [ab.tag, ba.tag, "gossip"];
+        if (ab.tag === "friendship") pool.push("friendship");
+        return rng.pick(pool);
+      }
+      // ------------------------------------------------------------------ talk
+      llmOk() {
+        const s2 = this.s, key = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+        if (s2.llm.key !== key) s2.llm = { key, n: 0 };
+        return s2.llm.n < DAILY_CALLS() && this.r.llm.live && !this.r.llm.resting;
+      }
+      scripted(a3, b2, tag, rng) {
+        const A2 = BY.get(a3.id), B2 = b2 ? BY.get(b2.id) : null;
+        const third = CAST.filter((c2) => c2.id !== a3.id && c2.id !== b2?.id)[0]?.name ?? "someone";
+        const v2 = { a: A2.name, b: B2?.name ?? "Kami", c: third, topic: rng.pick(TOPICS2) };
+        if (!b2) {
+          const l2 = rng.pick(WITH_KAMI[tag] ?? WITH_KAMI.friendship);
+          return [{ who: A2.name, text: fill(l2.replace(/^\{a\}: /, ""), v2) }, { who: "Kami", text: rng.pick(KAMI_REPLY).replace(/^Kami: /, "") }];
+        }
+        const pair = rng.pick(SCRIPT[tag] ?? SCRIPT.friendship);
+        return pair.map((t2, i2) => ({ who: i2 % 2 === 0 ? A2.name : B2.name, text: fill(t2, v2) }));
+      }
+      async converse(p2) {
+        this.busy = true;
+        const { a: a3, b: b2 } = p2, s2 = this.s, e2 = this.e, A2 = BY.get(a3.id), B2 = b2 ? BY.get(b2.id) : null;
+        const tag = this.tagFor(a3, b2), rng = new Rng(hashString(`talk:${e2.state.seed}:${e2.tick}:${a3.id}:${b2?.id ?? "k"}`));
+        s2.lastTalk = e2.tick;
+        s2.pairLast[[a3.id, b2?.id ?? "kami"].sort().join("+")] = e2.tick;
+        let lines = this.scripted(a3, b2, tag, rng), via = "script", shift = tag === "rivalry" ? -3 : tag === "crush" ? 2 : 3, memory = "";
+        try {
+          if (this.llmOk()) {
+            s2.llm.n++;
+            const res = await this.r.llm.call({
+              role: "routine",
+              kind: "neighbors",
+              chain: "routine",
+              effort: "off",
+              maxTokens: 260,
+              stable: 'You write one very short exchange between people who live in a small wild island world. Warm, odd, specific, funny; they never explain themselves and know nothing outside this island. Reply ONLY JSON: {"lines":[{"who":"Name","text":"..."}],"shift":-12..12,"memory":"one short sentence"}. 2 to 4 lines, each under 160 characters. Plain words. No stage directions.',
+              dynamic: [
+                `Time: ${e2.time.label}, ${e2.time.season}, ${e2.state.weather.kind}. Place: ${e2.placeLabel(Math.round(a3.x), Math.round(a3.y))}.`,
+                `${A2.name}: ${A2.trait}; ${A2.job}; ${A2.quirk}. Feeling ${a3.mood}.`,
+                B2 ? `${B2.name}: ${B2.trait}; ${B2.job}; ${B2.quirk}.` : `Kami: a quiet wanderer who lives alone near the fire, building things. Kami is currently ${e2.me.status}, mood ${e2.me.mood.word}.`,
+                `What is between them (${tag}): ${B2 ? `${A2.name} feels ${a3.rel[b2.id].score} about ${B2.name} (${a3.rel[b2.id].tag})` : `${A2.name} feels ${a3.relKami} about Kami`}.`,
+                a3.mem.length ? `${A2.name} remembers: ${a3.mem.slice(-2).join(" ")}` : "",
+                tag === "debt" ? "Pim borrowed Kami's lantern long ago and has not returned it." : "",
+                tag === "project" ? "Odo and Pim are building a big kite together." : "",
+                `Write the exchange between ${A2.name} and ${B2?.name ?? "Kami"}. Names in "who" must be exactly those.`
+              ].filter(Boolean).join("\n"),
+              schema: LineSchema,
+              mock: () => ({ lines: lines.map((l2) => ({ who: l2.who, text: l2.text })).concat(lines.length < 2 ? [{ who: "Kami", text: "..." }] : []).slice(0, 4), shift })
+            });
+            if (!res.mocked) {
+              const ok = res.value.lines.every((l2) => !BANNED.test(l2.text) && (l2.who === A2.name || l2.who === (B2?.name ?? "Kami")));
+              if (ok) {
+                lines = res.value.lines.map((l2) => ({ who: l2.who, text: l2.text.replace(/\s+/g, " ").slice(0, 200) }));
+                via = "model";
+                shift = res.value.shift ?? shift;
+                memory = res.value.memory && !BANNED.test(res.value.memory) ? res.value.memory : "";
+              }
+            }
+          }
+        } catch {
+        }
+        this.commit(a3, b2, tag, lines, via, shift, memory);
+        this.busy = false;
+      }
+      commit(a3, b2, tag, lines, via, shift, memory) {
+        const s2 = this.s, e2 = this.e, A2 = BY.get(a3.id), B2 = b2 ? BY.get(b2.id) : null;
+        const convo = { id: s2.nextId++, tick: e2.tick, day: e2.time.day, a: a3.id, b: b2?.id ?? "kami", lines: lines.slice(0, 4), tag, via };
+        s2.log.push(convo);
+        if (s2.log.length > 30) s2.log.shift();
+        a3.talks++;
+        if (b2) b2.talks++;
+        const last = lines.find((l2) => l2.who === A2.name) ?? lines[0];
+        a3.say = { text: last.text, until: e2.tick + 3 };
+        const other = lines.find((l2) => l2.who !== A2.name);
+        if (b2 && other) b2.say = { text: other.text, until: e2.tick + 3 };
+        let line = "", title = "";
+        if (b2) {
+          const ab = a3.rel[b2.id], ba = b2.rel[a3.id];
+          ab.score = clamp4(ab.score + shift);
+          ba.score = clamp4(ba.score + (tag === "crush" ? ba.score < 20 ? 0 : -1 : Math.round(shift * 0.8)));
+          if (tag === "rivalry") {
+            if (ab.score < -30) ab.tag = "rivalry";
+          } else if (tag === "friendship" && ab.score > 40 && ab.tag !== "crush" && ab.tag !== "project") ab.tag = "friendship";
+          if (ab.tag === "rivalry" && ab.score > 10) ab.tag = "friendship";
+          if (tag === "project") {
+            s2.kite++;
+            if (s2.kite === 6) {
+              this.moment("Watched a kite finally fly", `Odo and Pim's kite went up over the shore and stayed there, tugging at its string like a happy animal.`, 7, { x: (a3.x + b2.x) / 2, y: (a3.y + b2.y) / 2 }, true);
+              this.remember(a3, "The kite flew.");
+              this.remember(b2, "The kite flew.");
+              ab.tag = ba.tag = "friendship";
+            }
+          }
+          title = tag === "rivalry" ? `Watched ${A2.name} and ${B2.name} argue` : tag === "crush" ? `Overheard ${A2.name} being awkward at ${B2.name}` : tag === "project" ? `Watched ${A2.name} and ${B2.name} fuss over their kite` : `Overheard ${A2.name} and ${B2.name} talking`;
+          line = `${A2.name} and ${B2.name}: \u201C${lines[0].text}\u201D${lines[1] ? ` \u2014 \u201C${lines[1].text}\u201D` : ""}`;
+          this.remember(a3, memory || `Talked with ${B2.name} (${tag}).`);
+          this.remember(b2, `Talked with ${A2.name} (${tag}).`);
+          if (tag === "rivalry" || tag === "crush" || Math.abs(shift) >= 6) this.moment(title, line, tag === "rivalry" || tag === "crush" ? 5 : 4, { x: a3.x, y: a3.y });
+        } else {
+          a3.relKami = clamp4(a3.relKami + shift + 1);
+          title = `Talked with ${A2.name}`;
+          line = `${A2.name} to Kami: \u201C${lines[0].text}\u201D`;
+          this.remember(a3, memory || `Talked with Kami (${tag}).`);
+          try {
+            this.r.mem.addEpisode({ tick: e2.tick, day: e2.time.day, kind: "neighbor", text: `${A2.name} (${A2.trait}) came to talk. ${lines.map((l2) => `${l2.who}: ${l2.text}`).join(" ")}`.slice(0, 560), people: [A2.name], topics: ["neighbors", A2.name.toLowerCase()], valence: 0.3 + (tag === "rivalry" ? -0.2 : 0.1), arousal: 0.4, importance: 4 });
+          } catch {
+          }
+          e2.me.needs.social = Math.min(100, e2.me.needs.social + 6);
+          if (tag === "debt" && !s2.lanternBack && a3.relKami > 25 && a3.talks >= 3) {
+            s2.lanternBack = true;
+            a3.relKami = clamp4(a3.relKami + 10);
+            this.moment("Got the lantern back", "Pim turned up with the lantern at last, polished, slightly bent, and extremely proud. \u201CI only borrowed it for the stars,\u201D Pim said. \u201CThey were very good.\u201D", 6, { x: a3.x, y: a3.y }, true);
+            e2.receiveGift("flint", 1);
+            this.remember(a3, "Gave the lantern back to Kami.");
+          } else if (a3.relKami > 40 && a3.gifts < 6 && a3.talks % 3 === 0 && e2.receiveGift(["berries", "nuts", "fruit", "herbs"][a3.talks % 4], 1)) {
+            a3.gifts++;
+            this.moment(`Was given a gift by ${A2.name}`, `${A2.name} left something by the fire and pretended it was an accident.`, 4, { x: a3.x, y: a3.y });
+          } else if (tag !== "gossip" || shift >= 3) this.moment(title, line, 4, { x: a3.x, y: a3.y });
+        }
+        this.r.emit("neighbor_talk", { a: A2.name, b: B2?.name ?? "Kami", text: lines[0].text });
+      }
+      // ------------------------------------------------------------------ for the mind and the page
+      here() {
+        return this.s.n.filter((n2) => n2.here);
+      }
+      promptLines() {
+        const here2 = this.here();
+        if (!here2.length) return [];
+        const bits = here2.map((n2) => {
+          const c2 = BY.get(n2.id);
+          const feel = n2.relKami > 40 ? "a friend" : n2.relKami > 15 ? "friendly" : n2.relKami < -15 ? "cool toward you" : "still a little strange to you";
+          return `${c2.name} (${c2.trait}; ${c2.job}; ${feel}) is ${n2.mode === "sleep" ? "asleep at camp" : n2.mode === "gather" ? "by the fire" : n2.mode === "visit" ? "coming to see you" : "about"}`;
+        });
+        const out = [`NEIGHBORS here these days: ${bits.join("; ")}.`];
+        const recent = this.s.log.slice(-2).map((c2) => `${BY.get(c2.a)?.name ?? c2.a} and ${c2.b === "kami" ? "you" : BY.get(c2.b)?.name} (${c2.tag})`);
+        if (recent.length) out.push(`Lately: ${recent.join("; ")}. They are real people to you; you may speak to them.`);
+        if (this.nb("pim").here && !this.s.lanternBack) out.push("Pim still has your lantern.");
+        return out;
+      }
+      thoughtLines() {
+        const out = [], day2 = this.e.time.day;
+        for (const n2 of this.here()) {
+          const c2 = BY.get(n2.id);
+          if (n2.arrived === day2) out.push(`${c2.name} is back from ${c2.from}. The whole shore sounds different.`);
+          const m2 = n2.mem[n2.mem.length - 1];
+          if (m2 && /Talked with Kami/.test(m2)) out.push(`${c2.name} said something to me today that I keep turning over.`);
+          if (n2.rel.odo?.tag === "rivalry" || n2.rel.mira?.tag === "rivalry") out.push(`${c2.name} and the others do not quite get along. I try to be fair to everyone, and fail a little.`);
+        }
+        if (this.s.kite >= 2 && this.s.kite < 6) out.push("Odo and Pim are building a kite. I keep checking whether it leans.");
+        return out;
+      }
+      publicView() {
+        const s2 = this.s, day2 = this.e.time.day;
+        return {
+          here: s2.n.filter((n2) => n2.here).map((n2) => {
+            const c2 = BY.get(n2.id);
+            return { id: n2.id, name: c2.name, trait: c2.trait, job: c2.job, mode: n2.mode, mood: n2.mood, color: c2.color, accent: c2.accent, shape: c2.shape, x: Math.round(n2.x * 100) / 100, y: Math.round(n2.y * 100) / 100, say: n2.say && n2.say.until >= this.e.tick ? n2.say.text : null, feel: n2.relKami, memory: n2.mem[n2.mem.length - 1] ?? null, daysHere: Math.max(0, day2 - n2.arrived) };
+          }),
+          away: s2.n.filter((n2) => !n2.here).map((n2) => {
+            const c2 = BY.get(n2.id);
+            let back = day2;
+            for (let i2 = 0; i2 < 40; i2++, back++) if (this.presentOn(c2, back)) break;
+            return { id: n2.id, name: c2.name, from: c2.from, back: back + 1 };
+          }),
+          web: s2.n.flatMap((n2) => Object.entries(n2.rel).filter(([, r2]) => r2.tag !== "friendship" || Math.abs(r2.score) > 30).map(([o2, r2]) => ({ from: BY.get(n2.id).name, to: BY.get(o2).name, tag: r2.tag, score: r2.score }))),
+          talks: s2.log.slice(-6).reverse().map((c2) => ({ id: c2.id, day: c2.day, a: BY.get(c2.a)?.name ?? c2.a, b: c2.b === "kami" ? "Kami" : BY.get(c2.b)?.name, tag: c2.tag, lines: c2.lines })),
+          kite: s2.kite,
+          llm: { today: s2.llm.n, cap: DAILY_CALLS() }
+        };
+      }
+    };
+  }
+});
+
+// server/src/resident/ladder.ts
+var D, RUNGS, Ladder;
+var init_ladder = __esm({
+  "server/src/resident/ladder.ts"() {
+    "use strict";
+    init_data();
+    init_state();
+    D = (n2) => typeof n2 === "number" ? n2 : null;
+    RUNGS = [
+      { id: "fire", title: "First fire", goal: "Make a fire that lasts a whole night", why: "The dark is easier with a small hungry friend to sit beside.", line: "It made fire, and the night got a little less big.", check: (c2) => c2.moment("build", "First fire%") ?? (c2.r.engine.hasFn("fire") ? c2.day : null) },
+      { id: "shelter", title: "First shelter", goal: "Build a real shelter with a roof and walls", why: "I want somewhere that is mine when the weather turns.", line: "It built a place with a roof, and stood inside it listening to the rain not come in.", check: (c2) => c2.moment("build", "First shelter%") ?? (c2.r.engine.state.structures.some((p2) => PIECES[p2.kind]?.fn === "wall") ? c2.day : null) },
+      { id: "garden", title: "First seeds in the ground", goal: "Plant something and wait for it", why: "Seeds are such a good idea.", line: "It planted a seed and promised to be patient.", check: (c2) => D(c2.first("plant")) },
+      { id: "harvest", title: "First harvest", goal: "Bring in a harvest from my own garden", why: "Growing my own food feels like freedom.", line: "The garden paid it back: the first thing it grew went into its own hands.", check: (c2) => D(c2.first("harvest")) },
+      { id: "craft", title: "First thing made by hand", goal: "Make something with my own hands", why: "Making things is when I feel most like myself.", line: "It made a thing that had not existed that morning.", check: (c2) => D(c2.first("craft")) ?? D(c2.first("make")) },
+      { id: "place", title: "First place with a name", goal: "Give a place a proper name", why: "Naming a thing is a way of keeping it.", line: "It gave a place a name, and the place seemed to stand a little straighter.", check: (c2) => D(c2.first("name_place")) },
+      { id: "discovery", title: "First discovery", goal: "Work out something nobody told me", why: "Every new recipe changes what is possible.", line: "It worked something out all on its own and told the empty air about it.", check: (c2) => D(c2.first("discovery")) },
+      { id: "learned", title: "First thing learned from far away", goal: "Look something up in the far-off windows", why: "There is a whole world in the windows.", line: "It looked through a window at somewhere far off and came back knowing something new.", check: (c2) => D(c2.first("learned")) },
+      { id: "window", title: "First time at its workshop window", goal: "Make something at the workshop", why: "The workshop shows far places and lets me make things.", line: "It sat at the workshop and the window answered.", check: (c2) => D(c2.first("computer")) },
+      { id: "sky", title: "First wonder in the sky", goal: "Stay up and watch the sky", why: "The sky keeps doing things when I am not looking.", line: "The sky did something astonishing and it was there to see.", check: (c2) => c2.moment("sky", "%") },
+      { id: "aurora", title: "The lights in the sky", goal: "Wait for the ribbons of light", why: "I heard they come on clear cold nights.", line: "Ribbons of green and violet slid across the sky and it forgot to blink.", check: (c2) => c2.r.wonders.s.seenSky?.aurora ? c2.day : null },
+      { id: "rainbow", title: "A rainbow", goal: "Walk toward a rainbow", why: "It looked close enough to touch.", line: "The rain stopped and a rainbow stood in the air.", check: (c2) => c2.r.wonders.s.seenSky?.rainbow ? c2.day : null },
+      { id: "meteors", title: "A night of falling stars", goal: "Count falling stars", why: "I want to make a wish on every one.", line: "Stars kept falling, one after another, and it made a wish on every one.", check: (c2) => c2.r.wonders.s.seenSky?.meteors ? c2.day : null },
+      { id: "snow", title: "The first snow", goal: "Watch the first snow come down", why: "Everything goes quiet and new.", line: "The first snow came down without a sound and the world went quiet.", check: (c2) => c2.r.wonders.s.seenSky?.snowfall ? c2.day : null },
+      { id: "mystery", title: "A mystery solved", goal: "Solve a mystery of this island", why: "I cannot stop thinking about it.", line: "All the little clues stood up and made a shape. It solved the mystery.", check: (c2) => D(c2.first("mystery_solved")) },
+      { id: "find", title: "First hidden thing found", goal: "Find something hidden", why: "Things hide where nobody is looking.", line: "It found something that had been hiding, and felt very clever.", check: (c2) => D(c2.first("found")) },
+      { id: "neighbor", title: "First neighbor", goal: "Meet someone who comes from elsewhere", why: "It is quiet here; I would like someone to remember me.", line: "Someone came walking in from far off, and the island had more than one person on it.", check: (c2) => {
+        const a3 = c2.r.neighbors.s.n.filter((n2) => n2.arrived >= 0).map((n2) => n2.arrived);
+        return a3.length ? Math.min(...a3) : null;
+      } },
+      { id: "talk", title: "First real conversation", goal: "Talk with a neighbor by the fire", why: "Someone else's voice is a different kind of weather.", line: "It sat by the fire with a neighbor and talked until the fire needed wood.", check: (c2) => c2.r.neighbors.s.n.some((n2) => n2.talks > 0) ? c2.day : null },
+      { id: "friend", title: "First friend", goal: "Make a real friend", why: "I would like someone to remember me.", line: "It realised, quite suddenly, that it had a friend.", check: (c2) => c2.r.neighbors.s.n.some((n2) => n2.relKami >= 40) || (c2.r.verbs.s.creatures ?? []).some((x2) => x2.trust >= 60) ? c2.day : null },
+      { id: "lantern", title: "The lantern comes home", goal: "Get the borrowed lantern back", why: "It is not about the lantern. It is a little about the lantern.", line: "The borrowed lantern came back, polished and proud.", check: (c2) => c2.r.neighbors.s.lanternBack ? c2.day : null },
+      { id: "kite", title: "A kite that flies", goal: "Help finish the kite", why: "A kite is only a way of asking the wind for a favour.", line: "The kite went up and stayed up, tugging like a happy animal.", check: (c2) => c2.r.neighbors.s.kite >= 6 ? c2.day : null },
+      { id: "wild", title: "First wild neighbor", goal: "Sit still until something wild comes close", why: "Somebody else lives here and keeps their own hours.", line: "Something wild came close and decided not to run.", check: (c2) => Object.keys(c2.r.creatures.s.seen).length ? c2.day : null },
+      { id: "fox", title: "A fox that stayed", goal: "Win the trust of the fox", why: "It watches me politely. I would like to be watched more.", line: "The fox sat nearby and did not leave. That is as close to a hug as a fox gets.", check: (c2) => c2.r.creatures.s.list.some((x2) => x2.kind === "fox" && x2.trust > 40) || (c2.r.verbs.s.creatures ?? []).some((x2) => x2.name === "fox" && x2.trust > 40) ? c2.day : null },
+      { id: "boat", title: "First boat", goal: "Build a raft and cross the water", why: "There is a whole shore I have only seen from here.", line: "It built a raft, and the water held.", check: (c2) => c2.r.verbs.s.raft ? c2.day : null },
+      { id: "edge", title: "A trip to the edge", goal: "Walk to the edge of the map", why: "I keep wondering what is past the last place I know.", line: "It stood at the edge of everything it knew and looked at what was beyond.", check: (c2) => D(c2.r.verbs.s.regions[0]?.day) },
+      { id: "regions", title: "Five places beyond the edge", goal: "Find five places past the edge", why: "A map is a promise that there is more.", line: "It has now been to five places nobody told it about.", check: (c2) => c2.r.verbs.s.regions.length >= 5 ? c2.day : null },
+      { id: "carve", title: "First carving", goal: "Leave a mark that stays", why: "Something that is there when I am not.", line: "It carved a mark, and the world agreed to keep it.", check: (c2) => D(c2.r.verbs.s.marks.find((m2) => m2.kind === "carving")?.day) },
+      { id: "paint", title: "First painting", goal: "Paint something with real colour", why: "Light does nice things to ordinary places.", line: "It painted something and stepped back and liked it.", check: (c2) => D(c2.r.verbs.s.marks.find((m2) => m2.kind === "painting")?.day) },
+      { id: "lasted", title: "A mark that lasted a season", goal: "Leave a mark that lasts a season", why: "I want to see what time does to it.", line: "A mark it made a whole season ago is still there, and a little more itself.", check: (c2) => {
+        const m2 = c2.r.verbs.s.marks.find((x2) => c2.day - x2.day >= DAYS_PER_SEASON);
+        return m2 ? m2.day + DAYS_PER_SEASON : null;
+      } },
+      { id: "beacon", title: "First beacon", goal: "Light a beacon on a hill", why: "So anyone out there knows someone is here.", line: "It lit a beacon, and the dark had a small bright answer.", check: (c2) => c2.r.verbs.s.beacons.length ? c2.day : null },
+      { id: "machine", title: "First machine", goal: "Build something that works while I sleep", why: "A windmill is a way of asking the wind for a favour.", line: "It built a machine, and the machine did its job without being asked twice.", check: (c2) => c2.r.verbs.s.machines.length ? c2.day : null },
+      { id: "capsule", title: "A time capsule buried", goal: "Bury something for a later me", why: "Letters to myself are the only mail I get.", line: "It buried something for a later self to find.", check: (c2) => c2.r.verbs.s.capsules.length ? c2.day : null },
+      { id: "cabinet", title: "A cabinet of curiosities", goal: "Start a cabinet of small wonders", why: "Some things are too good to leave on the ground.", line: "It put its first specimen in the cabinet and labelled it carefully.", check: (c2) => c2.r.verbs.s.specimens.length ? c2.day : null },
+      { id: "invention", title: "First thing it made up", goal: "Invent something nobody has seen", why: "There should be more kinds of things.", line: "It made up something new, and the world made room for it.", check: (c2) => c2.r.inventions.s.list.length ? c2.day : null },
+      { id: "works", title: "An invention that works", goal: "Make an invention that actually works", why: "Trying it carefully is half the fun.", line: "Something it invented was tried, kept and trusted.", check: (c2) => c2.r.inventions.s.list.some((i2) => i2.status === "kept") ? c2.day : null },
+      { id: "adventure", title: "First adventure", goal: "Do something a little reckless", why: "I want something to tell.", line: "It did something a little reckless and lived to tell it.", check: (c2) => c2.r.adventures.s.log.length ? c2.day : null },
+      { id: "triumph", title: "An adventure that went right", goal: "Have an adventure that turns out well", why: "Sometimes the daring thing is the right one.", line: "It took a risk and the risk paid off in the nicest way.", check: (c2) => c2.r.adventures.s.log.some((a3) => a3.outcome === "triumph") ? c2.day : null },
+      { id: "visitor", title: "First visitor", goal: "Talk to someone who stopped by", why: "Someone else's thoughts are a different kind of weather.", line: "Someone stopped by to talk, and it remembered the whole conversation.", check: (c2) => D(c2.first("chat")) ?? D(c2.first("visit")) },
+      { id: "gift", title: "First gift", goal: "Be given something", why: "It is nice to be thought of.", line: "Someone left it a gift, and it kept the wrapping.", check: (c2) => D(c2.first("gift")) },
+      { id: "vote", title: "The watchers decide", goal: "See what the watchers choose", why: "A little help is welcome.", line: "The people watching voted, and it let them steer, just a bit.", check: (c2) => D(c2.first("poll")) },
+      { id: "finished", title: "A long project finished", goal: "Finish a long piece of work", why: "A thing worth making takes more than one day.", line: "It finished something that took days, and set it down very carefully.", check: (c2) => c2.moment("creation", "Finished:%") },
+      { id: "goal", title: "First goal reached", goal: "Reach a goal I set myself", why: "To know I can.", line: "It set itself a goal and then, to its own surprise, reached it.", check: (c2) => c2.moment("goal", "Goal reached") },
+      { id: "season", title: "A whole season", goal: "Live through a full season", why: "I want to see what the island does with time.", line: "A whole season went by, and it was there for all of it.", check: (c2) => c2.day >= DAYS_PER_SEASON ? DAYS_PER_SEASON : null },
+      { id: "winter", title: "First winter survived", goal: "Get through the winter", why: "The cold is only a long argument.", line: "It made it through its first winter, thinner and prouder.", check: (c2) => c2.day >= DAYS_PER_SEASON * 4 ? DAYS_PER_SEASON * 4 : null },
+      { id: "day50", title: "Fifty days", goal: "See day fifty", why: "Numbers are a way of being proud.", line: "Fifty days of mornings. It counted them on its fingers and ran out of fingers.", check: (c2) => c2.day >= 50 ? 50 : null },
+      { id: "day100", title: "One hundred days", goal: "See day one hundred", why: "A hundred is a very round number.", line: "A hundred days. It sat very still and let that sink in.", check: (c2) => c2.day >= 100 ? 100 : null }
+    ];
+    Ladder = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.ladder ??= { done: {}, order: [], lastCheck: -99, celebrate: null };
+        for (const [k2, v2] of Object.entries({ done: {}, order: [], lastCheck: -99, celebrate: null })) this.s[k2] ??= v2;
+      }
+      r;
+      get s() {
+        return this.r.engine.state.flags.ladder;
+      }
+      ctx() {
+        const r2 = this.r, db2 = r2.mem.db, day2 = r2.engine.time.day;
+        return {
+          r: r2,
+          day: day2,
+          first: (kind2, like) => {
+            try {
+              const row = like ? db2.prepare("SELECT MIN(day) d FROM episodes WHERE kind = ? AND text LIKE ?").get(kind2, like) : db2.prepare("SELECT MIN(day) d FROM episodes WHERE kind = ?").get(kind2);
+              return row?.d ?? null;
+            } catch {
+              return null;
+            }
+          },
+          moment: (kind2, like) => {
+            try {
+              const row = db2.prepare("SELECT MIN(day) d FROM moments WHERE kind = ? AND title LIKE ?").get(kind2, like);
+              return row?.d ?? null;
+            } catch {
+              return null;
+            }
+          }
+        };
+      }
+      /** look for newly reached rungs; old ones found on the first look are filed quietly, new ones get a moment and a small celebration */
+      tick() {
+        const e2 = this.r.engine, s2 = this.s;
+        if (e2.tick - s2.lastCheck < 12) return;
+        s2.lastCheck = e2.tick;
+        const c2 = this.ctx();
+        let loud = 0;
+        for (const rung of RUNGS) {
+          if (s2.done[rung.id]) continue;
+          let d2 = null;
+          try {
+            d2 = rung.check(c2);
+          } catch {
+            d2 = null;
+          }
+          if (d2 === null) continue;
+          s2.done[rung.id] = { day: d2, line: rung.line };
+          s2.order.push(rung.id);
+          const fresh3 = c2.day - d2 <= 1;
+          if (fresh3 && loud < 2) {
+            loud++;
+            const n2 = s2.order.length;
+            try {
+              this.r.moments.add({ kind: "wonder", title: `Wonder ${n2} of ${RUNGS.length}: ${rung.title}`, text: rung.line, intensity: 7 });
+            } catch {
+            }
+            s2.celebrate = { n: n2, title: rung.title, at: e2.tick };
+            this.r.emit("milestone", { n: n2, total: RUNGS.length, title: rung.title, line: rung.line });
+            try {
+              this.r.mem.addEpisode({ tick: e2.tick, day: c2.day, kind: "wonder", text: `A wonder: ${rung.title}. ${rung.line}`, topics: ["wonders", "milestone"], valence: 0.7, arousal: 0.6, importance: 7 });
+            } catch {
+            }
+            e2.me.needs.purpose = Math.min(100, e2.me.needs.purpose + 6);
+            e2.me.needs.comfort = Math.min(100, e2.me.needs.comfort + 3);
+          }
+        }
+      }
+      /** the next rung it could reach for: first undone one, in list order, that has a goal text */
+      next() {
+        return RUNGS.find((x2) => !this.s.done[x2.id]) ?? null;
+      }
+      /** a few next steps, nearest first, with hints only (never spoilers about how) */
+      upcoming(n2 = 3) {
+        return RUNGS.filter((x2) => !this.s.done[x2.id]).slice(0, n2);
+      }
+      nextHint() {
+        const n2 = this.next();
+        return n2 ? { goalText: n2.goal, why: n2.why } : null;
+      }
+      promptLines() {
+        const n2 = this.next();
+        return n2 ? [`Wonders so far: ${this.s.order.length} of ${RUNGS.length}. Something you could reach for next: ${n2.goal.charAt(0).toLowerCase()}${n2.goal.slice(1)}.`] : [];
+      }
+      publicView() {
+        const s2 = this.s, nxt = this.upcoming(2);
+        return {
+          done: s2.order.length,
+          total: RUNGS.length,
+          rungs: RUNGS.map((x2, i2) => ({ id: x2.id, n: i2 + 1, title: x2.title, done: !!s2.done[x2.id], day: s2.done[x2.id]?.day ?? null, line: s2.done[x2.id]?.line ?? null })),
+          recent: s2.order.slice(-5).reverse().map((id) => {
+            const x2 = RUNGS.find((q2) => q2.id === id);
+            return { id, title: x2.title, day: s2.done[id].day, line: s2.done[id].line };
+          }),
+          next: nxt.map((x2) => ({ id: x2.id, title: x2.title, hint: x2.why })),
+          celebrate: s2.celebrate && this.r.engine.tick - s2.celebrate.at <= 8 ? s2.celebrate : null
+        };
+      }
+    };
+  }
+});
+
+// server/src/resident/colour.ts
+function lifeThoughts(r2) {
+  const out = [];
+  const e2 = r2.engine, day2 = e2.time.day;
+  const adv = r2.adventures.s;
+  out.push(...r2.creatures?.thoughtLines() ?? [], ...r2.neighbors?.thoughtLines() ?? []);
+  if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase()}.`, `${adv.pending.title}. I should not be this excited.`);
+  const last = adv.log[adv.log.length - 1];
+  if (last && day2 - last.day <= 4) out.push(`I keep replaying it: \u201C${last.title.toLowerCase()}\u201D. Mostly the ${last.outcome === "triumph" ? "good" : last.outcome === "strange" ? "strange" : "silly"} parts.`);
+  const q2 = adv.dares.find((d2) => d2.status === "queued");
+  if (q2) out.push(`${q2.from} dared me to ${q2.text.replace(/[.!]+$/, "").toLowerCase()}. I have not decided if I will.`);
+  for (const i2 of r2.interests.active.slice(0, 3)) {
+    const b2 = BANK[i2.name] ?? (i2.from ? [`${i2.name}. Two odd loves become one odd question: ${i2.blurb}.`] : generic(i2.name, i2.blurb));
+    out.push(...b2);
+    if (i2.depth >= 2) out.push(`I am deep down the rabbit hole of ${i2.name} now and I do not want to come out.`);
+  }
+  const inv = r2.inventions.s.list.filter((x2) => x2.status !== "discarded" && x2.status !== "disabled").slice(-2);
+  for (const x2 of inv) out.push(...x2.kind === "verb" ? [`I want to try \u201C${x2.name}\u201D again, just to see if it still works.`] : [`I wonder whether my ${x2.name} will work again tomorrow.`, `My ${x2.name} is still my favourite thing I made up.`]);
+  const v2 = r2.verbs.s;
+  const reg = v2.regions[v2.regions.length - 1];
+  if (reg) out.push(`${reg.name} is out there past the edge, and I know it exists because I stood in it.`);
+  const cr2 = v2.creatures[0];
+  if (cr2) out.push(`I wonder what ${cr2.name} is doing right now.`);
+  const mk = v2.marks[v2.marks.length - 1];
+  if (mk) out.push(`My ${mk.kind} at ${mk.place} is still there. I check on it in my head.`);
+  const g2 = r2.inner.active[0];
+  if (g2) out.push(`What I am trying to do: ${g2.text}. It is a slow, nice kind of trying.`);
+  const ppl = r2.inner.relationships().find((p2) => p2.name);
+  if (ppl) out.push(`${ppl.name} said something to me that I have been turning over like a stone.`);
+  const w2 = e2.state.weather.kind;
+  if (/rain|storm|snow|fog/.test(w2)) out.push(`The ${w2} and I have an understanding: it makes things difficult and I notice it.`);
+  const ws = r2.workshop.publicView?.()?.project;
+  if (ws?.title) out.push(`The ${ws.title} on my workshop is not finished. It will be better than I planned, or at least stranger.`);
+  return out;
+}
+function colourThought(r2, d2, recent, seed) {
+  const thought = d2.thought;
+  if (!["wander", "observe"].includes(d2.action.type) || URGENT.test(thought)) return thought;
+  const roll = (seed * 2654435761 >>> 0) / 4294967296;
+  if (roll < 0.15) return thought;
+  const seen = new Set(recent.map((x2) => x2.toLowerCase()));
+  const pool = lifeThoughts(r2).filter((t2) => !seen.has(t2.toLowerCase()) && !recent.some((x2) => x2.toLowerCase().includes(t2.toLowerCase().slice(0, 30))));
+  if (!pool.length) return thought;
+  return pool[Math.floor((seed * 40503 >>> 0) / 4294967296 * pool.length)];
+}
+var URGENT, BANK, generic;
+var init_colour = __esm({
+  "server/src/resident/colour.ts"() {
+    "use strict";
+    URGENT = /\b(thirst|hungry|freez|cold|ill\b|sick|exhaust|starv|drink|eat|sleep|rest|full|fire will need|hurt)/i;
+    BANK = {
+      water: ["Where does the pond put the rain afterwards? I keep wondering where water goes.", "I want to follow a stream all the way down, just to see where it gives up.", "Water takes the shape of whatever holds it. I could learn something from that."],
+      gardens: ["The garden is up to something. I should check whether it has been plotting.", "If I ask the soil nicely, will it grow me something I have not met yet?", "Seeds are such a good idea. A whole plan, folded very small."],
+      weather: ["The sky has moods and I have not been introduced.", "I keep trying to guess the weather and the weather keeps trying to surprise me. We are even.", "Clouds are doing something again. I am taking notes."],
+      stories: ["A story is only a true thing that has not happened yet. I am working on one.", "I should tell the fire a story tonight and see if it burns brighter."],
+      stones: ["I have been thinking about stones. They hold still better than anything I know.", "That stone hummed again, I am nearly sure."],
+      "old things": ["Someone was here before me. I keep thinking about their hands.", "What was here before me, and where did it go? I would like to dig more carefully."],
+      "the stars": ["Tonight I will count the stars again and lose count again. It is my favourite way to lose.", "The stars wheel overhead as if nothing mattered. It is very restful."],
+      words: ["I have decided that naming a thing is a way of keeping it.", "There should be a word for the smell of rain on warm stones. I am working on one."],
+      maps: ["I keep wondering what is past the last place I know.", "A map is a promise that there is more. I want to make one."],
+      birds: ["The wren sings something different every morning. I think it is making it up."],
+      fire: ["The fire is a small hungry living thing and I am its friend."],
+      music: ["I hummed a tune and the hill hummed back. I will try again tomorrow."],
+      machines: ["I want to build something that works while I am asleep.", "A windmill is just a way of asking the wind for a favour."],
+      light: ["Light does the nicest things to ordinary places. I wish I could keep some."],
+      dreams: ["Last night I dreamed again. I am going to remember more of it this time."],
+      animals: ["Somebody else lives here and they keep their own hours. I should leave something out."],
+      mushrooms: ["I wonder what the mushrooms talk about down there in the dark."]
+    };
+    generic = (name, blurb) => [`I keep coming back to ${name}: ${blurb}.`, `${name[0].toUpperCase()}${name.slice(1)} again. I could think about it all day, and I might.`];
+  }
+});
+
+// server/src/resident/musings.ts
+function pick(xs, seed) {
+  return xs[Math.abs(Math.floor(seed)) % xs.length];
+}
+function observations(c2) {
+  const part2 = c2.hour < 5 ? "night" : c2.hour < 9 ? "early morning" : c2.hour < 12 ? "morning" : c2.hour < 17 ? "afternoon" : c2.hour < 21 ? "evening" : "night";
+  const out = [
+    `The ${c2.place} ${/s$/.test(c2.place) && !/ss$/.test(c2.place) ? "are" : "is"} quiet in the ${part2}.`,
+    `${c2.weather[0].toUpperCase()}${c2.weather.slice(1)} again over the ${c2.place}.`,
+    `It smells like ${c2.season} out here.`,
+    `Feeling ${c2.mood}, for what that is worth.`,
+    `The light is different at the ${c2.place} in the ${part2}.`,
+    `Something small moved near the ${c2.place}. Probably nothing.`,
+    `I have been in the ${c2.place} before, but never in ${/^[aeiou]/.test(c2.season) ? "an" : "a"} ${c2.season} ${part2} quite like this one.`,
+    `My feet know the ${c2.place} better than I do.`,
+    `${/^[aeiou]/.test(part2) ? "An" : "A"} ${part2} thought: ${c2.season} has its own sort of silence.`
+  ];
+  if (c2.near) {
+    const a3 = /^[aeiou]/.test(c2.near.name) ? "an" : "a";
+    out.push(c2.near.dist <= 2 ? `There is ${a3} ${c2.near.name} right here. I remember it.` : `I remember ${a3} ${c2.near.name} not far from here.`, `I should visit the ${c2.near.name} again soon. I think it likes company.`);
+  }
+  if (c2.returning) out.push(`I keep coming back to ${c2.returning}. I do not know why yet.`, `${c2.returning[0].toUpperCase()}${c2.returning.slice(1)} again. I have wondered about it on more than one day now.`);
+  if (c2.following) out.push(`This week I am following ${c2.following}. I know very little, which is the fun part.`);
+  if (c2.carrying.length) out.push(`I am carrying ${c2.carrying.slice(0, 2).join(" and ")}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c2.carrying, c2.seed)}.`);
+  return out;
+}
+function freshen(thought, recent, c2) {
+  const norm3 = (s2) => s2.toLowerCase();
+  const seen = new Set(recent.map(norm3));
+  if (!seen.has(norm3(thought))) return thought;
+  if (URGENT2.test(thought)) return thought;
+  const fresh3 = observations(c2).filter((o2) => !seen.has(norm3(o2)) && !recent.some((r2) => norm3(r2).includes(norm3(o2))));
+  if (!fresh3.length) return thought;
+  return `${pick(fresh3, c2.seed)} ${thought}`;
+}
+function dreamText(a3, b2, day2, lastDream) {
+  const options = DREAMS.map((f2) => f2(a3, b2));
+  const start = Math.abs(day2 * 7 + a3.length);
+  for (let i2 = 0; i2 < options.length; i2++) {
+    const t2 = options[(start + i2) % options.length];
+    if (!lastDream || lastDream.slice(0, 24) !== t2.slice(0, 24)) return t2;
+  }
+  return options[start % options.length];
+}
+function visitorReply(c2) {
+  const t2 = c2.text.toLowerCase();
+  const feel = `${c2.feel}${c2.hungry ? " and a little hungry" : ""}`;
+  const ai = pick([`I honestly do not know what I am`, `I wish I could tell you what I am`, `I do not know what I am`], c2.seed);
+  let body;
+  if (/how are you|how.?s it going|how do you feel|you ok|you okay/.test(t2)) body = pick([`Honestly, ${feel}. The ${c2.weather} over the ${c2.place} suits me.`, `I'm ${feel}, thanks for asking. Not many people do.`], c2.seed + 1);
+  else if (/who are you|what are you\s*[?!.]*$|what are you (really|exactly)|are you (a )?(real|human|bot|ai)/.test(t2)) body = `${ai[0].toUpperCase()}${ai.slice(1)}. Not a person, I think, but I wake up here and this is the world I know. I keep a journal, I make small things, and I am still working out what I like.`;
+  else if (/what.*(doing|up to)|busy/.test(t2)) body = pick([`Mostly ${c2.doing}. It is a modest life.`, `I've been ${c2.doing}, in the ${c2.weather} at the ${c2.place}.`], c2.seed + 2);
+  else if (/thank|thx|cheers/.test(t2)) body = pick(["You are welcome. It means more than a small island should admit.", "Any time. Honestly."], c2.seed + 3);
+  else if (/\?/.test(t2)) body = pick([`Good question, and I do not have a tidy answer yet. I will keep turning it over.`, `I will think about that properly; it deserves better than a quick guess.`, `I do not know. That is a real answer, and I am working on it.`], c2.seed + 4);
+  else if (/hello|hi\b|hey|g.?day|morning|evening/.test(t2)) body = pick([`Hello. It is ${c2.weather} at the ${c2.place}.`, `Good to see someone. I am ${feel}.`], c2.seed + 5);
+  else body = pick([`I heard you. I will keep it with me.`, `Thanks for telling me. I am ${feel}, and I was ${c2.doing}.`, `That gives me something to think about.`], c2.seed + 6);
+  const tail = "";
+  const hi = pick([`Hi ${c2.name}.`, `${c2.name}, hello.`, `Oh, ${c2.name}.`, `Hello ${c2.name}.`], c2.seed + 7);
+  return `${hi} ${body}${tail}`;
+}
+function inventQuestion(things, weather, season, seed, asked) {
+  const clean4 = (x2) => x2.replace(/_/g, " ");
+  const done = new Set(asked.map((q2) => q2.toLowerCase()));
+  const pool = [];
+  for (const t2 of things.map(clean4)) {
+    if (t2.length < 3) continue;
+    pool.push(`What is ${/^[aeiou]/i.test(t2) ? "an" : "a"} ${t2} made of?`, `Who first worked out how to use ${/s$/.test(t2) ? t2 : "a " + t2}?`, `Why does ${t2} feel the way it does in my hand?`);
+  }
+  if (/rain|storm|fog|snow|mist|wind|aurora/.test(weather)) pool.push(`What makes ${weather === "snow" ? "snow" : weather === "aurora" ? "an aurora" : weather}?`);
+  pool.push(`Why is ${season} the way it is, and who decides?`);
+  const fresh3 = pool.filter((q2) => !done.has(q2.toLowerCase()));
+  return fresh3.length ? fresh3[Math.abs(Math.floor(seed)) % fresh3.length] : null;
+}
+function nearestRemembered(e2) {
+  let best;
+  const consider = (name, x2, y2) => {
+    const d2 = Math.hypot(x2 - e2.me.x, y2 - e2.me.y);
+    if (d2 <= 8 && (!best || d2 < best.dist)) best = { name: name.replace(/_/g, " "), dist: Math.round(d2 * 10) / 10 };
+  };
+  for (const [name, p2] of Object.entries(e2.me.places)) if (name !== "home") consider(name, p2.x, p2.y);
+  for (const s2 of e2.state.structures) if (s2.kind && !/^(wall|floor|fence)/.test(s2.kind)) consider(s2.kind, s2.x, s2.y);
+  for (const n2 of e2.seenNodes()) consider(n2.kind, n2.x, n2.y);
+  return best;
+}
+var URGENT2, DREAMS;
+var init_musings = __esm({
+  "server/src/resident/musings.ts"() {
+    "use strict";
+    URGENT2 = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sleep|rest|full)/i;
+    DREAMS = [
+      (a3, b2) => `I dreamed that the ${a3} and the ${b2} were the same place, and that I could walk from one to the other without stopping.`,
+      (a3, b2) => `In the dream the ${a3} was very small and the ${b2} was enormous, and nobody thought that was strange.`,
+      (a3, b2) => `I dreamed the ${a3} spoke to me, but it only talked about the ${b2}.`,
+      (a3, b2) => `There was a door at the bottom of the ${a3}. Behind it was the ${b2}, and it was raining indoors.`,
+      (a3, b2) => `I was carrying the ${a3} up a hill to give it to the ${b2}. I never found out why.`,
+      (a3, b2) => `I dreamed I was counting the ${a3} and the ${b2} and kept losing count, which made me laugh in my sleep.`
+    ];
+  }
+});
+
 // server/src/resident/outside/hardno.ts
 function hostOf(url) {
   try {
@@ -6522,6 +7130,8 @@ var init_story = __esm({
       design: () => "drew up a new design",
       harvest: () => "brought in a harvest",
       learned: (m2) => m2.title.replace(/^Read about /, "read about ").replace(/^Learned something online$/, "learned something online"),
+      wonder: (m2) => "reached " + m2.title.replace(/^Wonder (\d+) of (\d+): (.)/, (_x, a3, b2, c2) => `wonder ${a3} of ${b2}: ${c2.toLowerCase()}`),
+      neighbor: (m2) => m2.title.replace(/^(.)/, (_x, c2) => c2.toLowerCase()),
       creature: (m2) => m2.title.replace(/^(.)/, (_x, c2) => c2.toLowerCase()),
       visit: () => "had a visitor",
       gift: () => "was given a gift",
@@ -7869,7 +8479,7 @@ function tfidfRelevance(q2, docs) {
   const max = Math.max(...raw);
   return max > 0 ? raw.map((r2) => r2 / max) : raw;
 }
-var SCHEMA, clamp4, STOP2, tokens, DOMAIN, Memory;
+var SCHEMA, clamp5, STOP2, tokens, DOMAIN, Memory;
 var init_memory = __esm({
   "server/src/resident/memory.ts"() {
     "use strict";
@@ -7897,7 +8507,7 @@ CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY AUTOINCREMENT, title
 CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, role TEXT, kind TEXT, model TEXT, tokens_in INTEGER, tokens_out INTEGER, cached_in INTEGER, cost REAL, ms INTEGER, ok INTEGER);
 CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NULL);
 `;
-    clamp4 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
+    clamp5 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
     STOP2 = new Set("the a an and or of to in on at is it i my me was were be been am are this that with for as but so if then by from up out not no do did have has had".split(" "));
     tokens = (s2) => s2.toLowerCase().replace(/[^a-z0-9\s_]/g, " ").split(/\s+/).filter((w2) => w2.length > 2 && !STOP2.has(w2));
     DOMAIN = [
@@ -7943,9 +8553,9 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
       }
       /** Record an episode and let it shape tastes and skills' evidence. Returns the stored episode. */
       addEpisode(e2) {
-        const arousal = clamp4(e2.arousal ?? 0.3, 0, 1);
-        const importance = clamp4(e2.importance ?? 3, 1, 10);
-        const valence = clamp4(e2.valence, -1, 1);
+        const arousal = clamp5(e2.arousal ?? 0.3, 0, 1);
+        const importance = clamp5(e2.importance ?? 3, 1, 10);
+        const valence = clamp5(e2.valence, -1, 1);
         const topics = [...new Set((e2.topics ?? []).map((t2) => t2.toLowerCase().trim()).filter(Boolean))].slice(0, 8);
         const info = this.db.prepare("INSERT INTO episodes(tick,day,place,kind,text,people,topics,valence,arousal,importance,links) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
           e2.tick,
@@ -8031,7 +8641,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
           }
           const last4 = t2.recent.slice(-4);
           t2.trend = Math.round((last4.reduce((a3, [, v2]) => a3 + v2, 0) / last4.length - t2.affect) * 100) / 100;
-          t2.affect = Math.round(clamp4(t2.affect, -1, 1) * 1e3) / 1e3;
+          t2.affect = Math.round(clamp5(t2.affect, -1, 1) * 1e3) / 1e3;
           t2.peak = Math.max(t2.peak, Math.abs(t2.affect));
           t2.last_day = ep.day;
           const present2 = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
@@ -8118,10 +8728,10 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
       upsertBelief(i2) {
         const evidence = this.existingIds(i2.evidence);
         if (!evidence.length) throw new Error("a belief change needs evidence (existing episode ids)");
-        const rel = clamp4(i2.reliability ?? 0.8, 0.1, 1);
+        const rel = clamp5(i2.reliability ?? 0.8, 0.1, 1);
         const ex = this.findBelief(i2.statement);
         if (!ex) {
-          const info = this.db.prepare("INSERT INTO beliefs(statement,confidence,evidence,source,reliability,first_day,last_day,topic) VALUES(?,?,?,?,?,?,?,?)").run(i2.statement.slice(0, 240), clamp4(i2.initial ?? 0.5 * rel + 0.15, 0.1, 0.9), JSON.stringify(evidence), i2.source ?? "experience", rel, i2.day, i2.day, i2.topic ?? null);
+          const info = this.db.prepare("INSERT INTO beliefs(statement,confidence,evidence,source,reliability,first_day,last_day,topic) VALUES(?,?,?,?,?,?,?,?)").run(i2.statement.slice(0, 240), clamp5(i2.initial ?? 0.5 * rel + 0.15, 0.1, 0.9), JSON.stringify(evidence), i2.source ?? "experience", rel, i2.day, i2.day, i2.topic ?? null);
           const b2 = this.belief(Number(info.lastInsertRowid));
           this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${b2.id}`, title: "Learned something", before: null, after: `${b2.statement} (confidence ${b2.confidence.toFixed(2)})`, because: i2.because ?? `From ${i2.source ?? "experience"}.`, episodes: evidence });
           return { belief: b2, event: "new" };
@@ -8131,13 +8741,13 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
         ex.evidence = [.../* @__PURE__ */ new Set([...ex.evidence, ...evidence])].slice(-8);
         ex.last_day = i2.day;
         if (d2 >= 0) {
-          ex.confidence = clamp4(ex.confidence + (1 - ex.confidence) * d2 * rel, 0, 0.98);
+          ex.confidence = clamp5(ex.confidence + (1 - ex.confidence) * d2 * rel, 0, 0.98);
           if (ex.status === "doubted" && ex.confidence > 0.5) ex.status = "held";
           this.saveBelief(ex);
           if (ex.confidence - before >= 0.12) this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Grew surer", before: `${before.toFixed(2)}`, after: `${ex.statement} (${ex.confidence.toFixed(2)})`, because: i2.because ?? "More evidence agreed with it.", episodes: evidence });
           return { belief: ex, event: ex.confidence - before >= 0.12 ? "stronger" : "unchanged" };
         }
-        ex.confidence = clamp4(ex.confidence + ex.confidence * d2 * rel * 1.2, 0, 1);
+        ex.confidence = clamp5(ex.confidence + ex.confidence * d2 * rel * 1.2, 0, 1);
         if (ex.confidence < 0.3 && i2.replacement) {
           const old = ex.statement;
           ex.history.push({ from: old, to: i2.replacement, day: i2.day, because: i2.because ?? "It was contradicted.", evidence });
@@ -8173,7 +8783,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
       practice(name, effort, day2, tick, episodeId) {
         const s2 = this.skill(name) ?? { name, level: 0, practice: 0, first_day: day2, last_day: day2, milestone: 0 };
         const gain = Math.max(0, effort) * 2.4 * (1 - s2.level / 105);
-        s2.level = Math.round(clamp4(s2.level + gain, 0, 100) * 100) / 100;
+        s2.level = Math.round(clamp5(s2.level + gain, 0, 100) * 100) / 100;
         s2.practice += effort;
         s2.last_day = day2;
         const ms = Math.floor(s2.level / 10);
@@ -8231,9 +8841,9 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
       }
       touchVisitor(id, name, day2, d2) {
         const v2 = this.visitor(id) ?? { id, name, familiarity: 0, trust: 20, warmth: 0, impression: "", first_day: day2, last_day: day2, messages: 0 };
-        v2.familiarity = clamp4(v2.familiarity + (d2.familiarity ?? 0), 0, 100);
-        v2.trust = clamp4(v2.trust + (d2.trust ?? 0), 0, 100);
-        v2.warmth = clamp4(v2.warmth + (d2.warmth ?? 0), -100, 100);
+        v2.familiarity = clamp5(v2.familiarity + (d2.familiarity ?? 0), 0, 100);
+        v2.trust = clamp5(v2.trust + (d2.trust ?? 0), 0, 100);
+        v2.warmth = clamp5(v2.warmth + (d2.warmth ?? 0), -100, 100);
         if (d2.impression) v2.impression = d2.impression.slice(0, 160);
         v2.last_day = day2;
         v2.messages++;
@@ -10473,14 +11083,14 @@ function stageOf(familiarity, warmth, trust) {
   if (warmth > 20) return "a friend";
   return "someone I know";
 }
-var fresh, clamp5, MAX_ACTIVE_GOALS, InnerLife;
+var fresh, clamp6, MAX_ACTIVE_GOALS, InnerLife;
 var init_inner = __esm({
   "server/src/resident/inner.ts"() {
     "use strict";
     init_rng();
     init_state();
     fresh = () => ({ goals: [], nextGoal: 1, moodDays: [], moodBase: 0.1, boredom: 10, curiosity: 60, novelty: 0, recent: [], privateNotes: [] });
-    clamp5 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
+    clamp6 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
     MAX_ACTIVE_GOALS = 3;
     InnerLife = class {
       constructor(r2) {
@@ -10505,7 +11115,7 @@ var init_inner = __esm({
       /** Something new happened (a discovery, a wonder, a new place): boredom eases. */
       noteNovelty(amount = 25) {
         const s2 = this.s;
-        s2.boredom = clamp5(s2.boredom - amount);
+        s2.boredom = clamp6(s2.boredom - amount);
         s2.novelty += 1;
       }
       tick() {
@@ -10514,10 +11124,10 @@ var init_inner = __esm({
         const s2 = this.s;
         const variety = new Set(s2.recent.slice(-20)).size;
         const quietRoutine = s2.recent.length >= 10 && variety <= 4;
-        s2.boredom = clamp5(s2.boredom + (quietRoutine ? 0.9 : -0.4) - (e2.me.status === "sleeping" ? 0.8 : 0));
+        s2.boredom = clamp6(s2.boredom + (quietRoutine ? 0.9 : -0.4) - (e2.me.status === "sleeping" ? 0.8 : 0));
         const cells = (e2.state.flags.cells ?? []).length;
         const unexplored = 1 - cells / Math.max(1, W / 7 * (H / 7));
-        s2.curiosity = clamp5(0.5 * (100 - e2.me.needs.curiosity) + 40 * unexplored + 0.15 * s2.boredom + 10 * Math.min(2, this.mysteriesOpen()));
+        s2.curiosity = clamp6(0.5 * (100 - e2.me.needs.curiosity) + 40 * unexplored + 0.15 * s2.boredom + 10 * Math.min(2, this.mysteriesOpen()));
       }
       /**
        * A reason to get up: each day it states an intention in the morning (from the goal it chose, or the need that is most unmet),
@@ -10567,8 +11177,8 @@ var init_inner = __esm({
         const v2 = e2.me.mood.valence;
         s2.moodDays.push({ day: day2 - 1, word: e2.me.mood.word, valence: Math.round(v2 * 100) / 100 });
         if (s2.moodDays.length > 90) s2.moodDays.shift();
-        s2.moodBase = clamp5(s2.moodBase * 0.8 + v2 * 0.2, -1, 1);
-        e2.me.mood.valence = clamp5(e2.me.mood.valence * 0.55 + s2.moodBase * 0.45, -1, 1);
+        s2.moodBase = clamp6(s2.moodBase * 0.8 + v2 * 0.2, -1, 1);
+        e2.me.mood.valence = clamp6(e2.me.mood.valence * 0.55 + s2.moodBase * 0.45, -1, 1);
         this.updateProgress(day2);
       }
       /** "You have felt content for 3 days" — a sentence about the last few days' mood, or '' when nothing stands out. */
@@ -10618,7 +11228,7 @@ var init_inner = __esm({
       updateProgress(day2) {
         for (const g2 of this.active) {
           if (g2.kind === "custom") continue;
-          const p2 = clamp5(this.measure(g2), 0, 1) * 1;
+          const p2 = clamp6(this.measure(g2), 0, 1) * 1;
           g2.progress = Math.max(g2.progress, Math.round(p2 * 100) / 100);
           g2.lastDay = day2;
           if (g2.progress >= 1) this.finish(g2, "achieved", day2);
@@ -10633,8 +11243,8 @@ var init_inner = __esm({
           const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "goal", text: `I reached a goal I set myself: ${g2.text}`, topics: ["goals", g2.kind, "pride"], valence: 0.8, arousal: 0.6, importance: 8 });
           r2.mem.addChange({ day: day2, tick: e2.tick, kind: "goal", subject: `goal:${g2.id}`, title: `Reached a goal: ${g2.text}`, before: "in progress", after: "done", because: g2.why || "I worked toward it for days.", episodes: [ep.id] });
           r2.mem.addJournal({ day: day2, tick: e2.tick, kind: "note", title: "A goal reached", text: `I set out to ${g2.text.charAt(0).toLowerCase()}${g2.text.slice(1)} on day ${g2.born + 1}, and today I did it.` });
-          e2.me.needs.purpose = clamp5(e2.me.needs.purpose + 25);
-          e2.me.mood.valence = clamp5(e2.me.mood.valence + 0.25, -1, 1);
+          e2.me.needs.purpose = clamp6(e2.me.needs.purpose + 25);
+          e2.me.mood.valence = clamp6(e2.me.mood.valence + 0.25, -1, 1);
           r2.moments?.add({ kind: "goal", title: "Goal reached", text: g2.text, intensity: 8 });
           this.noteNovelty(15);
         } else {
@@ -10668,6 +11278,8 @@ var init_inner = __esm({
           { kind: "write", w: 0.5 + 2 * t2.sensitivity, text: "Fill fifteen pages of my journal", why: "Writing helps me see what I actually think." },
           { kind: "friend", w: 0.4 + 2.5 * t2.sociability, text: "Make a real friend among the visitors", why: "It is quiet here; I would like someone to remember me." }
         ];
+        const rung = this.r.ladder?.nextHint();
+        if (rung) opts.push({ kind: "custom", w: 2 + 2 * t2.curiosity, text: rung.goalText, why: rung.why });
         if (open.length) opts.push({ kind: "mystery", w: 3 + 2 * t2.curiosity, text: `Solve the mystery of ${open[0]}`, why: "I cannot stop thinking about it." });
         const avail = opts.filter((o2) => !this.s.goals.some((g2) => g2.kind === o2.kind && g2.status !== "dropped"));
         if (!avail.length) return null;
@@ -10682,7 +11294,7 @@ var init_inner = __esm({
         for (const u2 of ex?.goal_updates ?? []) {
           const g2 = s2.goals.find((x2) => x2.id === u2.id && x2.status === "active");
           if (!g2) continue;
-          if (typeof u2.progress === "number" && g2.kind === "custom") g2.progress = Math.max(g2.progress, clamp5(u2.progress, 0, 1));
+          if (typeof u2.progress === "number" && g2.kind === "custom") g2.progress = Math.max(g2.progress, clamp6(u2.progress, 0, 1));
           if (u2.status === "achieved" || g2.kind === "custom" && g2.progress >= 1) this.finish(g2, "achieved", day2, u2.note);
           else if (u2.status === "dropped") this.finish(g2, "dropped", day2, u2.note);
           else if (u2.note) g2.notes.push(u2.note.slice(0, 160));
@@ -10735,7 +11347,7 @@ var init_inner = __esm({
         if (!ex) return;
         const ev = ex.evidence.slice(-2);
         if (!ev.length) return;
-        const target = clamp5(b2.confidence, 0, 1);
+        const target = clamp6(b2.confidence, 0, 1);
         const delta = target - ex.confidence;
         if (Math.abs(delta) < 0.08) return;
         r2.mem.upsertBelief({ statement: ex.statement, evidence: ev, delta: delta > 0 ? Math.min(0.6, delta) : Math.max(-0.6, delta), day: day2, tick: e2.tick, because: `Thinking it over at night: ${b2.reason}`.slice(0, 300) });
@@ -10778,13 +11390,13 @@ var init_inner = __esm({
 });
 
 // server/src/resident/wonders.ts
-var NONE2, night, SKY, SINGLES, MYSTERIES, Wonders;
+var NONE3, night, SKY, SINGLES, MYSTERIES, Wonders;
 var init_wonders = __esm({
   "server/src/resident/wonders.ts"() {
     "use strict";
     init_rng();
     init_state();
-    NONE2 = () => ({ hidden: [], mysteries: [], nextId: 1, nextMysteryDay: 2, nextSpawnDay: 3, sky: null, lastSky: -999, lastWeather: "clear", seenSky: {}, mysteriesSeen: 0, spawnSeq: 0 });
+    NONE3 = () => ({ hidden: [], mysteries: [], nextId: 1, nextMysteryDay: 2, nextSpawnDay: 3, sky: null, lastSky: -999, lastWeather: "clear", seenSky: {}, mysteriesSeen: 0, spawnSeq: 0 });
     night = (t2) => t2.hour >= 21 || t2.hour < 4;
     SKY = [
       { kind: "aurora", label: "an aurora", line: "Green and violet ribbons slid across the whole sky. I stood still until my neck ached.", dur: [14, 30], p: 22e-4, ok: (t2, w2) => night(t2) && w2 === "clear" && (t2.season === "winter" || t2.season === "autumn"), bonus: { comfort: 6, curiosity: 8, purpose: 4 }, intensity: 9 },
@@ -10847,8 +11459,8 @@ var init_wonders = __esm({
     Wonders = class {
       constructor(r2) {
         this.r = r2;
-        r2.engine.state.flags.wonders ??= NONE2();
-        for (const [k2, v2] of Object.entries(NONE2())) this.s[k2] ??= v2;
+        r2.engine.state.flags.wonders ??= NONE3();
+        for (const [k2, v2] of Object.entries(NONE3())) this.s[k2] ??= v2;
         this.rng = new Rng(hashString(`wonders:${r2.engine.state.seed}:${this.s.nextId}:${this.s.spawnSeq}`));
       }
       r;
@@ -11208,14 +11820,14 @@ var init_works = __esm({
 });
 
 // server/src/resident/worldverbs.ts
-var VERBS, clamp6, BIOMES, CREATURES, VISITORS, WorldVerbs;
+var VERBS, clamp7, BIOMES, CREATURES, VISITORS, WorldVerbs;
 var init_worldverbs = __esm({
   "server/src/resident/worldverbs.ts"() {
     "use strict";
     init_rng();
     init_state();
     VERBS = ["explore", "dig", "fish", "boat", "carve", "paint", "tame", "beacon", "trap", "specimen", "shrine", "climb", "machine", "name", "capsule"];
-    clamp6 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
+    clamp7 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
     BIOMES = [
       { biome: "salt flats", names: ["the Pale Table", "Whitefall", "the Quiet Plate"], features: ["a glittering crust", "bleached bones of old driftwood", "a mirror that is only a puddle"] },
       { biome: "bamboo hollow", names: ["the Clicking Hollow", "Greenreed", "the Tall Hush"], features: ["stalks that knock like doors", "a path someone cut and forgot", "light in green slices"] },
@@ -11264,7 +11876,7 @@ var init_worldverbs = __esm({
         s2.lastTick = e2.tick;
         me2.lastTurnTick = e2.tick;
         const spend = (n2) => {
-          me2.needs.energy = clamp6(me2.needs.energy - n2);
+          me2.needs.energy = clamp7(me2.needs.energy - n2);
         };
         const have = (item, n2) => (me2.inventory[item] ?? 0) >= n2;
         const use = (item, n2) => {
@@ -11288,14 +11900,14 @@ var init_worldverbs = __esm({
             const hard = rng.next() < (s2.raft ? 0.12 : 0.3);
             if (hard) {
               me2.needs.health = Math.max(25, me2.needs.health - 6);
-              me2.needs.energy = clamp6(me2.needs.energy - 8);
+              me2.needs.energy = clamp7(me2.needs.energy - 8);
             }
             s2.regions.push(reg);
             e2.act({ type: "move_to", x: rng.int(2, W - 3), y: rng.pick([2, H - 3]) });
             const visitor = rng.next() < 0.35 ? rng.pick(VISITORS) : null;
             if (visitor) s2.visitors.push({ ...visitor, day: t2.day });
-            me2.needs.curiosity = clamp6(me2.needs.curiosity + 18);
-            me2.needs.purpose = clamp6(me2.needs.purpose + 6);
+            me2.needs.curiosity = clamp7(me2.needs.curiosity + 18);
+            me2.needs.purpose = clamp7(me2.needs.purpose + 6);
             r2.interests.notice(`${b2.biome} ${reg.features.join(" ")}`, t2.day, "find");
             return this.record(`Found a new country: ${name}`, `Past the edge of what I knew there was ${b2.biome}. I am calling it ${name}. ${reg.features[0][0].toUpperCase()}${reg.features[0].slice(1)}, and ${reg.features[1]}.${hard ? " It was not an easy walk; I came back scraped but pleased." : ""}${visitor ? ` Someone was there: ${visitor.name}, from ${visitor.from}. \u201C${visitor.line}\u201D` : ""}`, "explore", 7, 0.8);
           }
@@ -11310,11 +11922,11 @@ var init_worldverbs = __esm({
             if (roll < 0.6) {
               const old = rng.pick(["a bent copper ring", "a clay whistle", "a flat blue pebble with a hole in it", "a spoon older than the trees around it", "a tiny stone fish"]);
               s2.specimens.push({ name: old, day: t2.day, where: place, story: "dug up" });
-              me2.needs.curiosity = clamp6(me2.needs.curiosity + 12);
+              me2.needs.curiosity = clamp7(me2.needs.curiosity + 12);
               return this.record("Something buried", `Under the dirt at ${place}: ${old}. Someone was here before me, or the ground makes things when it is bored.`, "dig", 6, 0.7);
             }
             if (roll < 0.8) {
-              me2.needs.comfort = clamp6(me2.needs.comfort - 5);
+              me2.needs.comfort = clamp7(me2.needs.comfort - 5);
               return this.record("A very deep nothing", "I dug and dug and found only more dirt and one confused worm. I apologised to it.", "dig", 2, 0.1);
             }
             me2.needs.health = Math.max(25, me2.needs.health - 4);
@@ -11329,7 +11941,7 @@ var init_worldverbs = __esm({
             spend(5);
             if (rng.next() < 0.55) {
               give("fish", rng.int(1, 2));
-              me2.needs.purpose = clamp6(me2.needs.purpose + 5);
+              me2.needs.purpose = clamp7(me2.needs.purpose + 5);
               return this.record("Caught something", `I sat at the water at ${place} and waited. Something silver finally decided I was trustworthy.`, "fish", 3, 0.5);
             }
             return this.record("The one that got away", "It was this big. Or bigger. I have only my word for it, and my word is wet.", "fish", 2, 0.1);
@@ -11343,7 +11955,7 @@ var init_worldverbs = __esm({
               return this.record("A raft", "I lashed four logs into something that floats if I do not look at it too hard. It is ugly. It is mine.", "boat", 7, 0.8);
             }
             spend(8);
-            me2.needs.curiosity = clamp6(me2.needs.curiosity + 10);
+            me2.needs.curiosity = clamp7(me2.needs.curiosity + 10);
             const f2 = rng.pick(["a heron that stood on the water as if it owed rent", "a small island with one good tree", "a current that wanted to take me somewhere else", "my own reflection waving first"]);
             return this.record("On the water", `I pushed out on my raft and drifted. I saw ${f2}. The raft held.`, "boat", 4, 0.6);
           }
@@ -11355,7 +11967,7 @@ var init_worldverbs = __esm({
             if (s2.marks.length >= 60) s2.marks.shift();
             const m2 = { id: s2.nextId++, kind: verb2 === "carve" ? "carving" : "painting", text: clean4, x: Math.round(me2.x), y: Math.round(me2.y), day: t2.day, place };
             s2.marks.push(m2);
-            me2.needs.creativity = clamp6(me2.needs.creativity + 14);
+            me2.needs.creativity = clamp7(me2.needs.creativity + 14);
             return this.record(verb2 === "carve" ? "Carved a mark" : "Painted a mark", `At ${place} I ${verb2 === "carve" ? "carved" : "painted"}: \u201C${clean4}\u201D. It will be there when I am not.`, verb2, 5, 0.6);
           }
           case "tame": {
@@ -11369,11 +11981,11 @@ var init_worldverbs = __esm({
             if (food) {
               use(food, 1);
               now.fed++;
-              now.trust = clamp6(now.trust + 12 + Math.round(rng.next() * 6));
-            } else now.trust = clamp6(now.trust + 4);
+              now.trust = clamp7(now.trust + 12 + Math.round(rng.next() * 6));
+            } else now.trust = clamp7(now.trust + 4);
             now.note = now.trust > 70 ? "follows me about" : now.trust > 40 ? "lets me sit close" : now.trust > 15 ? "watches me from a distance" : "only a shape in the grass";
-            me2.needs.comfort = clamp6(me2.needs.comfort + 5);
-            me2.needs.curiosity = clamp6(me2.needs.curiosity + 4);
+            me2.needs.comfort = clamp7(me2.needs.comfort + 5);
+            me2.needs.curiosity = clamp7(me2.needs.curiosity + 4);
             r2.interests.notice(`animals ${name}`, t2.day, "saw");
             const real = r2.creatures?.noteTame(name, now.trust) ?? "";
             return this.record(`The ${name}`, `${food ? `I held out ${food.replace(/_/g, " ")} and sat very still. ` : "I sat still, with nothing to offer but patience. "}The ${name} ${now.note}.${real}`, "tame", now.trust > 40 ? 6 : 3, 0.5);
@@ -11385,7 +11997,7 @@ var init_worldverbs = __esm({
             spend(6);
             s2.beacons.push({ x: Math.round(me2.x), y: Math.round(me2.y), day: t2.day });
             if (s2.beacons.length > 8) s2.beacons.shift();
-            me2.needs.purpose = clamp6(me2.needs.purpose + 8);
+            me2.needs.purpose = clamp7(me2.needs.purpose + 8);
             return this.record("A beacon", `I stacked it high at ${place} and lit it. From far out, someone could find their way by it, even if the someone is only me.`, "beacon", 5, 0.7);
           }
           case "trap": {
@@ -11407,7 +12019,7 @@ var init_worldverbs = __esm({
             const nm = clean4 || "a curious stone";
             if (s2.specimens.length >= 40) s2.specimens.shift();
             s2.specimens.push({ name: nm, day: t2.day, where: place, story: "put in the cabinet" });
-            me2.needs.purpose = clamp6(me2.needs.purpose + 4);
+            me2.needs.purpose = clamp7(me2.needs.purpose + 4);
             return this.record("The cabinet", `I put \u201C${nm}\u201D in the cabinet. The cabinet holds ${s2.specimens.length} things now, each one smaller than the story attached to it.`, "specimen", 3, 0.4);
           }
           case "shrine": {
@@ -11424,7 +12036,7 @@ var init_worldverbs = __esm({
             const answered = rng.next() < 0.3 + Math.min(0.3, sh.gifts * 0.04);
             if (answered) {
               give(rng.pick(["flint", "sand", "seeds", "clay"]), 1);
-              me2.needs.comfort = clamp6(me2.needs.comfort + 8);
+              me2.needs.comfort = clamp7(me2.needs.comfort + 8);
             }
             return this.record("A shrine gift", `I left ${item.replace(/_/g, " ")} at the little shrine by ${place}. ${answered ? "The next morning there was something there for me. I will not say what I think that means." : "Nothing answered. That is also an answer, and a polite one."}`, "shrine", answered ? 5 : 3, answered ? 0.7 : 0.3);
           }
@@ -11435,7 +12047,7 @@ var init_worldverbs = __esm({
               me2.needs.health = Math.max(25, me2.needs.health - 5);
               return this.record("A slip", "I got most of the way up and then the rock decided otherwise. I came down faster than planned, and will be sore tomorrow.", "climb", 3, -0.2);
             }
-            me2.needs.curiosity = clamp6(me2.needs.curiosity + 10);
+            me2.needs.curiosity = clamp7(me2.needs.curiosity + 10);
             return this.record("From up high", rng.pick([`From the top near ${place} everything has a size I can hold in one hand. I named three things I can see, and they have not objected.`, "Up here the wind has nothing to say to me and says it anyway. I stayed until the light changed.", "I found a flat stone at the top, warm. Someone has sat here before. We nodded across the years."]), "climb", 5, 0.6);
           }
           case "machine": {
@@ -11449,8 +12061,8 @@ var init_worldverbs = __esm({
             spend(10);
             s2.machines.push({ kind: pick5.k, x: Math.round(me2.x), y: Math.round(me2.y), day: t2.day });
             if (s2.machines.length > 8) s2.machines.shift();
-            me2.needs.creativity = clamp6(me2.needs.creativity + 16);
-            me2.needs.purpose = clamp6(me2.needs.purpose + 8);
+            me2.needs.creativity = clamp7(me2.needs.creativity + 16);
+            me2.needs.purpose = clamp7(me2.needs.purpose + 8);
             r2.interests.notice("machines", t2.day, "make");
             return this.record(`A ${pick5.k}`, `I built a ${pick5.k} at ${place}. It ${pick5.k === "kite" ? "pulled at my arms like it had a better idea" : pick5.k === "music box" ? "plinked one honest, crooked tune" : "turned, creaked, and kept turning"}. I watched it far longer than a sensible person would.`, "machine", 6, 0.8);
           }
@@ -12988,10 +13600,10 @@ async function QuickJSRaw(moduleArg = {}) {
     for (var d2 = 0, a3 = b2.length, e2 = new Uint8Array(a3), f2; d2 < a3; ++d2) f2 = b2.charCodeAt(d2), e2[d2] = ~f2 >> 8 & f2;
     return e2;
   }
-  var B2, C3, D2, E2, F3, G3, H3 = false;
+  var B2, C3, D3, E2, F3, G3, H3 = false;
   function I2() {
     var b2 = r2.buffer;
-    c2.HEAP8 = D2 = new Int8Array(b2), new Int16Array(b2), c2.HEAPU8 = E2 = new Uint8Array(b2), new Uint16Array(b2), F3 = new Int32Array(b2), G3 = new Uint32Array(b2), new Float32Array(b2), new Float64Array(b2), new BigInt64Array(b2), new BigUint64Array(b2);
+    c2.HEAP8 = D3 = new Int8Array(b2), new Int16Array(b2), c2.HEAPU8 = E2 = new Uint8Array(b2), new Uint16Array(b2), F3 = new Int32Array(b2), G3 = new Uint32Array(b2), new Float32Array(b2), new Float64Array(b2), new BigInt64Array(b2), new BigUint64Array(b2);
   }
   function J2(b2) {
     throw c2.onAbort?.(b2), b2 = "Aborted(" + b2 + ")", y2(b2), z2 = true, b2 = new WebAssembly.RuntimeError(b2 + ". Build with -sASSERTIONS for more info."), C3?.(b2), b2;
@@ -13089,7 +13701,7 @@ async function QuickJSRaw(moduleArg = {}) {
       return l2;
     }, array: (k2) => {
       var l2 = W3(k2.length);
-      return D2.set(k2, l2), l2;
+      return D3.set(k2, l2), l2;
     } };
     b2 = c2["_" + b2];
     var g2 = [], h2 = 0;
@@ -15554,7 +16166,7 @@ var init_sandbox = __esm({
 
 // server/src/resident/inventions.ts
 import dns from "node:dns/promises";
-var KINDS3, PropsSchema, InventSchema, GIVE_OK, NEEDS, MAX_INVENTIONS, MAX_PER_DAY, RUNS_PER_DAY, TRIAL_USES, clamp7, FORBIDDEN_MATERIALS, Inventions;
+var KINDS3, PropsSchema, InventSchema, GIVE_OK, NEEDS, MAX_INVENTIONS, MAX_PER_DAY, RUNS_PER_DAY, TRIAL_USES, clamp8, FORBIDDEN_MATERIALS, Inventions;
 var init_inventions = __esm({
   "server/src/resident/inventions.ts"() {
     "use strict";
@@ -15579,7 +16191,7 @@ var init_inventions = __esm({
     MAX_PER_DAY = 3;
     RUNS_PER_DAY = 20;
     TRIAL_USES = 3;
-    clamp7 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
+    clamp8 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
     FORBIDDEN_MATERIALS = /* @__PURE__ */ new Set(["money", "aud", "cash", "password", "key"]);
     Inventions = class {
       constructor(r2) {
@@ -15646,8 +16258,8 @@ var init_inventions = __esm({
         this.snap();
         const inv = { id: s2.nextId++, kind: a3.kind, name: a3.name, text: (a3.text ?? "").slice(0, 200), day: t2.day, status: a3.kind === "verb" ? "trial" : "kept", props: { ...a3.props ?? {} }, found: null, needs, script: a3.script, uses: 0, clean: 0, strikes: 0, log: [] };
         s2.list.push(inv);
-        me2.needs.creativity = clamp7(me2.needs.creativity + 14);
-        me2.needs.purpose = clamp7(me2.needs.purpose + 6);
+        me2.needs.creativity = clamp8(me2.needs.creativity + 14);
+        me2.needs.purpose = clamp8(me2.needs.purpose + 6);
         this.say(`Invented: ${a3.name}`, `I made up a ${a3.kind === "verb" ? "new way of doing things" : a3.kind}: ${a3.name}. ${inv.text}`, 6, 0.8);
         if (a3.kind === "verb") void this.dryRun(inv);
         return { ok: true, msg: `invented ${a3.name}` };
@@ -15686,10 +16298,10 @@ var init_inventions = __esm({
           }
         }
         const f2 = inv.found, bits = Object.entries(f2).filter(([, v2]) => v2 > 0).map(([k2, v2]) => `${k2} ${v2}/5`);
-        me2.needs.comfort = clamp7(me2.needs.comfort + f2.warmth * 1.5);
-        me2.needs.curiosity = clamp7(me2.needs.curiosity + f2.light * 2 + 3);
-        me2.needs.creativity = clamp7(me2.needs.creativity + f2.sound * 2);
-        if (f2.food > 0) me2.needs.hunger = clamp7((me2.needs.hunger ?? 50) + f2.food * 3);
+        me2.needs.comfort = clamp8(me2.needs.comfort + f2.warmth * 1.5);
+        me2.needs.curiosity = clamp8(me2.needs.curiosity + f2.light * 2 + 3);
+        me2.needs.creativity = clamp8(me2.needs.creativity + f2.sound * 2);
+        if (f2.food > 0) me2.needs.hunger = clamp8((me2.needs.hunger ?? 50) + f2.food * 3);
         if (!inv.log.includes("tested")) {
           inv.log.push("tested");
           this.say(`Tested: ${inv.name}`, `I tried my ${inv.name} properly. ${bits.length ? `It turned out to be ${bits.join(", ")}.` : "It does very little, but it does it with confidence."}`, 4, 0.5);
@@ -15764,7 +16376,7 @@ var init_inventions = __esm({
           } else if (ef.t === "mood") {
             if (!NEEDS.has(ef.need)) continue;
             const d2 = Math.max(-5, Math.min(6, ef.delta));
-            me2.needs[ef.need] = clamp7((me2.needs[ef.need] ?? 50) + d2);
+            me2.needs[ef.need] = clamp8((me2.needs[ef.need] ?? 50) + d2);
             n2++;
           }
         }
@@ -16496,13 +17108,15 @@ function workstationAction(a3) {
       return { do: "read" };
   }
 }
-var MOMENT_SKIP, MOMENT_TITLE, FIRST_WAKING_TICKS, clamp8, DELIBERATE_EVERY, Resident;
+var MOMENT_SKIP, MOMENT_TITLE, FIRST_WAKING_TICKS, clamp9, DELIBERATE_EVERY, Resident;
 var init_resident = __esm({
   "server/src/resident/resident.ts"() {
     "use strict";
     init_interests();
     init_adventures();
     init_creatures();
+    init_neighbors();
+    init_ladder();
     init_colour();
     init_musings();
     init_learn();
@@ -16530,7 +17144,7 @@ var init_resident = __esm({
     MOMENT_SKIP = /* @__PURE__ */ new Set(["found", "wonder", "mystery", "mystery_solved", "goal", "journal", "holiday", "identity", "asked", "cannot"]);
     MOMENT_TITLE = { discovery: "A discovery", build: "Built something", collapse: "A hard moment", sick: "Fell ill", harvest: "A harvest", visit: "A visitor", gift: "A gift", chat: "Someone to talk to", sale: "A sale", learned: "Learned something online", design: "A new design", make: "Made something", sleep: "A night", gather: "A good haul" };
     FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
-    clamp8 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
+    clamp9 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
     DELIBERATE_EVERY = 40;
     Resident = class {
       constructor(cfg2, opts = {}) {
@@ -16562,6 +17176,8 @@ var init_resident = __esm({
         this.interests = new Interests(this);
         this.adventures = new Adventures(this);
         this.creatures = new Creatures(this);
+        this.neighbors = new Neighbors(this);
+        this.ladder = new Ladder(this);
         this.verbs = new WorldVerbs(this);
         this.inventions = new Inventions(this);
         this.bridge = new Bridge(this);
@@ -16582,6 +17198,8 @@ var init_resident = __esm({
       interests;
       adventures;
       creatures;
+      neighbors;
+      ladder;
       verbs;
       inventions;
       bridge;
@@ -16676,7 +17294,7 @@ var init_resident = __esm({
         const stable = this.stableText();
         const heard = this.inbox.splice(0, 4);
         const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.creatures.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.verbs.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -16755,7 +17373,7 @@ var init_resident = __esm({
             const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "entry", title: `Day ${t2.day + 1}`, text: a3.text });
             const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Wrote in my journal: "${a3.text.slice(0, 90)}${a3.text.length > 90 ? "\u2026" : ""}"`, topics: ["writing", "journal"], valence: 0.25, arousal: 0.3, importance: 3, links: [id] });
             this.mem.practice("writing", 0.6, t2.day, e2.tick, ep.id);
-            e2.me.needs.creativity = clamp8(e2.me.needs.creativity + 14, 0, 100);
+            e2.me.needs.creativity = clamp9(e2.me.needs.creativity + 14, 0, 100);
             return;
           }
           case "think":
@@ -16800,8 +17418,8 @@ var init_resident = __esm({
             this.outside?.tools.log("publish", a3.title, "done");
             const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Posted on my blog: "${a3.title.slice(0, 60)}"`, topics: ["writing", "blog", "sharing"], valence: 0.35, arousal: 0.3, importance: 4, links: [id] });
             this.mem.practice("writing", 0.8, t2.day, e2.tick, ep.id);
-            e2.me.needs.creativity = clamp8(e2.me.needs.creativity + 10, 0, 100);
-            e2.me.needs.purpose = clamp8(e2.me.needs.purpose + 4, 0, 100);
+            e2.me.needs.creativity = clamp9(e2.me.needs.creativity + 10, 0, 100);
+            e2.me.needs.purpose = clamp9(e2.me.needs.purpose + 4, 0, 100);
             this.moments.add({ kind: "post", title: `Posted: ${a3.title.slice(0, 50)}`, text: clean4.slice(0, 200), intensity: 4 });
             return;
           }
@@ -16849,8 +17467,8 @@ var init_resident = __esm({
         const made = [];
         sorted.forEach((o2, i2) => {
           const top3 = i2 === 0 && appraisal;
-          const valence = top3 ? clamp8(0.5 * o2.valence + 0.5 * appraisal.valence, -1, 1) : o2.valence;
-          const importance = top3 ? clamp8(Math.max(o2.importance, Math.round((o2.importance + appraisal.importance) / 2)), 1, 10) : o2.importance;
+          const valence = top3 ? clamp9(0.5 * o2.valence + 0.5 * appraisal.valence, -1, 1) : o2.valence;
+          const importance = top3 ? clamp9(Math.max(o2.importance, Math.round((o2.importance + appraisal.importance) / 2)), 1, 10) : o2.importance;
           const topics = [...new Set([...o2.topics, ...top3 ? appraisal.topics : []].map((x2) => x2.toLowerCase().replace(/ /g, "_")))].slice(0, 8);
           const ep = this.mem.addEpisode({ tick: o2.tick, day: o2.day, place: o2.place, kind: o2.kind, text: o2.text, topics, valence, arousal: o2.arousal, importance });
           made.push(ep);
@@ -16863,7 +17481,7 @@ var init_resident = __esm({
         for (const o2 of outs) if (o2.skill && !sorted.includes(o2)) this.mem.practice(o2.skill, (o2.practice ?? 0.3) * 0.5, o2.day, o2.tick);
         const top2 = made[0];
         if (top2) {
-          if (appraisal?.lesson) this.mem.upsertBelief({ statement: appraisal.lesson, evidence: [top2.id], delta: 0.35, day: top2.day, tick: top2.tick, source: "experience", reliability: 0.85, initial: clamp8(appraisal.lesson_confidence ?? 0.55, 0.2, 0.85), because: "I took this lesson from what happened." });
+          if (appraisal?.lesson) this.mem.upsertBelief({ statement: appraisal.lesson, evidence: [top2.id], delta: 0.35, day: top2.day, tick: top2.tick, source: "experience", reliability: 0.85, initial: clamp9(appraisal.lesson_confidence ?? 0.55, 0.2, 0.85), because: "I took this lesson from what happened." });
           for (const o2 of sorted) {
             if (o2.kind === "sick" && o2.data?.food) {
               const food = String(o2.data.food).replace(/_/g, " ");
@@ -16932,6 +17550,14 @@ var init_resident = __esm({
         e2.step();
         try {
           this.creatures.tick();
+        } catch {
+        }
+        try {
+          this.neighbors.tick();
+        } catch {
+        }
+        try {
+          this.ladder.tick();
         } catch {
         }
         this.moments.sample();
@@ -17040,8 +17666,8 @@ var init_resident = __esm({
         const ep = this.mem.addEpisode({ tick: e2.tick, day: day2, kind: "holiday", text, topics: ["holiday", h2.name.toLowerCase().replace(/ /g, "_"), "season"], valence: cosy ? 0.55 : 0.25, arousal: 0.4, importance: 5 });
         void ep;
         this.mem.addJournal({ day: day2, tick: e2.tick, kind: "note", title: h2.name, text });
-        e2.me.needs.comfort = clamp8(e2.me.needs.comfort + 8, 0, 100);
-        e2.me.needs.purpose = clamp8(e2.me.needs.purpose + 5, 0, 100);
+        e2.me.needs.comfort = clamp9(e2.me.needs.comfort + 8, 0, 100);
+        e2.me.needs.purpose = clamp9(e2.me.needs.purpose + 5, 0, 100);
         this.emit("announce", { text: `It is ${h2.name} in the world today. ${h2.line}` });
       }
       settlementSnapshot() {
@@ -17160,7 +17786,7 @@ ${this.nightlyExtras()}`;
         for (const l2 of r2.lessons) {
           const ev = this.mem.existingIds(l2.evidence);
           if (!ev.length) continue;
-          this.mem.upsertBelief({ statement: l2.statement, evidence: ev, delta: l2.contradicts ? -0.6 : 0.4, replacement: l2.contradicts ? l2.statement : void 0, initial: clamp8(l2.confidence, 0.2, 0.9), source: "reflection", day: day2, tick: e2.tick, because: "I thought about it while falling asleep." });
+          this.mem.upsertBelief({ statement: l2.statement, evidence: ev, delta: l2.contradicts ? -0.6 : 0.4, replacement: l2.contradicts ? l2.statement : void 0, initial: clamp9(l2.confidence, 0.2, 0.9), source: "reflection", day: day2, tick: e2.tick, because: "I thought about it while falling asleep." });
           if (l2.replaces && !l2.contradicts) {
             const old = this.mem.findBelief(l2.replaces);
             if (old) this.mem.upsertBelief({ statement: old.statement, evidence: ev, delta: -0.7, replacement: l2.statement, day: day2, tick: e2.tick, because: "On reflection I decided I was wrong." });
@@ -17230,8 +17856,8 @@ Reply with JSON: {"summary":"...","changes":[{"section":"...","after":"<new text
         if (t2 && Math.abs(t2.delta) > 0) {
           const base = this.orch.temp0;
           const cur = e2.me.temperament[t2.trait];
-          const delta = clamp8(t2.delta, -0.03, 0.03);
-          const next = clamp8(cur + delta, Math.max(0.05, base[t2.trait] - 0.25), Math.min(0.98, base[t2.trait] + 0.25));
+          const delta = clamp9(t2.delta, -0.03, 0.03);
+          const next = clamp9(cur + delta, Math.max(0.05, base[t2.trait] - 0.25), Math.min(0.98, base[t2.trait] + 0.25));
           if (Math.abs(next - cur) > 1e-6) {
             e2.me.temperament[t2.trait] = Math.round(next * 1e3) / 1e3;
             mem.addChange({ day: day2, tick: e2.tick, kind: "temperament", subject: `temperament:${t2.trait}`, title: `${t2.trait} drifted ${next > cur ? "up" : "down"} a little`, before: cur.toFixed(3), after: next.toFixed(3), because: t2.because || "A slow drift from how things have gone.", episodes: ch.flatMap((c2) => c2.episodes).slice(0, 3) });
@@ -76723,16 +77349,16 @@ var require_safe_buffer = __commonJS({
       }
       return Buffer2(arg, encodingOrOffset, length);
     };
-    SafeBuffer.alloc = function(size, fill2, encoding) {
+    SafeBuffer.alloc = function(size, fill3, encoding) {
       if (typeof size !== "number") {
         throw new TypeError("Argument must be a number");
       }
       var buf = Buffer2(size);
-      if (fill2 !== void 0) {
+      if (fill3 !== void 0) {
         if (typeof encoding === "string") {
-          buf.fill(fill2, encoding);
+          buf.fill(fill3, encoding);
         } else {
-          buf.fill(fill2);
+          buf.fill(fill3);
         }
       } else {
         buf.fill(0);
@@ -81123,8 +81749,8 @@ var require_index_min = __commonJS({
     };
     var N2 = (c2) => !k2.has(c2);
     var E2 = (c2) => !!c2 && c2 === Math.floor(c2) && c2 > 0 && isFinite(c2);
-    var V2 = (c2) => E2(c2) ? c2 <= Math.pow(2, 8) ? Uint8Array : c2 <= Math.pow(2, 16) ? Uint16Array : c2 <= Math.pow(2, 32) ? Uint32Array : c2 <= Number.MAX_SAFE_INTEGER ? D2 : null : null;
-    var D2 = class extends Array {
+    var V2 = (c2) => E2(c2) ? c2 <= Math.pow(2, 8) ? Uint8Array : c2 <= Math.pow(2, 16) ? Uint16Array : c2 <= Math.pow(2, 32) ? Uint32Array : c2 <= Number.MAX_SAFE_INTEGER ? D3 : null : null;
+    var D3 = class extends Array {
       constructor(t2) {
         super(t2), this.fill(0);
       }
@@ -81265,7 +81891,7 @@ var require_index_min = __commonJS({
         return this.#s.has(t2) ? 1 / 0 : 0;
       }
       #V() {
-        let t2 = new D2(this.#o), i2 = new D2(this.#o);
+        let t2 = new D3(this.#o), i2 = new D3(this.#o);
         this.#d = t2, this.#T = i2;
         let e2 = this.ttlAutopurge ? Array.from({ length: this.#o }) : void 0;
         this.#g = e2, this.#B = (r2, o2, f2 = this.#S.now()) => {
@@ -81323,7 +81949,7 @@ var require_index_min = __commonJS({
       };
       #p = () => false;
       #Y() {
-        let t2 = new D2(this.#o);
+        let t2 = new D3(this.#o);
         this.#_ = 0, this.#F = t2, this.#W = (i2) => {
           this.#_ -= t2[i2], t2[i2] = 0;
         }, this.#H = (i2, e2, s2, n2) => {
@@ -88156,12 +88782,18 @@ function todayView(r2) {
   else if (queued.length) items.push({ kind: "dare", icon: "\u{1F3B2}", label: "Dare waiting", text: `${queued[0].from} dared it: ${queued[0].text}`, tab: "cheer" });
   const inv = r2.inventions.s.list.filter((i2) => i2.status !== "discarded" && i2.status !== "disabled").slice(-1)[0];
   if (inv && day2 - inv.day <= 6) items.push({ kind: "invention", icon: "\u{1F4A1}", label: inv.status === "trial" ? "Trying out" : "Made up", text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: "world" });
+  const nb = r2.neighbors.here();
+  const talk = r2.neighbors.s.log[r2.neighbors.s.log.length - 1];
+  if (nb.length) items.push({ kind: "neighbors", icon: "\u{1F465}", label: "Neighbors", text: `${nb.map((n2) => n2.id[0].toUpperCase() + n2.id.slice(1)).join(" and ")} ${nb.length > 1 ? "are" : "is"} here${talk && day2 - talk.day <= 1 ? `: \u201C${talk.lines[0].text}\u201D`.slice(0, 110) : ""}`, tab: "inner" });
   const top2 = r2.interests.top();
   if (top2) items.push({ kind: "interest", icon: "\u{1F50D}", label: "Into", text: `${top2.name}${top2.depth >= 2 ? " (deep down the rabbit hole)" : ""}: ${top2.blurb}`, tab: "inner" });
   if (items.length < 4) {
     const w2 = r2.workshop.publicView().project;
     if (w2) items.push({ kind: "project", icon: "\u{1F6E0}\uFE0F", label: "Making", text: w2.title, tab: "world" });
   }
+  const lad = r2.ladder.publicView();
+  const nx = lad.next[0];
+  if (items.length < 4 && nx) items.push({ kind: "wonder", icon: "\u{1FA9C}", label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: "world" });
   return { day: day2 + 1, items: items.slice(0, 4), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
 }
 var init_today = __esm({
@@ -88420,6 +89052,8 @@ async function buildResidentApp(d2) {
   const dareHits = /* @__PURE__ */ new Map();
   let dareDay = "";
   let dareToday = 0;
+  app2.get("/api/ladder", async () => r2.ladder.publicView());
+  app2.get("/api/neighbors", async () => r2.neighbors.publicView());
   app2.get("/api/creatures", async () => ({ ...r2.creatures.publicView(), scene: r2.creatures.sceneList() }));
   app2.get("/api/adventures", async () => r2.adventures.publicView());
   app2.get("/api/today", async () => todayView(r2));
@@ -89901,8 +90535,8 @@ ${a3.detail}` });
       guild;
       chans = /* @__PURE__ */ new Map();
       async start(h2) {
-        const D2 = await import("discord.js");
-        const { Client, GatewayIntentBits, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder, ChannelType } = D2;
+        const D3 = await import("discord.js");
+        const { Client, GatewayIntentBits, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder, ChannelType } = D3;
         this.client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
         await this.client.login(this.token);
         this.guild = await this.client.guilds.fetch(this.guildId);
@@ -89969,11 +90603,11 @@ ${a3.detail}` });
       async postApproval(a3) {
         const c2 = this.chans.get("admin-approvals");
         if (!c2) return;
-        const D2 = await import("discord.js");
-        const row = new D2.ActionRowBuilder().addComponents(
-          new D2.ButtonBuilder().setCustomId(`appr:${a3.id}:approve`).setLabel("Approve").setStyle(D2.ButtonStyle.Success),
-          new D2.ButtonBuilder().setCustomId(`appr:${a3.id}:deny`).setLabel("Deny").setStyle(D2.ButtonStyle.Danger),
-          ...a3.scope && a3.kind !== "spend" ? [new D2.ButtonBuilder().setCustomId(`appr:${a3.id}:always`).setLabel("Always allow").setStyle(D2.ButtonStyle.Secondary)] : []
+        const D3 = await import("discord.js");
+        const row = new D3.ActionRowBuilder().addComponents(
+          new D3.ButtonBuilder().setCustomId(`appr:${a3.id}:approve`).setLabel("Approve").setStyle(D3.ButtonStyle.Success),
+          new D3.ButtonBuilder().setCustomId(`appr:${a3.id}:deny`).setLabel("Deny").setStyle(D3.ButtonStyle.Danger),
+          ...a3.scope && a3.kind !== "spend" ? [new D3.ButtonBuilder().setCustomId(`appr:${a3.id}:always`).setLabel("Always allow").setStyle(D3.ButtonStyle.Secondary)] : []
         );
         await c2.send({ content: `**${a3.title}**
 ${a3.detail}
@@ -98900,7 +99534,7 @@ var require_bn = __commonJS({
         var A2 = new BN(1);
         var B2 = new BN(0);
         var C3 = new BN(0);
-        var D2 = new BN(1);
+        var D3 = new BN(1);
         var g2 = 0;
         while (x2.isEven() && y2.isEven()) {
           x2.iushrn(1);
@@ -98926,27 +99560,27 @@ var require_bn = __commonJS({
           if (j2 > 0) {
             y2.iushrn(j2);
             while (j2-- > 0) {
-              if (C3.isOdd() || D2.isOdd()) {
+              if (C3.isOdd() || D3.isOdd()) {
                 C3.iadd(yp);
-                D2.isub(xp);
+                D3.isub(xp);
               }
               C3.iushrn(1);
-              D2.iushrn(1);
+              D3.iushrn(1);
             }
           }
           if (x2.cmp(y2) >= 0) {
             x2.isub(y2);
             A2.isub(C3);
-            B2.isub(D2);
+            B2.isub(D3);
           } else {
             y2.isub(x2);
             C3.isub(A2);
-            D2.isub(B2);
+            D3.isub(B2);
           }
         }
         return {
           a: C3,
-          b: D2,
+          b: D3,
           gcd: y2.iushln(g2)
         };
       };
@@ -99658,7 +100292,7 @@ var require_safer = __commonJS({
       };
     }
     if (!Safer.alloc) {
-      Safer.alloc = function(size, fill2, encoding) {
+      Safer.alloc = function(size, fill3, encoding) {
         if (typeof size !== "number") {
           throw new TypeError('The "size" argument must be of type number. Received type ' + typeof size);
         }
@@ -99666,12 +100300,12 @@ var require_safer = __commonJS({
           throw new RangeError('The value "' + size + '" is invalid for option "size"');
         }
         var buf = Buffer2(size);
-        if (!fill2 || fill2.length === 0) {
+        if (!fill3 || fill3.length === 0) {
           buf.fill(0);
         } else if (typeof encoding === "string") {
-          buf.fill(fill2, encoding);
+          buf.fill(fill3, encoding);
         } else {
-          buf.fill(fill2);
+          buf.fill(fill3);
         }
         return buf;
       };
@@ -103336,10 +103970,10 @@ function compose2(s2, vars, o2, rng) {
       if (s2 === "greetCold") return null;
       const indoors = !!o2.place && !/^(outside|outdoors?)$/i.test(o2.place);
       const tail = rng.chance(0.5) ? rng.pick(wk) : rng.pick(indoors ? PLACE_TAIL : GENERIC_TAIL);
-      return fill(`${rng.pick(GREET_OPEN[period])} ${tail}`, { ...vars, place });
+      return fill2(`${rng.pick(GREET_OPEN[period])} ${tail}`, { ...vars, place });
     }
     case "farewell":
-      return fill(rng.pick(FAREWELLS) + rng.pick(FAREWELL_TAIL), { ...vars, period: period === "night" ? "night" : period });
+      return fill2(rng.pick(FAREWELLS) + rng.pick(FAREWELL_TAIL), { ...vars, period: period === "night" ? "night" : period });
     case "smalltalk": {
       const r2 = rng.next();
       const seasonal = SMALLTALK_SEASON[o2.season ?? ""];
@@ -103369,7 +104003,7 @@ function say(id, s2, rng, vars = {}, opts = {}) {
   const ok = opts.hour == null ? all : all.filter((t2) => !timeClash(t2, opts.hour));
   const pool = ok.length ? ok : all;
   const avoid = opts.avoid;
-  if (!avoid) return fill(rng.pick(pool), vars);
+  if (!avoid) return fill2(rng.pick(pool), vars);
   if ((s2 === "greet" || s2 === "farewell" || s2 === "smalltalk" || s2 === "work") && rng.chance(0.3)) {
     const c2 = compose2(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
@@ -103378,19 +104012,19 @@ function say(id, s2, rng, vars = {}, opts = {}) {
     const c2 = compose2(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
-  const fresh3 = pool.map((t2) => fill(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
+  const fresh3 = pool.map((t2) => fill2(t2, vars)).filter((t2) => !avoid.has(lineKey(t2, vars.name)));
   if (fresh3.length && !(fresh3.length === 1 && pool.length > 2 && rng.chance(0.35))) return rng.pick(fresh3);
   for (let i2 = 0; i2 < 4; i2++) {
     const c2 = compose2(s2, vars, opts, rng);
     if (c2 && !avoid.has(lineKey(c2, vars.name))) return c2;
   }
-  return fresh3.length ? rng.pick(fresh3) : fill(rng.pick(pool), vars);
+  return fresh3.length ? rng.pick(fresh3) : fill2(rng.pick(pool), vars);
 }
 function pickFresh(list2, avoid, rng) {
   const fresh3 = avoid ? list2.filter((t2) => !avoid.has(lineKey(t2))) : list2;
   return rng.pick(fresh3.length ? fresh3 : list2);
 }
-function fill(t2, vars) {
+function fill2(t2, vars) {
   return t2.replace(/\{(\w+)\}/g, (_2, k2) => vars[k2] ?? "");
 }
 var GENERIC2, VOICES, periodOf, GREET_OPEN, WEATHER_TAIL, PLACE_TAIL, GENERIC_TAIL, FAREWELLS, FAREWELL_TAIL, SMALLTALK_SEASON, SMALLTALK_TIME;
@@ -103771,7 +104405,7 @@ function tokenize(text) {
   }
   return out;
 }
-function clamp9(v2, lo, hi) {
+function clamp10(v2, lo, hi) {
   return Math.max(lo, Math.min(hi, v2));
 }
 function capitalise(s2) {
@@ -103799,7 +104433,7 @@ function sociability(traits) {
     if (SOCIAL_HIGH.test(t2)) s2 += 0.11;
     if (SOCIAL_LOW.test(t2)) s2 -= 0.11;
   }
-  return clamp9(s2, 0.12, 0.95);
+  return clamp10(s2, 0.12, 0.95);
 }
 function clash(a3, b2) {
   let n2 = 0;
@@ -103807,7 +104441,7 @@ function clash(a3, b2) {
     if (a3.some((t2) => x2.test(t2)) && b2.some((t2) => y2.test(t2))) n2++;
     if (b2.some((t2) => x2.test(t2)) && a3.some((t2) => y2.test(t2))) n2++;
   }
-  return clamp9(n2 / 3, 0, 1);
+  return clamp10(n2 / 3, 0, 1);
 }
 var SOCIAL_HIGH, SOCIAL_LOW, CLASH_PAIRS;
 var init_temperament = __esm({
@@ -103972,7 +104606,7 @@ function mockConverse(ctx, rng) {
   const moodDrag = Math.max(0, -(a3.mood.valence + b2.mood.valence) / 2);
   const grudge = affAB < -20 || affBA < -20 ? 0.5 : 0;
   const closeness = Math.max(affAB, affBA) > 45 ? -0.08 : 0;
-  const tense = rng.chance(clamp9(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
+  const tense = rng.chance(clamp10(0.05 + friction * 0.22 + moodDrag * 0.35 + grudge + closeness, 0, 0.85));
   if (tense)
     lines.splice(
       Math.min(lines.length - 1, 3),
@@ -103992,7 +104626,7 @@ function mockConverse(ctx, rng) {
     return {
       id: p2.id,
       memory,
-      importance: clamp9(3 + (gossiped ? 2 : 0) + (confessed ? 4 : 0) + (tense ? 2 : 0), 1, 10),
+      importance: clamp10(3 + (gossiped ? 2 : 0) + (confessed ? 4 : 0) + (tense ? 2 : 0), 1, 10),
       affinityDelta: delta,
       trustDelta: tense ? -2 : confessed ? 4 : gossiped ? 1 : 1,
       note,
@@ -107762,7 +108396,7 @@ function F2(e2, t2) {
 function I(e2, t2) {
   if ("function" != typeof e2) throw new TypeError(`${t2} is not a function.`);
 }
-function D(e2, t2) {
+function D2(e2, t2) {
   if (!/* @__PURE__ */ (function(e3) {
     return "object" == typeof e3 && null !== e3 || "function" == typeof e3;
   })(e2)) throw new TypeError(`${t2} is not an object.`);
@@ -108996,7 +109630,7 @@ var init_ponyfill = __esm({
     Ue = "function" == typeof AbortController;
     WritableStream = class {
       constructor(e2 = {}, t2 = {}) {
-        void 0 === e2 ? e2 = null : D(e2, "First parameter");
+        void 0 === e2 ? e2 = null : D2(e2, "First parameter");
         const r2 = Ye(t2, "Second parameter"), o2 = (function(e3, t3) {
           F2(e3, t3);
           const r3 = null == e3 ? void 0 : e3.abort, o3 = null == e3 ? void 0 : e3.close, n3 = null == e3 ? void 0 : e3.start, a4 = null == e3 ? void 0 : e3.type, i2 = null == e3 ? void 0 : e3.write;
@@ -109233,7 +109867,7 @@ var init_ponyfill = __esm({
     Object.defineProperties(ReadableStreamDefaultController.prototype, { close: { enumerable: true }, enqueue: { enumerable: true }, error: { enumerable: true }, desiredSize: { enumerable: true } }), n(ReadableStreamDefaultController.prototype.close, "close"), n(ReadableStreamDefaultController.prototype.enqueue, "enqueue"), n(ReadableStreamDefaultController.prototype.error, "error"), "symbol" == typeof e.toStringTag && Object.defineProperty(ReadableStreamDefaultController.prototype, e.toStringTag, { value: "ReadableStreamDefaultController", configurable: true });
     ReadableStream2 = class {
       constructor(e2 = {}, t2 = {}) {
-        void 0 === e2 ? e2 = null : D(e2, "First parameter");
+        void 0 === e2 ? e2 = null : D2(e2, "First parameter");
         const r2 = Ye(t2, "Second parameter"), o2 = (function(e3, t3) {
           F2(e3, t3);
           const r3 = e3, o3 = null == r3 ? void 0 : r3.autoAllocateChunkSize, n3 = null == r3 ? void 0 : r3.cancel, a3 = null == r3 ? void 0 : r3.pull, i2 = null == r3 ? void 0 : r3.start, l2 = null == r3 ? void 0 : r3.type;
@@ -115683,11 +116317,11 @@ function decayNeeds(needs, status, minutesPerTick, hasJob = true) {
 }
 function clampNeeds(n2) {
   return {
-    energy: clamp9(n2.energy, 0, 100),
-    hunger: clamp9(n2.hunger, 0, 100),
-    social: clamp9(n2.social, 0, 100),
-    fun: clamp9(n2.fun, 0, 100),
-    purpose: clamp9(n2.purpose, 0, 100)
+    energy: clamp10(n2.energy, 0, 100),
+    hunger: clamp10(n2.hunger, 0, 100),
+    social: clamp10(n2.social, 0, 100),
+    fun: clamp10(n2.fun, 0, 100),
+    purpose: clamp10(n2.purpose, 0, 100)
   };
 }
 function applyDelta(needs, delta) {
@@ -115740,7 +116374,7 @@ var init_needs = __esm({
 function reward(prefs, kind2, key, amount) {
   if (!key) return;
   const t2 = prefs[kind2];
-  t2[key] = clamp9(Math.round(((t2[key] ?? 0) + amount) * 1e3) / 1e3, -3, 3);
+  t2[key] = clamp10(Math.round(((t2[key] ?? 0) + amount) * 1e3) / 1e3, -3, 3);
 }
 function decayPrefs(prefs) {
   for (const kind2 of ["places", "objects", "topics"]) {
@@ -115877,9 +116511,9 @@ function ensureRel(rels, from, to) {
 }
 function adjustRel(rels, from, to, d2, tick, note) {
   const r2 = ensureRel(rels, from, to);
-  r2.affinity = clamp9(Math.round((r2.affinity + (d2.affinity ?? 0)) * 10) / 10, -100, 100);
-  r2.trust = clamp9(Math.round((r2.trust + (d2.trust ?? 0)) * 10) / 10, 0, 100);
-  r2.familiarity = clamp9(Math.round((r2.familiarity + (d2.familiarity ?? 0)) * 10) / 10, 0, 100);
+  r2.affinity = clamp10(Math.round((r2.affinity + (d2.affinity ?? 0)) * 10) / 10, -100, 100);
+  r2.trust = clamp10(Math.round((r2.trust + (d2.trust ?? 0)) * 10) / 10, 0, 100);
+  r2.familiarity = clamp10(Math.round((r2.familiarity + (d2.familiarity ?? 0)) * 10) / 10, 0, 100);
   r2.interactions++;
   r2.lastTick = tick;
   if (note) r2.note = note;
@@ -115899,7 +116533,7 @@ function naturalAffinity(a3, b2) {
   const shared = a3.traits.filter((t2) => b2.traits.includes(t2)).length;
   const chemistry = (hash01([a3.id, b2.id].sort().join("+")) - 0.5) * 56;
   const lean = (hash01(`${a3.id}>${b2.id}`) - 0.5) * 16;
-  return clamp9(8 + 12 * Math.min(2, shared) - 75 * clash(a3.traits, b2.traits) + chemistry + lean, -45, 70);
+  return clamp10(8 + 12 * Math.min(2, shared) - 75 * clash(a3.traits, b2.traits) + chemistry + lean, -45, 70);
 }
 var relKey, hash01;
 var init_relationships = __esm({
@@ -117881,7 +118515,7 @@ var init_schemas = __esm({
 // server/src/agent/mood.ts
 function moodValence(needs, residue) {
   const base = norm2(needs.energy) * 0.22 + norm2(needs.hunger) * 0.22 + norm2(needs.social) * 0.22 + norm2(needs.fun) * 0.2 + norm2(needs.purpose) * 0.14;
-  return clamp9(base + residue, -1, 1);
+  return clamp10(base + residue, -1, 1);
 }
 function deriveMood(needs, residue) {
   const v2 = moodValence(needs, residue);
