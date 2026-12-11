@@ -70,6 +70,14 @@ export const IDEAS: Idea[] = [
   { kind: 'creature', name: 'lantern moth', text: 'a pale moth that brings its own small glow', props: { light: 2 }, answers: ['dark', 'lonely'] },
 ];
 
+/** why each known invention exists, in its own words (also used to repair reasons recorded under older rules, when one reason was given to everything) */
+export const REASONS: Record<string, string> = {
+  'moss lamp': 'the nights were too dark for my liking', 'lantern moth': 'I wanted something small to glow beside me', 'puddle sprite': 'the puddles seemed to have somebody in them', 'seed necklace': 'I wanted a very small garden I could wear',
+  'sky mirror': 'my neck was tired of craning at clouds', 'ask the ground': 'I kept wondering what the ground was hiding', 'rain catcher': 'I wanted to keep a little of the weather', 'wind chime': 'the wind had a lot to say and nothing to say it with',
+  'count what I hold': 'my pockets kept surprising me', 'mark it on my map': 'I kept finding good places and losing them again', 'join two things': 'I was holding two things I had made and wondered what they would be as one',
+  'ask the neighbors': 'I wanted to ask somebody what they made of things', 'tie a knot in the day': 'I kept forgetting what I meant to go back to', 'look under the bark': 'I had a feeling someone had left a good stick behind', 'name the stars': 'there were stars up there I still had no names for',
+  'thinking stick': 'I wanted something to walk beside a thought with', 'paper kite': 'Odo and Pim kept talking about their kite, and I wanted one that would really fly', 'pocket sun': 'my hands kept going cold', 'hand warmer': 'my hands kept going cold', 'bone whistle': 'I wanted to ask the hills a question',
+};
 const MATERIAL = ['moss', 'reed', 'clay', 'feather', 'shell', 'bark', 'pebble', 'twig', 'thistle', 'amber', 'wool', 'birch'];
 const DEVICE: Array<{ n: string; kind: 'item' | 'machine'; p: Record<string, number>; why: string }> = [
   { n: 'lamp', kind: 'item', p: { light: 2 }, why: 'a little light of my own' }, { n: 'chime', kind: 'item', p: { sound: 3 }, why: 'something to listen to' },

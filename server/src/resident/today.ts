@@ -27,7 +27,7 @@ export function todayView(r: Resident) {
   if (inv && day - inv.day <= 6) items.push({ kind: 'invention', icon: '💡', label: inv.status === 'trial' ? 'Trying' : 'Made up', text: `${inv.name}: ${inv.text}`.slice(0, 140), tab: 'world' });
   const wish = r.inventions.s.wishes.filter((w) => w.from === 'it' && w.status === 'open' && w.kind === 'have' && day - w.day <= 6).slice(-1)[0];
   if (wish && !(lu && lu.day === day)) items.push({ kind: 'invention', icon: '🙏', label: 'I wish', text: `I wish I had ${wish.text}`.slice(0, 140), tab: 'world' });
-  try { const g = r.inner.active[0]; if (g) { const st = r.inner.status(g); items.splice(Math.min(2, items.length), 0, { kind: 'project', icon: '🎯', label: 'Goal', text: cutWords(`${plainGoal(g.text)}: ${st.line.replace(/\.$/, '')}. Next: ${st.step.text}.`, 170), tab: 'inner' }); } } catch { /* a goal line is a nicety */ }
+  try { const g = r.inner.active[0]; if (g) { const st = r.inner.status(g); items.splice(Math.min(2, items.length), 0, { kind: 'project', icon: '🎯', label: 'Goal', text: cutWords(`${cutWords(plainGoal(g.text), 60)}: ${st.line.replace(/\.$/, '')}. Next: ${st.step.text}.`, 230), tab: 'inner' }); } } catch { /* a goal line is a nicety */ }
   const top = r.interests.top();
   if (top) items.push({ kind: 'interest', icon: '🔍', label: 'Into', text: `${top.name}${top.depth >= 2 ? ' (deep down the rabbit hole)' : ''}: ${top.blurb}`, tab: 'inner' });
   if (items.length < 4) { const w = r.workshop.publicView().project; if (w) items.push({ kind: 'project', icon: '🛠️', label: 'Making', text: w.title, tab: 'world' }); }

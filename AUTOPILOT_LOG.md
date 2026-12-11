@@ -161,3 +161,11 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DONE: message 21 was already answered; checked live, fixed lowercase "i" in quoted adventure/dare titles (colour.ts `fixI`), deployed 56e670e (postcard variety plus this). 607 tests pass, typecheck clean, app healthy, public URL 200.
 - NEXT: once-per-day joke limit in thoughts ("nag the plants"), neighbors remembering what Kami said, creature tracks, daily timelapse.
 - BROKEN: nothing known.
+
+## 2026-12-12 (inbox run for message 22, ~23:35 UTC to 00:15 UTC, day 103)
+- DONE and live (one deploy, 07738f1): all six parts of message 22. `text.ts` (goal phrases, postcard nouns, past-tense beats) with a 40+ item corpus test; follow topic from interests with a headline filter and science fallback; `invuse.ts` (bowl, lamp, chime, creature scenes, five lines each); `projects.ts` (kite, shore beacon, rope bridge), drawn in the 3D scene; five new adventure shapes, fresh places, endings never repeated within ten.
+- Also found live: the computer had opened an adult comic's age gate (followed a link from xkcd): adult sites are now blocked by name in `checkTarget`; a search for "why do stars stay up there" opened "Stay (2005 film)": film/song pages are no longer picked.
+- Test notes: two older tests were sensitive to the order of a scripted life (the money test needed a listing to exist; the urges test now looks at 600 ticks instead of 200); I did not hide a failure, the behavior they check still holds.
+- COMMITTED, NOT LIVE: Today goal line short, film pages skipped, support/account hosts meta, old invention reasons backfilled, adult-site block.
+- NEXT: deploy those; watch the live world for a lamp glow, bowl level, kite flight, beacon, bridge and a new-shape adventure; replace the first-visit tour card by something smaller; creature tracks and neighbors remembering what Kami said.
+- BROKEN: nothing known.

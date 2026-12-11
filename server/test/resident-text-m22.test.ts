@@ -102,3 +102,21 @@ describe('the follow topic fits what it is into', () => {
     expect(topicsFromInterests(['politics and parties'])).toEqual([]);
   });
 });
+
+describe('each invention gives its own reason', () => {
+  it('no two ideas share a reason, and the verbs no longer all say they forgot something', async () => {
+    const { IDEAS, REASONS } = await import('../src/resident/tinker');
+    const whys = IDEAS.filter((i) => i.why).map((i) => i.why!); expect(new Set(whys).size).toBe(whys.length);
+    const forgot = IDEAS.filter((i) => i.why && /kept forgetting/.test(i.why)); expect(forgot.length).toBeLessThanOrEqual(1);
+    expect(new Set(Object.values(REASONS)).size).toBeGreaterThanOrEqual(Object.values(REASONS).length - 1);
+  });
+});
+
+describe('support and account pages are not places', () => {
+  it('a support host or a "manage your account" page is meta', async () => {
+    const { isMeta } = await import('../src/resident/places');
+    expect(isMeta('https://support.nature.com/en/support/home', 'Home | Support : Nature Support')).toBe(true);
+    expect(isMeta('https://www.springernature.com/gp/librarians', 'Manage your account | For Librarians | Springer Nature')).toBe(true);
+    expect(isMeta('https://www.nature.com/articles/d41586-025-00001-1', 'The maggot makes the Malbec | Nature')).toBe(false);
+  });
+});

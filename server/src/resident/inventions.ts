@@ -3,7 +3,7 @@ import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { screenText } from './safety.js';
 import { runScript, loadSandbox, type Effect } from './sandbox.js';
-import { problems, chooseIdea, combinedName } from './tinker.js';
+import { problems, chooseIdea, combinedName, REASONS } from './tinker.js';
 import { CAST } from './neighbors.js';
 import { InvUse } from './invuse.js';
 import dns from 'node:dns/promises';
@@ -50,6 +50,8 @@ export class Inventions {
     this.fx = new InvUse(r);
     r.engine.state.flags.inventions ??= { list: [], snaps: [], wishes: [], nextId: 1, day: -1, today: 0, runsToday: 0, wishId: 1 } satisfies IState;
     this.ready = loadSandbox().catch(() => null);
+    // reasons recorded when one reason was given to everything are replaced by the one that fits the invention
+    for (const i of this.s.list) { const w = REASONS[i.name.toLowerCase()]; if (w && (!i.because || /kept forgetting what I meant|water had been on my mind|wanted someone to ask/.test(i.because)) && i.because !== w) i.because = w; }
   }
   get s(): IState { return this.r.engine.state.flags.inventions as IState; }
   onNewDay(day: number) { this.r.engine.nightSight = 5; this.s.marksToday = 0; this.s.asksToday = 0; this.s.combosToday = 0; this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }

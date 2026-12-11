@@ -27,6 +27,7 @@ export function pickHit<T extends { url: string; title?: string }>(hits: T[]): T
     let host = '', path = '';
     try { const u = new URL(h.url); host = u.hostname.toLowerCase(); path = u.pathname.toLowerCase(); } catch { continue; }
     if (NOT_READING.test(host) || NOT_READING.test(path)) continue;
+    if (/\((?:\d{4}[_ ])?(film|tv[_ ]series|television[_ ]series|miniseries|album|song|band|video[_ ]game|disambiguation)\)/i.test(decodeURIComponent(path)) || /\((?:\d{4} )?(film|tv series|album|song|band|video game)\)/i.test(h.title ?? '')) continue; // a film or a song is not an answer to a question about the world
     const score = REFERENCE.test(host) ? 3 : 0;
     if (score > bestScore) { best = h; bestScore = score; }
   }

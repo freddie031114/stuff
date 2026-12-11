@@ -90,10 +90,10 @@ export function syntheticHost(url: string): string {
 }
 
 // ------------------------------------------------------------------------------------------------ what is not a place
-const META_HOST = /^(auth|login|accounts?|sso|id|signin|secure|donate|giving|shop|store|meta|foundation|policy|stats|status)\.|(^|\.)(wikimediafoundation\.org|donate\.wikimedia\.org|foundation\.wikimedia\.org|meta\.wikimedia\.org|auth\.wikimedia\.org|login\.wikimedia\.org)$/i;
+const META_HOST = /^(auth|login|accounts?|sso|id|signin|secure|donate|giving|shop|store|meta|foundation|policy|stats|status|support|help|care|manage|my|customer|subscribe|advertise|jobs|careers)\.|(^|\.)(wikimediafoundation\.org|donate\.wikimedia\.org|foundation\.wikimedia\.org|meta\.wikimedia\.org|auth\.wikimedia\.org|login\.wikimedia\.org)$/i;
 const META_PATH = /\/(special:|talk:|user:|user_talk:|help:|wikipedia:|wikipedia_talk:|template:|template_talk:|category_talk:|file_talk:|portal:|draft:|login|signin|sign-in|signup|register|donate|donation|privacy|terms|cookie|about-us|contact)\b/i;
 const META_QUERY = /[?&](action=|oldid=|diff=|printable=|veaction=|returnto=|title=special)/i;
-const META_TITLE = /(signin|sign-in|identifier|revision history|talk page|edit history|log in|sign in|create account|page information|permanent link|what links here|related changes|special:|donate to|privacy policy|terms of use|cookie)/i;
+const META_TITLE = /(manage your account|for librarians|support\s*:|help cent(er|re)|contact us|subscribe to|advertise with|signin|sign-in|identifier|revision history|talk page|edit history|log in|sign in|create account|page information|permanent link|what links here|related changes|special:|donate to|privacy policy|terms of use|cookie)/i;
 /** edit histories, talk pages, login, auth, donation and policy pages are not places and are never counted, chosen or remembered */
 export function isMeta(url: string, title = ''): boolean {
   let u: URL; try { u = new URL(url); } catch { return false; }

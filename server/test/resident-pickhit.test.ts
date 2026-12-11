@@ -14,3 +14,12 @@ describe('pickHit', () => {
     expect(h?.url).toBe('https://a.example.org/1');
   });
 });
+
+describe('films and songs are not answers', () => {
+  it('skips a film page when a better page is there', async () => {
+    const { pickHit } = await import('../src/resident/outside/learn');
+    const hit = pickHit([{ url: 'https://en.wikipedia.org/wiki/Stay_(2005_film)', title: 'Stay (2005 film) - Wikipedia' }, { url: 'https://en.wikipedia.org/wiki/Star', title: 'Star - Wikipedia' }]);
+    expect(hit?.url).toBe('https://en.wikipedia.org/wiki/Star');
+    expect(pickHit([{ url: 'https://en.wikipedia.org/wiki/Stay_(2005_film)', title: 'Stay' }])).toBeNull();
+  });
+});

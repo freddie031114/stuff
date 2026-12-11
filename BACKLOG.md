@@ -95,3 +95,15 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] Postcard templates rotate (committed; live at next deploy).
 - [ ] Postcards read a little samey ("I read about X and now my pond..."): consider one cheap model call per postcard on the routine chain when quota allows.
 - [ ] Inventions made before day 88 have no "invented because" reason (shown as None); backfill a plain reason.
+
+## Round 17 (message 22, 2026-12-12)
+- [x] Text-quality sweep with a corpus test (goal lines, postcard nouns, episode beats, website joke, invention reasons).
+- [x] Follow topic from interests; entertainment/fraud/health/sport/politics headlines dropped; science-feed fallback; "Latest on ..." card.
+- [x] Invention effects (bowl, lamp night sight and home glow, chime glances, creature scenes), five lines each; kite project drawn in the sky.
+- [x] Bolder adventures (expedition, tracks, trade, second crossing, fear), fresh places, endings never repeat within ten.
+- [x] Shore beacon project and rope bridge project (drawn in 3D); far bank region.
+- [ ] Committed, not live: Today goal line shortened, film pages skipped, support/account hosts are meta, old invention reasons backfilled. Deploy next run.
+- [ ] The quick-tour card on first visit still covers much of the first screen at 390 px (Skip/Next are reachable, but it is large).
+- [ ] The kite should also be flown by Odo and Pim in the 3D scene (today only drawn); a second project after the bridge (a lantern for Pim is already done in the story).
+- [ ] Verify live after a few game days: a lamp glow at night, a bowl level, a kite flight, the beacon, the bridge, a new-shape adventure; add the real examples to OUTBOX.
+
