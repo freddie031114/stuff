@@ -37,4 +37,15 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] `freshen` skips the observation when the base thought is urgent (hungry, cold, thirst, tired, full hands) (2026-12-11).
 - [x] Season-start lines in the story feed (`seasonOpener` in story.ts; 2026-12-11 02:10).
 - [x] Calling out for company ('Is anyone there?') was 3 of 12 thoughts; now at most once per 40 ticks, five varied lines, always says it is an AI (`callOut` in policy.ts).
-- [ ] Check that new 'story' creations show in the gallery.
+- [x] 'story' creations show in the gallery, and stories/songs/poems now grow over several days as long works (works.ts, 'Long works' in the Gallery tab; 2026-12-11).
+
+## Round 2 (set 2026-12-11)
+- [x] R3 reliability: restore test (`ops/resident/restore-test.sh`), off-box uptime check on vpn2 (`ops/offbox/`), reboot survival (`resident-boot.service`, linger on), housekeeping + backup retention fix, `rollback.sh`, `docs/RUNBOOK.md` (2026-12-11).
+- [x] R2 phone first impression: "right now" strip under the header, 3-step quick tour, header overlap fixed, hashed assets cached for a year (2026-12-11). Checked at 360 and 412 px with the workstation's Chromium: no horizontal scroll, no console errors.
+- [x] R1 shareable cards: `/moment/:id`, `/day/:n`, `/work/:id` with link previews, Share buttons; long works (story/song/poem over days) with a recurring character.
+- [ ] R1 still open: a persistent garden/shelter that visibly grows with the seasons; recurring animals in the world scene; a daily timelapse; a real PNG preview image per card (needs an image library; today the card uses the house icon).
+- [ ] R2 still open: smoother camera on phones (measure), light theme (the UI is dark by design).
+- [ ] R4 real-world capability: drafts for the owner (summary email, a post about its day), remembered topic notes, weekly news note goal using the computer.
+- [ ] Downloads polish in the Computer tab (file name/size).
+- [ ] Instinct thoughts could name the nearest remembered object or person.
+- [ ] Off-box check could also confirm a recent backup exists on vpn2 (the first night's offsite copy arrives at 04:17 UTC 2026-12-11).

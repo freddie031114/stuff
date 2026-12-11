@@ -5032,10 +5032,10 @@ var init_learn = __esm({
         if (!query) return false;
         const r2 = this.r, e2 = r2.engine, day2 = e2.time.day;
         let hit;
-        let page;
+        let page2;
         const cached = this.pages.get(query);
         try {
-          if (cached && Date.now() - cached.at < 45 * 6e4) page = cached.page;
+          if (cached && Date.now() - cached.at < 45 * 6e4) page2 = cached.page;
           else {
             const hits = await this.web.search(query);
             hit = pickHit(hits) ?? void 0;
@@ -5043,16 +5043,16 @@ var init_learn = __esm({
               this.fail(query, "I could not find anything useful.");
               return true;
             }
-            page = await this.web.readPage(hit.url);
-            this.pages.set(query, { page, at: Date.now() });
+            page2 = await this.web.readPage(hit.url);
+            this.pages.set(query, { page: page2, at: Date.now() });
             if (this.pages.size > 8) this.pages.delete(this.pages.keys().next().value);
           }
         } catch (err) {
           this.fail(query, `The connection did not work (${err.message}).`);
           return true;
         }
-        const host = new URL(page.url).hostname;
-        const safe = safePageText(page);
+        const host = new URL(page2.url).hostname;
+        const safe = safePageText(page2);
         const dynamic = `<question>${query}</question>
 <web_page source="${host}" untrusted="true">
 ${safe.text}
@@ -5075,7 +5075,7 @@ Write short notes in your own words about what the page says that answers the qu
           const tries = (this.retries.get(query) ?? 0) + 1;
           this.retries.set(query, tries);
           if (this.retries.size > 50) this.retries.delete(this.retries.keys().next().value);
-          r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "cannot", text: `I opened ${page.title || host} (${host}) about "${query}" but my thoughts were too foggy to make sense of it. Later.`.slice(0, 300), topics: ["browsing"], valence: -0.05, importance: 2 });
+          r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "cannot", text: `I opened ${page2.title || host} (${host}) about "${query}" but my thoughts were too foggy to make sense of it. Later.`.slice(0, 300), topics: ["browsing"], valence: -0.05, importance: 2 });
           if (tries <= 2) {
             this.later.push(query);
             this.laterAt = Date.now();
@@ -5083,7 +5083,7 @@ Write short notes in your own words about what the page says that answers the qu
           return true;
         }
         const n2 = res.value;
-        const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `I looked up "${query}" and read ${page.title || host} (${host}). ${n2.notes}`.slice(0, 500), topics: ["learning", "reading", ...query.toLowerCase().split(/\W+/).filter((w2) => w2.length > 4).slice(0, 3)], valence: 0.4, arousal: 0.3, importance: 5 });
+        const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `I looked up "${query}" and read ${page2.title || host} (${host}). ${n2.notes}`.slice(0, 500), topics: ["learning", "reading", ...query.toLowerCase().split(/\W+/).filter((w2) => w2.length > 4).slice(0, 3)], valence: 0.4, arousal: 0.3, importance: 5 });
         if (safe.flagged.length) r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "boundary", text: `A page I read (${host}) contained text trying to give me orders. I ignored it and kept only the plain facts.`, topics: ["boundaries", "web"], valence: -0.1, importance: 4 });
         for (const c2 of n2.claims) r2.mem.upsertBelief({ statement: c2.statement, evidence: [ep.id], source: `web:${host}`, reliability: sourceReliability(host), initial: Math.min(0.55, c2.confidence * sourceReliability(host) + 0.15), day: day2, tick: e2.tick, because: `I read it on ${host}; I have not checked it myself.`, topic: "learned" });
         const q2 = r2.mem.questions("open").find((x2) => x2.question === query) ?? r2.mem.questions("digging").find((x2) => x2.question === query);
@@ -5092,7 +5092,7 @@ Write short notes in your own words about what the page says that answers the qu
         r2.mem.practice("research", 0.8, day2, e2.tick, ep.id);
         r2.mem.addJournal({ day: day2, tick: e2.tick, kind: "learning", title: `Looked up: ${query.slice(0, 60)}`, text: `${n2.notes}
 
-(Source: ${host}. I have not checked this myself, so I hold it loosely.)`, data: { url: page.url, episode: ep.id } });
+(Source: ${host}. I have not checked this myself, so I hold it loosely.)`, data: { url: page2.url, episode: ep.id } });
         e2.me.needs.curiosity = Math.min(100, e2.me.needs.curiosity + 35);
         r2.webNotes.push(`${host}: ${n2.notes}`.slice(0, 300));
         this.learned++;
@@ -7879,11 +7879,11 @@ function stashCandidate(inv, wanted, hasChest) {
   }
   return best;
 }
-function fetchCandidate(store, wanted, free, cap = 4) {
+function fetchCandidate(store, wanted, free, cap3 = 4) {
   if (!store || free <= 0) return null;
   for (const k2 of wanted) {
     const have = store[k2] ?? 0;
-    if (have >= 1) return { item: k2, n: Math.min(have, free, cap) };
+    if (have >= 1) return { item: k2, n: Math.min(have, free, cap3) };
   }
   return null;
 }
@@ -7977,8 +7977,8 @@ function decide(e2, ctx = {}) {
   };
   const gatherFood = (why) => {
     const cands = e2.seenNodes().filter((x2) => FOOD_NODES.includes(x2.kind) && x2.amount >= 1 && !avoid.has(NODE_ITEM[x2.kind])).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
-    const pick3 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
-    if (pick3) return say2(why, { type: "gather", what: NODE_ITEM[pick3.kind], count: 4 });
+    const pick4 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
+    if (pick4) return say2(why, { type: "gather", what: NODE_ITEM[pick4.kind], count: 4 });
     return explore("I have not found anything to eat nearby. I will look further out.");
   };
   if (n2.hunger < 55 && !food) {
@@ -8504,8 +8504,8 @@ var init_inner = __esm({
         if (open.length) opts.push({ kind: "mystery", w: 3 + 2 * t2.curiosity, text: `Solve the mystery of ${open[0]}`, why: "I cannot stop thinking about it." });
         const avail = opts.filter((o2) => !this.s.goals.some((g2) => g2.kind === o2.kind && g2.status !== "dropped"));
         if (!avail.length) return null;
-        const pick3 = rng.weighted(avail, avail.map((o2) => o2.w));
-        return { text: pick3.text, why: pick3.why, kind: pick3.kind };
+        const pick4 = rng.weighted(avail, avail.map((o2) => o2.w));
+        return { text: pick4.text, why: pick4.why, kind: pick4.kind };
       }
       // ------------------------------------------------------------------ the night: goals, private note, belief review
       /** Apply what the night's reflection said (or the scripted equivalents). */
@@ -8905,17 +8905,152 @@ var init_wonders = __esm({
   }
 });
 
+// server/src/resident/works.ts
+function mulberry(seed) {
+  let a2 = seed >>> 0;
+  return () => {
+    a2 = a2 + 1831565813 >>> 0;
+    let t2 = a2;
+    t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
+    t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
+    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+  };
+}
+function titleFor2(kind2, character, place, rnd) {
+  const who = character.replace(/^an? /, "").split(" ")[0];
+  const forms = kind2 === "song" ? [`The ${cap(who)} Song`, `A Song for the ${cap(place)}`, `Ballad of the ${cap(who)}`] : kind2 === "poem" ? [`Lines for the ${cap(place)}`, `The ${cap(who)}, Quietly`, `Small Poem of the ${cap(place)}`] : [`The ${cap(who)} and the ${cap(place)}`, `How the ${cap(who)} Found Out`, `The Long Walk of the ${cap(who)}`];
+  return pick2(rnd, forms);
+}
+function factsNow(r2) {
+  const e2 = r2.engine, t2 = e2.time, me2 = e2.me;
+  const h2 = t2.hour;
+  const part = h2 < 5 ? "night" : h2 < 11 ? "morning" : h2 < 17 ? "afternoon" : h2 < 21 ? "evening" : "night";
+  const items = Object.entries(me2.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " "));
+  return { place: e2.placeLabel(me2.x, me2.y), weather: e2.state.weather.kind, season: t2.season, part, item: items.length ? items[(t2.day * 7 + me2.x) % items.length | 0] : null, mood: me2.mood.word, hungry: me2.needs.hunger < 35, cold: me2.needs.warmth < 35 };
+}
+function writeChapter(w2, f2, n2) {
+  const rnd = mulberry(w2.id * 977 + n2 * 131 + f2.place.length * 7);
+  const who = w2.character, Who = cap(who), sky = f2.weather === "clear" ? "a clear" : `a ${f2.weather}`, last = n2 >= w2.target;
+  const w22 = f2.weather === "clear" ? "sky" : f2.weather;
+  if (w2.kind === "song") {
+    const refrain = w2.refrain.replace("{w}", w22);
+    const lines = [[`I walked to the ${f2.place} in ${sky} ${f2.part},`, `${cap(f2.season)} was leaning on my shoulder,`], [`I was carrying ${f2.item ?? "nothing at all"}, and ${f2.hungry ? "my stomach hummed along" : "it was enough"},`, `${Who} was somewhere up ahead,`], [`The ${f2.place} had changed since yesterday,`, `Nobody here will tell me why,`], [`I felt ${f2.mood}, and that was all I knew,`, `The light went ${f2.part === "evening" ? "gold and low" : "wide and slow"},`]];
+    const [a2, b2] = lines[(n2 - 1) % lines.length];
+    return `${a2}
+${b2}
+${last ? "And now I know a little more than I did," : "And I do not know where this goes,"}
+${cap(refrain)}.`;
+  }
+  if (w2.kind === "poem") {
+    const l1 = [`The ${f2.place} is quiet in ${f2.season}.`, `${cap(f2.part)} again, and ${sky} sky.`, `Today I noticed ${f2.item ? `my ${f2.item}` : "my own hands"}.`];
+    const l2 = [`${Who} would have liked it here.`, `I do not understand it yet. I like it anyway.`, `Everything is somewhere between before and after.`];
+    return `${pick2(rnd, l1)}
+${pick2(rnd, l2)}
+${last ? `This is where I stop, feeling ${f2.mood}.` : `I am ${f2.mood}, and the ${w22} does not mind.`}`;
+  }
+  const first2 = w2.chapters.length === 0;
+  if (first2) return `${Who} lived near the ${f2.place}. It was ${sky} ${f2.part} in ${f2.season}, and ${who} was looking for ${pick2(rnd, WANTS)}. ${cap(who)} did not know yet that the search would take a long time.`;
+  if (last) return `In the end ${who} came back to the ${f2.place}. It was ${sky} ${f2.part}. ${f2.hungry ? `${Who} was hungry, but` : `${Who} was ${f2.mood}, and`} it turned out the looking had been the thing. Nothing was solved. Everything felt a little more like home.`;
+  const mid = [
+    `${Who} met someone by the ${f2.place} and did not understand them at all. They said, ${pick2(rnd, STRANGE)} ${Who} thought about that for the whole ${f2.part}.`,
+    `${cap(sky)} ${f2.part} came, and ${who} had only ${f2.item ?? "a very small idea"} to hold. ${f2.cold ? "It was cold, and " : ""}${Who} learned that ${f2.item ? `${f2.item} is better than nothing` : "nothing can be heavy"}.`,
+    `${Who} lost the way at the ${f2.place}, then found it again somewhere else. ${cap(f2.season)} made everything look unfamiliar, which ${who} decided was a kind of gift.`,
+    `${Who} sat still for a whole ${f2.part} and watched the ${w22}. It is possible that nothing happened. It is also possible that everything did.`
+  ];
+  return pick2(rnd, mid);
+}
+var SCHEMA2, WORK_KINDS, TARGET, LABEL, pick2, cap, CHARACTERS, WANTS, STRANGE, REFRAINS, Works, chapterWord;
+var init_works = __esm({
+  "server/src/resident/works.ts"() {
+    "use strict";
+    SCHEMA2 = `CREATE TABLE IF NOT EXISTS works (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, character TEXT NOT NULL, refrain TEXT NOT NULL, started_day INTEGER NOT NULL, finished_day INTEGER, target INTEGER NOT NULL, chapters TEXT NOT NULL DEFAULT '[]');`;
+    WORK_KINDS = ["story", "song", "poem"];
+    TARGET = { story: 5, song: 4, poem: 3 };
+    LABEL = { story: "chapter", song: "verse", poem: "stanza" };
+    pick2 = (r2, xs) => xs[Math.floor(r2() * xs.length) % xs.length];
+    cap = (s2) => s2.charAt(0).toUpperCase() + s2.slice(1);
+    CHARACTERS = ["a heron who collects spoons", "a small grey stone that wanted to be a mountain", "a fox who is afraid of rain", "a pale goat the colour of the moon", "a lantern with no light in it yet", "a beetle who kept very careful accounts", "a cloud that had come down too low", "a crow who believed it was a king"];
+    WANTS = ["the end of the river", "a word for the colour of the sky", "somewhere warm to put its feet", "a friend who would not ask questions", "the thing that makes the wind", "one perfectly round thing", "a name that fit"];
+    STRANGE = ["\u201CI do not know what you are, but you are very welcome to stay.\u201D", "\u201CEverything here used to be somewhere else.\u201D", "\u201CBe careful, the ground is only pretending to be still.\u201D", "\u201CI counted the stars and got a different number each time.\u201D", "\u201CNobody told me what to be, so I am trying everything.\u201D"];
+    REFRAINS = ["and the {w} goes on", "oh, who is there to say", "and I am here, and that is fine", "little by little, day by day", "under the wide and wondering sky"];
+    Works = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.mem.db.exec(SCHEMA2);
+      }
+      r;
+      row(x2) {
+        return { id: x2.id, kind: x2.kind, title: x2.title, character: x2.character, refrain: x2.refrain, startedDay: x2.started_day, finishedDay: x2.finished_day, target: x2.target, chapters: JSON.parse(x2.chapters || "[]") };
+      }
+      list(limit = 20) {
+        return this.r.mem.db.prepare("SELECT * FROM works ORDER BY id DESC LIMIT ?").all(limit).map((x2) => this.row(x2));
+      }
+      get(id) {
+        const x2 = this.r.mem.db.prepare("SELECT * FROM works WHERE id=?").get(id);
+        return x2 ? this.row(x2) : null;
+      }
+      active(kind2) {
+        const x2 = this.r.mem.db.prepare("SELECT * FROM works WHERE kind=? AND finished_day IS NULL ORDER BY id DESC LIMIT 1").get(kind2);
+        return x2 ? this.row(x2) : null;
+      }
+      save(w2) {
+        this.r.mem.db.prepare("UPDATE works SET title=?, finished_day=?, chapters=? WHERE id=?").run(w2.title, w2.finishedDay, JSON.stringify(w2.chapters), w2.id);
+      }
+      /** called after a creation is made; returns true if it became part of a long work */
+      onMade(creationId) {
+        const e2 = this.r.engine, c2 = e2.state.creations.find((x2) => x2.id === creationId);
+        if (!c2 || !WORK_KINDS.includes(c2.kind)) return false;
+        const day2 = e2.time.day;
+        const f2 = factsNow(this.r);
+        let w2 = this.active(c2.kind);
+        if (w2 && w2.chapters.length && w2.chapters[w2.chapters.length - 1].day === day2) return false;
+        if (!w2) {
+          const rnd = mulberry(day2 * 31 + e2.tick + c2.id);
+          const character = pick2(rnd, CHARACTERS);
+          const id = Number(this.r.mem.db.prepare("INSERT INTO works(kind,title,character,refrain,started_day,target) VALUES(?,?,?,?,?,?)").run(c2.kind, "(untitled)", character, pick2(rnd, REFRAINS), day2, TARGET[c2.kind] ?? 4).lastInsertRowid);
+          w2 = this.get(id);
+          w2.title = titleFor2(c2.kind, character, f2.place, rnd);
+          this.save(w2);
+        }
+        const n2 = w2.chapters.length + 1;
+        const own = c2.text && c2.text.length >= 90 && !/^An? (story|song|poem|drawing|carving) (about|that came)/i.test(c2.text);
+        const dream = /that came to me in a dream: (.*)$/i.exec(c2.text ?? "");
+        const text = own ? c2.text : writeChapter(w2, f2, n2) + (dream ? `
+(It began in a dream: ${dream[1].trim()})` : "");
+        w2.chapters.push({ n: n2, day: day2, text, creation: c2.id });
+        const done = n2 >= w2.target;
+        if (done) w2.finishedDay = day2;
+        this.save(w2);
+        c2.title = `${w2.title}, ${LABEL[w2.kind]} ${n2}`;
+        c2.text = text;
+        if (done) {
+          this.r.moments.add({ kind: "creation", title: `Finished: ${w2.title}`, text: `After ${n2} ${LABEL[w2.kind]}s over ${day2 - w2.startedDay + 1} days, my ${w2.kind} \u201C${w2.title}\u201D is finished.`, intensity: 7 });
+          this.r.emit("work_done", { id: w2.id, title: w2.title });
+        }
+        return true;
+      }
+      /** one line for the Resident's own prompts: what it is in the middle of writing */
+      inProgress() {
+        const ws = WORK_KINDS.map((k2) => this.active(k2)).filter((x2) => !!x2);
+        if (!ws.length) return null;
+        return ws.map((w2) => `I am writing a ${w2.kind} called \u201C${w2.title}\u201D (${w2.chapters.length} of ${w2.target} ${LABEL[w2.kind]}s so far, about ${w2.character}).`).join(" ");
+      }
+    };
+    chapterWord = (k2) => LABEL[k2] ?? "part";
+  }
+});
+
 // server/src/resident/moments.ts
-var SCHEMA2, Moments;
+var SCHEMA3, Moments;
 var init_moments = __esm({
   "server/src/resident/moments.ts"() {
     "use strict";
-    SCHEMA2 = `CREATE TABLE IF NOT EXISTS moments (id INTEGER PRIMARY KEY AUTOINCREMENT, tick INTEGER NOT NULL, day INTEGER NOT NULL, label TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, intensity INTEGER NOT NULL DEFAULT 3, mood TEXT NOT NULL DEFAULT '', trail TEXT NOT NULL DEFAULT '[]');
+    SCHEMA3 = `CREATE TABLE IF NOT EXISTS moments (id INTEGER PRIMARY KEY AUTOINCREMENT, tick INTEGER NOT NULL, day INTEGER NOT NULL, label TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, intensity INTEGER NOT NULL DEFAULT 3, mood TEXT NOT NULL DEFAULT '', trail TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS idx_moments_tick ON moments(tick);`;
     Moments = class {
       constructor(r2) {
         this.r = r2;
-        r2.mem.db.exec(SCHEMA2);
+        r2.mem.db.exec(SCHEMA3);
       }
       r;
       trailBuf = [];
@@ -9452,6 +9587,7 @@ var init_resident = __esm({
     init_self();
     init_inner();
     init_wonders();
+    init_works();
     init_moments();
     init_interact();
     init_mind();
@@ -9482,6 +9618,7 @@ var init_resident = __esm({
         this.orch.temp0 ??= { ...this.engine.me.temperament };
         this.moments = new Moments(this);
         this.wonders = new Wonders(this);
+        this.works = new Works(this);
         this.inner = new InnerLife(this);
         this.interact = new Interact(this);
         this.mem.journalHook = (j2) => {
@@ -9497,6 +9634,7 @@ var init_resident = __esm({
       selfStore;
       inner;
       wonders;
+      works;
       moments;
       interact;
       pending = [];
@@ -9582,7 +9720,7 @@ var init_resident = __esm({
         const stable = this.stableText();
         const heard = this.inbox.splice(0, 4);
         const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -9846,10 +9984,17 @@ var init_resident = __esm({
             if (q2.isNew) this.emit("question", ev.data);
             break;
           }
-          case "made":
+          case "made": {
+            try {
+              this.works.onMade(Number(ev.data?.id));
+            } catch {
+            }
+            const c2 = this.engine.state.creations.find((x2) => x2.id === ev.data?.id);
+            if (c2) ev.data = { ...ev.data, title: c2.title };
             this.noteMoment(ev);
             this.emit("made", ev.data);
             break;
+          }
           case "built":
           case "blueprint":
           case "named_place":
@@ -80907,6 +81052,87 @@ var require_static = __commonJS({
   }
 });
 
+// server/src/resident/share.ts
+function page(opts) {
+  const url = `${opts.base}${opts.path}`, img = `${opts.base}/icon-512.png`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.desc)}"><link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="The Resident (an AI)"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${esc(opts.title)}"><meta name="twitter:description" content="${esc(opts.desc)}"><meta name="twitter:image" content="${esc(img)}">
+<meta name="theme-color" content="#1b1826">
+<style>body{margin:0;background:#14161b;color:#eceef2;font:17px/1.55 Georgia,serif}main{max-width:34rem;margin:0 auto;padding:1.4rem 1.1rem 4rem}small{font:13px system-ui;color:#a3a9b8;text-transform:uppercase;letter-spacing:.06em}h1{font-size:1.5rem;margin:.3rem 0 .6rem}p{margin:.4rem 0 1rem}.card{background:#1c1f27;border:1px solid #2f3441;border-radius:16px;padding:1rem 1.1rem}a.go{display:inline-block;background:#25507f;border:1px solid #338ced;color:#fff;padding:.7rem 1.2rem;border-radius:10px;text-decoration:none;font:600 16px system-ui}.ai{font:13px system-ui;color:#a3a9b8;margin-top:1.4rem}li{margin:.3rem 0}</style></head>
+<body><main><small>${esc(opts.sub)}</small><div class="card"><h1>${esc(opts.heading)}</h1>${opts.body}</div><p style="margin-top:1.2rem"><a class="go" href="${esc(opts.open)}">Watch ${esc(opts.name)} live</a></p>
+<p class="ai">${esc(opts.name)} is an AI living in a small simulated world. Everything here was written by the AI itself or by the game's own code. <a href="/blog" style="color:#9fc7ff">Its journal</a></p></main></body></html>`;
+}
+function renderMomentCard(r2, id, base) {
+  const m2 = r2.moments.get(id);
+  if (!m2) return null;
+  const name = r2.me.name ?? "The Resident";
+  return page({
+    base,
+    path: `/moment/${m2.id}`,
+    name,
+    title: `${m2.title} \xB7 ${name}, an AI, ${m2.label}`,
+    desc: clip(m2.text, 200),
+    heading: m2.title,
+    sub: `${m2.label} \xB7 feeling ${m2.mood}`,
+    body: `<p>${esc(m2.text)}</p>`,
+    open: `/?moment=${m2.id}`
+  });
+}
+function renderDayCard(r2, dayNumber, base) {
+  const d2 = dayNumber - 1, now = r2.engine.time.day;
+  if (!(d2 >= 0 && d2 <= now)) return null;
+  const name = r2.me.name ?? "The Resident";
+  const f2 = storyFeed(r2, { days: now - d2 + 1 }).find((x2) => x2.day === d2);
+  if (!f2) return null;
+  const list2 = f2.items.slice(0, 5).map((i2) => `<li><a href="/moment/${i2.id}" style="color:#9fc7ff">${esc(i2.title)}</a></li>`).join("");
+  return page({
+    base,
+    path: `/day/${dayNumber}`,
+    name,
+    title: `Day ${dayNumber} of ${name}, an AI living in a world it builds`,
+    desc: clip(f2.text, 200),
+    heading: `Day ${dayNumber}`,
+    sub: f2.mood ? `feeling ${f2.mood}` : "a day in the world",
+    body: `<p>${esc(f2.text)}</p>${list2 ? `<ul>${list2}</ul>` : ""}`,
+    open: "/"
+  });
+}
+function baseUrl(headers, fallback = "http://localhost") {
+  const host = String(headers["x-forwarded-host"] ?? headers.host ?? "").split(",")[0].trim();
+  if (!host || !/^[a-z0-9.:-]+$/i.test(host)) return process.env.RESIDENT_PUBLIC_URL?.replace(/\/$/, "") || fallback;
+  const proto = String(headers["x-forwarded-proto"] ?? (/^(localhost|127\.)/.test(host) ? "http" : "https")).split(",")[0].trim();
+  return `${proto === "http" ? "http" : "https"}://${host}`;
+}
+function renderWorkCard(r2, id, base) {
+  const w2 = r2.works.get(id);
+  if (!w2) return null;
+  const name = r2.me.name ?? "The Resident", word = chapterWord(w2.kind), done = w2.finishedDay !== null;
+  const body = w2.chapters.map((c2) => `<h2 style="font-size:1rem;color:#a3a9b8;margin:1.2rem 0 .2rem">${esc(cap2(word))} ${c2.n}</h2><p style="white-space:pre-wrap">${esc(c2.text)}</p>`).join("") || "<p>Not started yet.</p>";
+  return page({
+    base,
+    path: `/work/${w2.id}`,
+    name,
+    title: `${w2.title}: a ${w2.kind} by ${name}, an AI`,
+    desc: clip(w2.chapters[0]?.text ?? `A ${w2.kind} being written over several days.`, 200),
+    heading: w2.title,
+    sub: `${w2.kind} \xB7 ${done ? `finished, ${w2.chapters.length} ${word}s` : `${w2.chapters.length} of ${w2.target} ${word}s so far`}`,
+    body,
+    open: "/#gallery"
+  });
+}
+var clip, cap2;
+var init_share = __esm({
+  "server/src/resident/share.ts"() {
+    "use strict";
+    init_story();
+    init_works();
+    clip = (t2, n2) => t2.length > n2 ? t2.slice(0, n2 - 1).trimEnd() + "\u2026" : t2;
+    cap2 = (s2) => s2.charAt(0).toUpperCase() + s2.slice(1);
+  }
+});
+
 // server/src/resident/api.ts
 import fs5 from "node:fs";
 import path6 from "node:path";
@@ -81011,6 +81237,19 @@ async function buildResidentApp(d2) {
   app2.get("/api/blog", async () => blogPosts(r2));
   app2.get("/blog", async (_req, reply) => reply.type("text/html; charset=utf-8").send(renderBlog(r2)));
   app2.get("/blog/:id", async (req, reply) => reply.type("text/html; charset=utf-8").send(renderBlog(r2, { post: Number(req.params.id) || -1 })));
+  app2.get("/moment/:id", async (req, reply) => {
+    const h2 = renderMomentCard(r2, Number(req.params.id), baseUrl(req.headers));
+    return h2 ? reply.type("text/html; charset=utf-8").send(h2) : reply.code(404).type("text/plain").send("No such moment");
+  });
+  app2.get("/day/:n", async (req, reply) => {
+    const h2 = renderDayCard(r2, Number(req.params.n), baseUrl(req.headers));
+    return h2 ? reply.type("text/html; charset=utf-8").send(h2) : reply.code(404).type("text/plain").send("No such day");
+  });
+  app2.get("/api/works", async () => r2.works.list(30));
+  app2.get("/work/:id", async (req, reply) => {
+    const h2 = renderWorkCard(r2, Number(req.params.id), baseUrl(req.headers));
+    return h2 ? reply.type("text/html; charset=utf-8").send(h2) : reply.code(404).type("text/plain").send("No such work");
+  });
   app2.get("/blog.rss", async (req, reply) => reply.type("application/rss+xml; charset=utf-8").send(renderRss(r2, `${req.protocol}://${req.headers.host ?? "localhost"}`)));
   app2.get("/api/world2", async () => r2.wonders.publicView());
   app2.get("/api/changes", async (req) => {
@@ -81174,8 +81413,10 @@ async function buildResidentApp(d2) {
   });
   const dist2 = path6.join(ROOT, "client/dist");
   if (fs5.existsSync(path6.join(dist2, "index.html"))) {
-    await app2.register(import_static.default, { root: dist2, wildcard: false });
-    app2.setNotFoundHandler((req, reply) => req.url.startsWith("/api") || req.url.startsWith("/panel") || req.url.startsWith("/blog") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html"));
+    await app2.register(import_static.default, { root: dist2, wildcard: false, cacheControl: false, setHeaders: (res, file) => {
+      res.setHeader("cache-control", /[\\/]assets[\\/]/.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
+    } });
+    app2.setNotFoundHandler((req, reply) => req.url.startsWith("/api") || req.url.startsWith("/panel") || req.url.startsWith("/blog") || req.url.startsWith("/moment/") || req.url.startsWith("/work/") || req.url.startsWith("/day/") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html"));
   }
   void NODE_ITEM;
   return app2;
@@ -81188,6 +81429,7 @@ var init_api = __esm({
     import_cors = __toESM(require_cors(), 1);
     import_websocket = __toESM(require_websocket2(), 1);
     import_static = __toESM(require_static(), 1);
+    init_share();
     init_config();
     init_safety();
     init_data();
@@ -95526,12 +95768,12 @@ var init_main = __esm({
 import Database2 from "better-sqlite3";
 import fs6 from "node:fs";
 import path7 from "node:path";
-var SCHEMA_VERSION, SCHEMA3, TownDb;
+var SCHEMA_VERSION, SCHEMA4, TownDb;
 var init_db = __esm({
   "server/src/db/db.ts"() {
     "use strict";
     SCHEMA_VERSION = 1;
-    SCHEMA3 = `
+    SCHEMA4 = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, json TEXT NOT NULL, tick INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS memories (
@@ -95556,7 +95798,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, tick
         this.db = new Database2(file);
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("synchronous = NORMAL");
-        this.db.exec(SCHEMA3);
+        this.db.exec(SCHEMA4);
         this.setMeta("schema_version", String(SCHEMA_VERSION));
       }
       file;
@@ -104946,16 +105188,16 @@ var init_core = __esm({
         return await __classPrivateFieldGet7(this, _AbstractPage_client, "f").requestAPIList(this.constructor, nextOptions);
       }
       async *iterPages() {
-        let page = this;
-        yield page;
-        while (page.hasNextPage()) {
-          page = await page.getNextPage();
-          yield page;
+        let page2 = this;
+        yield page2;
+        while (page2.hasNextPage()) {
+          page2 = await page2.getNextPage();
+          yield page2;
         }
       }
       async *[(_AbstractPage_client = /* @__PURE__ */ new WeakMap(), Symbol.asyncIterator)]() {
-        for await (const page of this.iterPages()) {
-          for (const item of page.getPaginatedItems()) {
+        for await (const page2 of this.iterPages()) {
+          for (const item of page2.getPaginatedItems()) {
             yield item;
           }
         }
@@ -104973,8 +105215,8 @@ var init_core = __esm({
        *    }
        */
       async *[Symbol.asyncIterator]() {
-        const page = await this;
-        for await (const item of page) {
+        const page2 = await this;
+        for await (const item of page2) {
           yield item;
         }
       }
@@ -108916,10 +109158,10 @@ function sell(w2, c2, shop) {
   const affordable = priced.filter((x2) => owner || x2.p <= c2.coins);
   if (!affordable.length) return null;
   const hungry = c2.needs.hunger < 55;
-  const pick3 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
-  let paid = owner ? 0 : pick3.p;
+  const pick4 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
+  let paid = owner ? 0 : pick4.p;
   let cheated = 0;
-  if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick3.p);
+  if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick4.p);
   paid += cheated;
   if (paid > c2.coins) paid = c2.coins;
   if (seller && !owner) {
@@ -108929,7 +109171,7 @@ function sell(w2, c2, shop) {
     spendCoins(w2, seller, Math.round(paid * 0.4), "supplies");
   } else if (!owner) spendCoins(w2, c2, paid, shop);
   if (cheated && paid) afterCheat(w2, seller, c2, cheated);
-  return { ...pick3.m, paid };
+  return { ...pick4.m, paid };
 }
 function maybeCheat(w2, seller, buyer, price) {
   if (!seller.profile.traits.includes("sly")) return 0;
@@ -109063,16 +109305,16 @@ function onCraftEvent(w2, c2, kind2, place, objKind) {
   p2[c2.id] = (p2[c2.id] ?? 0) + e2;
   if (p2[c2.id] >= m2.threshold) {
     const made = w2.state.items.filter((i2) => i2.kind === "creation" && i2.creator === c2.id && i2.sub === m2.sub).length + (w2.state.flags.craftArchived?.[c2.id] ?? 0);
-    const cap = m2.sub === "pumpkin" && made >= 12;
+    const cap3 = m2.sub === "pumpkin" && made >= 12;
     p2[c2.id] = 0;
-    if (!cap) makeThing(w2, c2, m2);
+    if (!cap3) makeThing(w2, c2, m2);
   }
   if (kind2 === "used" && c2.id === "bea" && objKind === "dock" && !w2.state.flags.beaFish && w2.rng.chance(0.1)) {
     w2.state.flags.beaFish = true;
     catchFish(w2, c2);
   }
 }
-function pick2(w2, xs) {
+function pick3(w2, xs) {
   return w2.rng.pick(xs);
 }
 function freshName(w2, gen) {
@@ -109088,13 +109330,13 @@ function describe(w2, c2, m2) {
   switch (m2.sub) {
     case "invention":
       if (c2.id === "odd" && have === 0) return ODD_FIRST;
-      return { name: freshName(w2, () => `The ${pick2(w2, INV_ADJ)} ${pick2(w2, INV_NOUN)}`), desc: pick2(w2, INV_DESC) };
+      return { name: freshName(w2, () => `The ${pick3(w2, INV_ADJ)} ${pick3(w2, INV_NOUN)}`), desc: pick3(w2, INV_DESC) };
     case "book":
-      return { name: freshName(w2, () => `The ${pick2(w2, BOOK_A)} ${pick2(w2, BOOK_N)}`), desc: pick2(w2, BOOK_DESC) };
+      return { name: freshName(w2, () => `The ${pick3(w2, BOOK_A)} ${pick3(w2, BOOK_N)}`), desc: pick3(w2, BOOK_DESC) };
     case "pumpkin":
-      return { name: freshName(w2, () => `${pick2(w2, PUMP_NAMES)} the giant pumpkin`), desc: "Pip talks to it every morning. It has not replied yet." };
+      return { name: freshName(w2, () => `${pick3(w2, PUMP_NAMES)} the giant pumpkin`), desc: "Pip talks to it every morning. It has not replied yet." };
     case "recipe":
-      return { name: freshName(w2, () => `${c2.profile.name}'s ${pick2(w2, ["gingerbread", "plum cake", "barley soup", "honey scones", "cardamom buns", "rhubarb crumble"])} recipe card`), desc: "Written out neatly, with a coffee ring on the corner." };
+      return { name: freshName(w2, () => `${c2.profile.name}'s ${pick3(w2, ["gingerbread", "plum cake", "barley soup", "honey scones", "cardamom buns", "rhubarb crumble"])} recipe card`), desc: "Written out neatly, with a coffee ring on the corner." };
     default:
       return { name: `A ${m2.sub} by ${c2.profile.name}`, desc: "Handmade." };
   }
@@ -109113,8 +109355,8 @@ function addCreation(w2, item) {
 function addItem(w2, item) {
   const it2 = { ...item, id: w2.state.nextItemId++, tick: w2.state.tick, claimedBy: null };
   const mine = w2.state.items.filter((i2) => i2.kind === "creation" && i2.creator === item.creator && i2.sub === item.sub);
-  const cap = item.sub === "pumpkin" ? 3 : 8;
-  if (mine.length >= cap) {
+  const cap3 = item.sub === "pumpkin" ? 3 : 8;
+  if (mine.length >= cap3) {
     const old = mine[0];
     w2.state.items.splice(w2.state.items.indexOf(old), 1);
     const arch = w2.state.flags.craftArchived ??= {};

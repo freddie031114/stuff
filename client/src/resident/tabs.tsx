@@ -137,8 +137,14 @@ export function KnowHow() {
 }
 
 export function Gallery() {
-  const g = useApi<any>('/api/gallery', [], 15000);
-  return (<div class="pane"><h3>Things it made</h3>{!g?.creations?.length && <p class="empty">Nothing yet.</p>}
+  const g = useApi<any>('/api/gallery', [], 15000); const works = useApi<any[]>('/api/works', [], 30000);
+  return (<div class="pane">
+    <h3>Long works, written a little each day</h3>{!works?.length && <p class="empty">No long work yet. When it decides to write a story, song or poem, it grows over several days.</p>}
+    {works?.map((w: any) => (<details key={w.id} class="entry work" open={w.finishedDay === null}><summary><span class="kind">{w.kind}</span> <b>{w.title}</b> <small>{w.finishedDay === null ? `${w.chapters.length} of ${w.target} so far` : 'finished'}</small></summary>
+      <p class="note">About {w.character}. Started {dayOf(w.startedDay)}.</p>
+      {w.chapters.map((c: any) => <div key={c.n}><h5 class="chn">{w.kind === 'song' ? 'Verse' : w.kind === 'poem' ? 'Stanza' : 'Chapter'} {c.n} · {dayOf(c.day)}</h5><p class="chtext">{c.text}</p></div>)}
+      <a class="share" href={`/work/${w.id}`} target="_blank" rel="noopener">↗ Open shareable page</a></details>))}
+    <h3>Things it made</h3>{!g?.creations?.length && <p class="empty">Nothing yet.</p>}
     {g?.creations?.map((c: any) => (<article key={c.id} class="entry"><header><span class="kind">{c.kind}</span><span>{dayOf(c.day)} · quality {Math.round(c.quality)}</span></header><h4>{c.title}</h4>{c.text && <p>{c.text}</p>}</article>))}
     <h3>Visitor exhibition</h3>{!g?.exhibit?.length && <p class="empty">No visitor items yet.</p>}
     {g?.exhibit?.map((x: any) => <article key={x.id} class="entry"><header><span class="kind">visitor</span><span>{x.by}</span></header><h4>{x.title}</h4><p>{x.text}</p></article>)}</div>);

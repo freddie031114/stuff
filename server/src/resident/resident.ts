@@ -18,6 +18,7 @@ import { TICKS_PER_DAY, TICKS_PER_DAY as TPD, timeAt } from './state.js';
 import { SelfStore, emptyDoc, renderDoc, SECTIONS, MAX_CHANGES_PER_REVISION, type SelfVersion, type Section } from './self.js';
 import { InnerLife } from './inner.js';
 import { Wonders } from './wonders.js';
+import { Works } from './works.js';
 import { Moments } from './moments.js';
 import { Interact } from './interact.js';
 import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
@@ -82,6 +83,7 @@ export class Resident {
   readonly selfStore: SelfStore;
   inner!: InnerLife;
   wonders!: Wonders;
+  works!: Works;
   moments!: Moments;
   interact!: Interact;
   pending: Outcome[] = [];
@@ -126,6 +128,7 @@ export class Resident {
     this.orch.temp0 ??= { ...this.engine.me.temperament } as any;
     this.moments = new Moments(this);
     this.wonders = new Wonders(this);
+    this.works = new Works(this);
     this.inner = new InnerLife(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
@@ -182,7 +185,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -385,7 +388,7 @@ export class Resident {
       case 'day': this.inner.onNewDay(ev.day); this.dailyMaintenance(ev.day); this.dailySummary(ev.day); break;
       case 'say': this.orch.outbox.push({ tick: ev.tick, text: String(ev.data?.text ?? ''), to: ev.data?.to }); if (this.orch.outbox.length > 50) this.orch.outbox.shift(); this.emit('say', ev.data); break;
       case 'question': { const q = this.mem.addQuestion(String(ev.data.question), ev.day); if (q.isNew) this.emit('question', ev.data); break; }
-      case 'made': this.noteMoment(ev); this.emit('made', ev.data); break;
+      case 'made': { try { this.works.onMade(Number(ev.data?.id)); } catch { /* a writing hiccup never stops a life */ } const c = this.engine.state.creations.find((x) => x.id === ev.data?.id); if (c) ev.data = { ...ev.data, title: c.title }; this.noteMoment(ev); this.emit('made', ev.data); break; }
       case 'built': case 'blueprint': case 'named_place': this.noteMoment(ev); this.emit(ev.type, ev.data); break;
       case 'discovery': this.inner.noteNovelty(30); this.emit(ev.type, ev.data); break;
       case 'collapse': this.emit(ev.type, ev.data); break;

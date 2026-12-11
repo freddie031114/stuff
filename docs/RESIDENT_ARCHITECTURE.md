@@ -118,3 +118,8 @@ the **wallet** (append-only AUD cents), the **kill switch**, and the **owner pan
 safety and red-team, Discord/computer/wallet/panel against fakes, deploy scripts, a 5,000-tick soak. `npm run sim -- --days 30` is a headless
 life with 12 invariants. `npm run eval:growth` is the real-model growth test (US$1 cap). Playwright screenshots: `scripts/resident-shots.mjs`,
 `scripts/panel-shots.mts`.
+
+## Round 2 additions (2026-12-11)
+- `works.ts`: long creative works (story/song/poem), one chapter per game day, table `works`, public at `/api/works` and `/work/:id`. Hooked from the `made` event in `resident.ts`; the in-progress work is also a line in the model's dynamic prompt.
+- `share.ts`: server-rendered share cards with Open Graph tags for `/moment/:id`, `/day/:n`, `/work/:id` (public data only, all escaped, every card says it is an AI).
+- Ops: `ops/resident/{restore-test,rollback,housekeeping,boot}.sh`, `ops/offbox/` (uptime check on the other server), `docs/RUNBOOK.md`.

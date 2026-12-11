@@ -61,3 +61,10 @@ export function visitorId(): string {
 /** a request to fly the camera to a highlight and replay it (set by the lists, read by the stage) */
 export const jumpReq = store<{ id: number; x: number; y: number; trail: Array<[number, number]>; title: string; text: string; at: number } | null>(null);
 export async function jumpTo(momentId: number) { try { const m = await api(`/api/moment/${momentId}`); jumpReq.value = { id: m.id, x: m.x, y: m.y, trail: m.trail ?? [], title: m.title, text: m.text, at: Date.now() }; } catch { /* forgotten */ } }
+
+/** share a public card (moment or day) with a good link preview; falls back to copying the link */
+export async function shareLink(path: string, title: string): Promise<string> {
+  const url = location.origin + path;
+  try { if (navigator.share) { await navigator.share({ title, url }); return ''; } } catch (e: any) { if (e?.name === 'AbortError') return ''; }
+  try { await navigator.clipboard.writeText(url); return 'Link copied'; } catch { return url; }
+}
