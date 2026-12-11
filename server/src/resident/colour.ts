@@ -1,4 +1,5 @@
 import type { Resident } from './resident.js';
+import { isRepeat, todaysTold } from './freshness.js';
 
 /**
  * Colour for idle thoughts. When the instinct engine has nothing urgent to say ("Nothing pressing. I will wander."), most of the time
@@ -50,6 +51,9 @@ export function lifeThoughts(r: Resident): string[] {
   const g = r.inner.active[0]; if (g) out.push(`What I am trying to do: ${g.text}. It is a slow, nice kind of trying.`);
   const ppl = r.inner.relationships().find((p: any) => p.name);
   if (ppl) out.push(`${(ppl as any).name} said something to me that I have been turning over like a stone.`);
+  const talk = r.neighbors?.s.log[r.neighbors.s.log.length - 1];
+  if (talk && day - talk.day <= 2) { const l = talk.lines.find((x: any) => x.who && x.who !== 'Kami' && x.text); if (l) out.push(`${l.who} said, “${String(l.text).split(/\s+/).slice(0, 9).join(' ')}${String(l.text).split(/\s+/).length > 9 ? '…' : ''}” and I am still chewing on it.`); }
+  const wk = r.works.list(3).find((x: any) => !x.finishedDay || e.time.day - x.finishedDay <= 6); if (wk) out.push(wk.finishedDay ? `My ${wk.kind} “${wk.title}” is finished. I read it to the fire.` : `Chapter by chapter, “${wk.title}” is getting longer than I planned.`);
   const w = e.state.weather.kind;
   if (/rain|storm|snow|fog/.test(w)) out.push(`The ${w} and I have an understanding: it makes things difficult and I notice it.`);
   const ws = r.workshop.publicView?.()?.project; if (ws?.title) out.push(`The ${ws.title} on my workshop is not finished. It will be better than I planned, or at least stranger.`);
@@ -62,8 +66,8 @@ export function colourThought(r: Resident, d: { thought: string; action: { type:
   if (!['wander', 'observe'].includes(d.action.type) || URGENT.test(thought)) return thought; // the words must match what the body does
   const roll = ((seed * 2654435761) >>> 0) / 4294967296;
   if (roll < 0.15) return thought; // a little honest filler is fine
-  const seen = new Set(recent.map((x) => x.toLowerCase()));
-  const pool = lifeThoughts(r).filter((t) => !seen.has(t.toLowerCase()) && !recent.some((x) => x.toLowerCase().includes(t.toLowerCase().slice(0, 30))));
+  const told = todaysTold(r.engine.state.flags, r.engine.time.day);
+  const pool = lifeThoughts(r).filter((t) => !isRepeat(t, recent, told));
   if (!pool.length) return thought;
   return pool[Math.floor((((seed * 40503) >>> 0) / 4294967296) * pool.length)];
 }

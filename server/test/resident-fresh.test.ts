@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest';
+import { Resident } from '../src/resident/resident';
+import { loadResidentConfig } from '../src/resident/config';
+import { sameThought, tailOf, isRepeat } from '../src/resident/freshness';
+import { withArticle, nounPhrase } from '../src/resident/phrases';
+import { originStory } from '../src/resident/interests';
+
+const mk = (seed = 41) => new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: String(seed), RESIDENT_DIFFICULTY: 'gentle' } as any));
+
+describe('fresh words: no leaks, no glued text, no repeats', () => {
+  it('articles: some nuts, an apple, a stone', () => {
+    expect(withArticle('nuts')).toBe('some nuts'); expect(withArticle('berries')).toBe('some berries'); expect(withArticle('apple')).toBe('an apple'); expect(withArticle('stone')).toBe('a stone');
+    expect(withArticle('fresh_apples')).toBe('some fresh apples'); expect(withArticle('moss')).toBe('some moss');
+  });
+  it('a name for a thing is a short noun phrase, not a thought', () => {
+    expect(nounPhrase('examining the warm thing from the forbidden dirt in the cool night air')).toBeNull();
+    expect(nounPhrase('I should look closer.')).toBeNull(); expect(nounPhrase('looking at stones')).toBeNull();
+    expect(nounPhrase('a bent copper ring')).toBe('a bent copper ring'); expect(nounPhrase('smooth blue pebble')).toBe('smooth blue pebble');
+  });
+  it('origin stories are told in its own words and never quote a title or what was said', () => {
+    const titles = ['I am going to do something a little reckless: dig where i probably should not', 'Harvest Home', 'moss lamp glowing moss in a clay cup, for the dark hours', 'Overnight, flowers opened everywhere, whole hillsides of colour that were not there yesterday', 'I decided to make something on my computer: The story so far. People ask what happens here'];
+    for (const kind of ['find', 'read', 'dream', 'made', 'saw', 'chat']) for (const t of titles) {
+      const o = originStory('It started when', kind, t, 'where water goes and what it carries');
+      expect(o).not.toMatch(/[“"]/); expect(o).toMatch(/water/); expect(o.split(/\s+/).length).toBeLessThan(40);
+      const w = t.split(/\s+/); for (let i = 0; i + 6 <= w.length; i++) expect(o.toLowerCase()).not.toContain(w.slice(i, i + 6).join(' ').toLowerCase());
+    }
+  });
+  it('detects the same joke under different openers, and the same tail', () => {
+    expect(sameThought('The garden is up to something. I should check whether it has been plotting.', 'Time to nag the plants gently. I should see whether the garden has been plotting.')).toBe(true);
+    expect(sameThought('I should see whether the garden has been plotting.', 'There is a tree right here. I remember it. I should see whether the garden has been plotting.')).toBe(true);
+    expect(sameThought('My legs have filed a complaint. Bed.', 'The fox was only a shape in the grass.')).toBe(false);
+    expect(tailOf('One two three, four five six!')).toBe('three four five six');
+    expect(isRepeat('I should see whether the garden has been plotting.', ['x y z', 'hello there', 'we should see whether the garden has been plotting.'])).toBe(true);
+  });
+  it('lived thoughts: no title quotes, no "A nuts", no two of the last 12 share a 5-word tail', async () => {
+    const r = mk(); const all: string[] = [];
+    for (let i = 0; i < 40; i++) { await r.runTicks(40); all.push(...r.orch.thoughts.slice(-1)); }
+    await r.runTicks(60 * 6);
+    const th: string[] = r.orch.thoughts.slice();
+    expect(th.length).toBeGreaterThan(10);
+    for (const t of [...all, ...th]) { expect(t).not.toMatch(/\bA (nuts|berries|apples)\b/); expect(t).not.toMatch(/\bA (nut|berry|apple)s\b/); }
+    const last = th.slice(-12);
+    for (let i = 0; i < last.length; i++) for (let j = i + 1; j < last.length; j++) { const a = last[i].split(/\s+/).slice(-5).join(' ').toLowerCase(), b = last[j].split(/\s+/).slice(-5).join(' ').toLowerCase(); if (a.split(' ').length >= 5) expect(a === b, `${last[i]} | ${last[j]}`).toBe(false); }
+  });
+  it('neighbors coming back each have their own tail', () => {
+    const r = mk(); for (const n of r.neighbors.s.n) n.arrived = r.engine.time.day; for (const n of r.neighbors.s.n) { n.here = true; }
+    const lines = r.neighbors.thoughtLines().filter((l) => /is back from/.test(l));
+    const tails = lines.map((l) => l.split('. ').slice(-1)[0]); expect(new Set(tails).size).toBe(tails.length);
+  });
+  it('specimens keep a thing-name even when a thought slips in', () => {
+    const r = mk(); r.engine.me.x = 10; r.engine.me.y = 10;
+    const res = r.verbs.do('specimen', 'examining the warm thing from the forbidden dirt in the cool night air');
+    const nm = r.verbs.s.specimens[r.verbs.s.specimens.length - 1]?.name ?? ''; expect(nm).not.toMatch(/examining|dirt in the/); expect(nounPhrase(nm) ?? nm).toBeTruthy(); expect(res).toBeTruthy();
+  });
+});

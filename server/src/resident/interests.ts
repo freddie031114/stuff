@@ -41,20 +41,21 @@ const SEEDS = ['stones', 'birds', 'the stars', 'water', 'fire', 'weather', 'ligh
 const ORIGIN_LEAD = ['I first noticed it when', 'It started when', 'I got into it after', 'It crept up on me when'];
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
-const snippet = (t: string) => {
-  const c = t.replace(/\s+/g, ' ').replace(/[“”"]/g, '').trim();
-  const first = c.match(/^.{12,110}?[.!?](?=\s|$)/)?.[0];
-  if (first) return first.replace(/[.\s]+$/, '');
-  return c.length <= 110 ? c.replace(/[.\s]+$/, '') : c.slice(0, 107).replace(/\s+\S*$/, '') + '…';
-};
 /** words that belong to the world outside; an origin story must never quote them */
 const LEAK = /\b(AI|A\.I\.|artificial|simulation|simulated|model|server|owner|program|bot|token|prompt|language model|human)\b/i;
-/** how an interest began, in its own words; chats and anything that sounds like the outside world are paraphrased, not quoted */
+/** how an interest began, told in its own words with the real subject filled in; it never quotes a title, a page or what anyone said */
+const HOW: Record<string, string[]> = {
+  find: ['I turned up something strange while looking around, and it left me wondering about {b}', 'I found a small odd thing and could not stop turning it over; after that I kept thinking about {b}', 'I came across something half-buried, and my head filled up with {b}'],
+  read: ['I came across a story about far-off places, and the part about {b} stuck to me', 'I read something through one of the windows and could not shake {b}', 'I read a few lines I did not fully understand, and they were about {b}'],
+  dream: ['I woke from a dream I could not shake, and it was full of {b}', 'I dreamed about {b} and carried it around all morning'],
+  made: ['I was busy making something and my hands kept drifting toward {b}', 'I made something with my hands and, halfway through, began to wonder about {b}'],
+  saw: ['I was out walking and could not stop thinking about {b}', 'I was out walking, and something on the way set me wondering about {b}', 'I stopped on a walk to look at something and found myself wondering about {b}'],
+  chat: ['a stranger stopped to talk, and somewhere in it I began to wonder about {b}'],
+};
 export function originStory(lead: string, kind: string, text: string, blurb: string): string {
-  const quote = `“${snippet(text)}”`;
-  if (kind === 'chat' || LEAK.test(text)) return `${lead} a stranger stopped to talk, and somewhere in it I began to wonder about ${blurb}.`;
-  const how: Record<string, string> = { find: 'I found something', read: 'I read something', dream: 'I dreamed', made: 'I made something', saw: 'I was out walking' };
-  return `${lead} ${how[kind] ?? 'I was out walking'}: ${quote}.`;
+  const opts = HOW[kind] ?? HOW.saw, b = blurb.replace(/[.!?]+$/, '');
+  const pick = opts[hashString(`${kind}:${b}:${text.slice(0, 20)}`) % opts.length];
+  return `${lead} ${pick.replace('{b}', b)}.`;
 }
 
 export class Interests {
@@ -79,7 +80,7 @@ export class Interests {
         this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `A new interest: ${name}`, text: it.origin + ` I keep wondering about ${blurb}.` });
       } else {
         it.strength = clamp(it.strength + (it.strength > 75 ? 2 : it.strength > 55 ? 4 : 8), 0, 94); it.lastDay = day; it.depth = Math.min(5, it.depth + (it.strength > 55 ? 0.25 : 0.08));
-        if (it.status === 'dormant') { it.status = 'active'; it.strength = Math.max(it.strength, 40); this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `Back to ${name}`, text: `I had put ${name} down for a while, and now it has found me again: “${snippet(text)}”.` }); }
+        if (it.status === 'dormant') { it.status = 'active'; it.strength = Math.max(it.strength, 40); this.r.mem.addJournal({ day, tick: this.r.engine.tick, kind: 'note', title: `Back to ${name}`, text: `I had put ${name} down for a while, and now it has found me again.` }); }
       }
       return it;
     }
@@ -100,6 +101,7 @@ export class Interests {
       // a thing you love a lot gets a little tiresome; a thing you ignore fades faster than one you touched yesterday
       it.strength = clamp(it.strength - (idle > 3 ? 4 : idle > 0 ? 2.5 : 1.5) - (it.strength > 85 ? 3 : 0));
       if (LEAK.test(it.origin)) it.origin = originStory('It started when', 'chat', it.origin, it.blurb);
+      else if (/[“"]/.test(it.origin)) it.origin = originStory(ORIGIN_LEAD[hashString(it.name) % ORIGIN_LEAD.length], 'saw', it.name, it.blurb);
       if (it.status === 'active' && it.strength < 12) it.status = 'dormant';
     }
     this.compete(day);

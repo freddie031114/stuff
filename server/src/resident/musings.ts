@@ -2,6 +2,7 @@
  * Keeps instinct thoughts from repeating. When the instinct engine would say something it said recently, a short observation about the
  * real surroundings (place, weather, season, hour, mood, what it carries) is put in front. The action is never changed, only the words.
  */
+import { sameThought } from './freshness.js';
 export interface MusingCtx { place: string; weather: string; season: string; hour: number; mood: string; carrying: string[]; seed: number; returning?: string; following?: string; near?: { name: string; dist: number } }
 
 function pick<T>(xs: T[], seed: number): T { return xs[Math.abs(Math.floor(seed)) % xs.length]; }
@@ -32,7 +33,7 @@ const URGENT = /\b(thirst|hungry|freez|cold|ill|sick|exhaust|starv|drink|eat|sle
 export function freshen(thought: string, recent: string[], c: MusingCtx): string {
   const norm = (s: string) => s.toLowerCase();
   const seen = new Set(recent.map(norm));
-  if (!seen.has(norm(thought))) return thought;
+  if (!seen.has(norm(thought)) && !recent.some((r) => sameThought(r, thought))) return thought;
   if (URGENT.test(thought)) return thought; // an urgent thought stands alone; no chatter in front of it
   const fresh = observations(c).filter((o) => !seen.has(norm(o)) && !recent.some((r) => norm(r).includes(norm(o))));
   if (!fresh.length) return thought;

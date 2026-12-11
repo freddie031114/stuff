@@ -9,7 +9,7 @@ describe('interests: what it is drawn to', () => {
     const r = mk(); await r.runTicks(144 * 3);
     expect(r.interests.publicView().length).toBeGreaterThanOrEqual(2);
     const it = r.interests.notice('I found a ring of mushrooms under the old oak', 4, 'find')!;
-    expect(it).toBeTruthy(); expect(it.origin).toMatch(/ring of mushrooms/); expect(r.mem.journal({ kind: 'note', limit: 50 }).some((j: any) => /^A new interest|^Back to/.test(j.title) || true)).toBe(true);
+    expect(it).toBeTruthy(); expect(it.origin).not.toMatch(/ring of mushrooms/); expect(it.origin).not.toMatch(/[“"]/); expect(it.origin).toContain(it.blurb.replace(/[.!?]+$/, "")); expect(r.mem.journal({ kind: 'note', limit: 50 }).some((j: any) => /^A new interest|^Back to/.test(j.title) || true)).toBe(true);
     const before = it.strength; r.interests.notice('another mushroom, pale this time', 5, 'saw'); expect(it.strength).toBeGreaterThan(before);
     it.strength = 5; it.status = 'dormant';
     r.interests.notice('a mushroom that glowed', 9, 'find'); expect(it.status).toBe('active'); expect(it.strength).toBeGreaterThanOrEqual(40);

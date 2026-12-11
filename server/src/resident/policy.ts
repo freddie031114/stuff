@@ -1,4 +1,6 @@
 import type { Action, Appraisal } from './actions.js';
+import { withArticle } from './phrases.js';
+import { isRepeat } from './freshness.js';
 import { carryCount, type ResidentEngine, type Outcome } from './engine.js';
 import { PIECES, RECIPE_BY_ID, RECIPES, BASE_ITEMS } from './data.js';
 import { NODE_ITEM } from './world.js';
@@ -11,7 +13,7 @@ import { visitorReply } from './musings.js';
  * it knows the *shape* of what to do (eat, drink, sleep, then tools, fire, shelter, farm, workshop) but takes
  * its leisure, curiosity and feelings from the Resident's own temperament and memory, so each seed lives differently.
  */
-export interface PolicyCtx { lead?: { x: number; y: number; why: string }; pollMake?: string; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
+export interface PolicyCtx { recent?: string[]; lead?: { x: number; y: number; why: string }; pollMake?: string; bored?: boolean; goalKind?: string; visitor?: { name: string; text: string; flags: string[] }; avoid?: string[]; surviveOnly?: boolean; tastes?: Array<{ topic: string; affect: number; count: number }>; skills?: Record<string, number>; questions?: number; knowsTopic?: (t: string) => boolean; web?: boolean; question?: string; dream?: string; outside?: { sell?: string; account?: string; spend?: { item: string; aud: number; why: string } } }
 export interface Decision { thought: string; action: Action; why?: string }
 
 const ITEM_KIND: Record<string, string> = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k, v]) => [v, k])), log: 'tree' };
@@ -117,7 +119,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const known = (k: string) => !!me.known[k];
   const say = (thought: string, action: Action, why?: string): Decision => ({ thought, action, why });
   /** cosmetic variety only: hashed from the tick so it never touches the decision RNG */
-  const wit = (...opts: string[]) => opts[Math.floor(((e.tick * 2654435761) >>> 0) / 4294967296 * opts.length)];
+  const wit = (...opts: string[]) => { const fresh = ctx.recent?.length ? opts.filter((o) => !isRepeat(o, ctx.recent!)) : opts; const use = fresh.length ? fresh : opts; return use[Math.floor(((e.tick * 2654435761) >>> 0) / 4294967296 * use.length)]; };
   const camp = campSite(e);
   const night = t.hour >= 21 || t.hour < 5;
 
@@ -126,7 +128,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const edible = (f: string) => !avoid.has(f) || COOKED.includes(f);
   const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f));
   if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
-  if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) { const f = food.replace(/_/g, ' '); return say(wit(`Hungry. I will eat the ${f}.`, `My stomach is making an argument. The ${f} will settle it.`, `Time for the ${f}. Thinking is hungry work.`, `The ${f} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f}, then.`, `A ${f} and a small rest from wondering.`), { type: 'eat', item: food }); }
+  if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) { const f = food.replace(/_/g, ' '); return say(wit(`Hungry. I will eat the ${f}.`, `My stomach is making an argument. The ${f} will settle it.`, `Time for the ${f}. Thinking is hungry work.`, `The ${f} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f}, then.`, `${withArticle(f)[0].toUpperCase()}${withArticle(f).slice(1)} and a small rest from wondering.`), { type: 'eat', item: food }); }
   /** the chest's contents (all chests pooled), so a stocked chest is used before going out to forage */
   const chestStore: Record<string, number> = {};
   for (const p of e.state.structures) if (PIECES[p.kind].fn === 'storage' && p.hp > 0) for (const [k, v] of Object.entries(p.store ?? {})) chestStore[k] = (chestStore[k] ?? 0) + v;

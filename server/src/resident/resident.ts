@@ -8,6 +8,7 @@ import { Episodes } from './episodes.js';
 import { Audience } from './audience.js';
 import { colourThought } from './colour.js';
 import fs from 'node:fs';
+import { noteTold } from './freshness.js';
 import { freshen, inventQuestion, nearestRemembered } from './musings.js';
 import type { Learner } from './outside/learn.js';
 import { concreteQuery, dailyRead } from './outside/learn.js';
@@ -251,7 +252,7 @@ export class Resident {
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
-    const ctx = { ...this.policyCtx(resting), visitor: this.visitorQueue[0] };
+    const ctx = { ...this.policyCtx(resting), visitor: this.visitorQueue[0], recent: this.orch.thoughts.slice(-30) };
     const res = await this.llm.call<Turn>({
       role: 'routine', kind: 'turn', stable, dynamic, schema: TurnSchema, effort: 'off', maxTokens: 700,
       // someone is talking to it (and the owner allowed that text to reach the model): use the better brain for the conversation
@@ -261,8 +262,8 @@ export class Resident {
     const turn = res.value;
     this.recordOutcomes(pending, turn.appraisal);
     this.pending = [];
-    this.orch.thoughts.push(turn.thought);
-    if (this.orch.thoughts.length > 20) this.orch.thoughts.shift();
+    this.orch.thoughts.push(turn.thought); noteTold(e.state.flags, e.time.day, turn.thought);
+    if (this.orch.thoughts.length > 30) this.orch.thoughts.shift();
     const log = (this.orch.thoughtLog ??= []); log.push({ tick: e.tick, day: e.time.day, label: e.time.label, thought: turn.thought, action: describeAction(turn.action), feeling: turn.appraisal?.feeling, model: res.model ?? 'instinct' }); if (log.length > 40) log.shift();
     this.orch.thoughtSeq = (this.orch.thoughtSeq ?? 0) + 1;
     if (turn.action.type === 'say' && this.visitorQueue.length) this.visitorQueue.shift();

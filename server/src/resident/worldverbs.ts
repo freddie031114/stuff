@@ -1,4 +1,5 @@
 import type { Resident } from './resident.js';
+import { nounPhrase } from './phrases.js';
 import { Rng, hashString } from '../util/rng.js';
 import { W, H } from './state.js';
 
@@ -54,9 +55,12 @@ const VISITORS = [
   { name: 'a slow giant tortoise with a bookshelf', from: 'the far hills', line: 'I have been walking to the sea for sixty years. Is it this way?' },
 ];
 
+const SPECIMEN_FALLBACK = ['a curious stone', 'a smooth pebble', 'a twist of root', 'a small grey feather', 'a snail shell', 'a curl of bark', 'a bit of green glass'];
+
 export class WorldVerbs {
   constructor(private r: Resident) {
     r.engine.state.flags.verbs ??= { regions: [], marks: [], creatures: [], specimens: [], beacons: [], traps: [], machines: [], shrines: [], capsules: [], raft: false, visitors: [], nextId: 1, uses: {}, day: -1, today: 0, lastTick: -99 } satisfies VerbsState;
+    { const sp = (r.engine.state.flags.verbs as VerbsState).specimens; sp.forEach((x, k) => { if (/^\w+ing\b/i.test(x.name) || /[.!?;:]/.test(x.name) || /^(i|it|my|this|that)\b/i.test(x.name)) x.name = SPECIMEN_FALLBACK[k % SPECIMEN_FALLBACK.length]; }); }
   }
   get s(): VerbsState { return this.r.engine.state.flags.verbs as VerbsState; }
 
@@ -162,7 +166,7 @@ export class WorldVerbs {
         return this.record('Checked the trap', `The trap held ${found}.`, 'trap', 3, 0.3);
       }
       case 'specimen': {
-        const nm = clean || 'a curious stone';
+        const nm = nounPhrase(clean) ?? rng.pick(SPECIMEN_FALLBACK);
         if (s.specimens.length >= 40) s.specimens.shift();
         s.specimens.push({ name: nm, day: t.day, where: place, story: 'put in the cabinet' });
         me.needs.purpose = clamp(me.needs.purpose + 4);

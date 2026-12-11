@@ -84,6 +84,9 @@ const KAMI_REPLY = ['Kami: I was just thinking about that, funnily enough.', 'Ka
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_m, k) => v[k] ?? '');
 const clamp = (n: number, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, n));
 
+/** what a return feels like, per neighbor, so two returns never end in the same words */
+const BACK_TAIL: Record<string, string> = { odo: 'Something will be mended by evening, whether it was broken or not.', mira: 'There will be fish stories, and most of them will have grown.', pim: 'I am watching the sky for whatever Pim has been counting.' };
+
 export class Neighbors {
   private busy = false;
   constructor(private r: Resident) { (r.engine.state.flags.neighbors ??= NONE()); for (const [k, v] of Object.entries(NONE())) (this.s as any)[k] ??= v; this.seed(); }
@@ -300,7 +303,7 @@ export class Neighbors {
     const out: string[] = [], day = this.e.time.day;
     for (const n of this.here()) {
       const c = BY.get(n.id)!;
-      if (n.arrived === day) out.push(`${c.name} is back from ${c.from}. The whole shore sounds different.`);
+      if (n.arrived === day) out.push(`${c.name} is back from ${c.from}. ${BACK_TAIL[n.id] ?? 'The island feels fuller already.'}`);
       const m = n.mem[n.mem.length - 1]; if (m && /Talked with Kami/.test(m)) out.push(`${c.name} said something to me today that I keep turning over.`);
       if (n.rel.odo?.tag === 'rivalry' || n.rel.mira?.tag === 'rivalry') out.push(`${c.name} and the others do not quite get along. I try to be fair to everyone, and fail a little.`);
     }
