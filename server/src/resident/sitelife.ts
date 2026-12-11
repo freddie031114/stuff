@@ -154,7 +154,7 @@ export class SiteLife {
   outingView() {
     const s = this.s, o = s.outing, ws = this.r.workstation, v = ws?.view, day = this.r.engine.time.day;
     const last = s.done[s.done.length - 1];
-    const here = v && ws && Date.now() - (ws as any).viewAt < 10 * 60_000 ? { host: hostOf(v.url), title: v.title.slice(0, 90), url: v.url } : null;
+    const here = v && ws && Date.now() - (ws as any).viewAt < 10 * 60_000 ? { host: hostOf(v.url) || v.url.split(':')[0].slice(0, 20), title: v.title.slice(0, 90), url: v.url } : null;
     const live = !!o;
     const comment = !live ? null : here ? this.commentary(here.host, here.title) : 'Opening a window...';
     return {

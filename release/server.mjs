@@ -6530,7 +6530,7 @@ var init_sitelife = __esm({
       outingView() {
         const s2 = this.s, o2 = s2.outing, ws = this.r.workstation, v2 = ws?.view, day2 = this.r.engine.time.day;
         const last = s2.done[s2.done.length - 1];
-        const here2 = v2 && ws && Date.now() - ws.viewAt < 10 * 6e4 ? { host: hostOf2(v2.url), title: v2.title.slice(0, 90), url: v2.url } : null;
+        const here2 = v2 && ws && Date.now() - ws.viewAt < 10 * 6e4 ? { host: hostOf2(v2.url) || v2.url.split(":")[0].slice(0, 20), title: v2.title.slice(0, 90), url: v2.url } : null;
         const live = !!o2;
         const comment = !live ? null : here2 ? this.commentary(here2.host, here2.title) : "Opening a window...";
         return {
@@ -11334,7 +11334,8 @@ function decide(e2, ctx = {}) {
   const night2 = t2.hour >= 21 || t2.hour < 5;
   const avoid = new Set(ctx.avoid ?? []);
   const edible = (f2) => !avoid.has(f2) || COOKED.includes(f2);
-  const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2));
+  const starving = n2.hunger < 18;
+  const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2)) ?? (starving ? [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0) : void 0);
   if (n2.thirst < 55 || n2.thirst < 75 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2(wit("I am thirsty.", "My mouth is a desert with opinions.", "Water. Now. Please.", "Even a pond looks like a feast right now."), { type: "drink" });
   if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) {
     const f2 = food.replace(/_/g, " ");
@@ -11356,7 +11357,7 @@ function decide(e2, ctx = {}) {
     if (nodeNear) return say2("The fire will need wood for the night.", { type: "gather", what: "branch", count: 6 });
   }
   const inHut = e2.world.sheltered(Math.round(me2.x), Math.round(me2.y));
-  if (e2.state.flags.firstShelter && n2.warmth < 48 && !inHut && Math.hypot(camp.x - me2.x, camp.y - me2.y) > 0.6) return say2(wit("It is cold; I will go inside the shelter.", "My fingers are cold. Inside, then.", "The shelter will be warmer than out here."), { type: "move_to", x: camp.x, y: camp.y });
+  if (e2.state.flags.firstShelter && n2.warmth < 48 && !inHut && Math.hypot(camp.x - me2.x, camp.y - me2.y) > 0.6) return say2(wit("It is cold; I will go inside the shelter.", "My fingers are cold. Inside, then.", "The shelter will be warmer than out here.", "The snow is beautiful and I would like to look at it from indoors.", "My breath is showing. That is the shelter calling.", "Cold gets into everything. Inside, then, with the lamp."), { type: "move_to", x: camp.x, y: camp.y });
   if (fire && n2.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have("branch") * 6 > 2) {
     const s2 = slot(e2, "chair", fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
     return say2("I am freezing; I will go to the fire.", { type: "move_to", x: (s2 ?? fire).x, y: (s2 ?? fire).y });
@@ -11378,7 +11379,19 @@ function decide(e2, ctx = {}) {
     const d2 = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ["I am hungry; there is {x} in the chest.", "The chest has {x}. I will fetch some."]);
     if (d2) return d2;
   }
-  if (n2.hunger < 40 && !food) return gatherFood("Hungry and nothing to eat. I will forage.");
+  if (n2.hunger < 40 && !food) {
+    const cookable = ["stew", "cooked_fish", "flatbread", "roasted_nuts"].find((r2) => {
+      const rec = RECIPE_BY_ID.get(r2);
+      return rec && known(r2) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0);
+    });
+    if (cookable && fire) {
+      const nm = cookable.replace(/_/g, " ");
+      if (e2.world.fireNear(me2.x, me2.y, 3)) return say2(wit(`I am starving and I am holding the makings of ${nm}. Cooking it now.`, `Enough foraging; the ${nm} is already in my hands.`), { type: "cook", recipe: cookable });
+      const s2 = slot(e2, "chair", fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
+      return say2(wit(`I have what I need for ${nm}. To the fire.`, `No more searching: ${nm} at the fire, and soon.`), { type: "move_to", x: (s2 ?? fire).x, y: (s2 ?? fire).y });
+    }
+    return gatherFood(wit("Hungry and nothing to eat. I will forage.", "My stomach is empty and so is the basket. Out I go.", "There is food somewhere. I only have to be stubborn enough.", "The snow hides everything edible. I will look under it."));
+  }
   if (n2.health < 45 && n2.energy < 60 && !night2) return say2("I am hurt and tired; I will rest.", { type: "rest" });
   if (e2.world.fireNear(me2.x, me2.y, 3)) {
     for (const r2 of ["stew", "cooked_fish", "flatbread", "roasted_nuts"]) {
@@ -89559,7 +89572,7 @@ function todayView(r2) {
   const e2 = r2.engine, day2 = e2.time.day, items = [];
   try {
     const o2 = r2.sitelife.outingView();
-    if (o2.out) items.push({ kind: "outing", icon: "\u{1FA9F}", label: "At a window", text: `${o2.comment ?? "Looking out at far-off places"}${o2.here ? ` (${o2.here.host})` : ""}`.slice(0, 150), tab: "computer" });
+    if (o2.out) items.push({ kind: "outing", icon: "\u{1FA9F}", label: "At a window", text: `${o2.comment ?? "Looking out at far-off places"}${o2.here?.host && /\./.test(o2.here.host) ? ` (${o2.here.host})` : ""}`.slice(0, 150), tab: "computer" });
   } catch {
   }
   const adv = r2.adventures.s, last = adv.log[adv.log.length - 1];

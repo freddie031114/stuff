@@ -126,7 +126,9 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   // ---- survival first (the engine enforces consequences; this is the sensible response)
   const avoid = new Set(ctx.avoid ?? []);
   const edible = (f: string) => !avoid.has(f) || COOKED.includes(f);
-  const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f));
+  /** truly starving: even a food it distrusts is better than none */
+  const starving = n.hunger < 18;
+  const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f)) ?? (starving ? [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0) : undefined);
   if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
   if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) { const f = food.replace(/_/g, ' '); return say(wit(`Hungry. I will eat the ${f}.`, `My stomach is making an argument. The ${f} will settle it.`, `Time for the ${f}. Thinking is hungry work.`, `The ${f} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f}, then.`, `${withArticle(f)[0].toUpperCase()}${withArticle(f).slice(1)} and a small rest from wondering.`), { type: 'eat', item: food }); }
   /** the chest's contents (all chests pooled), so a stocked chest is used before going out to forage */
@@ -145,7 +147,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     if (nodeNear) return say('The fire will need wood for the night.', { type: 'gather', what: 'branch', count: 6 });
   }
   const inHut = e.world.sheltered(Math.round(me.x), Math.round(me.y));
-  if (e.state.flags.firstShelter && n.warmth < 48 && !inHut && Math.hypot(camp.x - me.x, camp.y - me.y) > 0.6) return say(wit('It is cold; I will go inside the shelter.', 'My fingers are cold. Inside, then.', 'The shelter will be warmer than out here.'), { type: 'move_to', x: camp.x, y: camp.y });
+  if (e.state.flags.firstShelter && n.warmth < 48 && !inHut && Math.hypot(camp.x - me.x, camp.y - me.y) > 0.6) return say(wit('It is cold; I will go inside the shelter.', 'My fingers are cold. Inside, then.', 'The shelter will be warmer than out here.', 'The snow is beautiful and I would like to look at it from indoors.', 'My breath is showing. That is the shelter calling.', 'Cold gets into everything. Inside, then, with the lamp.'), { type: 'move_to', x: camp.x, y: camp.y });
   if (fire && n.warmth < 40 && !nearFire && (fire.fuel ?? 0) + have('branch') * 6 > 2) { const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]); return say('I am freezing; I will go to the fire.', { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y }); }
   if (wantSleep) return say(wit('I am worn out; time to sleep.', 'My legs have filed a complaint. Bed.', 'The day wins. I will sleep.', 'Sleep: the only thing I am consistently good at.'), { type: 'sleep' });
   if (fire && n.warmth < 40 && nearFire) return say('I will warm myself at the fire.', { type: 'rest' });
@@ -162,7 +164,17 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     return explore('I have not found anything to eat nearby. I will look further out.');
   };
   if (n.hunger < 55 && !food) { const d = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ['I am hungry; there is {x} in the chest.', 'The chest has {x}. I will fetch some.']); if (d) return d; }
-  if (n.hunger < 40 && !food) return gatherFood('Hungry and nothing to eat. I will forage.');
+  if (n.hunger < 40 && !food) {
+    // holding something that only needs cooking? Do that before wandering off to forage (raw fish is not food until it is cooked)
+    const cookable = ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts'].find((r) => { const rec = RECIPE_BY_ID.get(r); return rec && known(r) && Object.entries(rec.inputs).every(([k, v]) => have(k) >= v) && (!rec.requires?.tool || have(rec.requires.tool) > 0); });
+    if (cookable && fire) {
+      const nm = cookable.replace(/_/g, ' ');
+      if (e.world.fireNear(me.x, me.y, 3)) return say(wit(`I am starving and I am holding the makings of ${nm}. Cooking it now.`, `Enough foraging; the ${nm} is already in my hands.`), { type: 'cook', recipe: cookable });
+      const s = slot(e, 'chair', fire.x, fire.y, [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]);
+      return say(wit(`I have what I need for ${nm}. To the fire.`, `No more searching: ${nm} at the fire, and soon.`), { type: 'move_to', x: (s ?? fire).x, y: (s ?? fire).y });
+    }
+    return gatherFood(wit('Hungry and nothing to eat. I will forage.', 'My stomach is empty and so is the basket. Out I go.', 'There is food somewhere. I only have to be stubborn enough.', 'The snow hides everything edible. I will look under it.'));
+  }
   if (n.health < 45 && n.energy < 60 && !night) return say('I am hurt and tired; I will rest.', { type: 'rest' });
 
   // ---- cooking at the fire
