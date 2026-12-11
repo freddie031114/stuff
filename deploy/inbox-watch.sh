@@ -90,7 +90,6 @@ if [ ! -e "$STATE/inbox.retry-after" ] || [ "$(date +%s)" -ge "$(cat "$STATE/inb
   if [ ! -e "$STATE/REVIEW_OFF" ] && [ ! -e "$STATE/STOP" ] && [ "$rcount" -lt "${REVIEW_MAX_PER_DAY:-6}" ] && [ -f deploy/reviewer-prompt.md ] && [ $((end - start)) -ge 120 ]; then
     git pull --no-rebase --no-edit origin "$BRANCH" >/dev/null 2>&1 || git merge --abort >/dev/null 2>&1 || true
     rlog="$STATE/logs/review-$(date +%Y%m%d-%H%M%S).log"
-    rstart="$(date +%s)"
     timeout 90m claude -p "$(cat deploy/reviewer-prompt.md)" --model "$MODEL" --effort "$EFFORT" \
       --dangerously-skip-permissions >"$rlog" 2>&1
     rend="$(date +%s)"
