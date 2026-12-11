@@ -92,7 +92,7 @@ const Bar = ({ v, c }: { v: number; c?: string }) => <div class="mbar"><i style=
 export function Think() {
   const m = useApi<any>('/api/mind', 3500); const s = useStore(state);
   const [typed, done] = useTyped(s?.thought ?? '', 18);
-  return (<div class="pane"><p class="lede">This is what {m?.name ?? 'the Resident'} is thinking, live. It is an AI, and these are its own words. Its private notes stay private.</p>
+  return (<div class="pane"><p class="lede">This is what {m?.name ?? 'the Resident'} is thinking, live, in its own words. Its private notes stay private.</p>
     <div class="live"><span class="dotlive" /> now{m?.plan ? ` · ${m.plan}` : ''}<p class="big">“{typed}{!done && <i class="caret" />}”</p>{s?.intent && <small>next → {s.intent}</small>}</div>
     <h3>On its mind</h3>
     {m?.goals?.map((g: any) => <div key={g.id} class="row2"><span>🎯 {g.text}</span><Bar v={g.progress * 100} /></div>)}
@@ -141,7 +141,7 @@ export function Cheer() {
   const send = async (kind: string) => { try { const r = await api('/api/nudge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, visitorId: visitorId() }) }); setMsg(r.msg); } catch (e: any) { try { setMsg(JSON.parse(e.body).msg); } catch { setMsg('Not right now.'); } } };
   const vote = async (option: string) => { try { const r = await api('/api/poll/vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ option, visitorId: visitorId() }) }); setMsg(r.msg); if (p?.poll) { localStorage.setItem('votedPoll', String(p.poll.id)); setVoted(p.poll.id); } setRev(rev + 1); } catch (e: any) { try { setMsg(JSON.parse(e.body).msg); } catch { setMsg('Could not vote.'); } } };
   const total = p?.poll ? p.poll.options.reduce((a: number, o: any) => a + o.votes, 0) : 0;
-  return (<div class="pane"><p class="lede">Buttons only: nothing you press here is ever sent to the AI as text, and it is always free to ignore you.</p>
+  return (<div class="pane"><p class="lede">Buttons only: nothing you press here is ever sent to it as text, and it is always free to ignore you.</p>
     <h3>Poll</h3>{p?.poll ? <div class="poll"><b>{p.poll.question}</b><div class="opts">{p.poll.options.map((o: any) => <button key={o.id} disabled={voted === p.poll.id} onClick={() => vote(o.id)}>{o.label}{voted === p.poll.id || total ? <small> {o.votes}</small> : ''}</button>)}</div><small>closes in about {Math.max(1, Math.round(p.poll.closesInSec / 60))} min</small></div> : <p class="empty">No poll right now. One opens every day or two.{p?.decided ? ` Last result: “${p.decided.question}” → ${p.decided.winner}.` : ''}</p>}
     <h3>Nudges</h3><div class="nudges">{p?.nudges?.map((n: any) => <button key={n.id} class="big" onClick={() => send(n.id)}>{({ cheer: '👏', explore: '🧭', rest: '🛌', create: '🎨', eat: '🍎', look_up: '📖' } as any)[n.id]} {NLABEL[n.id] ?? n.label}</button>)}</div>
     {msg && <p class="flash" role="status">{msg}</p>}<p class="note">{p?.kudos ?? 0} nudges so far.</p></div>);

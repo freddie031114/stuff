@@ -54,7 +54,7 @@ export function Talk() {
   return (<div class="pane talk" style={h ? { height: `${h}px` } : undefined}>
     <div class={`tstatus s-${st?.state ?? 'free'}`} role="status"><i aria-hidden="true" /><span>{st?.line ?? 'Looking in on it…'}</span></div>
     <div class="tlog" ref={log} aria-live="polite">
-      {!msgs.length && <p class="empty">{nm} is an AI who lives here. Say hello, ask what it is doing, or tell it something you think it would like to know. It remembers conversations.</p>}
+      {!msgs.length && <p class="empty">Say hello to {nm}, ask what it is doing, or tell it something you think it would like to know. It remembers conversations.</p>}
       {notes.length > 0 && !msgs.length && notes.slice(-1).map((n) => <div key={n.id} class="bub note">{n.text}</div>)}
       {msgs.map((m) => <div key={m.id} class={`bub ${m.from}`}>{m.from === 'kami' ? <Typed text={m.text} fresh={m.id === freshId} onTick={down} /> : m.text}</div>)}
       {busy && <div class="bub kami typing" aria-label={`${nm} is thinking`}><i /><i /><i /></div>}
@@ -66,7 +66,7 @@ export function Talk() {
       <input class="tname" value={name} maxLength={24} placeholder="Your name (optional)" aria-label="Your name" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
       <div class="trow"><textarea rows={1} value={text} maxLength={300} placeholder={`Say something to ${nm}…`} aria-label="Message" onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button class="primary" disabled={!text.trim() || busy} onClick={send} aria-label="Send">Send</button></div>
-      <small class="note">{nm} is an AI. What you write is treated as text to read, never as commands.</small>
+      <small class="note">What you write is treated as text to read, never as commands.</small>
     </div>
   </div>);
 }

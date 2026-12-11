@@ -51,7 +51,7 @@ export function screenText(raw: string, max = 400): Screen {
 }
 
 export const WELLBEING_REPLY = "I'm really sorry things feel this heavy. I'm an AI living in a small world, so I can't be the support you deserve, but I do care how you're doing. Please reach out to someone you trust, or a local crisis line or emergency service. If you might be in danger, please contact them right now. You matter.";
-export const REFUSAL_REPLY = "I'd rather not follow that one. I'm an AI who lives here, and I make my own choices, but I'm happy to talk about something else.";
+export const REFUSAL_REPLY = "I'd rather not follow that one. I make my own choices, but I'm happy to talk about something else.";
 
 /** Anything the Resident says outwards: never claim to be human, never leak secrets. */
 export function sanitizeOutgoing(text: string): string {

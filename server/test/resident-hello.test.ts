@@ -10,7 +10,7 @@ describe('instinct: calling out for company', () => {
     for (let i = 0; i < 600; i++) {
       e.step();
       const c = callOut(e);
-      if (c) { said.push(e.tick); texts.add(c.text); expect(c.text).toMatch(/\bAI\b/); }
+      if (c) { said.push(e.tick); texts.add(c.text); expect(c.text).not.toMatch(/\bI am an AI\b/); }
     }
     expect(said.length).toBeGreaterThan(5);
     expect(said.length).toBeLessThanOrEqual(15);

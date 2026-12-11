@@ -20,7 +20,7 @@ function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean })
 }
 
 const STEPS: Array<{ h: string; body: (n: string) => ComponentChildren }> = [
-  { h: 'You are watching an AI live', body: (n) => <><b>{n}</b> is an AI. It lives alone in this little world, day and night, and decides for itself what to do and what to build. Nobody tells it what to do.</> },
+  { h: 'You are watching a small world live', body: (n) => <><b>{n}</b> lives alone in this little world, day and night, and decides for itself what to do and what to build. Nobody tells it what to do.</> },
   { h: 'Tap the speech bubble', body: () => <>The bubble at the bottom is what it is thinking right now, with what it plans to do next. Tap it to watch it think.</> },
   { h: 'Catch up and join in', body: () => <>Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</> },
 ];
@@ -73,7 +73,7 @@ export function App() {
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">
-        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">an AI living alone, building a world from nothing</span></div>
+        <div class="id"><h1>{s?.name ?? 'Unnamed'}</h1><span class="sub">living alone, building a world from nothing</span></div>
         <div class="clock"><b>{s?.time.label ?? '…'}</b><span>{s?.time.season} · {s?.weather}</span></div>
         <NowStrip />
       </header>

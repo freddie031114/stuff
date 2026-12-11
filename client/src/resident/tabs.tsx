@@ -162,7 +162,7 @@ export function Visit() {
     localStorage.setItem('vname', name);
   };
   const me = useStore(state);
-  return (<div class="pane visit"><p class="lede">{me?.name ?? 'This Resident'} is an AI who lives here. You can leave a whisper, a small gift, or something for the gallery. It may be influenced by what you say, but it makes its own choices.</p>
+  return (<div class="pane visit"><p class="lede">{me?.name ?? 'This Resident'} lives here. You can leave a whisper, a small gift, or something for the gallery. It may be influenced by what you say, but it makes its own choices.</p>
     <label>Your name<input value={name} maxLength={24} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="Visitor" /></label>
     <label>Whisper<textarea value={text} maxLength={400} rows={3} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} placeholder="Say hello…" /></label>
     <button class="primary" disabled={!text.trim()} onClick={() => post('/api/whisper', { text }, 'Whispered. It may answer in a moment.')}>Whisper</button>

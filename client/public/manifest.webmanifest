@@ -1,7 +1,7 @@
 {
   "name": "The Resident",
   "short_name": "Resident",
-  "description": "Watch an AI live, learn and build a world from nothing. Always disclosed as an AI.",
+  "description": "Watch it live, learn and build a world from nothing.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

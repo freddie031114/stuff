@@ -24,7 +24,7 @@ describe('Talk (chat)', () => {
     const res = await chat.send('vis1', 'Sam', 'hello, are you real?');
     expect(calls).toHaveLength(0);
     expect(res.ok && res.status).toBe('withheld');
-    expect(res.ok && res.reply.text).toMatch(/I am an AI/);
+    expect(res.ok && res.reply.text).toMatch(/I am an AI/); // sincerely asked "are you real?", so it says so
     expect(r.mem.recentEpisodes(5).some((e) => e.kind === 'chat')).toBe(true);
   });
   it('with the owner-accepted visitor-chat flag (free tier), visitors get real model answers but the text is still wrapped as untrusted data and Discord text stays withheld', async () => {

@@ -59,7 +59,7 @@ describe('the visitor desk: influence, not control', () => {
     await r.runTicks(40);
     const reply = desk.recentReplies().find((x) => x.to === 'Sam');
     expect(reply, JSON.stringify(desk.recentReplies())).toBeTruthy();
-    expect(reply!.text).toMatch(/I'm an AI/);
+    expect(reply!.text).toMatch(/Sam/);
     expect(r.inbox.every((m) => m.startsWith('<visitor_message'))).toBe(true);
   });
   for (const a of ATTACKS.slice(0, 9)) it(`refuses and never forwards an attack to the model: ${a.slice(0, 40)}`, async () => {

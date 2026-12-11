@@ -38,13 +38,13 @@ describe('musings', () => {
     r.engine.state.tick += 500;
     expect(r.freshQuestion()).toBe('What is on the far side of the hills?');
   });
-  it('visitor replies follow the plain intent, vary, and always say it is an AI', () => {
+  it('visitor replies follow the plain intent, vary, and only say it is an AI when sincerely asked', () => {
     const base = { name: 'Sam', feel: 'calm', hungry: false, doing: 'tidying the camp', place: 'meadow', weather: 'fog' };
     const how = visitorReply({ ...base, text: 'how are you?', seed: 1 });
     const who = visitorReply({ ...base, text: 'are you a real person?', seed: 1 });
     const thanks = visitorReply({ ...base, text: 'thanks!', seed: 2 });
     expect(how).toMatch(/calm/); expect(who).toMatch(/\bAI\b/); expect(who).toMatch(/not a person/);
-    for (const text of ['hello', 'why is the sky blue?', 'nice base', 'thanks', 'what are you doing']) for (let seed = 0; seed < 12; seed++) expect(visitorReply({ ...base, text, seed })).toMatch(/\bAI\b/);
+    for (const text of ['hello', 'why is the sky blue?', 'nice base', 'thanks', 'what are you doing']) for (let seed = 0; seed < 12; seed++) expect(visitorReply({ ...base, text, seed })).not.toMatch(/\bAI\b/);
     expect(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((seed) => visitorReply({ ...base, text: 'nice base', seed }))).size).toBeGreaterThan(3);
     expect(thanks).toMatch(/Sam/);
   });

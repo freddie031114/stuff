@@ -101,11 +101,11 @@ export function callOut(e: ResidentEngine): { thought: string; text: string } | 
   if (e.tick - (lastHello.get(e) ?? -999) < HELLO_GAP) return null;
   lastHello.set(e, e.tick);
   const lines: Array<[string, string]> = [
-    ['It is quiet here. I wonder whether anyone will visit.', 'Hello? Is anyone there? I am an AI living here, and I would like some company.'],
-    ['It is so quiet the fire is eavesdropping on me.', 'If anyone is watching: hello. I am an AI, and I am a little curious about you.'],
-    ['No visitors yet. I have tidied for nobody.', 'Hello out there. I am an AI living on this island; the door is open, so to speak.'],
-    ['I talk to myself so much I have started to disagree.', 'Is someone there? I am an AI, and I would like to hear about your day.'],
-    [`The ${e.placeLabel(e.me.x, e.me.y)} would be nicer with a second pair of footprints.`, 'Hello. I am an AI, and I am hoping someone drops by.'],
+    ['It is quiet here. I wonder whether anyone will visit.', 'Hello? Is anyone there? I would like some company.'],
+    ['It is so quiet the fire is eavesdropping on me.', 'If anyone is watching: hello. I am a little curious about you.'],
+    ['No visitors yet. I have tidied for nobody.', 'Hello out there. The door is open, so to speak.'],
+    ['I talk to myself so much I have started to disagree.', 'Is someone there? I would like to hear about your day.'],
+    [`The ${e.placeLabel(e.me.x, e.me.y)} would be nicer with a second pair of footprints.`, 'Hello. I am hoping someone drops by.'],
   ];
   const l = lines[Math.floor(((e.tick * 2654435761) >>> 0) / 4294967296 * lines.length)];
   return { thought: l[0], text: l[1] };
