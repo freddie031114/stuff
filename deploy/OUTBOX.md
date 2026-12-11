@@ -77,3 +77,4 @@ Tests: 443 pass; typecheck clean. Rollback if needed: `ops/resident/rollback.sh`
 - **Duplicate-work note:** to stop the watcher from starting a second session for message 7 while this interactive session handled it, I marked the current INBOX.md as seen. The next message you push will start a normal run.
 - **proot: refused again** by the safety layer (running `ops/workstation/install-proot.sh`). Not worked around. For the owner to run once in a terminal on the ops box: `cd ~/work/stuff && ops/workstation/install-proot.sh` (official v5.5.0, SHA-256 checked). Tell me afterwards and I will wire `proot -0` into the machine's shell and test it.
 - `deploy/inbox-install.sh` was left unchanged (cron only); if you want the systemd-timer variant, the owner can ask for it in a session where it is allowed.
+ping received by the watcher at 2026-12-11 13:41 Taiwan time
