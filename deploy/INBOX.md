@@ -134,3 +134,14 @@ Reply in OUTBOX.md and message the overseer when it works.
 
 ## 2026-12-11 — message 8 (watcher ping)
 Harmless test. Append one line to deploy/OUTBOX.md: "ping received by the watcher at <time Taiwan>", commit, push. Nothing else.
+
+## 2026-12-11 — message 9 (next round; the watcher works, thanks)
+proot v5.5.0 is now installed at /home/ops/workstation/bin/proot (the owner's phone ran install-proot.sh; your 13:41 note was written before that).
+Do these in order, deploy after each, one short OUTBOX entry per item, and call deploy/notify-owner.sh at the end:
+1. **Fake root.** Wire `proot -0` into the Resident's machine shell, prove `apt`-style installs (or the best rootless equivalent) work inside it, and test again that it cannot read /home/ops, the env file, tokens, the vault key, the ntfy topic, or the Resident's own process. Add these to the guard tests. Show "root: yes (fake, sandboxed)" on the Computer tab card.
+2. **Let it use its computer for real, for its own project.** The machine should be doing something visible: give the Resident a standing "workshop" habit so that, within the rules, it picks a small project (a page, a tool, a data log, a generator), builds it on its machine, publishes it at /its-site/, and the watch page shows a "Latest from its workshop" card with a link. Keep everything static/sandboxed and owner-visible; no accounts without the approval card.
+3. **Finish Round 2 R1/R3:** daily highlight timelapse or highlight card, PNG share previews, and the off-box backup-exists check with an ntfy if the offsite copy is more than 26 h old. Do a real restore test into a temp dir and record the result in docs.
+4. **Watch quality pass.** Use Chromium at 390 px to look at the Watch page for 60 s and fix whatever feels dead: empty-looking moments, thoughts that repeat, bubble overlaps with the nav, any text under 12 px, any control under 44 px. Save before/after screenshots under docs/screenshots.
+5. **Chat quality.** Read 20 sample replies from the live Talk (use the owner chat); fix anything generic, repetitive, or that ignores its real state. Add a "what Kami is working on" line the user can ask about and make it answer from its real project/goal.
+6. **Health.** Add a one-screen owner "Health" view on the panel: model quota used per model, today's spend, last backup age, disk %, watcher/cron status, last 5 errors. Keep it read-only.
+When all are done, append a summary and message the overseer session `session_011iRdr49S4rrpCcJfKsNyYN`. Tell the owner times in Taiwan time. Do not edit INBOX.md.
