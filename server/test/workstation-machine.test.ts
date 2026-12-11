@@ -137,3 +137,21 @@ describe('the machine through the worker', () => {
     expect(fs.existsSync(path.join(dir, 'home', '.local/bin/sudo'))).toBe(false);
   });
 });
+
+describe('fake root (proot) wiring', () => {
+  it('wraps commands in proot -0, writes sudo/apt shims inside home, and still hides the worker secrets', async () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mach-fr-')); const seen: string[][] = [];
+    const fm = new Machine({ dir: d, fakeRoot: '/opt/x/proot', confine: (argv) => { seen.push(argv); return ['/bin/echo', 'USER=$USER']; } });
+    try {
+      await fm.sh('whoami');
+      expect(seen[0].slice(0, 3)).toEqual(['/opt/x/proot', '-0', '-w']);
+      expect(fs.existsSync(path.join(d, 'home/.local/bin/sudo'))).toBe(true);
+      const apt = fs.readFileSync(path.join(d, 'home/.local/bin/apt-get'), 'utf8');
+      expect(apt).toContain('only \'install\' is supported'); expect(apt).not.toMatch(/GEMINI|WS_TOKEN/);
+      process.env.WS_TOKEN = 'tok-should-never-appear';
+      const r = await new Machine({ dir: d, fakeRoot: '/opt/x/proot', confine: () => ['/usr/bin/env'] }).sh('x');
+      delete process.env.WS_TOKEN;
+      expect(r.text).toContain('USER=root'); expect(r.text).not.toContain('should-never-appear');
+    } finally { fm.killAll(); fs.rmSync(d, { recursive: true, force: true }); }
+  });
+});
