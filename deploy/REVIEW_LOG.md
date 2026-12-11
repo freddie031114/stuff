@@ -20,3 +20,10 @@
 - Three live Talk replies were in character, bold and funny, with honest uncertainty about the world. Found: replies open with the cut-down visitor name ("Oh, rev,") every time; the Computer tab opens on a raw Wikipedia nav-text dump; postcard "had stay in it" (fixed in git, not deployed); lowercase "i" in a Kami neighbor line; goal stuck at "95% of the way there"; invention pace stalled since day 80.
 - Not verified: the 3D look (no GPU); the committed-but-undeployed changes (not live).
 - Next round: message 21 (deploy and prove, steady inventing with more verbs, raft and wider world movement, goal next-steps, Talk/Computer polish, evidence).
+
+## 2026-12-12 ~23:45 UTC — review of message 21, wrote message 22
+- Tests: 607 pass, 1 skipped; typecheck clean. Live (deploy 56e670e, day 102) at 390 px, Watch/Talk/Mind/Computer/More: no horizontal scroll, no console errors, no repeated thoughts in 45 s. Live APIs consistent with the OUTBOX: 14 hosts, 12 inventions (last day 100, script verbs among them), raft done, Kettle Isle, postcards rotating, health ok.
+- Two live Talk replies in character and funny; third message hit the asleep path correctly (kept for morning).
+- Found: goal line ".:" and cut mid-word, "outing for build ..."; postcard "looking up at star" and water template three days of four; "open-notify.org nagged me"; episode beats "Kami A postcard..."/"Kami stand in..."; weekly follow topics poor ("stars" gave Tom Hiddleston, "international" gave a movie list, Computer tab shows fraud/pain headlines); inventions share one use line and repeated reasons and barely affect the world; adventures concentrated at hills/meadow with repeated tellings; only 7 regions and no new build projects.
+- Not verified: the 3D look (no GPU).
+- Next round: message 22 (text-quality sweep, follow topic fit, inventions with visible effects and a kite, bolder adventures, bigger world and a second project, evidence).
