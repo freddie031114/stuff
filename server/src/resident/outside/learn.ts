@@ -33,6 +33,22 @@ export function pickHit<T extends { url: string; title?: string }>(hits: T[]): T
   return best;
 }
 
+/** The once-a-day read, rotated so the days do not all read the same headline feed: news of several kinds, the space station, space news, weather in a far-off town. */
+const FAR_PLACES = ['Reykjavik', 'Nairobi', 'Hobart', 'Ulaanbaatar', 'Lima', 'Kathmandu', 'Anchorage', 'Cape Town', 'Tromso', 'Honolulu'];
+export function dailyRead(day: number, seed = 0): { name: string; arg: string } {
+  const k = Math.abs(Math.floor(day) + Math.floor(seed)) % 8;
+  switch (k) {
+    case 0: return { name: 'news', arg: 'science' };
+    case 1: return { name: 'iss', arg: '' };
+    case 2: return { name: 'weather', arg: FAR_PLACES[Math.abs(Math.floor(day / 8) * 3 + seed) % FAR_PLACES.length] };
+    case 3: return { name: 'space', arg: '' };
+    case 4: return { name: 'news', arg: 'technology' };
+    case 5: return { name: 'weather', arg: FAR_PLACES[Math.abs(Math.floor(day / 8) * 3 + seed + 5) % FAR_PLACES.length] };
+    case 6: return { name: 'news', arg: 'health' };
+    default: return { name: 'news', arg: 'world' };
+  }
+}
+
 /** Words that name an activity or a feeling, not a thing: searching for them gives dictionary pages. */
 const ABSTRACT = new Set(['discovery', 'discover', 'observing', 'observe', 'exploring', 'exploration', 'building', 'resting', 'rest', 'sleeping', 'sleep', 'learning', 'walking', 'foraging', 'thinking', 'curiosity', 'making', 'crafting', 'carrying', 'drinking', 'eating', 'waiting', 'planning', 'wandering', 'comfort', 'survival', 'creation', 'creating', 'music', 'singing', 'looking', 'reading', 'research', 'writing']);
 /** A lookup phrase for something concrete: an object it has held or seen, not an abstract word. Null when there is nothing concrete to ask about. */

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { freshen } from './musings.js';
 import type { Learner } from './outside/learn.js';
-import { concreteQuery } from './outside/learn.js';
+import { concreteQuery, dailyRead } from './outside/learn.js';
 import type { Outside } from './outside/index.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
@@ -23,7 +23,7 @@ import { Interact } from './interact.js';
 import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
 
 const MOMENT_SKIP = new Set(['found', 'wonder', 'mystery', 'mystery_solved', 'goal', 'journal', 'holiday', 'identity', 'asked', 'cannot']);
-const MOMENT_TITLE: Record<string, string> = { discovery: 'A discovery', build: 'Built something', collapse: 'A hard moment', sick: 'Fell ill', harvest: 'A harvest', visit: 'A visitor', gift: 'A gift', chat: 'Someone to talk to', sale: 'A sale', learned: 'Learned something online', design: 'A new design', make: 'Made something', sleep: 'A night' };
+const MOMENT_TITLE: Record<string, string> = { discovery: 'A discovery', build: 'Built something', collapse: 'A hard moment', sick: 'Fell ill', harvest: 'A harvest', visit: 'A visitor', gift: 'A gift', chat: 'Someone to talk to', sale: 'A sale', learned: 'Learned something online', design: 'A new design', make: 'Made something', sleep: 'A night', gather: 'A good haul' };
 export function describeAction(a: Action): string {
   switch (a.type) {
     case 'move_to': return a.place ? `go to ${a.place}` : 'walk somewhere';
@@ -338,7 +338,7 @@ export class Resident {
     if (n.hunger < 35 || n.thirst < 35 || n.energy < 30 || n.health < 50) return;
     if (this.lastHeadlineDay !== e.time.day && n.curiosity > 40) {
       this.lastHeadlineDay = e.time.day;
-      this.workstation.enqueue({ do: 'api', name: 'news', arg: 'science' });
+      const rd = dailyRead(e.time.day, e.state.seed % 8); this.workstation.enqueue({ do: 'api', name: rd.name, arg: rd.arg });
       return;
     }
     if (e.tick - this.lastTrip < 180 || n.curiosity < 55) return;

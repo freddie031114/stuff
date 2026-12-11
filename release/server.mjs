@@ -7819,6 +7819,14 @@ function stashCandidate(inv, wanted, hasChest) {
   }
   return best;
 }
+function fetchCandidate(store, wanted, free, cap = 4) {
+  if (!store || free <= 0) return null;
+  for (const k2 of wanted) {
+    const have = store[k2] ?? 0;
+    if (have >= 1) return { item: k2, n: Math.min(have, free, cap) };
+  }
+  return null;
+}
 function campSite(e2) {
   const f2 = e2.state.flags;
   if (f2.camp) return f2.camp;
@@ -7866,11 +7874,19 @@ function decide(e2, ctx = {}) {
   const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2));
   if (n2.thirst < 55 || n2.thirst < 75 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2(wit("I am thirsty.", "My mouth is a desert with opinions.", "Water. Now. Please.", "Even a pond looks like a feast right now."), { type: "drink" });
   if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say2(`Hungry. I will eat the ${food.replace(/_/g, " ")}.`, { type: "eat", item: food });
+  const chestStore = {};
+  for (const p2 of e2.state.structures) if (PIECES[p2.kind].fn === "storage" && p2.hp > 0) for (const [k2, v2] of Object.entries(p2.store ?? {})) chestStore[k2] = (chestStore[k2] ?? 0) + v2;
+  const fromChest = (wanted, why) => {
+    const f2 = fetchCandidate(chestStore, wanted, e2.carryCap() - carryCount(inv));
+    return f2 ? say2(wit(...why.map((w2) => w2.replace("{x}", plural(f2.item.replace(/_/g, " "), f2.n)))), { type: "take", item: f2.item, n: f2.n }) : null;
+  };
   const fire = e2.piecesByFn("fire")[0];
   const nearFire = fire ? Math.hypot(fire.x - me2.x, fire.y - me2.y) <= 2.6 : false;
   const wantSleep = n2.energy < 22 || night2 && n2.energy < 85 || t2.hour < 5 && n2.energy < 95;
   if (fire && have("branch") < 3 && (fire.fuel ?? 0) < 8 && n2.energy > 30 && (wantSleep || n2.warmth < 55) && n2.warmth > 18 && !(t2.hour >= 22 || t2.hour < 5)) {
     const nodeNear = e2.seenNodes().some((x2) => x2.kind === "tree" && x2.amount >= 1);
+    const dc = fromChest(["branch"], ["The fire will need wood; there is some in the chest.", "I kept {x} for the fire. I will fetch them."]);
+    if (dc) return dc;
     if (nodeNear) return say2("The fire will need wood for the night.", { type: "gather", what: "branch", count: 6 });
   }
   const inHut = e2.world.sheltered(Math.round(me2.x), Math.round(me2.y));
@@ -7892,6 +7908,10 @@ function decide(e2, ctx = {}) {
     if (pick3) return say2(why, { type: "gather", what: NODE_ITEM[pick3.kind], count: 4 });
     return explore("I have not found anything to eat nearby. I will look further out.");
   };
+  if (n2.hunger < 55 && !food) {
+    const d2 = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ["I am hungry; there is {x} in the chest.", "The chest has {x}. I will fetch some."]);
+    if (d2) return d2;
+  }
   if (n2.hunger < 40 && !food) return gatherFood("Hungry and nothing to eat. I will forage.");
   if (n2.health < 45 && n2.energy < 60 && !night2) return say2("I am hurt and tired; I will rest.", { type: "rest" });
   if (e2.world.fireNear(me2.x, me2.y, 3)) {
@@ -7899,6 +7919,10 @@ function decide(e2, ctx = {}) {
       const rec = RECIPE_BY_ID.get(r2);
       if (known(r2) && Object.entries(rec.inputs).every(([k2, v2]) => have(k2) >= v2) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say2(`I can cook ${r2.replace(/_/g, " ")} here.`, { type: "cook", recipe: r2 });
     }
+  }
+  if (foodCount < 3 && n2.hunger < 80) {
+    const d2 = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ["My food is running low, but the chest has {x}.", "I stored {x} for days like this. I will fetch it.", "Why forage? There is {x} in the chest."]);
+    if (d2) return d2;
   }
   if (foodCount < 3 && n2.hunger < 80 && !night2) return gatherFood(wit("My food is running low.", "The food basket looks thin. Time to forage.", "I should find something to eat before I need it.", "Not much left to eat. I will go and look."));
   if (ctx.visitor && !ctx.surviveOnly) {
@@ -7912,6 +7936,10 @@ function decide(e2, ctx = {}) {
   const free = e2.carryCap() - carryCount(inv);
   const need = (item, count, kindHint) => {
     if (have(item) >= count) return null;
+    if (free > 0) {
+      const d2 = fromChest([item], [`I need ${plural(item.replace(/_/g, " "), 2)}; some are in the chest.`, `The chest has {x}. I will take some.`, `I put ${plural(item.replace(/_/g, " "), 2)} away earlier. Time to fetch them.`]);
+      if (d2) return d2;
+    }
     if (free <= 0) {
       const stash = stashCandidate(inv, item, e2.state.structures.some((p2) => PIECES[p2.kind].fn === "storage" && p2.hp > 0));
       if (stash) return say2(wit(`My hands are full; I will put some ${stash.item.replace(/_/g, " ")} in the chest.`, `Too much to carry. The chest can keep the ${stash.item.replace(/_/g, " ")}.`, `I am carrying more than I need; the ${stash.item.replace(/_/g, " ")} can wait in the chest.`), { type: "store", item: stash.item, n: stash.n });

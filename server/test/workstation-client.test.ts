@@ -182,7 +182,9 @@ describe('habit of curiosity', () => {
     const n = r.engine.me.needs; n.hunger = 90; n.thirst = 90; n.energy = 90; n.health = 90; n.curiosity = 80;
     r.mem.addQuestion('why do frogs sleep in winter', 0);
     (r as any).curiousTrip();
-    expect(w.queue).toEqual([{ do: 'api', name: 'news', arg: 'science' }]);
+    expect(w.queue).toHaveLength(1);
+    expect(w.queue[0]).toMatchObject({ do: 'api' });
+    expect(['news', 'iss', 'weather', 'space']).toContain((w.queue[0] as any).name);
     (r as any).curiousTrip();
     expect(r.learner.queue).toEqual(['why do frogs sleep in winter']);
     (r as any).curiousTrip(); expect(r.learner.queue).toHaveLength(1); // not again right away

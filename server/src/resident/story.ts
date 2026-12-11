@@ -22,7 +22,9 @@ const VERB: Record<string, (m: Moment) => string> = {
   learned: (m) => m.title.replace(/^Read about /, 'read about ').replace(/^Learned something online$/, 'learned something online'),
   visit: () => 'had a visitor', gift: () => 'was given a gift', chat: () => 'had a chat',
 };
-const verb = (m: Moment) => (VERB[m.kind] ? VERB[m.kind](m) : m.title.toLowerCase());
+VERB.gather = () => 'came back with a good haul';
+/** a generic title ("A moment", "A night") is not a sentence on its own */
+const verb = (m: Moment) => (VERB[m.kind] ? VERB[m.kind](m) : /^an? (moment|night|day)$/i.test(m.title) ? `had ${m.title.toLowerCase()} worth remembering` : m.title.toLowerCase());
 const join = (a: string[]) => (a.length <= 1 ? a[0] ?? '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
 /** Merge repetitive highlights ("found a clue" x3) into one natural phrase. */
