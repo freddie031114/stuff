@@ -44,11 +44,12 @@ export function App() {
     connect();
     const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc; sc.onMode = setMode;
     const pollWorld = () => { api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); }; pollWorld(); const wid = setInterval(pollWorld, 20000);
+    const pollCreatures = () => { if (document.hidden) return; api('/api/creatures').then((c) => sc.setCreatures(c.scene)).catch(() => {}); }; pollCreatures(); const cid = setInterval(pollCreatures, 4000);
     const pollPoll = () => api('/api/poll').then((p) => setPollOpen(!!p.poll)).catch(() => {}); pollPoll(); const pid = setInterval(pollPoll, 20000);
     const refresh = async () => { try { sc.setWorld(await api('/api/world')); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); } catch { /* retry on next state */ } };
     const off = onState((st: RState) => { sc.update(st); if (st.rev !== lastRev.current) { lastRev.current = st.rev; refresh(); } });
     api<RState>('/api/resident').then((st) => { state.value = st; sc.update(st); lastRev.current = st.rev; refresh(); }).catch(() => {});
-    return () => { off(); clearInterval(wid); clearInterval(pid); sc.dispose(); };
+    return () => { off(); clearInterval(wid); clearInterval(cid); clearInterval(pid); sc.dispose(); };
   }, []);
   useEffect(() => { if (s && ambient.current && sound) ambient.current.update({ daylight: s.time.daylight, weather: s.weather === 'cloudy' ? 'clear' : s.weather }); }, [s?.time.daylight, s?.weather, sound]);
   useEffect(() => {

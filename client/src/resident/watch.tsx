@@ -135,7 +135,7 @@ export function Think() {
 }
 
 export function Inner() {
-  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
+  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const wild = useApi<any>('/api/creatures', 20000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
   const md: Array<{ day: number; valence: number; word: string }> = life?.moodDays ?? [];
   const pts = md.map((d, i) => `${md.length > 1 ? (i / (md.length - 1)) * 300 : 150},${30 - d.valence * 26}`).join(' ');
   return (<div class="pane"><p class="lede">How it has changed since day one: what it wants, how it feels, who it knows, what it believes.</p>
@@ -146,6 +146,10 @@ export function Inner() {
     <h3>Adventures</h3>{!adv?.log?.length && <p class="empty">Nothing reckless yet.</p>}
     {adv?.pending && <p class="note">Right now: {adv.pending.title}</p>}
     {adv?.log?.slice(0, 5).map((a: any) => <div key={a.id} class="goalc"><b>{a.title}</b><small> · day {a.day + 1} · {a.outcome}</small><div>{a.telling}</div></div>)}
+    <h3>Out in the grass</h3>{!wild?.here?.length && <p class="empty">Nothing is stirring right now.</p>}
+    {wild?.here?.length ? <p class="note">Out and about: {wild.here.map((c: any) => `${c.n > 1 ? c.n + ' × ' : ''}${c.label.replace(/^an? /, '')}`).join(', ')}.</p> : null}
+    {wild?.notes?.slice(0, 3).map((n: any, i: number) => <p key={i} class="note">🐾 {n.text} <small>day {n.day + 1}</small></p>)}
+    {wild?.met?.length ? <p class="note">Met so far: {wild.met.map((m: any) => m.label.replace(/^an? /, '')).join(', ')}.</p> : null}
     <h3>The wider world</h3>{!wide?.regions?.length && !wide?.marks?.length && <p class="empty">It has not been past the edge yet.</p>}
     {wide?.regions?.slice(0, 5).map((g: any) => <div key={g.id} class="goalc"><b>🧭 {g.name}</b><small> · {g.biome} · found day {g.day + 1}</small><div>{g.features.join('; ')}</div></div>)}
     {wide?.visitors?.length ? <p class="note">Visitors from elsewhere: {wide.visitors.map((v: any) => `${v.name} (from ${v.from})`).join('; ')}.</p> : null}

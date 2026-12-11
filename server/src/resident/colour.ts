@@ -34,6 +34,7 @@ export function lifeThoughts(r: Resident): string[] {
   const out: string[] = [];
   const e = r.engine, day = e.time.day;
   const adv = r.adventures.s;
+  out.push(...(r.creatures?.thoughtLines() ?? []));
   if (adv.pending) out.push(`I am still thinking about it: ${adv.pending.title.toLowerCase()}.`, `${adv.pending.title}. I should not be this excited.`);
   const last = adv.log[adv.log.length - 1];
   if (last && day - last.day <= 4) out.push(`I keep replaying it: “${last.title.toLowerCase()}”. Mostly the ${last.outcome === 'triumph' ? 'good' : last.outcome === 'strange' ? 'strange' : 'silly'} parts.`);

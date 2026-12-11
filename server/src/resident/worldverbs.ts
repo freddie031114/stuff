@@ -142,7 +142,8 @@ export class WorldVerbs {
         now.note = now.trust > 70 ? 'follows me about' : now.trust > 40 ? 'lets me sit close' : now.trust > 15 ? 'watches me from a distance' : 'only a shape in the grass';
         me.needs.comfort = clamp(me.needs.comfort + 5); me.needs.curiosity = clamp(me.needs.curiosity + 4);
         r.interests.notice(`animals ${name}`, t.day, 'saw');
-        return this.record(`The ${name}`, `${food ? `I held out ${food.replace(/_/g, ' ')} and sat very still. ` : 'I sat still, with nothing to offer but patience. '}The ${name} ${now.note}.`, 'tame', now.trust > 40 ? 6 : 3, 0.5);
+        const real = r.creatures?.noteTame(name, now.trust) ?? '';
+        return this.record(`The ${name}`, `${food ? `I held out ${food.replace(/_/g, ' ')} and sat very still. ` : 'I sat still, with nothing to offer but patience. '}The ${name} ${now.note}.${real}`, 'tame', now.trust > 40 ? 6 : 3, 0.5);
       }
       case 'beacon': {
         if (!have('log', 2) && !have('stick', 4)) return { ok: false, msg: 'A beacon needs fuel: two logs or a good armful of sticks.' };
