@@ -3,12 +3,13 @@ import type { ComponentChildren } from 'preact';
 import { api, connect, onState, state, connected, useStore, lastEvent, jumpReq, jumpTo, shareLink, type RState } from './net';
 import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, NowStrip } from './watch';
 import { AppLinks } from './pwa';
+import { Talk } from './talk';
 import { ResidentScene } from './scene';
 import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story } from './tabs';
 import { Ambient } from '../audio/ambient';
 import { BottomBar, SECTIONS, slotOf } from './nav';
 
-const HAS_TALK = false; // switched on when the Talk tab ships
+const HAS_TALK = true;
 const NEEDS: Array<[string, string]> = [['hunger', 'Hunger'], ['thirst', 'Thirst'], ['energy', 'Energy'], ['warmth', 'Warmth'], ['health', 'Health']];
 const INNER: Array<[string, string]> = [['curiosity', 'Curiosity'], ['social', 'Company'], ['creativity', 'Creativity'], ['comfort', 'Comfort'], ['purpose', 'Purpose']];
 const TABS: Array<[string, string]> = Object.entries(SECTIONS);
@@ -56,6 +57,8 @@ export function App() {
     const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : '';
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
+  const chatTimer = useRef<any>(0);
+  useEffect(() => { if (ev?.event !== 'chat') return; sceneRef.current?.setChatting(true); clearTimeout(chatTimer.current); chatTimer.current = setTimeout(() => sceneRef.current?.setChatting(false), 60000); }, [ev?.at]);
   const [dots, setDots] = useState<Record<string, boolean>>({});
   useEffect(() => { if (!ev) return; const g = ev.event === 'moment' || ev.event === 'found' || ev.event === 'announce' || ev.event === 'poll' ? 'watch' : ''; if (g) setDots((d) => ({ ...d, [g]: true })); }, [ev?.at]);
   useEffect(() => { const g = slotOf(tab); if (g) setDots((d) => (d[g] ? { ...d, [g]: false } : d)); }, [tab]);
@@ -66,7 +69,7 @@ export function App() {
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit }[tab ?? ''];
+  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">

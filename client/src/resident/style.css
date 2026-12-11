@@ -135,3 +135,22 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .bubble .chip.brain { right:auto; left:14px; margin-left:0; opacity:.75; }
 .share { margin-left:8px; font-size:12px; color:var(--blue); text-decoration:none; } .rcard .share { margin-left:12px; }
 .work summary { cursor:pointer; list-style:none; } .work summary b { font-size:16px; } .chn { margin:12px 0 2px; color:var(--ink2); font-size:12px; text-transform:uppercase; letter-spacing:.06em; } .chtext { margin:0 0 4px; white-space:pre-wrap; font:italic 15px/1.5 Georgia,serif; }
+
+/* ---- Talk ---- */
+.pane.talk { display:flex; flex-direction:column; padding:10px 12px 8px; height:100%; min-height:240px; }
+.tstatus { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink2); padding:2px 38px 8px 2px; } .tstatus i { flex:0 0 auto; width:9px; height:9px; border-radius:50%; background:var(--aqua); }
+.tstatus.s-busy i { background:var(--yellow); } .tstatus.s-tired i, .tstatus.s-asleep i, .tstatus.s-resting i { background:#8a93ab; }
+.tlog { flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:4px 2px 8px; overscroll-behavior:contain; }
+.bub { max-width:86%; padding:8px 12px; border-radius:16px; background:var(--panel2); border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; align-self:flex-start; border-bottom-left-radius:5px; }
+.bub.you { align-self:flex-end; background:#25507f; border-color:var(--blue); border-bottom-left-radius:16px; border-bottom-right-radius:5px; }
+.bub.note { align-self:center; max-width:94%; background:transparent; border-style:dashed; font-style:italic; color:var(--ink2); text-align:center; }
+.caret { opacity:.6; animation:blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity:0; } }
+.bub.typing { display:flex; gap:4px; padding:12px 14px; } .bub.typing i { width:7px; height:7px; border-radius:50%; background:var(--ink2); animation:bob 1s infinite ease-in-out; } .bub.typing i:nth-child(2) { animation-delay:.15s; } .bub.typing i:nth-child(3) { animation-delay:.3s; }
+@keyframes bob { 0%,60%,100% { transform:translateY(0); opacity:.5; } 30% { transform:translateY(-4px); opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .caret, .bub.typing i { animation:none; } }
+.tnote { margin:4px 0; } .tinput { flex:0 0 auto; border-top:1px solid var(--line); padding-top:8px; } .tinput .tname { margin:0 0 6px; padding:5px 10px; font-size:13px; }
+.trow { display:flex; gap:8px; align-items:flex-end; } .trow textarea { flex:1; margin:0; resize:none; min-height:44px; max-height:110px; } .trow button { min-height:44px; min-width:64px; }
+.tinput small { display:block; margin-top:4px; }
+.namelabel.chatting { background:#25507fdd; } .chatdots { opacity:.9; }
+.sheet:has(.talk) .close { position:absolute; float:none; right:4px; top:4px; }
+.sheet:has(.talk) { overflow:hidden; }

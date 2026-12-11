@@ -2,6 +2,7 @@ import { loadResidentConfig, type ResidentConfig } from './config.js';
 import { Resident } from './resident.js';
 import { ResidentRunner } from './runner.js';
 import { VisitorDesk } from './visitors.js';
+import { ChatDesk } from './chat.js';
 import { buildResidentApp } from './api.js';
 import { Outside } from './outside/index.js';
 import { registerPanel } from './panel.js';
@@ -28,8 +29,9 @@ export async function startResident(env: NodeJS.ProcessEnv = process.env) {
   if (r.push.enabled) console.log(`[resident] web push is ON (${r.push.count()} subscribers)`);
   const runner = new ResidentRunner(r);
   const desk = new VisitorDesk(r);
+  const chat = new ChatDesk(r, desk);
   const outside = new Outside(r, desk, env);
-  const app = await buildResidentApp({ r, runner, desk, extra: (a) => { registerPanel(a, { r, runner, desk, outside }); } });
+  const app = await buildResidentApp({ r, runner, desk, chat, extra: (a) => { registerPanel(a, { r, runner, desk, outside, chat }); } });
   await outside.start();
   await app.listen({ port: cfg.port, host: cfg.host });
   runner.start();

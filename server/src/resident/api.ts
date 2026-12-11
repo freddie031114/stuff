@@ -10,13 +10,14 @@ import type { Resident } from './resident.js';
 import { RateLimiter } from './safety.js';
 import type { ResidentRunner } from './runner.js';
 import type { VisitorDesk } from './visitors.js';
+import type { ChatDesk } from './chat.js';
 import { PIECES, RECIPES } from './data.js';
 import { W, H } from './state.js';
 import { renderDoc, SECTIONS, SECTION_TITLE } from './self.js';
 import { NODE_ITEM } from './world.js';
 import { storyFeed, looksRaw, recap, renderBlog, renderRss, blogPosts } from './story.js';
 
-export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
+export interface ApiDeps { r: Resident; runner: ResidentRunner; desk: VisitorDesk; chat?: ChatDesk; extra?: (app: FastifyInstance) => Promise<void> | void }
 
 /** What a visitor may see. No keys, no prompts, no paths. */
 /** The "brains" section: for every model in the router, calls today, quota left, cooldown and recent errors. */
@@ -146,6 +147,19 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get('/api/stats', async () => ({ memory: m().stats(), llm: { provider: r.llm.name, live: r.llm.live, resting: r.llm.resting, callsToday: r.llm.stats.callsToday, costTodayUsd: Math.round(r.llm.stats.costTodayUsd * 10000) / 10000, budgetUsd: r.cfg.dailyBudgetUsd, costTotalUsd: Math.round(r.llm.stats.costTotalUsd * 10000) / 10000, byModel: r.llm.stats.byModel, lastModel: r.llm.stats.lastModel }, brains: brainsView(r), world: { seed: r.cfg.worldSeed, difficulty: r.cfg.difficulty }, spendByDay: m().spendByDay() }));
   app.get('/api/gallery', async () => ({ creations: e().state.creations.slice(-40).reverse(), exhibit: desk.exhibit.filter((x) => x.status === 'shown').slice(-30).reverse() }));
   app.get('/api/thoughts', async () => r.orch.thoughts.slice(-12));
+
+  // ---------------------------------------------------------------- Talk: a conversation (strangers' words are untrusted data; no tools, no settings)
+  if (d.chat) {
+    const chat = d.chat;
+    app.get<{ Querystring: { vid?: string } }>('/api/chat', async (req) => { const t = chat.thread(String(req.query.vid ?? '').slice(0, 40)); return { ...t, chat: chat.status(), notes: chat.publicNotes(), ai: true }; });
+    app.get('/api/chat/status', async () => chat.status());
+    app.post<{ Body: { name?: string; text?: string; visitorId?: string } }>('/api/chat', async (req, reply) => {
+      const b = req.body ?? {};
+      const res = await chat.send(String(b.visitorId ?? clientKey(req)), String(b.name ?? ''), String(b.text ?? ''), { ipKey: clientKey(req) });
+      if (res.ok) return res;
+      return reply.code(res.status === 'rate_limited' ? 429 : res.status === 'blocked' ? 403 : 400).send(res.status === 'rate_limited' ? { ...res, reply: 'That is a lot of messages. Let us pause for a bit and talk again soon.' } : res);
+    });
+  }
 
   // ---------------------------------------------------------------- visitors (influence, not control)
   app.post<{ Body: { name?: string; text?: string; visitorId?: string } }>('/api/whisper', async (req, reply) => {

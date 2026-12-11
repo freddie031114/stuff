@@ -6,6 +6,7 @@ import { parseQuiet } from './alerts.js';
 import type { Resident } from './resident.js';
 import type { ResidentRunner } from './runner.js';
 import type { VisitorDesk } from './visitors.js';
+import type { ChatDesk } from './chat.js';
 import type { Outside } from './outside/index.js';
 import { RateLimiter } from './safety.js';
 
@@ -16,7 +17,7 @@ const eq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from
  * The owner's phone panel. Password login (rate limited), a signed HttpOnly cookie, and one-tap approvals.
  * Off (with a log line) when RESIDENT_PANEL_PASSWORD is missing or shorter than 8 characters.
  */
-export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: ResidentRunner; desk: VisitorDesk; outside: Outside; log?: (s: string) => void }) {
+export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: ResidentRunner; desk: VisitorDesk; outside: Outside; chat?: ChatDesk; log?: (s: string) => void }) {
   const { r, runner, desk, outside } = d; const log = d.log ?? console.log;
   const password = r.cfg.panelPassword;
   if (password.length < 8) { log('[resident] the owner panel is off: set RESIDENT_PANEL_PASSWORD (8+ characters) to enable /panel.'); return false; }
@@ -66,6 +67,11 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   app.get('/panel/api/money', A, async () => ({ balanceCents: outside.wallet.balance(), totals: outside.wallet.totals(), entries: outside.wallet.entries(100), listings: outside.shop.listings.slice(-30).reverse(), payments: outside.payments?.name ?? 'off', reconcile: outside.wallet.reconcile(outside.payments ? await outside.payments.sales() : null) }));
   app.get('/panel/api/money.csv', A, async (_req, reply) => reply.type('text/csv').header('content-disposition', 'attachment; filename="resident-ledger.csv"').send(outside.wallet.csv()));
   app.get<{ Params: { id: string } }>('/panel/api/ws/shot/:id', A, async (req) => { const b = r.mem.loadState<string>(`wsshot:${Number(req.params.id)}`); return { img: b ? (b.startsWith('data:') ? b : `data:image/jpeg;base64,${b}`) : null }; });
+  if (d.chat) {
+    const chat = d.chat;
+    app.get('/panel/api/chat', A, async () => ({ ...chat.thread('owner'), chat: chat.status(), visitors: [...chat.threads.values()].filter((t) => !t.owner).sort((a, b) => b.updated - a.updated).slice(0, 12).map((t) => ({ name: t.name || 'a visitor', msgs: t.msgs.slice(-6), updated: t.updated })) }));
+    app.post<{ Body: { text?: string } }>('/panel/api/chat', A, async (req, reply) => { const res = await chat.send('owner', 'the owner', String(req.body?.text ?? ''), { owner: true }); return res.ok ? res : reply.code(400).send(res); });
+  }
   app.get('/panel/api/outbox', A, async () => ({ items: outside.workstation?.outbox() ?? [] }));
   app.post<{ Params: { id: string } }>('/panel/api/outbox/:id/done', A, async (req) => { const w = outside.workstation; if (w) r.mem.saveState('outbox', w.outbox().filter((x) => x.id !== Number(req.params.id)), r.engine.tick); return { ok: true }; });
   app.post<{ Body: { do?: string; url?: string; query?: string } }>('/panel/api/computer/try', A, async (req, reply) => {
@@ -117,6 +123,8 @@ const PANEL_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:80px}
 header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg)}
 h1{font-size:18px;margin:0}main{padding:12px 14px;max-width:720px;margin:auto}
+
+.chatlog{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:4px 0}.bub{max-width:85%;padding:8px 12px;border-radius:14px;background:#242a33;align-self:flex-start;white-space:pre-wrap}.bub.you{align-self:flex-end;background:#25507f}.bub.note{align-self:center;font-style:italic;color:var(--dim)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1115;border-top:1px solid var(--line);overflow-x:auto}
 nav button{flex:0 0 auto;white-space:nowrap;min-width:76px;padding:14px 12px;background:none;border:0;color:var(--dim);font:inherit;font-size:14px}nav button.on{color:var(--ink);border-top:2px solid var(--accent)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.card h3{margin:0 0 4px;font-size:16px}.dim{color:var(--dim);font-size:14px}
@@ -138,7 +146,7 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
 const row2=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
-const TABS=[['approvals','Approvals'],['tools','Tools'],['notify','Notifications'],['computer','Computer'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+const TABS=[['approvals','Approvals'],['talk','Talk'],['tools','Tools'],['notify','Notifications'],['computer','Computer'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
 let pend=0;
 function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
 async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
@@ -198,6 +206,7 @@ async brains(m){const b=await api('brains');
   h('table',{},row2('Calls today',x.callsToday+(x.dayLimit?' of '+x.dayLimit:'')),row2('Quota left today',x.quotaLeft===null?'no limit set':x.quotaLeft),row2('This minute',x.callsThisMinute+' calls · '+x.tokensThisMinute+' tokens'),row2('Tokens today',x.tokensToday),row2('Rate limited today',x.rateLimitedToday),row2('Errors today',x.errorsToday),
    x.cooldownUntil?row2('Cooldown','resumes in '+left(x.cooldownUntil)):null,x.breakerUntil?row2('Breaker open','skipped for '+left(x.breakerUntil)):null),
   x.recentErrors.length?h('div',{class:'dim'},x.recentErrors.map(e=>h('div',{},ago(e.ts)+' · '+e.status+' · '+e.message))):null)))},
+async talk(m){const d=await api('chat');const box=h('div',{class:'chatlog'});const draw=(msgs)=>{box.replaceChildren(...msgs.map(x=>h('div',{class:'bub '+x.from},x.text)));box.scrollTop=box.scrollHeight};draw(d.msgs);const inp=h('input',{placeholder:'Say something, or ask it to do something',maxlength:'300'});const st=h('div',{class:'dim'},d.chat.line);const go=async()=>{const t=inp.value.trim();if(!t)return;inp.value='';draw(d.msgs.concat([{from:'you',text:t}]));st.textContent='Thinking...';try{const r=await post('chat',{text:t});d.msgs=d.msgs.concat([r.user,r.reply]);draw(d.msgs);st.textContent=r.chat.line}catch(e){st.textContent='That did not go through.'}};inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});m.replaceChildren(h('div',{class:'card'},h('h3',{},'Talk to it'),st,box,h('div',{class:'row'},inp,h('button',{class:'b yes',onclick:go},'Send')),h('div',{class:'dim'},'You are the owner here. Things you ask for are proposals: it can look things up on its own, but anything that sends, posts, signs up or buys still waits for your tap in Approvals.')),h('div',{class:'card'},h('h3',{},'Recent visitor chats'),d.visitors.length?d.visitors.map(v=>h('div',{class:'outitem'},h('b',{},v.name),v.msgs.map(x=>h('div',{class:'dim'},(x.from==='you'?'They: ':'It: ')+x.text)))):h('div',{class:'dim'},'Nobody yet.')))},
 async notes(m){const d=await api('notes');m.replaceChildren(h('div',{class:'card'},h('h3',{},'Private notes'),h('div',{class:'dim'},'Only you can read these. It writes them to itself each night; they shape what it does next.')),
   ...d.notes.map(n=>h('div',{class:'card'},h('div',{class:'dim'},'Day '+(n.day+1)),h('div',{},n.text))),
   h('div',{class:'card'},h('h3',{},'Goals'),d.goals.map(g=>h('div',{},(g.status==='achieved'?'✅ ':g.status==='dropped'?'🍂 ':'🎯 ')+g.text+' · '+Math.round(g.progress*100)+'%'))),

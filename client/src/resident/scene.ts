@@ -80,6 +80,9 @@ export class ResidentScene {
   private world: WorldData | null = null; private terrain: Uint8Array = new Uint8Array(0); private W = 56; private H = 56;
   private body: THREE.Group; private bodyKey = ''; private target = new THREE.Vector3(28.5, 0, 28.5); private lastState: RState | null = null;
   private weatherPts: THREE.Points; private rainKind = 'clear'; private clock = new THREE.Clock(); private season = ''; private follow = true; private raf = 0;
+  private nameText = 'Unnamed'; private chatting = false;
+  setChatting(on: boolean) { this.chatting = on; this.paintLabel(); }
+  private paintLabel() { this.label.textContent = this.nameText; this.label.classList.toggle('chatting', this.chatting); if (this.chatting) { const b = document.createElement('span'); b.className = 'chatdots'; b.textContent = ' · talking with someone'; this.label.appendChild(b); } }
   private label: HTMLElement; private fireLights: Array<{ light: THREE.PointLight; base: number }> = [];
   private stars: THREE.Points;
   // --- the director, moods, sky events, finds and replays
@@ -283,7 +286,7 @@ export class ResidentScene {
     this.rebuildBody(s.form);
     this.target.set(s.x + 0.5, this.h(Math.round(s.x), Math.round(s.y)), s.y + 0.5);
     if (s.time.season !== this.season && this.terrainMesh) this.buildTerrain();
-    this.label.textContent = s.name ?? 'Unnamed';
+    this.nameText = s.name ?? 'Unnamed'; this.paintLabel();
   }
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
