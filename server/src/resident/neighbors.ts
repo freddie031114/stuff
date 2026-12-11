@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { kamiSide } from './nbtalk.js';
 import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { W, H, START } from './state.js';
@@ -23,7 +24,7 @@ const TAGS: Tag[] = ['friendship', 'rivalry', 'crush', 'debt', 'project', 'gossi
 interface Rel { score: number; tag: Tag }
 export interface NState { id: string; here: boolean; x: number; y: number; mode: 'arriving' | 'sleep' | 'work' | 'wander' | 'gather' | 'visit' | 'leaving'; mood: string; relKami: number; rel: Record<string, Rel>; mem: string[]; arrived: number; say: { text: string; until: number } | null; /* until = a tick number */ talks: number; gifts: number }
 export interface Convo { id: number; tick: number; day: number; a: string; b: string; lines: Array<{ who: string; text: string }>; tag: Tag; via: 'model' | 'script' }
-interface NbState { n: NState[]; log: Convo[]; nextId: number; llm: { key: string; n: number }; lastTalk: number; pairLast: Record<string, number>; day: number; momentsToday: number; kite: number; lanternBack: boolean; seeded: boolean }
+interface NbState { n: NState[]; log: Convo[]; nextId: number; llm: { key: string; n: number }; lastTalk: number; pairLast: Record<string, number>; day: number; momentsToday: number; kite: number; lanternBack: boolean; seeded: boolean; kamiSaid?: string[] }
 const NONE = (): NbState => ({ n: [], log: [], nextId: 1, llm: { key: '', n: 0 }, lastTalk: -99, pairLast: {}, day: -1, momentsToday: 0, kite: 0, lanternBack: false, seeded: false });
 
 const BANNED = /\b(AI|A\.I\.|simulation|simulated|artificial|language model|the model|the server|the owner|tokens?|programme?d?|chatbot|algorithm|computers?|software|internet)\b/i;
@@ -209,11 +210,17 @@ export class Neighbors {
     if (s.llm.key !== key) s.llm = { key, n: 0 };
     return s.llm.n < DAILY_CALLS() && this.r.llm.live && !this.r.llm.resting;
   }
+  /** Kami's side, from its real state; remembers the last ten so none repeats */
+  private kamiReply(other: string, said: string, tag: Tag, rng: Rng): string {
+    const s = this.s; s.kamiSaid ??= [];
+    let t: string; try { t = kamiSide(this.r, other, said, tag, rng, s.kamiSaid); } catch { t = rng.pick(KAMI_REPLY).replace(/^Kami: /, ''); }
+    s.kamiSaid.push(t); if (s.kamiSaid.length > 10) s.kamiSaid.shift(); return t;
+  }
   private scripted(a: NState, b: NState | null, tag: Tag, rng: Rng): Array<{ who: string; text: string }> {
     const A = BY.get(a.id)!, B = b ? BY.get(b.id)! : null;
     const third = CAST.filter((c) => c.id !== a.id && c.id !== b?.id)[0]?.name ?? 'someone';
     const v = { a: A.name, b: B?.name ?? 'Kami', c: third, topic: rng.pick(TOPICS) };
-    if (!b) { const l = rng.pick(WITH_KAMI[tag] ?? WITH_KAMI.friendship); return [{ who: A.name, text: fill(l.replace(/^\{a\}: /, ''), v) }, { who: 'Kami', text: rng.pick(KAMI_REPLY).replace(/^Kami: /, '') }]; }
+    if (!b) { const l = rng.pick(WITH_KAMI[tag] ?? WITH_KAMI.friendship); return [{ who: A.name, text: fill(l.replace(/^\{a\}: /, ''), v) }, { who: 'Kami', text: this.kamiReply(A.name, fill(l.replace(/^\{a\}: /, ''), v), tag, rng) }]; }
     const pair = rng.pick(SCRIPT[tag] ?? SCRIPT.friendship);
     return pair.map((t, i) => ({ who: i % 2 === 0 ? A.name : B!.name, text: fill(t, v) }));
   }

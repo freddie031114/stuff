@@ -9,6 +9,8 @@ export interface ChatFacts {
   doing: string; mood: string; weather: string; season: string; place: string; hour: number; hungry: boolean; tired: boolean;
   holding: string[]; project: { text: string; why: string; progress: number } | null; smallGoal: string | null; workshop: string | null; longWork: string | null; topic: string | null; intention: string | null;
   learned: string | null; dream: string | null; likes: string[]; dislikes: string[]; returning: string | null;
+  /** small running jokes and offers drawn from what really exists in its world right now */
+  bits?: { jokes: string[]; offers: string[]; stories: string[] };
 }
 
 const clean = (s: string) => s.replace(/_/g, ' ');
@@ -43,6 +45,7 @@ export function gatherFacts(r: Resident): ChatFacts {
     likes: tastes.filter((t) => t.affect > 0).slice(0, 3).map((t) => clean(t.topic)),
     dislikes: tastes.filter((t) => t.affect < 0).slice(0, 2).map((t) => clean(t.topic)),
     returning: ret ? clean(ret) : null,
+    bits: gatherBits(r),
   };
 }
 
@@ -112,4 +115,71 @@ export function instinctChat(f: ChatFacts, who0: string, text: string, seed: num
   const seen = new Set(recent.map(norm));
   for (let i = 0; i < opts.length; i++) { const o = opts[(Math.abs(Math.floor(seed)) + i) % opts.length]; if (!seen.has(norm(o))) return o; }
   return pick(opts, seed);
+}
+
+/** jokes, offers and tiny true stories that call back to its real world (only things that exist right now) */
+function gatherBits(r: Resident): { jokes: string[]; offers: string[]; stories: string[] } {
+  const jokes: string[] = ['The fire keeps its opinion to itself, which is more than I can say for the wind.', 'I told the fire a story and it did not clap. Tough room.'];
+  const offers: string[] = [];
+  const stories: string[] = [];
+  try {
+    const e = r.engine;
+    if (r.inventions.s.list.some((x) => /moss lamp/i.test(x.name) && x.status !== 'discarded')) { jokes.push('My moss lamp has been showing off again; the corner of the room is very impressed.'); offers.push('the moss lamp, after dark'); }
+    if (r.neighbors?.s.n.some((n) => n.id === 'odo' && n.rel.pim?.tag === 'project')) jokes.push('Odo says the kite is almost done. Odo has said that for a while.');
+    if (r.neighbors?.s.n.some((n) => n.id === 'pim') && !r.neighbors.s.lanternBack) jokes.push('Pim still has my lantern. It has, I hear, seen a lot of stars.');
+    if (r.creatures?.s.log.some((o) => o.kind === 'fox')) { jokes.push('The fox has watched me eat more times than I can count and has never once asked for a bite.'); offers.push('the fox, next time it sits in the grass'); }
+    const work = r.works.list(3).find((x: any) => x.title);
+    if (work) { offers.push(`my ${work.kind} “${work.title}”`); jokes.push(`I read “${work.title}” to the fire. The fire did not heckle.`); }
+    const raftDone = r.voyage?.s.stage === 'done' && r.voyage.s.island; if (raftDone) stories.push(`I crossed the water on a raft I made myself and found an island, ${r.voyage.s.island}. I named it myself.`);
+    const adv = r.adventures.s.log[r.adventures.s.log.length - 1]; if (adv && e.time.day - adv.day <= 4) stories.push(`The other day I tried to ${adv.title.charAt(0).toLowerCase()}${adv.title.slice(1).replace(/[.!]+$/, '')}. It ${adv.outcome === 'triumph' ? 'went well, mostly' : adv.outcome === 'strange' ? 'got strange' : 'did not go to plan'}.`);
+    const card = r.sitelife?.cardsToday?.().slice(-1)[0] ?? (r.sitelife?.s.cards ?? []).slice(-1)[0]; if (card) stories.push(card.text.split(/(?<=[.!?])\s+/)[0]);
+    const i = r.interests.active[0]; if (i) offers.push(i.name);
+  } catch { /* the bits are a nicety */ }
+  return { jokes, offers, stories };
+}
+
+const BACK_Q = ['What is the oddest thing near you right now?', 'What did you notice today that nobody else did?', 'What would you do if you had one free afternoon and nobody to tell?', 'Is there a word you like the sound of?', 'What is the smallest thing that made you smile this week?', 'Have you ever lost a whole afternoon to one question?'];
+/**
+ * Every answer gives the other person something to answer: a question, a small dare, an offer to go and look at something and report back,
+ * or a tiny true story and a question. The shape changes from reply to reply and uses what really exists in its world. A reply that already
+ * ends in a question is left alone.
+ */
+export function withBack(reply: string, f: ChatFacts, seed: number, recent: string[] = []): string {
+  const body = reply.replace(/\s+$/, '');
+  if (!body || /\?["”')\]]*$/.test(body)) return body;
+  const bits = f.bits ?? { jokes: [], offers: [], stories: [] };
+  const used = (x: string) => recent.some((r) => r.includes(x.slice(0, 24)));
+  const k = Math.abs(Math.floor(seed)) % 5;
+  const tries: string[][] = [
+    [pick(BACK_Q, seed), pick(BACK_Q, seed + 3), pick(BACK_Q, seed + 5)],
+    bits.offers.map((o) => `Shall I go and look at ${o} and tell you what I find? Say the word.`),
+    ['I dare you to notice one thing today you have never noticed on your way somewhere. Will you tell me what it was?', 'Here is a small bet: I say you cannot find three different greens before tonight. Do you accept?'],
+    bits.stories.map((x) => `${x.replace(/[.!]+$/, '')}. Has anything like that happened to you?`),
+    bits.jokes.map((j) => `${j} Do you have a running joke of your own?`),
+  ];
+  for (let i = 0; i < 5; i++) {
+    const opts = tries[(k + i) % 5].filter((x) => x && !used(x)); if (!opts.length) continue;
+    return `${body} ${pick(opts, seed + i)}`;
+  }
+  return `${body} ${pick(BACK_Q, seed)}`;
+}
+
+/** words from a stock the model tends to reuse; they are replaced so one odd phrase does not become a tic */
+export function scrubTics(reply: string): string { return reply.replace(/\b(the )?forbidden dirt\b/gi, 'the ground').replace(/\bI do not know what to do with that yet\b[^.!?]*[.!?]?/gi, ''); }
+
+const INVENTORY_DUMP = /(what i was carrying|\(\d+ [a-z ]+,\s*\d+ [a-z ]+|\b\d+ [a-z_ ]{3,20}(,\s*\d+ [a-z_ ]{3,20}){2,})/i;
+/**
+ * A note it leaves in Talk, in its own voice, from one real event; never a game message and never an inventory. Null when the event cannot be said well.
+ */
+export function noteFrom(m: { title?: string; text?: string; kind?: string }): string | null {
+  const title = String(m.title ?? '').trim(), text = String(m.text ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  const how = /^discovered how to make (.+?)[.!]*$/i.exec(title) ?? /^discovered how to make (.+?)[.!]*(\s|$)/i.exec(text);
+  if (how) return `I worked out something today: how to make ${how[1].replace(/[.!]+$/, '')}. I cannot stop thinking about it.`;
+  if (/collaps|exhaust|passed out|gave out/i.test(`${title} ${text}`)) return 'I pushed myself too far today and my legs gave out. I am being sensible now, I promise.';
+  if (INVENTORY_DUMP.test(text) || INVENTORY_DUMP.test(title)) return null;
+  const sents = text.split(/(?<=[.!?])\s+/).filter((x) => !/^(discovered|learned how|unlocked|reached|wonder \d)/i.test(x.trim()) && !INVENTORY_DUMP.test(x));
+  const body = sents.slice(0, 2).join(' ').slice(0, 220).trim(); if (body.length < 12) return null;
+  const lead = m.kind === 'adventure' ? 'I went out and did something a little reckless, and I have to tell someone.' : m.kind === 'invention' ? 'I made something up today.' : m.kind === 'creature' ? 'Something small turned up today.' : m.kind === 'learned' ? 'I went to the window today and came back with something.' : m.kind === 'venture' ? 'I went somewhere new and I want to tell someone.' : 'I keep wanting to tell someone this.';
+  return `${lead} ${body}`;
 }
