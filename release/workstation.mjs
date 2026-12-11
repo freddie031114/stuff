@@ -1,7 +1,7 @@
 import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);
 
 // server/src/resident/workstation/main.ts
-import fs4 from "node:fs";
+import fs5 from "node:fs";
 import os4 from "node:os";
 import path4 from "node:path";
 
@@ -667,7 +667,7 @@ function isAction(a) {
     case "click":
       return (a.link === void 0 || Number.isInteger(a.link)) && (a.text === void 0 || s(a.text, 120)) && (a.confirm === void 0 || s(a.confirm, 80)) && (a.link !== void 0 || a.text !== void 0);
     case "type":
-      return s(a.field, 80) && s(a.text, 500);
+      return s(a.field, 80) && s(a.text, 500) && (a.vault === void 0 || typeof a.vault === "boolean");
     case "submit":
       return a.confirm === void 0 || s(a.confirm, 80);
     case "scroll":
@@ -875,7 +875,7 @@ ${M.cronList()}` });
           return { ok: true, view: r.view, flagged: r.flagged };
         }
         case "type": {
-          const r = screened(await B.type(a.field, a.text));
+          const r = screened(await B.type(a.field, a.text, a.vault === true));
           return { ok: true, view: r.view, flagged: r.flagged };
         }
         case "click": {
@@ -1100,6 +1100,7 @@ ${pageForModel(r.text).text}
 }
 
 // server/src/resident/workstation/chromium.ts
+import fs3 from "node:fs";
 import os3 from "node:os";
 import path2 from "node:path";
 import { createRequire } from "node:module";
@@ -1114,6 +1115,7 @@ async function loadPlaywright() {
 }
 var SAFE_DOWNLOAD = /\.(txt|md|csv|json|pdf|png|jpe?g|gif|webp|svg)$/i;
 var SECRET_FIELD = /(pass(word)?|pwd|card|cvv|cvc|ccnum|expir|ssn|tax ?file|secret|token|2fa|otp)/i;
+var NEVER_TYPED = /(card|cvv|cvc|ccnum|expir|ssn|tax ?file|2fa|otp|one.?time|verification code|security code)/i;
 var SUBMITTY = /(submit|sign ?(up|in)|log ?(in|on)|register|join|create (an )?account|buy|purchase|checkout|pay|order|send|post|publish|comment|reply|subscribe|donate|apply|book)/i;
 var PlaywrightBrowser = class {
   constructor(o) {
@@ -1130,12 +1132,15 @@ var PlaywrightBrowser = class {
   title = "";
   url = "";
   async start() {
-    this.pw = this.o.launch ? await this.o.launch() : await (await loadPlaywright()).chromium.launch({
-      headless: true,
-      proxy: { server: this.o.proxy },
-      args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-webrtc-hw-encoding", "--disable-dev-shm-usage", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--no-first-run", ...this.o.noSandbox ? ["--no-sandbox"] : []]
-    });
-    this.ctx = await this.pw.newContext({ viewport: { width: this.o.width ?? 1024, height: this.o.height ?? 640 }, acceptDownloads: true, serviceWorkers: "block", permissions: [], javaScriptEnabled: true, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36 TheResident/1.0 (an AI)" });
+    const args = ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-webrtc-hw-encoding", "--disable-dev-shm-usage", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--no-first-run", ...this.o.noSandbox ? ["--no-sandbox"] : []];
+    const ctxOpts = { viewport: { width: this.o.width ?? 1024, height: this.o.height ?? 640 }, acceptDownloads: true, serviceWorkers: "block", permissions: [], javaScriptEnabled: true, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36 TheResident/1.0 (an AI)" };
+    if (this.o.profileDir && !this.o.launch) {
+      fs3.mkdirSync(this.o.profileDir, { recursive: true, mode: 448 });
+      this.ctx = await (await loadPlaywright()).chromium.launchPersistentContext(this.o.profileDir, { headless: true, proxy: { server: this.o.proxy }, args, ...ctxOpts });
+    } else {
+      this.pw = this.o.launch ? await this.o.launch() : await (await loadPlaywright()).chromium.launch({ headless: true, proxy: { server: this.o.proxy }, args });
+      this.ctx = await this.pw.newContext(ctxOpts);
+    }
     await this.ctx.route("**/*", (route) => {
       const req = route.request();
       const u = req.url();
@@ -1223,12 +1228,12 @@ var PlaywrightBrowser = class {
     await this.page.waitForTimeout(600);
     return this.snapshot();
   }
-  async type(field, text2) {
-    if (SECRET_FIELD.test(field) || SECRET_FIELD.test(text2)) throw new Refused("passwords, codes and card details are never typed");
+  async type(field, text2, vault = false) {
+    if (vault ? NEVER_TYPED.test(field) : SECRET_FIELD.test(field) || SECRET_FIELD.test(text2)) throw new Refused("passwords, codes and card details are never typed");
     const safe = field.replace(/[^A-Za-z0-9_-]/g, "");
     const loc = this.page.getByLabel(field, { exact: false }).or(this.page.getByPlaceholder(field, { exact: false })).or(safe ? this.page.locator(`input[name="${safe}"],textarea[name="${safe}"],input[id="${safe}"]`) : this.page.locator("x-none")).first();
     if (!await loc.count()) throw new Refused("I cannot find that field");
-    if (await loc.getAttribute("type").catch(() => "") === "password") throw new Refused("passwords are never typed");
+    if (!vault && await loc.getAttribute("type").catch(() => "") === "password") throw new Refused("passwords are never typed");
     await loc.fill(text2, { timeout: 5e3 }).catch((e) => {
       throw new Refused(`typing did not work (${e.message.split("\n")[0].slice(0, 80)})`);
     });
@@ -1431,7 +1436,7 @@ blocked by the workstation policy: ${reason}`);
 }
 
 // server/src/resident/workstation/machine.ts
-import fs3 from "node:fs";
+import fs4 from "node:fs";
 import path3 from "node:path";
 import { spawn } from "node:child_process";
 var MAX_OUT = 12e3;
@@ -1448,9 +1453,9 @@ var Machine = class {
     this.jobsDir = path3.join(d, "jobs");
     this.snapDir = path3.join(d, "snapshots");
     this.stateFile = path3.join(d, "state.json");
-    for (const x of [this.home, this.root, this.tmp, this.jobsDir, this.snapDir, path3.join(this.home, "site")]) fs3.mkdirSync(x, { recursive: true });
+    for (const x of [this.home, this.root, this.tmp, this.jobsDir, this.snapDir, path3.join(this.home, "site")]) fs4.mkdirSync(x, { recursive: true });
     try {
-      const s = JSON.parse(fs3.readFileSync(this.stateFile, "utf8"));
+      const s = JSON.parse(fs4.readFileSync(this.stateFile, "utf8"));
       this.cron = s.cron ?? [];
       this.seq = s.seq ?? 1;
     } catch {
@@ -1471,7 +1476,7 @@ var Machine = class {
   timer = null;
   save() {
     try {
-      fs3.writeFileSync(this.stateFile, JSON.stringify({ cron: this.cron, seq: this.seq }));
+      fs4.writeFileSync(this.stateFile, JSON.stringify({ cron: this.cron, seq: this.seq }));
     } catch {
     }
   }
@@ -1510,18 +1515,18 @@ var Machine = class {
     if (!rel || rel.includes("\0") || rel.split("/").includes("..") || rel.length > 200) throw new Error("that path is not allowed");
     const full = path3.join(this.home, rel);
     let probe = full;
-    while (!fs3.existsSync(probe) && probe !== this.home) probe = path3.dirname(probe);
-    const real = fs3.realpathSync(probe);
-    if (real !== fs3.realpathSync(this.home) && !real.startsWith(fs3.realpathSync(this.home) + path3.sep)) throw new Error("that path leaves the home folder");
+    while (!fs4.existsSync(probe) && probe !== this.home) probe = path3.dirname(probe);
+    const real = fs4.realpathSync(probe);
+    if (real !== fs4.realpathSync(this.home) && !real.startsWith(fs4.realpathSync(this.home) + path3.sep)) throw new Error("that path leaves the home folder");
     return full;
   }
   diskBytes() {
     const sz = (d) => {
       let n = 0;
       try {
-        for (const e of fs3.readdirSync(d, { withFileTypes: true })) {
+        for (const e of fs4.readdirSync(d, { withFileTypes: true })) {
           const f = path3.join(d, e.name);
-          n += e.isDirectory() ? sz(f) : e.isSymbolicLink() ? 0 : fs3.statSync(f).size;
+          n += e.isDirectory() ? sz(f) : e.isSymbolicLink() ? 0 : fs4.statSync(f).size;
         }
       } catch {
       }
@@ -1537,8 +1542,8 @@ var Machine = class {
     if (!this.roomFor(Buffer.byteLength(text2))) return { ok: false, error: "the machine is out of disk space" };
     try {
       const f = this.resolve(p);
-      fs3.mkdirSync(path3.dirname(f), { recursive: true });
-      fs3.writeFileSync(f, text2);
+      fs4.mkdirSync(path3.dirname(f), { recursive: true });
+      fs4.writeFileSync(f, text2);
       return { ok: true, text: `wrote ${path3.relative(this.home, f)} (${Buffer.byteLength(text2)} bytes)` };
     } catch (e) {
       return { ok: false, error: e.message };
@@ -1547,9 +1552,9 @@ var Machine = class {
   cat(p) {
     try {
       const f = this.resolve(p);
-      const st = fs3.statSync(f);
+      const st = fs4.statSync(f);
       if (st.isDirectory()) return { ok: false, error: "that is a folder; use ls" };
-      const b = fs3.readFileSync(f);
+      const b = fs4.readFileSync(f);
       if (b.includes(0)) return { ok: false, error: "that looks like a binary file" };
       return { ok: true, text: b.toString("utf8").slice(0, 6e4) + (b.length > 6e4 ? "\n[cut: file is longer]" : "") };
     } catch (e) {
@@ -1559,7 +1564,7 @@ var Machine = class {
   ls(p = ".") {
     try {
       const f = p === "." || p === "" ? this.home : this.resolve(p);
-      const names = fs3.readdirSync(f, { withFileTypes: true }).slice(0, 200).map((e) => e.isDirectory() ? e.name + "/" : e.name);
+      const names = fs4.readdirSync(f, { withFileTypes: true }).slice(0, 200).map((e) => e.isDirectory() ? e.name + "/" : e.name);
       return { ok: true, text: names.join("\n") || "(empty)" };
     } catch (e) {
       return { ok: false, error: e.message.replace(/ENOENT.*/, "no such folder") };
@@ -1568,7 +1573,7 @@ var Machine = class {
   edit(p, oldText, newText) {
     try {
       const f = this.resolve(p);
-      const t = fs3.readFileSync(f, "utf8");
+      const t = fs4.readFileSync(f, "utf8");
       const n = t.split(oldText).length - 1;
       if (!oldText || n !== 1) return { ok: false, error: n === 0 ? "that text is not in the file" : "that text appears more than once; include more around it" };
       return this.put(p, t.replace(oldText, () => newText));
@@ -1638,7 +1643,7 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
     if (this.running().length >= (this.o.maxJobs ?? 4)) return { ok: false, error: `at most ${this.o.maxJobs ?? 4} things can run at once; stop one first` };
     const id = `j${this.seq++}`;
     this.save();
-    const fd = fs3.openSync(path3.join(this.jobsDir, `${id}.log`), "a");
+    const fd = fs4.openSync(path3.join(this.jobsDir, `${id}.log`), "a");
     const job = { id, cmd: cmd.slice(0, 200), startedAt: this.now(), ...cronId ? { cron: cronId } : {} };
     try {
       const c = this.launch(cmd, fd);
@@ -1649,7 +1654,7 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
         job.endedAt = this.now();
         job.child = void 0;
         try {
-          fs3.closeSync(fd);
+          fs4.closeSync(fd);
         } catch {
         }
       });
@@ -1674,7 +1679,7 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
   log(id, tail = 4e3) {
     if (!/^j\d+$/.test(id)) return { ok: false, error: "no such job" };
     try {
-      const t = fs3.readFileSync(path3.join(this.jobsDir, `${id}.log`), "utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+      const t = fs4.readFileSync(path3.join(this.jobsDir, `${id}.log`), "utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
       return { ok: true, text: t.slice(-Math.min(tail, 12e3)) || "(no output yet)" };
     } catch {
       return { ok: false, error: "no such job" };
@@ -1767,23 +1772,23 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
   // ------------------------------------------------------------------ snapshots and reset
   async snapshot(name) {
     if (!/^[a-z0-9][a-z0-9_-]{0,24}$/i.test(name)) return { ok: false, error: "snapshot names are short letters, numbers, - and _" };
-    const have = fs3.readdirSync(this.snapDir).filter((f) => f.endsWith(".tgz")).sort();
+    const have = fs4.readdirSync(this.snapDir).filter((f) => f.endsWith(".tgz")).sort();
     if (have.length >= 3 && !have.includes(`${name}.tgz`)) return { ok: false, error: "three snapshots already exist; restore or overwrite one" };
     const r = await this.run(["tar", "-czf", path3.join(this.snapDir, `${name}.tgz`), "-C", path3.dirname(this.home), "home", "root"]);
     return r.ok ? { ok: true, text: `snapshot ${name} saved` } : r;
   }
   snapshots() {
-    return fs3.readdirSync(this.snapDir).filter((f) => f.endsWith(".tgz")).map((f) => f.replace(/\.tgz$/, ""));
+    return fs4.readdirSync(this.snapDir).filter((f) => f.endsWith(".tgz")).map((f) => f.replace(/\.tgz$/, ""));
   }
   async restore(name) {
     if (!this.snapshots().includes(name)) return { ok: false, error: "no such snapshot" };
     this.killAll();
     this.resume();
-    fs3.rmSync(this.home, { recursive: true, force: true });
-    fs3.rmSync(this.root, { recursive: true, force: true });
+    fs4.rmSync(this.home, { recursive: true, force: true });
+    fs4.rmSync(this.root, { recursive: true, force: true });
     const r = await this.run(["tar", "-xzf", path3.join(this.snapDir, `${name}.tgz`), "-C", path3.dirname(this.home)]);
-    fs3.mkdirSync(path3.join(this.home, "site"), { recursive: true });
-    fs3.mkdirSync(this.root, { recursive: true });
+    fs4.mkdirSync(path3.join(this.home, "site"), { recursive: true });
+    fs4.mkdirSync(this.root, { recursive: true });
     return r.ok ? { ok: true, text: `restored ${name}` } : r;
   }
   /** a clean machine again (a snapshot of the old state is kept first) */
@@ -1791,10 +1796,10 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
     const s = await this.snapshot("before-reset").catch(() => null);
     this.killAll();
     this.resume();
-    fs3.rmSync(this.home, { recursive: true, force: true });
-    fs3.rmSync(this.root, { recursive: true, force: true });
-    fs3.mkdirSync(path3.join(this.home, "site"), { recursive: true });
-    fs3.mkdirSync(this.root, { recursive: true });
+    fs4.rmSync(this.home, { recursive: true, force: true });
+    fs4.rmSync(this.root, { recursive: true, force: true });
+    fs4.mkdirSync(path3.join(this.home, "site"), { recursive: true });
+    fs4.mkdirSync(this.root, { recursive: true });
     this.cron = [];
     this.save();
     return { ok: true, text: s?.ok ? 'the machine is clean again (the old state is kept as the snapshot "before-reset")' : "the machine is clean again" };
@@ -1816,9 +1821,9 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
     if (!type) return null;
     const f = path3.join(this.home, "site", rel);
     try {
-      const real = fs3.realpathSync(f);
-      const base = fs3.realpathSync(path3.join(this.home, "site"));
-      if (!real.startsWith(base + path3.sep) || fs3.statSync(real).size > 2e6) return null;
+      const real = fs4.realpathSync(f);
+      const base = fs4.realpathSync(path3.join(this.home, "site"));
+      if (!real.startsWith(base + path3.sep) || fs4.statSync(real).size > 2e6) return null;
       return { file: real, type };
     } catch {
       return null;
@@ -1828,7 +1833,7 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
     const out = [];
     const walk = (d, pre) => {
       try {
-        for (const e of fs3.readdirSync(d, { withFileTypes: true })) {
+        for (const e of fs4.readdirSync(d, { withFileTypes: true })) {
           if (e.name.startsWith(".")) continue;
           if (e.isDirectory()) walk(path3.join(d, e.name), `${pre}${e.name}/`);
           else out.push(pre + e.name);
@@ -1848,12 +1853,12 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
 var token = process.env.WS_TOKEN ?? "";
 if (process.env.WS_TOKEN_STDIN === "1") {
   try {
-    token = fs4.readFileSync(0, "utf8").trim();
+    token = fs5.readFileSync(0, "utf8").trim();
   } catch {
     token = "";
   }
   try {
-    fs4.closeSync(0);
+    fs5.closeSync(0);
   } catch {
   }
 }
@@ -1865,7 +1870,7 @@ if (token.length < 24) {
 }
 var port = Number(process.env.WS_PORT ?? 8791);
 var home = process.env.WS_HOME ?? path4.join(os4.homedir(), "workstation");
-fs4.mkdirSync(home, { recursive: true, mode: 448 });
+fs5.mkdirSync(home, { recursive: true, mode: 448 });
 var deny = [...selfAddresses(), ...(process.env.WS_DENY ?? "").split(",").map((s) => s.trim()).filter(Boolean)];
 var mode = process.env.WS_MODE === "chromium" ? "chromium" : "fetch";
 var preflight = credentialExposure();
@@ -1881,15 +1886,15 @@ if (mode === "chromium") {
   await new Promise((ok2) => proxy.server.listen(Number(process.env.WS_PROXY_PORT ?? 0), "127.0.0.1", ok2));
   const pport = proxy.server.address().port;
   proxyStats = () => ({ allowed: proxy.log.filter((l) => l.verdict === "allow").length, denied: proxy.log.filter((l) => l.verdict === "deny").length });
-  const b = new PlaywrightBrowser({ proxy: `http://127.0.0.1:${pport}`, noSandbox: process.env.WS_NO_SANDBOX === "1" });
+  const b = new PlaywrightBrowser({ proxy: `http://127.0.0.1:${pport}`, noSandbox: process.env.WS_NO_SANDBOX === "1", ...process.env.WS_PROFILE === "persist" ? { profileDir: path4.join(home, "browser-profile") } : {} });
   await b.start();
   browser = b;
 } else browser = new FetchBrowser({ deny });
 var aptHosts = () => {
   const out = /* @__PURE__ */ new Set();
   try {
-    for (const f of ["/etc/apt/sources.list", ...fs4.readdirSync("/etc/apt/sources.list.d").map((x) => `/etc/apt/sources.list.d/${x}`)]) {
-      const t = fs4.readFileSync(f, "utf8");
+    for (const f of ["/etc/apt/sources.list", ...fs5.readdirSync("/etc/apt/sources.list.d").map((x) => `/etc/apt/sources.list.d/${x}`)]) {
+      const t = fs5.readFileSync(f, "utf8");
       for (const m of t.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) out.add(m[1].toLowerCase());
     }
   } catch {
@@ -1900,7 +1905,7 @@ var sites = new SitePolicy(path4.join(home, "sites.json"), [...DEFAULT_SITES, ..
 var machine;
 var shellNet;
 var llPy = path4.join(home, "bin", "landlock-exec.py");
-if (process.env.WS_SANDBOX === "landlock" && fs4.existsSync(llPy)) {
+if (process.env.WS_SANDBOX === "landlock" && fs5.existsSync(llPy)) {
   const sproxy = createEgressProxy({ deny, allow: (h) => sites.allows(h), maxPerSecond: 20, maxPerDay: 2e4 });
   const sport = Number(process.env.WS_SHELL_PROXY_PORT ?? Number(process.env.WS_PROXY_PORT ?? 0) + 1);
   await new Promise((ok2) => sproxy.server.listen(sport, "127.0.0.1", ok2));
@@ -1916,7 +1921,7 @@ if (process.env.WS_SANDBOX === "landlock" && fs4.existsSync(llPy)) {
   console.log(`[workstation] machine ready (${path4.join(home, "machine")}), shell network via policy proxy on :${sproxy.server.address().port}`);
 }
 var ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, machine, sites, shellNet, sandbox: process.env.WS_SANDBOX, get: (u, x) => safeGet(u, { deny, ...x?.json ? { accept: "application/json" } : {} }) });
-ws.server.listen(port, "127.0.0.1", () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs4.existsSync(ws.stopFile) ? " (FROZEN: remove the STOP file to resume)" : ""}`));
+ws.server.listen(port, "127.0.0.1", () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs5.existsSync(ws.stopFile) ? " (FROZEN: remove the STOP file to resume)" : ""}`));
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => {
   void ws.close().finally(() => process.exit(0));
 });
