@@ -588,7 +588,7 @@ export class Resident {
   }
 
   private nightlyExtras(): string {
-    const goals = this.inner.active.map((g) => `#${g.id} ${g.text} (${Math.round(g.progress * 100)}%)`).join('; ');
+    const goals = this.inner.active.map((g) => `#${g.id} ${g.text} (${Math.round(this.inner.shown(g) * 100)}%)`).join('; ');
     const bel = this.mem.beliefs().filter((b) => !(this.withholdVisitors && /^visitor:/.test(b.source ?? ''))).slice(0, 5).map((b) => `"${b.statement}" [${Math.round(b.confidence * 100)}%]`).join('; ');
     const mood = this.inner.moodStreak();
     return `Your active long-term goals: ${goals || 'none yet'}. ${mood} Your strongest beliefs: ${bel || 'none yet'}. goal/goal_updates/private_note/belief_checks are all optional; use belief_checks only when the day gave you a real reason to trust a belief more or less. Everything in private_note stays private.`;

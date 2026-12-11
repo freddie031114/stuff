@@ -3760,6 +3760,18 @@ async function runInProcess(source2, facts2) {
     fn("note", (t) => {
       push({ t: "note", text: str(t).slice(0, LIMITS.text) });
     });
+    fn("mark", (t) => {
+      push({ t: "mark", text: str(t).slice(0, 60) });
+    });
+    fn("ask", (w, t) => {
+      push({ t: "ask", who: str(w).slice(0, 24), text: str(t).slice(0, 80) });
+    });
+    fn("remind", (t, h) => {
+      push({ t: "remind", text: str(t).slice(0, 100), hours: Math.max(1, Math.min(48, Math.round(num(h)) || 6)) });
+    });
+    fn("combine", (a, b) => {
+      push({ t: "combine", a: str(a).slice(0, 40), b: str(b).slice(0, 40) });
+    });
     fn("get", (u) => {
       const url = str(u).slice(0, 300);
       const hit = facts2.web?.[url];
@@ -3774,11 +3786,11 @@ async function runInProcess(source2, facts2) {
       s = Math.imul(s, 1664525) + 1013904223 >>> 0;
       return s / 4294967296;
     });
-    const data = ctx.evalCode(`(${JSON.stringify({ tick: facts2.tick, day: facts2.day, energy: Math.round(facts2.energy), hour: facts2.hour, weather: facts2.weather, inv: facts2.inv })})`);
+    const data = ctx.evalCode(`(${JSON.stringify({ tick: facts2.tick, day: facts2.day, energy: Math.round(facts2.energy), hour: facts2.hour, weather: facts2.weather, inv: facts2.inv, near: (facts2.near ?? []).slice(0, 6), kept: (facts2.kept ?? []).slice(0, 10) })})`);
     if (data.error) {
       data.error.dispose();
     } else {
-      for (const k of ["tick", "day", "energy", "hour", "weather", "inv"]) {
+      for (const k of ["tick", "day", "energy", "hour", "weather", "inv", "near", "kept"]) {
         const v = ctx.getProp(data.value, k);
         ctx.setProp(world, k, v);
         v.dispose();
