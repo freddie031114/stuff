@@ -9,7 +9,7 @@ HOME_DIR="${HOME:-/home/ops}"
 STATE="$HOME_DIR/autopilot"
 REPO="$HOME_DIR/work/stuff"
 BRANCH="claude/new-session-gpxl57"
-MAX_PER_DAY="${INBOX_MAX_PER_DAY:-16}"
+MAX_PER_DAY="${INBOX_MAX_PER_DAY:-60}"
 MODEL="${AUTOPILOT_MODEL:-claude-sonnet-5-5}"
 EFFORT="${AUTOPILOT_EFFORT:-high}"
 export PATH="$HOME_DIR/.local/bin:/usr/local/bin:/usr/bin:/bin"
@@ -87,7 +87,7 @@ fi
 rcount_file="$STATE/review-runs-$day"
 rcount="$(cat "$rcount_file" 2>/dev/null || echo 0)"
 if [ ! -e "$STATE/inbox.retry-after" ] || [ "$(date +%s)" -ge "$(cat "$STATE/inbox.retry-after" 2>/dev/null || echo 0)" ]; then
-  if [ ! -e "$STATE/REVIEW_OFF" ] && [ ! -e "$STATE/STOP" ] && [ "$rcount" -lt "${REVIEW_MAX_PER_DAY:-6}" ] && [ -f deploy/reviewer-prompt.md ] && [ $((end - start)) -ge 120 ]; then
+  if [ ! -e "$STATE/REVIEW_OFF" ] && [ ! -e "$STATE/STOP" ] && [ "$rcount" -lt "${REVIEW_MAX_PER_DAY:-40}" ] && [ -f deploy/reviewer-prompt.md ] && [ $((end - start)) -ge 120 ]; then
     git pull --no-rebase --no-edit origin "$BRANCH" >/dev/null 2>&1 || git merge --abort >/dev/null 2>&1 || true
     rlog="$STATE/logs/review-$(date +%Y%m%d-%H%M%S).log"
     timeout 90m claude -p "$(cat deploy/reviewer-prompt.md)" --model "$MODEL" --effort "$EFFORT" \
