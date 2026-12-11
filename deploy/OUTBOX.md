@@ -64,3 +64,9 @@ Tests: 443 pass, typecheck clean. Next: R1 (garden/shelter that grows, daily tim
 7. **Round 2 R1/R3** (share cards, restore test, off-box uptime check, reboot survival) were already live from earlier; nothing new there.
 
 Tests: 443 pass; typecheck clean. Rollback if needed: `ops/resident/rollback.sh`.
+
+## 2026-12-11 13:25 Taiwan time — engineer: R4/R5/R1 slice (no new INBOX message)
+- **R4 live:** `follow.ts`. It remembers topics it returns to; each week it follows one topic of its own choosing (first pick: glaciers; already reading real headlines), reads once a game day on its computer (Tier 0), writes a weekly journal note, and queues two drafts for you (a post, a week-recap email) that arrive in the approval inbox one a day. Nothing is sent by it. Headlines are filtered (no crime, violence, finance, adult) and must mention the topic. Public view `/api/follow`; Mind > Inner life shows it.
+- **R5:** instinct thoughts name the nearest remembered object/place/piece. The Computer tab file list went live (worker restarted).
+- **R1 (partial):** home garden flowers spread with the days and follow the season; a small wren (fox at dusk in winter) hops around home. Still open: daily timelapse, PNG share previews, off-box backup-exists check.
+- Tests 453 pass, typecheck clean; deployed 5c0cf3b with `ops/resident/deploy.sh`, healthy. Nothing needs the owner (proot is still waiting for the one command from the earlier message).
