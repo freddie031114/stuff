@@ -15012,6 +15012,7 @@ var init_inventions = __esm({
       }
       onNewDay(day2) {
         this.s.fetchesToday = 0;
+        this.s.importedToday = 0;
         this.s.day = day2;
         this.s.today = 0;
         this.s.runsToday = 0;
@@ -15037,16 +15038,18 @@ var init_inventions = __esm({
       }
       // ------------------------------------------------------------------ inventing
       /** Propose something new. Data things are kept after validation; verbs go through a dry run first (async, applied when it finishes). */
-      invent(raw) {
+      invent(raw, opts = {}) {
         const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s, t2 = e2.time;
         const p2 = InventSchema.safeParse(raw);
         if (!p2.success) return { ok: false, msg: "That idea did not hold together; I need a kind, a name and a few small properties." };
         const a3 = p2.data, sc = screenText(`${a3.name} ${a3.text ?? ""}`);
         if (sc.severity >= 2) return { ok: false, msg: "I would rather not make that." };
-        if (s2.today >= MAX_PER_DAY) return { ok: false, msg: "My head is full of new things for today." };
+        const imp = !!opts.imported;
+        if (imp ? (s2.importedToday ?? 0) >= 10 : s2.today >= MAX_PER_DAY) return { ok: false, msg: "My head is full of new things for today." };
         if (s2.list.filter((i2) => i2.status !== "discarded").length >= MAX_INVENTIONS) return { ok: false, msg: "I have too many inventions; I should let one go first." };
         if (this.find(a3.name)) return { ok: false, msg: `I already have something called ${a3.name}.` };
-        const needs = a3.needs ?? {};
+        const needs = imp ? {} : a3.needs ?? {};
+        if (imp && a3.kind === "verb") return { ok: false, msg: "Ways of doing things cannot come across that path." };
         for (const [k2, v2] of Object.entries(needs)) {
           if (FORBIDDEN_MATERIALS.has(k2.toLowerCase()) || (me2.inventory[k2] ?? 0) < v2) return { ok: false, msg: `I do not have the ${k2.replace(/_/g, " ")} for that.` };
         }
@@ -15056,7 +15059,8 @@ var init_inventions = __esm({
           me2.inventory[k2] -= v2;
           if (me2.inventory[k2] <= 0) delete me2.inventory[k2];
         }
-        s2.today++;
+        if (imp) s2.importedToday = (s2.importedToday ?? 0) + 1;
+        else s2.today++;
         this.snap();
         const inv = { id: s2.nextId++, kind: a3.kind, name: a3.name, text: (a3.text ?? "").slice(0, 200), day: t2.day, status: a3.kind === "verb" ? "trial" : "kept", props: { ...a3.props ?? {} }, found: null, needs, script: a3.script, uses: 0, clean: 0, strikes: 0, log: [] };
         s2.list.push(inv);
@@ -15230,7 +15234,115 @@ var init_inventions = __esm({
       }
       promptLines() {
         const s2 = this.s, mine = s2.list.filter((i2) => i2.status === "kept" || i2.status === "trial").slice(-6).map((i2) => `${i2.name} (${i2.kind})`);
-        return [`THINGS YOU HAVE MADE UP: ${mine.join(", ") || "nothing yet"}. You can invent (a new item, creature, machine or recipe from a few properties, or a small new way of doing things as a short script) and use what you invented; and you can wish for things the world cannot do yet.`];
+        return [`THINGS YOU HAVE MADE UP: ${mine.join(", ") || "nothing yet"}. You can invent (a new item, creature, machine or recipe from a few properties, or a small new way of doing things as a short script) and use what you invented; and you can wish for things the world cannot do yet. Anything you save on your computer in the folder to-world as a small JSON definition (kind item, creature, machine or recipe, with name, text and props) or as a short .txt note will arrive in your world.`];
+      }
+    };
+  }
+});
+
+// server/src/resident/bridge.ts
+var DIR, MAX_CHARS, PER_PASS, PER_DAY, Bridge;
+var init_bridge = __esm({
+  "server/src/resident/bridge.ts"() {
+    "use strict";
+    init_rng();
+    init_safety();
+    DIR = "to-world";
+    MAX_CHARS = 1500;
+    PER_PASS = 4;
+    PER_DAY = 15;
+    Bridge = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.bridge ??= { seen: [], today: 0, day: -1, log: [], lastPass: -999 };
+      }
+      r;
+      get s() {
+        return this.r.engine.state.flags.bridge;
+      }
+      /** One look at the folder. Safe to call often; never throws. */
+      async pass() {
+        const r2 = this.r, e2 = r2.engine, s2 = this.s, ws = r2.outside?.workstation;
+        if (!ws || r2.killed) return 0;
+        if (s2.day !== e2.time.day) {
+          s2.day = e2.time.day;
+          s2.today = 0;
+        }
+        if (s2.today >= PER_DAY) return 0;
+        s2.lastPass = e2.tick;
+        let names = [];
+        try {
+          const l2 = await ws.perform({ do: "ls", path: DIR }, { quiet: true });
+          if (!l2.ok) return 0;
+          names = l2.text.split(/\r?\n|,\s*/).map((x2) => x2.trim()).filter((x2) => /^[\w][\w .-]{0,58}\.(json|txt|md)$/i.test(x2));
+        } catch {
+          return 0;
+        }
+        let done = 0;
+        for (const name of names) {
+          if (done >= PER_PASS || s2.today >= PER_DAY) break;
+          let body = "";
+          try {
+            const c2 = await ws.perform({ do: "cat", path: `${DIR}/${name}` }, { quiet: true });
+            if (!c2.ok) continue;
+            body = c2.text.slice(0, MAX_CHARS);
+          } catch {
+            continue;
+          }
+          const key = hashString(`${name}:${body}`);
+          if (s2.seen.includes(key)) continue;
+          s2.seen.push(key);
+          if (s2.seen.length > 300) s2.seen.shift();
+          s2.today++;
+          done++;
+          this.take(name, body);
+        }
+        return done;
+      }
+      /** Bring one file across (exposed for tests). */
+      take(name, body) {
+        const r2 = this.r, e2 = r2.engine, s2 = this.s, t2 = e2.time;
+        const log = (kind2, result) => {
+          s2.log.push({ day: t2.day, file: name.slice(0, 60), kind: kind2, result });
+          if (s2.log.length > 40) s2.log.shift();
+          return result;
+        };
+        if (/\.json$/i.test(name)) {
+          let j2;
+          try {
+            j2 = JSON.parse(body);
+          } catch {
+            return log("definition", "that file was not readable as a definition");
+          }
+          const list2 = (Array.isArray(j2) ? j2 : [j2]).slice(0, 5);
+          const out = [];
+          for (const raw of list2) {
+            if (!raw || typeof raw !== "object") continue;
+            const o2 = { ...raw };
+            delete o2.script;
+            delete o2.needs;
+            if (o2.kind === "verb") {
+              out.push(`${String(o2.name ?? "a verb").slice(0, 30)}: ways of doing things cannot come across this path`);
+              continue;
+            }
+            const res = r2.inventions.invent(o2, { imported: true });
+            out.push(res.ok ? `brought across ${String(o2.name).slice(0, 30)}` : res.msg);
+          }
+          return log("definition", out.join("; ") || "nothing in that file");
+        }
+        const text = body.replace(/\s+/g, " ").trim();
+        const sc = screenText(text);
+        if (text.length < 20 || sc.severity >= 1) return log("text", "that text was not brought across");
+        const title = `From my window: ${name.replace(/\.(txt|md)$/i, "").slice(0, 40)}`;
+        r2.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "note", title, text: text.slice(0, MAX_CHARS) });
+        r2.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "made", text: `${title}. ${text.slice(0, 200)}`, topics: ["making", "writing", "window"], valence: 0.4, importance: 4 });
+        r2.interests.notice(text.slice(0, 200), t2.day, "make");
+        e2.me.needs.creativity = Math.min(100, e2.me.needs.creativity + 6);
+        return log("text", "brought across as a note");
+      }
+      publicView() {
+        const s2 = this.s;
+        return { today: s2.today, log: s2.log.slice(-8).reverse() };
       }
     };
   }
@@ -15828,6 +15940,7 @@ var init_resident = __esm({
     init_worldverbs();
     init_urges();
     init_inventions();
+    init_bridge();
     init_moments();
     init_interact();
     init_mind();
@@ -15867,6 +15980,7 @@ var init_resident = __esm({
         this.adventures = new Adventures(this);
         this.verbs = new WorldVerbs(this);
         this.inventions = new Inventions(this);
+        this.bridge = new Bridge(this);
         this.urges = new Urges(this);
         this.interact = new Interact(this);
         this.mem.journalHook = (j2) => {
@@ -15885,6 +15999,7 @@ var init_resident = __esm({
       adventures;
       verbs;
       inventions;
+      bridge;
       urges;
       wonders;
       works;
@@ -16235,6 +16350,7 @@ var init_resident = __esm({
         this.inner.tick();
         this.interact.tick();
         if (e2.tick % 6 === 3) this.adventures.tick();
+        if (e2.tick % 90 === 17) void this.bridge.pass();
         if (e2.tick % 6 === 5) this.urges.tick();
         this.pending.push(...e2.drainOutcomes());
         if (this.pending.length > 40) this.pending = this.pending.slice(-40);

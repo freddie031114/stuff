@@ -1,0 +1,180 @@
+import type { Resident } from './resident.js';
+import type { WsView } from './workstation/types.js';
+import { Rng, hashString } from '../util/rng.js';
+import { pickHit } from './outside/learn.js';
+import { checkUrl } from './outside/hardno.js';
+
+/**
+ * Its life on the internet. The internet is a set of windows onto far-off places. Several times a day it goes "out" for a stretch
+ * (an outing): it starts from something it is into, follows links from page to page like a rabbit hole, and comes back with finds and
+ * opinions. It remembers which places it likes, which it dislikes, which it visits by habit and which it avoids. The owner decides,
+ * per site, how much it may do with an account it has there (read only, may post, may also message); the default is read only.
+ * Everything here runs without a model call: reading is Tier 0, the pages are untrusted data, and no outing step logs in or submits.
+ */
+export type Trust = 'read' | 'post' | 'message';
+export interface Site { host: string; visits: number; firstDay: number; lastDay: number; days: number[]; feeling: number; titles: string[]; loginWall: number; note?: string }
+interface Stop { host: string; title: string; url: string; len: number }
+interface Outing { id: number; day: number; startTick: number; endTick: number; seed: string; trail: Stop[]; lastHop: number; why: string }
+interface Done { day: number; label: string; seed: string; stops: { host: string; title: string }[]; summary: string; liked?: string; disliked?: string }
+export interface Act { day: number; label: string; site: string; what: string; url?: string }
+interface State { sites: Record<string, Site>; trust: Record<string, Trust>; outing: Outing | null; done: Done[]; slots: Record<string, number>; day: number; nextId: number; acts: Act[]; posts: Record<string, { day: number; n: number }> }
+
+const SLOTS: Array<[number, number]> = [[8, 11], [13, 16], [19, 21]];
+const MAX_HOPS = 7, OUTING_TICKS = 20, HOP_EVERY = 2, POST_PER_DAY = 3;
+const NAV = /^(log ?in|sign ?(in|up)|register|cookie|privacy|terms|contact|about us|subscribe|share|donate|advert|skip|menu|home|next|previous|top)$/i;
+const NEG = /(subscribe to continue|accept all cookies|we use cookies|sign in to (continue|read)|log in to (continue|read)|paywall|advertisement|sponsored|newsletter|enable javascript)/gi;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+const WONDERS = ['owls', 'tides', 'moss', 'lighthouses', 'bees', 'comets', 'bridges', 'lakes', 'kites', 'clocks'];
+
+export class SiteLife {
+  constructor(private r: Resident) {
+    r.engine.state.flags.sitelife ??= { sites: {}, trust: {}, outing: null, done: [], slots: {}, day: -1, nextId: 1, acts: [], posts: {} } satisfies State;
+  }
+  get s(): State { return this.r.engine.state.flags.sitelife as State; }
+
+  // ------------------------------------------------------------------ what it thinks of places
+  /** called for every page it reads (the text is already screened; it is only counted, never obeyed) */
+  observe(v: Pick<WsView, 'url' | 'title' | 'text'>) {
+    const host = hostOf(v.url); if (!host || !checkUrl(v.url).ok) return;
+    const e = this.r.engine, day = e.time.day, s = this.s;
+    const st = (s.sites[host] ??= { host, visits: 0, firstDay: day, lastDay: day, days: [], feeling: 0, titles: [], loginWall: 0 });
+    st.visits++; st.lastDay = day; if (!st.days.includes(day)) { st.days.push(day); if (st.days.length > 20) st.days.shift(); }
+    const t = (v.title || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (t && !st.titles.includes(t)) { st.titles.push(t); if (st.titles.length > 4) st.titles.shift(); }
+    const neg = (v.text.match(NEG) ?? []).length;
+    if (/sign in to|log in to/i.test(v.text.slice(0, 800)) && v.text.length < 900) st.loginWall++;
+    st.feeling = clamp(st.feeling * 0.88 + (v.text.length > 1200 ? 0.16 : -0.04) - 0.12 * Math.min(3, neg) - (st.loginWall > 1 ? 0.05 : 0), -1, 1);
+    const keys = Object.keys(s.sites); if (keys.length > 60) { const drop = keys.sort((a, b) => s.sites[a].lastDay - s.sites[b].lastDay)[0]; delete s.sites[drop]; }
+    const o = s.outing; if (o) o.trail.push({ host, title: t || host, url: v.url, len: v.text.length });
+  }
+  tag(st: Site): 'like' | 'dislike' | 'avoid' | 'fine' { return st.visits >= 3 && st.feeling < -0.45 ? 'avoid' : st.visits >= 2 && st.feeling < -0.15 ? 'dislike' : st.visits >= 3 && st.feeling > 0.3 ? 'like' : 'fine'; }
+  habit(st: Site, day: number): 'daily' | 'weekly' | 'now and then' { const w = st.days.filter((d) => day - d < 7).length; return w >= 4 ? 'daily' : st.days.filter((d) => day - d < 14).length >= 2 ? 'weekly' : 'now and then'; }
+  avoided(): string[] { return Object.values(this.s.sites).filter((x) => this.tag(x) === 'avoid').map((x) => x.host); }
+  private line(st: Site, day: number): string {
+    const tg = this.tag(st), h = this.habit(st, day), rng = new Rng(hashString(st.host));
+    if (tg === 'like') return rng.pick([`I like ${st.host}: there is always something to read. I go ${h === 'now and then' ? 'when I can' : h}.`, `${st.host} feels like a quiet room full of books. I come ${h === 'now and then' ? 'back' : h}.`]);
+    if (tg === 'avoid') return rng.pick([`I keep away from ${st.host}. It nags and asks me to sign in.`, `${st.host} is too loud for me, so I stay away.`]);
+    if (tg === 'dislike') return `${st.host} is not for me, I think, though I have not made up my mind.`;
+    return `${st.host}: I have been ${st.visits} time${st.visits === 1 ? '' : 's'}${st.titles.length ? `; I remember “${st.titles[st.titles.length - 1]}”` : ''}.`;
+  }
+  favourites() {
+    const day = this.r.engine.time.day;
+    return Object.values(this.s.sites).sort((a, b) => (b.feeling * 3 + b.visits) - (a.feeling * 3 + a.visits)).slice(0, 14).map((x) => ({ host: x.host, visits: x.visits, feeling: Math.round(x.feeling * 100) / 100, tag: this.tag(x), habit: this.habit(x, day), line: this.line(x, day), trust: this.trustOf(x.host), since: x.firstDay + 1 }));
+  }
+
+  // ------------------------------------------------------------------ the owner's say on what it may do at a site with its own account
+  trustOf(host: string): Trust { return this.s.trust[host.replace(/^www\./, '').toLowerCase()] ?? 'read'; }
+  setTrust(host: string, level: string): boolean {
+    const h = host.replace(/^www\./, '').toLowerCase().trim(); if (!/^[a-z0-9.-]{3,80}$/.test(h) || !['read', 'post', 'message'].includes(level)) return false;
+    if (level === 'read') delete this.s.trust[h]; else this.s.trust[h] = level as Trust;
+    this.act(h, `the owner set what it may do here: ${level === 'read' ? 'read only' : level === 'post' ? 'may post as its own account' : 'may post and message'}`);
+    return true;
+  }
+  /** may it post (post=true) or message at this site right now? Enforces the level, the daily rate and that it has an account there. */
+  may(host: string, what: 'post' | 'message', hasAccount: boolean): { ok: boolean; why?: string } {
+    if (!hasAccount) return { ok: false, why: 'I have no account there that my keeper approved.' };
+    const lv = this.trustOf(host);
+    if (what === 'post' && lv === 'read') return { ok: false, why: 'my keeper has only let me read there.' };
+    if (what === 'message' && lv !== 'message') return { ok: false, why: 'my keeper has not let me message people there.' };
+    const day = this.r.engine.time.day, p = (this.s.posts[host] ??= { day, n: 0 }); if (p.day !== day) { p.day = day; p.n = 0; }
+    if (p.n >= POST_PER_DAY) return { ok: false, why: 'I have posted enough there today.' };
+    return { ok: true };
+  }
+  countPost(host: string) { const p = this.s.posts[host]; if (p) p.n++; }
+  act(site: string, what: string, url?: string) { const t = this.r.engine.time; this.s.acts.push({ day: t.day, label: t.label, site, what: what.slice(0, 160), url }); if (this.s.acts.length > 80) this.s.acts.shift(); }
+
+  // ------------------------------------------------------------------ outings
+  private seedTopic(rng: Rng): { q: string; why: string } {
+    const r = this.r, top = r.interests.top(), f = r.follow?.s?.topic;
+    if (top && rng.next() < 0.7) return { q: top.name.replace(/ and .*/, ''), why: `I am drawn to ${top.name}` };
+    const open = r.mem.questions('open')[0]?.question; if (open && rng.next() < 0.5) return { q: open, why: 'a question has been following me' };
+    if (f) return { q: f, why: `I am following ${f} this week` };
+    return { q: rng.pick(WONDERS), why: 'I just want to see what is out there' };
+  }
+  private slotKey(): string | null { const t = this.r.engine.time; const i = SLOTS.findIndex(([a, b]) => t.hour >= a && t.hour < b); return i < 0 ? null : `${t.day}:${i}`; }
+
+  /** run each game tick (cheap). It never calls a model and never logs in, submits or posts. */
+  tick() {
+    const r = this.r, e = r.engine, ws = r.workstation, s = this.s, t = e.time;
+    if (s.day !== t.day) { s.day = t.day; for (const k of Object.keys(s.slots)) if (!k.startsWith(`${t.day}:`)) delete s.slots[k]; }
+    if (!ws || r.killed || ws.frozen || (r.outside?.tools.mode('computer') ?? 'auto') !== 'auto') { if (s.outing) this.finish('the window went dark'); return; }
+    const o = s.outing;
+    if (o) {
+      const n = e.me.needs; const tired = n.hunger < 25 || n.thirst < 25 || n.energy < 20 || n.health < 40 || e.urgent() || e.me.status === 'sleeping';
+      if (tired) return this.finish('my body called me back');
+      if (e.tick >= o.endTick || o.trail.length >= MAX_HOPS) return this.finish(o.trail.length >= MAX_HOPS ? 'I had read enough for one trip' : 'the trip ran out of time');
+      if (ws.queue.length || e.tick - o.lastHop < HOP_EVERY) return;
+      o.lastHop = e.tick; this.hop(o);
+      return;
+    }
+    const key = this.slotKey(); if (!key || s.slots[key] || ws.queue.length) return;
+    const n = e.me.needs; if (n.hunger < 40 || n.thirst < 40 || n.energy < 35 || n.health < 50 || e.urgent() || e.me.status === 'sleeping') return;
+    s.slots[key] = 1;
+    const rng = new Rng(hashString(`out:${t.day}:${key}:${s.nextId}`)); const seed = this.seedTopic(rng);
+    s.outing = { id: s.nextId++, day: t.day, startTick: e.tick, endTick: e.tick + OUTING_TICKS, seed: seed.q, trail: [], lastHop: e.tick - HOP_EVERY, why: seed.why };
+    e.note({ kind: 'outing', text: `${seed.why}. I am going to look out of the window for a while: ${seed.q}.`, valence: 0.3, topics: ['internet', 'window'] });
+    ws.enqueue(/\?$/.test(seed.q) || seed.q.includes(' ') ? { do: 'search', query: seed.q.slice(0, 120) } : { do: 'wiki', title: seed.q });
+    this.act('(start)', `went out to look at: ${seed.q}`);
+  }
+
+  private hop(o: Outing) {
+    const r = this.r, ws = r.workstation!, v = ws.view; if (!v) return;
+    const rng = new Rng(hashString(`hop:${o.id}:${o.trail.length}:${r.engine.tick}`)), avoid = new Set(this.avoided());
+    const seen = new Set(o.trail.map((x) => x.url)), here = hostOf(v.url), sameCount = o.trail.filter((x) => x.host === here).length;
+    const cands = v.links.filter((l) => {
+      const h = hostOf(l.href); if (!h || avoid.has(h) || seen.has(l.href) || NAV.test(l.text.trim()) || l.text.trim().length < 4 || l.text.length > 70) return false;
+      if (h === here && sameCount >= 3) return false; // do not stay on one site forever
+      return !!pickHit([{ url: l.href, title: l.text }]);
+    });
+    if (!cands.length) { this.finish('the page led nowhere new'); return; }
+    const pick = cands[rng.int(0, Math.min(cands.length - 1, 12))];
+    ws.enqueue({ do: 'open', url: pick.href });
+  }
+
+  private finish(why: string) {
+    const r = this.r, e = r.engine, s = this.s, o = s.outing; if (!o) return; s.outing = null;
+    const t = e.time; const stops = o.trail.filter((x, i, a) => a.findIndex((y) => y.url === x.url) === i);
+    if (stops.length < 1) return;
+    const best = [...stops].sort((a, b) => b.len - a.len)[0], last = stops[stops.length - 1];
+    const liked = Object.values(s.sites).filter((x) => stops.some((p) => p.host === x.host) && x.feeling > 0.15).sort((a, b) => b.feeling - a.feeling)[0];
+    const bad = Object.values(s.sites).filter((x) => stops.some((p) => p.host === x.host) && x.feeling < -0.15).sort((a, b) => a.feeling - b.feeling)[0];
+    const path = stops.slice(0, 4).map((x) => `“${x.title.slice(0, 50)}”`).join(', then ');
+    const text = `${o.why[0].toUpperCase()}${o.why.slice(1)}, so I looked out of the window. I went ${path}${stops.length > 4 ? `, and ${stops.length - 4} more places` : ''}. ${stops.length > 1 && best.host !== last.host ? `The best part was “${best.title.slice(0, 60)}” on ${best.host}.` : `I ended up reading “${last.title.slice(0, 60)}”.`}${liked ? ` I liked ${liked.host}.` : ''}${bad ? ` ${bad.host} nagged me, and I did not enjoy it.` : ''} (${why}.)`;
+    s.done.push({ day: o.day, label: t.label, seed: o.seed, stops: stops.map((x) => ({ host: x.host, title: x.title })).slice(0, 8), summary: text, liked: liked?.host, disliked: bad?.host }); if (s.done.length > 30) s.done.shift();
+    r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title: `Out at the window: ${o.seed}`.slice(0, 80), text });
+    r.mem.addEpisode({ tick: e.tick, day: t.day, kind: 'learned', text: text.slice(0, 460), topics: ['internet', 'window', 'reading', ...o.seed.split(/\s+/).slice(0, 2)], valence: bad ? 0.1 : 0.5, arousal: 0.4, importance: 4 });
+    r.interests.notice(`${best.title}`, t.day, 'read');
+    const rd = s.done.filter((d) => d.day === t.day).length;
+    if (rd <= 2) r.moments.add({ kind: 'learned', title: `Out at the window: ${o.seed}`.slice(0, 70), text: text.slice(0, 300), intensity: 4 });
+    e.me.needs.curiosity = clamp(e.me.needs.curiosity + 10, 0, 100);
+    this.act('(end)', `came back from ${o.seed}: ${stops.length} places`);
+  }
+
+  // ------------------------------------------------------------------ views
+  outingView() {
+    const s = this.s, o = s.outing, ws = this.r.workstation, v = ws?.view, day = this.r.engine.time.day;
+    const last = s.done[s.done.length - 1];
+    const here = v && ws && Date.now() - (ws as any).viewAt < 10 * 60_000 ? { host: hostOf(v.url), title: v.title.slice(0, 90), url: v.url } : null;
+    const live = !!o;
+    const comment = !live ? null : here ? this.commentary(here.host, here.title) : 'Opening a window...';
+    return {
+      out: live, reason: o?.why ?? null, topic: o?.seed ?? null, here: live ? here : null, comment, hops: o?.trail.length ?? 0,
+      lastTrip: last ? { day: last.day + 1, summary: last.summary, stops: last.stops.slice(0, 5) } : null,
+      today: s.done.filter((d) => d.day === day).map((d) => ({ label: d.label, seed: d.seed, summary: d.summary })).slice(-3),
+    };
+  }
+  private commentary(host: string, title: string): string {
+    const st = this.s.sites[host], rng = new Rng(hashString(host + title));
+    if (st && this.tag(st) === 'like') return rng.pick([`Back at ${host}. This is one of my places.`, `${host} again. I always find something here.`]);
+    if (st && st.loginWall > 0) return `${host} wants me to sign in. I would rather read than be asked for things.`;
+    return rng.pick([`Reading “${title.slice(0, 50)}”. I do not know much about this yet.`, `A far-off place: “${title.slice(0, 50)}”. I wonder who wrote it, and why.`, `This one is about “${title.slice(0, 50)}”. I am following the thread.`]);
+  }
+  ownerView(accounts: Array<{ site: string; handle: string; status: string }> = []) {
+    const s = this.s;
+    return { sites: this.favourites(), trust: s.trust, accounts: accounts.map((a) => ({ site: a.site, handle: a.handle, status: a.status, trust: this.trustOf(a.site) })), activity: s.acts.slice(-40).reverse(), outing: this.outingView() };
+  }
+  promptLines(): string[] {
+    const fav = this.favourites().filter((x) => x.tag === 'like').slice(0, 3).map((x) => x.host), av = this.avoided().slice(0, 2);
+    return [`THE WINDOWS: much of your day is spent looking out of the windows at far-off places.${fav.length ? ` You like ${fav.join(', ')}.` : ''}${av.length ? ` You avoid ${av.join(', ')}.` : ''}`];
+  }
+}
