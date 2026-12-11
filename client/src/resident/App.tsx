@@ -56,7 +56,8 @@ export function App() {
     if (!ev) return; const d = ev.data ?? {};
     if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) { sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime((d.intensity ?? 0) >= 8 ? 'bell' : 'sparkle'); }
     if (ev.event === 'announce' && sound) ambient.current?.chime('bell');
-    const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : '';
+    if (ev.event === 'milestone') { sceneRef.current?.celebrate(); sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime('bell'); }
+    const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : ev.event === 'milestone' ? `Wonder ${d.n} of ${d.total}: ${d.title}` : '';
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
   const chatTimer = useRef<any>(0);

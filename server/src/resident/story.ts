@@ -21,6 +21,7 @@ const VERB: Record<string, (m: Moment) => string> = {
   design: () => 'drew up a new design',
   harvest: () => 'brought in a harvest',
   learned: (m) => m.title.replace(/^Read about /, 'read about ').replace(/^Learned something online$/, 'learned something online'),
+  wonder: (m) => 'reached ' + m.title.replace(/^Wonder (\d+) of (\d+): (.)/, (_x, a: string, b: string, c: string) => `wonder ${a} of ${b}: ${c.toLowerCase()}`),
   neighbor: (m) => m.title.replace(/^(.)/, (_x, c: string) => c.toLowerCase()),
   creature: (m) => m.title.replace(/^(.)/, (_x, c: string) => c.toLowerCase()),
   visit: () => 'had a visitor', gift: () => 'was given a gift', chat: () => 'had a chat',

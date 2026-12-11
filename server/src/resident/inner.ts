@@ -183,6 +183,7 @@ export class InnerLife {
       { kind: 'write', w: 0.5 + 2 * t.sensitivity, text: 'Fill fifteen pages of my journal', why: 'Writing helps me see what I actually think.' },
       { kind: 'friend', w: 0.4 + 2.5 * t.sociability, text: 'Make a real friend among the visitors', why: 'It is quiet here; I would like someone to remember me.' },
     ];
+    const rung = this.r.ladder?.nextHint(); if (rung) opts.push({ kind: 'custom', w: 2 + 2 * t.curiosity, text: rung.goalText, why: rung.why });
     if (open.length) opts.push({ kind: 'mystery', w: 3 + 2 * t.curiosity, text: `Solve the mystery of ${open[0]}`, why: 'I cannot stop thinking about it.' });
     const avail = opts.filter((o) => !this.s.goals.some((g) => g.kind === o.kind && g.status !== 'dropped'));
     if (!avail.length) return null;

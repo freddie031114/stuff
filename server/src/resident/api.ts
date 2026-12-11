@@ -180,6 +180,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
 
   // ---------------------------------------------------------------- dares from watchers: data it may accept or refuse, with cooldowns
   const dareHits = new Map<string, number[]>(); let dareDay = ''; let dareToday = 0;
+  app.get('/api/ladder', async () => r.ladder.publicView());
   app.get('/api/neighbors', async () => r.neighbors.publicView());
   app.get('/api/creatures', async () => ({ ...r.creatures.publicView(), scene: r.creatures.sceneList() }));
   app.get('/api/adventures', async () => r.adventures.publicView());

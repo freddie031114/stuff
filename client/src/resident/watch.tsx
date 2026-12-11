@@ -180,8 +180,11 @@ export function Inner() {
 }
 
 export function WorldTab() {
-  const w = useApi<any>('/api/world2', 15000);
+  const w = useApi<any>('/api/world2', 15000); const lad = useApi<any>('/api/ladder', 30000);
   return (<div class="pane"><p class="lede">Strange and lovely things in this world: rare skies, hidden places and small mysteries.</p>
+    {lad && <><h3>Wonders {lad.done} of {lad.total}</h3><div class="ladder" role="img" aria-label={`${lad.done} of ${lad.total} wonders reached`}>{lad.rungs.map((x: any) => <i key={x.id} class={x.done ? 'on' : ''} title={x.done ? `${x.title} (day ${x.day + 1})` : '???'} />)}</div>
+      {lad.recent.slice(0, 3).map((x: any) => <p key={x.id} class="note">🪜 <b>{x.title}</b> <small>day {x.day + 1}</small><br />{x.line}</p>)}
+      {lad.next.length ? <p class="note">Next, maybe: {lad.next.map((x: any) => x.title).join(' · ')}</p> : null}</>}
     <h3>Mysteries</h3>{!w?.mysteries?.length && <p class="empty">Nothing mysterious has appeared yet.</p>}
     {w?.mysteries?.map((m: any) => <div key={m.id} class="mystery"><b>{m.status === 'solved' ? '🗝️ Solved: ' : '❓ '}{m.title}</b><p class="note">{m.intro}</p>
       <ol>{m.clues.map((c: any, i: number) => <li key={i}>{c ? <><b>{c.title}.</b> {c.text}</> : <i>an undiscovered clue…</i>}</li>)}</ol>{m.reveal && <p class="reveal">{m.reveal}</p>}</div>)}

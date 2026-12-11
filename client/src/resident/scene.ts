@@ -224,6 +224,24 @@ export class ResidentScene {
     const home = this.world?.places?.home;
     if (home && x.specimens > 0) { const hx = home.x + 3.5, hz = home.y - 1.5; const hh = inside(Math.floor(hx), Math.floor(hz)) ? this.h(Math.floor(hx), Math.floor(hz)) : 0; add(new THREE.BoxGeometry(0.7, 1.1, 0.35), std('#7a5a3a'), hx, hh + 0.55, hz); for (let i = 0; i < Math.min(12, x.specimens); i++) add(new THREE.SphereGeometry(0.06, 6, 5), std(new THREE.Color().setHSL((i * 0.13) % 1, 0.5, 0.6)), hx - 0.22 + (i % 4) * 0.15, hh + 0.3 + Math.floor(i / 4) * 0.3, hz + 0.19); }
   }
+  /** a small celebration: a burst of warm sparks that rise and fade around it (skipped with reduce-motion) */
+  private burst: { pts: THREE.Points; vel: Float32Array; t0: number } | null = null;
+  celebrate() {
+    if (this.reduceMotion) return;
+    if (this.burst) { this.scene.remove(this.burst.pts); this.burst.pts.geometry.dispose(); }
+    const n = 70, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), b = this.body.position;
+    for (let i = 0; i < n; i++) { pos[i * 3] = b.x; pos[i * 3 + 1] = b.y + 0.8; pos[i * 3 + 2] = b.z; const a = Math.random() * 6.28, s = 0.8 + Math.random() * 1.6; vel[i * 3] = Math.cos(a) * s; vel[i * 3 + 1] = 1.6 + Math.random() * 2.2; vel[i * 3 + 2] = Math.sin(a) * s; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffd36a, size: 0.14, transparent: true, opacity: 1, depthWrite: false })); this.scene.add(pts);
+    this.burst = { pts, vel, t0: this.clock.elapsedTime };
+  }
+  private tickBurst(dt: number, t: number) {
+    const B = this.burst; if (!B) return; const age = t - B.t0;
+    if (age > 3.2) { this.scene.remove(B.pts); B.pts.geometry.dispose(); this.burst = null; return; }
+    const a = B.pts.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < a.count; i++) { B.vel[i * 3 + 1] -= 2.6 * dt; a.setXYZ(i, a.getX(i) + B.vel[i * 3] * dt, a.getY(i) + B.vel[i * 3 + 1] * dt, a.getZ(i) + B.vel[i * 3 + 2] * dt); }
+    a.needsUpdate = true; (B.pts.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - age / 3.2);
+  }
   setNeighbors(list: NView[] | null) { this.neighbors.setList(list ?? []); }
   setCreatures(list: CView[] | null) { this.realCreatures = list?.length ?? 0; this.creatures.setList(list ?? []); }
   private tickExtras(t: number) {
@@ -414,7 +432,7 @@ export class ResidentScene {
       const c = this.controls.target, want = new THREE.Vector3(c.x + Math.sin(this.camAngle) * this.camDist * Math.cos(elev), c.y + this.camDist * Math.sin(elev), c.z + Math.cos(this.camAngle) * this.camDist * Math.cos(elev));
       this.camera.position.lerp(want, Math.min(1, dt * 1.4));
     }
-    this.tickSky(dt, t); this.tickCritter(t); this.tickExtras(t); this.neighbors.reduce = this.reduceMotion; this.neighbors.tick(dt, t); this.creatures.reduce = this.reduceMotion; this.creatures.tick(dt, t, { daylight: s?.time.daylight ?? 1, weather: s?.weather ?? 'clear' });
+    this.tickSky(dt, t); this.tickCritter(t); this.tickExtras(t); this.neighbors.reduce = this.reduceMotion; this.neighbors.tick(dt, t); this.tickBurst(dt, t); this.creatures.reduce = this.reduceMotion; this.creatures.tick(dt, t, { daylight: s?.time.daylight ?? 1, weather: s?.weather ?? 'clear' });
     // time of day
     const daylight = s?.time.daylight ?? 1, hour = s ? s.time.hour + s.time.minute / 60 : 12;
     const sunA = ((hour - 6) / 12) * Math.PI;

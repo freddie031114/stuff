@@ -4,7 +4,7 @@ import type { Resident } from './resident.js';
  * "Today": the short list a watcher reads first. What it is in the middle of (an adventure or a dare), what it last made up, what it
  * is into, and the last adventure with a replay. Built only from its own state, in its own words.
  */
-export interface TodayItem { kind: 'adventure' | 'dare' | 'invention' | 'interest' | 'project' | 'neighbors'; icon: string; label: string; text: string; tab?: string; momentId?: number }
+export interface TodayItem { kind: 'adventure' | 'dare' | 'invention' | 'interest' | 'project' | 'neighbors' | 'wonder'; icon: string; label: string; text: string; tab?: string; momentId?: number }
 
 export function todayView(r: Resident) {
   const e = r.engine, day = e.time.day, items: TodayItem[] = [];
@@ -22,5 +22,7 @@ export function todayView(r: Resident) {
   const top = r.interests.top();
   if (top) items.push({ kind: 'interest', icon: '🔍', label: 'Into', text: `${top.name}${top.depth >= 2 ? ' (deep down the rabbit hole)' : ''}: ${top.blurb}`, tab: 'inner' });
   if (items.length < 4) { const w = r.workshop.publicView().project; if (w) items.push({ kind: 'project', icon: '🛠️', label: 'Making', text: w.title, tab: 'world' }); }
+  const lad = r.ladder.publicView(); const nx = lad.next[0];
+  if (items.length < 5 && nx) items.push({ kind: 'wonder', icon: '🪜', label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: 'world' });
   return { day: day + 1, items: items.slice(0, 5), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
 }
