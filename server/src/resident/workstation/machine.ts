@@ -63,7 +63,7 @@ case "$cmd" in
     [ -n "$want" ] || { echo "nothing new to install (already present, or not found)"; exit 0; }
     echo "fetching: $want"
     /usr/bin/apt-get -o Debug::NoLocking=1 -o Acquire::http::Proxy="$http_proxy" download $want >/dev/null
-    for f in *.deb; do /usr/bin/dpkg-deb -x "$f" "$MACHINE_ROOT"; done; rm -f ./*.deb
+    for f in *.deb; do /usr/bin/dpkg-deb --fsys-tarfile "$f" | /usr/bin/tar -x -C "$MACHINE_ROOT" --no-same-owner; done; rm -f ./*.deb
     echo "installed into the machine: $want";;
   update|upgrade|dist-upgrade|clean|autoclean|autoremove) echo "ok (nothing to do: the package lists are the system's and your packages live in your own root folder)";;
   *) echo "only 'install' is supported in this machine"; exit 1;;
@@ -79,11 +79,11 @@ esac
     const lib = path.join(this.root, 'usr/lib/x86_64-linux-gnu');
     const e: Record<string, string> = {
       HOME: this.home, USER: 'kami', LOGNAME: 'kami', SHELL: '/bin/bash', LANG: 'C.UTF-8', TERM: 'xterm', TMPDIR: this.tmp,
-      PATH: [path.join(this.home, '.local/bin'), path.join(this.root, 'usr/bin'), path.join(this.root, 'usr/sbin'), ...(this.o.pathExtra ?? []), '/usr/local/bin', '/usr/bin', '/bin'].join(':'),
+      PATH: [path.join(this.home, '.local/bin'), path.join(this.root, 'usr/bin'), path.join(this.root, 'usr/sbin'), path.join(this.root, 'usr/games'), ...(this.o.pathExtra ?? []), '/usr/local/bin', '/usr/bin', '/bin'].join(':'),
       LD_LIBRARY_PATH: `${lib}:${path.join(this.root, 'usr/lib')}`,
       PYTHONUSERBASE: path.join(this.home, '.local'), PYTHONPATH: path.join(this.root, 'usr/lib/python3/dist-packages'), NPM_CONFIG_PREFIX: path.join(this.home, '.local'), NPM_CONFIG_CACHE: path.join(this.tmp, 'npm'), PIP_CACHE_DIR: path.join(this.tmp, 'pip'),
       XDG_CONFIG_HOME: path.join(this.home, '.config'), XDG_DATA_HOME: path.join(this.home, '.local/share'), XDG_CACHE_HOME: path.join(this.tmp, 'cache'),
-      PIP_BREAK_SYSTEM_PACKAGES: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
+      PIP_BREAK_SYSTEM_PACKAGES: '1', PIP_ROOT_USER_ACTION: 'ignore', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
     };
     e.MACHINE_ROOT = this.root;
     if (this.o.fakeRoot) Object.assign(e, { USER: 'root', LOGNAME: 'root', PROOT_TMP_DIR: this.tmp });
@@ -121,9 +121,19 @@ esac
 
   // ------------------------------------------------------------------ commands
   private launch(cmd: string, logFd?: number): ChildProcess {
-    const inner = this.o.fakeRoot ? [this.o.fakeRoot, '-0', '-w', this.home, '/bin/bash', '-c', cmd] : ['/bin/bash', '-c', cmd];
+    const inner = this.o.fakeRoot ? [this.o.fakeRoot, '-0', ...this.rootBinds(), '-w', this.home, '/bin/bash', '-c', cmd] : ['/bin/bash', '-c', cmd];
     const argv = (this.o.confine ?? ((a) => a))(inner, { home: this.home, root: this.root, tmp: this.tmp });
     return spawn(argv[0], argv.slice(1), { cwd: this.home, env: this.env(), detached: true, stdio: logFd !== undefined ? ['ignore', logFd, logFd] : ['ignore', 'pipe', 'pipe'] });
+  }
+  /** installed packages expect their files under /usr/share/<pkg>, /usr/lib/<pkg>, /usr/games; show the machine's own copies there, but only where the host has nothing of that name (so the host's files are never shadowed) */
+  private rootBinds(): string[] {
+    const out: string[] = [];
+    for (const d of ['usr/share', 'usr/lib', 'usr/libexec']) {
+      let names: string[] = []; try { names = fs.readdirSync(path.join(this.root, d)); } catch { continue; }
+      for (const n of names.slice(0, 200)) { if (!/^[\w.+-]+$/.test(n) || fs.existsSync(`/${d}/${n}`)) continue; out.push('-b', `${path.join(this.root, d, n)}:/${d}/${n}`); }
+    }
+    if (!fs.existsSync('/usr/games') && fs.existsSync(path.join(this.root, 'usr/games'))) out.push('-b', `${path.join(this.root, 'usr/games')}:/usr/games`);
+    return out;
   }
   private running() { return [...this.jobs.values()].filter((j) => j.endedAt === undefined); }
   private guard(cmd: string): string | null {
@@ -251,5 +261,5 @@ esac
   }
   siteFiles(): string[] { const out: string[] = []; const walk = (d: string, pre: string) => { try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name.startsWith('.')) continue; if (e.isDirectory()) walk(path.join(d, e.name), `${pre}${e.name}/`); else out.push(pre + e.name); } } catch { /* none */ } }; walk(path.join(this.home, 'site'), ''); return out.slice(0, 50); }
 
-  status() { return { running: this.running().length, cron: this.cron.length, diskMB: Math.round(this.diskBytes() / 1e6), snapshots: this.snapshots(), site: this.siteFiles(), stopped: this.killed }; }
+  status() { return { running: this.running().length, cron: this.cron.length, diskMB: Math.round(this.diskBytes() / 1e6), snapshots: this.snapshots(), site: this.siteFiles(), stopped: this.killed, fakeRoot: !!this.o.fakeRoot }; }
 }

@@ -1501,7 +1501,7 @@ case "$cmd" in
     [ -n "$want" ] || { echo "nothing new to install (already present, or not found)"; exit 0; }
     echo "fetching: $want"
     /usr/bin/apt-get -o Debug::NoLocking=1 -o Acquire::http::Proxy="$http_proxy" download $want >/dev/null
-    for f in *.deb; do /usr/bin/dpkg-deb -x "$f" "$MACHINE_ROOT"; done; rm -f ./*.deb
+    for f in *.deb; do /usr/bin/dpkg-deb --fsys-tarfile "$f" | /usr/bin/tar -x -C "$MACHINE_ROOT" --no-same-owner; done; rm -f ./*.deb
     echo "installed into the machine: $want";;
   update|upgrade|dist-upgrade|clean|autoclean|autoremove) echo "ok (nothing to do: the package lists are the system's and your packages live in your own root folder)";;
   *) echo "only 'install' is supported in this machine"; exit 1;;
@@ -1527,7 +1527,7 @@ esac
       LANG: "C.UTF-8",
       TERM: "xterm",
       TMPDIR: this.tmp,
-      PATH: [path3.join(this.home, ".local/bin"), path3.join(this.root, "usr/bin"), path3.join(this.root, "usr/sbin"), ...this.o.pathExtra ?? [], "/usr/local/bin", "/usr/bin", "/bin"].join(":"),
+      PATH: [path3.join(this.home, ".local/bin"), path3.join(this.root, "usr/bin"), path3.join(this.root, "usr/sbin"), path3.join(this.root, "usr/games"), ...this.o.pathExtra ?? [], "/usr/local/bin", "/usr/bin", "/bin"].join(":"),
       LD_LIBRARY_PATH: `${lib}:${path3.join(this.root, "usr/lib")}`,
       PYTHONUSERBASE: path3.join(this.home, ".local"),
       PYTHONPATH: path3.join(this.root, "usr/lib/python3/dist-packages"),
@@ -1538,6 +1538,7 @@ esac
       XDG_DATA_HOME: path3.join(this.home, ".local/share"),
       XDG_CACHE_HOME: path3.join(this.tmp, "cache"),
       PIP_BREAK_SYSTEM_PACKAGES: "1",
+      PIP_ROOT_USER_ACTION: "ignore",
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_TERMINAL_PROMPT: "0"
     };
@@ -1620,9 +1621,27 @@ esac
   }
   // ------------------------------------------------------------------ commands
   launch(cmd, logFd) {
-    const inner = this.o.fakeRoot ? [this.o.fakeRoot, "-0", "-w", this.home, "/bin/bash", "-c", cmd] : ["/bin/bash", "-c", cmd];
+    const inner = this.o.fakeRoot ? [this.o.fakeRoot, "-0", ...this.rootBinds(), "-w", this.home, "/bin/bash", "-c", cmd] : ["/bin/bash", "-c", cmd];
     const argv = (this.o.confine ?? ((a) => a))(inner, { home: this.home, root: this.root, tmp: this.tmp });
     return spawn(argv[0], argv.slice(1), { cwd: this.home, env: this.env(), detached: true, stdio: logFd !== void 0 ? ["ignore", logFd, logFd] : ["ignore", "pipe", "pipe"] });
+  }
+  /** installed packages expect their files under /usr/share/<pkg>, /usr/lib/<pkg>, /usr/games; show the machine's own copies there, but only where the host has nothing of that name (so the host's files are never shadowed) */
+  rootBinds() {
+    const out = [];
+    for (const d of ["usr/share", "usr/lib", "usr/libexec"]) {
+      let names = [];
+      try {
+        names = fs4.readdirSync(path3.join(this.root, d));
+      } catch {
+        continue;
+      }
+      for (const n of names.slice(0, 200)) {
+        if (!/^[\w.+-]+$/.test(n) || fs4.existsSync(`/${d}/${n}`)) continue;
+        out.push("-b", `${path3.join(this.root, d, n)}:/${d}/${n}`);
+      }
+    }
+    if (!fs4.existsSync("/usr/games") && fs4.existsSync(path3.join(this.root, "usr/games"))) out.push("-b", `${path3.join(this.root, "usr/games")}:/usr/games`);
+    return out;
   }
   running() {
     return [...this.jobs.values()].filter((j) => j.endedAt === void 0);
@@ -1883,7 +1902,7 @@ ${t.slice(-MAX_OUT * 2 / 3)}` : over ? t + "\n[output cut]" : t;
     return out.slice(0, 50);
   }
   status() {
-    return { running: this.running().length, cron: this.cron.length, diskMB: Math.round(this.diskBytes() / 1e6), snapshots: this.snapshots(), site: this.siteFiles(), stopped: this.killed };
+    return { running: this.running().length, cron: this.cron.length, diskMB: Math.round(this.diskBytes() / 1e6), snapshots: this.snapshots(), site: this.siteFiles(), stopped: this.killed, fakeRoot: !!this.o.fakeRoot };
   }
 };
 

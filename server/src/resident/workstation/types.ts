@@ -31,7 +31,7 @@ export interface WsResult { ok: boolean; view?: WsView; needsApproval?: WsApprov
 export interface WsState {
   mode: string; stopped: boolean; url: string; title: string; actionsToday: number; busy: boolean; lastActionAt: number;
   log: Array<{ ts: number; do: string; target: string; ok: boolean; note?: string }>; files: string[]; fileInfo?: Array<{ name: string; size: number; at: number }>; preflight: string[]; proxy?: { allowed: number; denied: number };
-  machine?: { running: number; cron: number; diskMB: number; snapshots: string[]; site: string[]; stopped: boolean; sandbox: string; sites: { allowed: string[]; any: boolean; defaults: string[] }; shellNet: { allowed: number; denied: number } };
+  machine?: { fakeRoot?: boolean; running: number; cron: number; diskMB: number; snapshots: string[]; site: string[]; stopped: boolean; sandbox: string; sites: { allowed: string[]; any: boolean; defaults: string[] }; shellNet: { allowed: number; denied: number } };
 }
 
 export const ACTIONS = ['open', 'click', 'type', 'submit', 'scroll', 'back', 'read', 'screenshot', 'save', 'download', 'write_file', 'read_file', 'list_files', 'search', 'feed', 'wiki', 'api', 'sh', 'jobs', 'job_log', 'job_stop', 'put', 'cat', 'ls', 'edit', 'install', 'cron', 'snapshot', 'restore', 'reset'] as const;
