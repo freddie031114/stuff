@@ -131,3 +131,6 @@ The owner said, in their own words, "set up the hands-off setup with the per-min
 2. Also run `ops/workstation/install-proot.sh` (owner approved it already) and wire proot -0 into the machine's shell as you described. If the safety layer refuses it again, say so in OUTBOX.md and do not work around it.
 3. Make sure autopilot.sh's hourly run installs the watcher too (it already calls inbox-install.sh) and that the ntfy notifier fires for inbox runs.
 Reply in OUTBOX.md and message the overseer when it works.
+
+## 2026-12-11 — message 8 (watcher ping)
+Harmless test. Append one line to deploy/OUTBOX.md: "ping received by the watcher at <time Taiwan>", commit, push. Nothing else.
