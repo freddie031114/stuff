@@ -5429,618 +5429,6 @@ Your previous reply was not valid JSON for the required shape. Reply with ONLY t
   }
 });
 
-// server/src/resident/story.ts
-function phrases(ms) {
-  const out = [];
-  const clues = ms.filter((m2) => m2.kind === "clue"), finds = ms.filter((m2) => m2.kind === "find");
-  const solved = ms.some((m2) => m2.kind === "mystery" && m2.title.startsWith("Solved"));
-  for (const m2 of ms) {
-    if (m2.kind === "clue") {
-      if (m2 === clues[0]) out.push(clues.length > 1 ? `followed ${clues.length} clues (${join(clues.map((c2) => c2.title.replace(/^Found /, "")))})` : verb(m2));
-      continue;
-    }
-    if (m2.kind === "find") {
-      if (m2 === finds[0]) out.push(finds.length > 1 ? `found ${join(finds.map((c2) => c2.title.replace(/^Found /, "")))}` : verb(m2));
-      continue;
-    }
-    if (m2.kind === "mystery" && solved && !m2.title.startsWith("Solved")) continue;
-    out.push(verb(m2));
-  }
-  const seen = /* @__PURE__ */ new Map();
-  for (const p2 of out) seen.set(p2, (seen.get(p2) ?? 0) + 1);
-  return [...seen.entries()].map(([p2, n2]) => n2 > 1 ? `${p2} (${n2 === 2 ? "twice" : n2 + " times"})` : p2);
-}
-function looksRaw(t2) {
-  const hits = (t2.match(RAW_MARKERS) ?? []).length;
-  return hits >= 2 || /^On [\w.-]+: [\w.-]+\.(com|org|net|edu|gov)\b/.test(t2) || /^\[/.test(t2);
-}
-function learnedLine(j2) {
-  const body = j2.text.split(/\n\n\(Source/)[0].replace(/^On [\w.-]+: /, "").replace(/\s+/g, " ").trim();
-  if (body.length < 12 || looksRaw(j2.text.split(/\n\n\(Source/)[0])) return null;
-  const sentence2 = body.match(/^.{12,}?[.!?](?=\s|$)/)?.[0] ?? body;
-  return sentence2.length > 160 ? sentence2.slice(0, 157).trimEnd() + "\u2026" : sentence2;
-}
-function learnedOnDay(r2, day2) {
-  return r2.mem.journal({ day: day2, kind: "learning", limit: 10 }).map(learnedLine).filter((x2) => !!x2).slice(0, 2);
-}
-function storyFeed(r2, opts = {}) {
-  const name = r2.me.name ?? "The Resident";
-  const nowDay = r2.engine.time.day, from = Math.max(0, nowDay - (opts.days ?? 14) + 1);
-  const rows = r2.mem.db.prepare("SELECT * FROM moments WHERE day >= ? AND intensity >= 4 ORDER BY id").all(from);
-  const byDay = /* @__PURE__ */ new Map();
-  for (const x2 of rows) {
-    const m2 = { ...x2, trail: [] };
-    (byDay.get(m2.day) ?? byDay.set(m2.day, []).get(m2.day)).push(m2);
-  }
-  const moods = new Map(r2.inner.s.moodDays.map((d2) => [d2.day, d2.word]));
-  const out = [];
-  for (let d2 = nowDay; d2 >= from; d2--) {
-    const ms = (byDay.get(d2) ?? []).sort((a2, b2) => b2.intensity - a2.intensity || a2.id - b2.id);
-    const top2 = ms.slice(0, 4).sort((a2, b2) => a2.id - b2.id);
-    const mood = d2 === nowDay ? r2.me.mood.word : moods.get(d2) ?? null;
-    const text = top2.length ? `${name} ${join(phrases(top2))}.${mood ? ` Feeling ${mood}.` : ""}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ""}.`;
-    const learned = learnedOnDay(r2, d2);
-    const learnedText = learned.length ? ` It wrote down what it learned: \u201C${learned[0]}\u201D` : "";
-    out.push({ day: d2, text: text.replace(/\.\.$/, ".") + learnedText, mood, learned, items: ms.slice(0, 8).map((m2) => ({ id: m2.id, tick: m2.tick, kind: m2.kind, title: m2.title, intensity: m2.intensity, x: m2.x, y: m2.y })) });
-  }
-  return out;
-}
-function recap(r2, sinceTick) {
-  const e2 = r2.engine, name = r2.me.name ?? "The Resident";
-  const ms = r2.moments.list({ sinceTick, minIntensity: 4, limit: 200 }).reverse();
-  const hours = Math.max(0, Math.round((e2.tick - sinceTick) * 10 / 60));
-  const days = Math.floor((e2.tick - sinceTick) * 10 / 1440);
-  const top2 = [...ms].sort((a2, b2) => b2.intensity - a2.intensity).slice(0, 5).sort((a2, b2) => a2.id - b2.id);
-  const gone = days >= 1 ? `${days} day${days > 1 ? "s" : ""}` : `${hours} hour${hours === 1 ? "" : "s"}`;
-  return {
-    gone,
-    ticks: e2.tick - sinceTick,
-    count: ms.length,
-    summary: top2.length ? `While you were away (${gone} of ${name}'s life): ${name} ${join(top2.map(verb))}.` : `While you were away (${gone}), ${name} had a quiet time.`,
-    highlights: top2.map((m2) => ({ id: m2.id, kind: m2.kind, title: m2.title, text: m2.text, day: m2.day, label: m2.label, intensity: m2.intensity, x: m2.x, y: m2.y }))
-  };
-}
-function esc(s2) {
-  return s2.replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-}
-function blogPosts(r2, limit = 40) {
-  const rows = r2.mem.journal({ limit: limit * 3 }).filter((j2) => ["reflection", "weekly", "note", "revision", "first_waking", "entry", "post"].includes(j2.kind) && !/^(Resting)$/.test(j2.title)).slice(0, limit);
-  return rows.map((j2) => ({ id: j2.id, day: j2.day, kind: j2.kind, title: j2.title, text: j2.text }));
-}
-function renderBlog(r2, opts = {}) {
-  const name = r2.me.name ?? "The Resident";
-  const posts = blogPosts(r2, 60);
-  const sel = opts.post ? posts.filter((p2) => p2.id === opts.post) : posts;
-  const css = "body{font:17px/1.6 Georgia,serif;max-width:40rem;margin:0 auto;padding:1rem 1rem 4rem;background:#fbf7ef;color:#2b2420}h1{font-size:1.6rem;margin:.4rem 0}article{border-top:1px solid #d9cdb8;padding:1rem 0}h2{font-size:1.15rem;margin:.2rem 0}small,.ai{color:#6b5d4f;font:14px system-ui}.ai{background:#efe4cf;padding:.5rem .75rem;border-radius:8px;display:block;margin:.6rem 0 1rem}a{color:#8a4a1c}p{white-space:pre-wrap}";
-  const body = sel.map((p2) => `<article id="p${p2.id}"><small>Day ${p2.day + 1} \xB7 ${esc(p2.kind.replace("_", " "))}</small><h2><a href="/blog/${p2.id}">${esc(p2.title)}</a></h2><p>${esc(p2.text)}</p></article>`).join("") || "<p>Nothing written yet. Check back after the first night.</p>";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)}: a journal written by an AI</title><link rel="alternate" type="application/rss+xml" href="/blog.rss"><style>${css}</style></head><body><h1>${esc(name)}'s journal</h1><span class="ai">Written by ${esc(name)}, an <b>AI</b> living in a small simulated world. It is not a human, and none of this happened to a person. <a href="/">Watch it live</a> \xB7 <a href="/blog.rss">RSS</a></span>${body}</body></html>`;
-}
-function renderRss(r2, base) {
-  const name = r2.me.name ?? "The Resident";
-  const posts = blogPosts(r2, 30);
-  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(name)}'s journal (an AI)</title><link>${esc(base)}/blog</link><description>A journal written by an AI living in a small simulated world.</description>${posts.map((p2) => `<item><title>${esc(p2.title)}</title><link>${esc(base)}/blog/${p2.id}</link><guid>${esc(base)}/blog/${p2.id}</guid><description>${esc(p2.text)}</description></item>`).join("")}</channel></rss>`;
-}
-var VERB, verb, join, RAW_MARKERS;
-var init_story = __esm({
-  "server/src/resident/story.ts"() {
-    "use strict";
-    VERB = {
-      discovery: (m2) => m2.text.replace(/^Discovered /, "worked out ").replace(/!.*$/, "").toLowerCase(),
-      build: (m2) => /^First/.test(m2.title) ? m2.title.toLowerCase().replace(/^first /, "built the first ") : "built something new",
-      collapse: () => "had a hard moment and had to recover",
-      sick: () => "felt ill after something it ate",
-      find: (m2) => m2.title.replace(/^Found /, "found "),
-      clue: (m2) => m2.title.replace(/^Found /, "found a clue: "),
-      mystery: (m2) => m2.title.startsWith("Solved") ? m2.title.replace("Solved:", "solved the mystery of").replace("of the", "of the") : m2.title.replace("A mystery:", "noticed a mystery:"),
-      sky: (m2) => `watched ${m2.title.replace(/^First /, "its first ").toLowerCase()}`,
-      goal: (m2) => m2.title === "Goal reached" ? `reached a goal: ${m2.text.toLowerCase()}` : `chose a new goal: ${m2.text.toLowerCase()}`,
-      creation: (m2) => m2.title.replace(/^Made: (.)/, (_x, c2) => `made ${c2.toLowerCase()}`),
-      place: (m2) => m2.title.replace(/^Named a place: /, "named a place ").replace("Named a place", "named a place"),
-      design: () => "drew up a new design",
-      harvest: () => "brought in a harvest",
-      learned: (m2) => m2.title.replace(/^Read about /, "read about ").replace(/^Learned something online$/, "learned something online"),
-      visit: () => "had a visitor",
-      gift: () => "was given a gift",
-      chat: () => "had a chat"
-    };
-    VERB.gather = () => "came back with a good haul";
-    verb = (m2) => VERB[m2.kind] ? VERB[m2.kind](m2) : /^an? (moment|night|day)$/i.test(m2.title) ? `had ${m2.title.toLowerCase()} worth remembering` : m2.title.toLowerCase();
-    join = (a2) => a2.length <= 1 ? a2[0] ?? "" : `${a2.slice(0, -1).join(", ")} and ${a2[a2.length - 1]}`;
-    RAW_MARKERS = /jump to content|main menu|toggle the table|log in|sign up|create account|security verification|verif(y|ies) (that )?you|are not a bot|form fields|cookie|subscribe|skip to|privacy policy|javascript|captcha|dictionary|thesaurus/gi;
-  }
-});
-
-// server/src/resident/memory.ts
-import Database from "better-sqlite3";
-import fs2 from "node:fs";
-import path3 from "node:path";
-function jaccard(a2, b2) {
-  const x2 = new Set(tokens(a2)), y2 = new Set(tokens(b2));
-  if (!x2.size || !y2.size) return 0;
-  let n2 = 0;
-  for (const t2 of x2) if (y2.has(t2)) n2++;
-  return n2 / (x2.size + y2.size - n2);
-}
-function topicDomain(topic) {
-  if (topic.startsWith("visitor:")) return "people";
-  for (const [d2, re2] of DOMAIN) if (re2.test(topic)) return d2;
-  return "topic";
-}
-function tfidfRelevance(q2, docs) {
-  if (!q2.length) return docs.map(() => 0);
-  const N2 = docs.length;
-  const df = /* @__PURE__ */ new Map();
-  for (const d2 of docs) for (const t2 of new Set(d2)) df.set(t2, (df.get(t2) ?? 0) + 1);
-  const raw = docs.map((d2) => {
-    if (!d2.length) return 0;
-    const tf = /* @__PURE__ */ new Map();
-    for (const t2 of d2) tf.set(t2, (tf.get(t2) ?? 0) + 1);
-    let s2 = 0;
-    for (const t2 of new Set(q2)) {
-      const f2 = tf.get(t2);
-      if (f2) s2 += f2 / d2.length * Math.log(1 + N2 / (df.get(t2) ?? 1));
-    }
-    return s2;
-  });
-  const max = Math.max(...raw);
-  return max > 0 ? raw.map((r2) => r2 / max) : raw;
-}
-var SCHEMA, clamp, STOP, tokens, DOMAIN, Memory;
-var init_memory = __esm({
-  "server/src/resident/memory.ts"() {
-    "use strict";
-    SCHEMA = `
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, json TEXT NOT NULL, tick INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS episodes (id INTEGER PRIMARY KEY AUTOINCREMENT, tick INTEGER NOT NULL, day INTEGER NOT NULL, place TEXT, kind TEXT NOT NULL DEFAULT 'life',
-  text TEXT NOT NULL, people TEXT NOT NULL DEFAULT '[]', topics TEXT NOT NULL DEFAULT '[]', valence REAL NOT NULL, arousal REAL NOT NULL, importance REAL NOT NULL, links TEXT NOT NULL DEFAULT '[]', archived INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX IF NOT EXISTS idx_ep_day ON episodes(day); CREATE INDEX IF NOT EXISTS idx_ep_arch ON episodes(archived, tick);
-CREATE TABLE IF NOT EXISTS tastes (key TEXT PRIMARY KEY, domain TEXT NOT NULL, topic TEXT NOT NULL, affect REAL NOT NULL, count INTEGER NOT NULL, trend REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'forming',
-  peak REAL NOT NULL DEFAULT 0, supporters TEXT NOT NULL DEFAULT '[]', recent TEXT NOT NULL DEFAULT '[]', first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, logged REAL NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS beliefs (id INTEGER PRIMARY KEY AUTOINCREMENT, statement TEXT NOT NULL, confidence REAL NOT NULL, evidence TEXT NOT NULL DEFAULT '[]', source TEXT NOT NULL DEFAULT 'experience',
-  reliability REAL NOT NULL DEFAULT 0.8, first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'held', history TEXT NOT NULL DEFAULT '[]', topic TEXT);
-CREATE TABLE IF NOT EXISTS skills (name TEXT PRIMARY KEY, level REAL NOT NULL, practice REAL NOT NULL DEFAULT 0, first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, milestone INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS journal (id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL, tick INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, data TEXT);
-CREATE TABLE IF NOT EXISTS changes (id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL, tick INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, title TEXT NOT NULL, before TEXT, after TEXT, because TEXT NOT NULL, episodes TEXT NOT NULL DEFAULT '[]');
-CREATE INDEX IF NOT EXISTS idx_changes_day ON changes(day);
-CREATE TABLE IF NOT EXISTS self_versions (version INTEGER PRIMARY KEY, day INTEGER NOT NULL, tick INTEGER NOT NULL, doc TEXT NOT NULL, summary TEXT NOT NULL, changes TEXT NOT NULL DEFAULT '[]', stays TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS growth (day INTEGER PRIMARY KEY, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, name TEXT NOT NULL, familiarity REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 20, warmth REAL NOT NULL DEFAULT 0, impression TEXT NOT NULL DEFAULT '', first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, messages INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS summaries (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, start_day INTEGER NOT NULL, end_day INTEGER NOT NULL, text TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS curiosity (id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', interest REAL NOT NULL DEFAULT 0.5, created_day INTEGER NOT NULL, answered_day INTEGER, notes TEXT NOT NULL DEFAULT '[]', topic TEXT);
-CREATE TABLE IF NOT EXISTS sources (domain TEXT PRIMARY KEY, uses INTEGER NOT NULL DEFAULT 0, good INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', start_day INTEGER NOT NULL, end_day INTEGER, goals TEXT NOT NULL DEFAULT '[]', log TEXT NOT NULL DEFAULT '[]');
-CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, role TEXT, kind TEXT, model TEXT, tokens_in INTEGER, tokens_out INTEGER, cached_in INTEGER, cost REAL, ms INTEGER, ok INTEGER);
-CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NULL);
-`;
-    clamp = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
-    STOP = new Set("the a an and or of to in on at is it i my me was were be been am are this that with for as but so if then by from up out not no do did have has had".split(" "));
-    tokens = (s2) => s2.toLowerCase().replace(/[^a-z0-9\s_]/g, " ").split(/\s+/).filter((w2) => w2.length > 2 && !STOP.has(w2));
-    DOMAIN = [
-      ["place", /^(pond|forest|hills?|clearing|shore|meadow|home|garden|stream|hut|lookout|dock|workshop|gallery|stars?|woods)$/],
-      ["food", /^(berries|fruit|nuts|fish|mushrooms|herbs|grain|flatbread|stew|dried_fruit|roasted_nuts|cooked_fish|bread|porridge)$/],
-      ["activity", /^(foraging|fishing|crafting|building|cooking|farming|resting|exploring|writing|drawing|music|practising|gardening|reading|designing|planting|wandering|thinking)$/],
-      ["aesthetic", /^(sunset|dawn|rain|snow|fog|mist|storm|firelight|fire|moonlight|colour|colours|light|quiet|birdsong|wind|blossom|autumn|winter|summer|spring)$/],
-      ["music", /^(song|songs|melody|humming|rhythm|drumming|singing|tune)$/]
-    ];
-    Memory = class {
-      constructor(file) {
-        this.file = file;
-        if (file !== ":memory:") fs2.mkdirSync(path3.dirname(file), { recursive: true });
-        this.db = new Database(file);
-        this.db.pragma("journal_mode = WAL");
-        this.db.pragma("synchronous = NORMAL");
-        this.db.exec(SCHEMA);
-      }
-      file;
-      db;
-      close() {
-        this.db.close();
-      }
-      exec(sql) {
-        this.db.exec(sql);
-      }
-      setMeta(k2, v2) {
-        this.db.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)").run(k2, v2);
-      }
-      getMeta(k2) {
-        return this.db.prepare("SELECT value FROM meta WHERE key=?").get(k2)?.value ?? null;
-      }
-      saveState(key, obj, tick) {
-        this.db.prepare("INSERT OR REPLACE INTO state(key,json,tick) VALUES(?,?,?)").run(key, JSON.stringify(obj), tick);
-      }
-      loadState(key) {
-        const r2 = this.db.prepare("SELECT json FROM state WHERE key=?").get(key);
-        return r2 ? JSON.parse(r2.json) : null;
-      }
-      // ------------------------------------------------------------------ episodes
-      mapEp(r2) {
-        return { ...r2, people: JSON.parse(r2.people), topics: JSON.parse(r2.topics), links: JSON.parse(r2.links) };
-      }
-      /** Record an episode and let it shape tastes and skills' evidence. Returns the stored episode. */
-      addEpisode(e2) {
-        const arousal = clamp(e2.arousal ?? 0.3, 0, 1);
-        const importance = clamp(e2.importance ?? 3, 1, 10);
-        const valence = clamp(e2.valence, -1, 1);
-        const topics = [...new Set((e2.topics ?? []).map((t2) => t2.toLowerCase().trim()).filter(Boolean))].slice(0, 8);
-        const info = this.db.prepare("INSERT INTO episodes(tick,day,place,kind,text,people,topics,valence,arousal,importance,links) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
-          e2.tick,
-          e2.day,
-          e2.place ?? null,
-          e2.kind ?? "life",
-          e2.text.slice(0, 600),
-          JSON.stringify(e2.people ?? []),
-          JSON.stringify(topics),
-          valence,
-          arousal,
-          importance,
-          JSON.stringify(e2.links ?? [])
-        );
-        const ep = { id: Number(info.lastInsertRowid), tick: e2.tick, day: e2.day, place: e2.place ?? null, kind: e2.kind ?? "life", text: e2.text, people: e2.people ?? [], topics, valence, arousal, importance, links: e2.links ?? [], archived: 0 };
-        this.updateTastes(ep);
-        return ep;
-      }
-      episode(id) {
-        const r2 = this.db.prepare("SELECT * FROM episodes WHERE id=?").get(id);
-        return r2 ? this.mapEp(r2) : null;
-      }
-      episodesByDay(day2) {
-        return this.db.prepare("SELECT * FROM episodes WHERE day=? ORDER BY id").all(day2).map((r2) => this.mapEp(r2));
-      }
-      recentEpisodes(n2) {
-        return this.db.prepare("SELECT * FROM episodes WHERE archived=0 ORDER BY id DESC LIMIT ?").all(n2).map((r2) => this.mapEp(r2)).reverse();
-      }
-      episodeCount() {
-        return this.db.prepare("SELECT COUNT(*) c FROM episodes WHERE archived=0").get().c;
-      }
-      existingIds(ids) {
-        if (!ids.length) return [];
-        return this.db.prepare(`SELECT id FROM episodes WHERE id IN (${ids.map(() => "?").join(",")})`).all(...ids).map((r2) => r2.id);
-      }
-      /** recency + importance + relevance (TF-IDF over the candidate set). Pluggable: pass a different `relevance` to use embeddings later. */
-      retrieve(query, nowTick, k2 = 6, relevance = tfidfRelevance) {
-        const cands = this.db.prepare("SELECT * FROM episodes WHERE archived=0 ORDER BY id DESC LIMIT 700").all().map((r2) => this.mapEp(r2));
-        if (!cands.length) return [];
-        const q2 = tokens(query);
-        const rel = relevance(q2, cands.map((c2) => tokens(`${c2.text} ${c2.topics.join(" ")} ${c2.place ?? ""}`)));
-        const scored = cands.map((ep, i2) => {
-          const ageDays = Math.max(0, (nowTick - ep.tick) / 144);
-          const recency = Math.pow(0.5, ageDays / 3);
-          return { ep, score: recency + ep.importance / 10 + 1.5 * rel[i2] + 0.25 * Math.abs(ep.valence) };
-        });
-        return scored.sort((a2, b2) => b2.score - a2.score).slice(0, k2);
-      }
-      // ------------------------------------------------------------------ tastes
-      mapTaste(r2) {
-        return { ...r2, supporters: JSON.parse(r2.supporters), recent: JSON.parse(r2.recent) };
-      }
-      tastes() {
-        return this.db.prepare("SELECT * FROM tastes ORDER BY ABS(affect) DESC").all().map((r2) => this.mapTaste(r2));
-      }
-      taste(key) {
-        const r2 = this.db.prepare("SELECT * FROM tastes WHERE key=?").get(key);
-        return r2 ? this.mapTaste(r2) : null;
-      }
-      /** Tastes "present" in the Resident's life: enough experience, and a clear leaning. */
-      presentTastes() {
-        return this.tastes().filter((t2) => t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14));
-      }
-      updateTastes(ep) {
-        for (const topic of ep.topics) {
-          if (topic.length < 2 || topic.length > 40) continue;
-          const domain = topicDomain(topic);
-          const key = `${domain}:${topic}`;
-          const t2 = this.taste(key) ?? { key, domain, topic, affect: 0, count: 0, trend: 0, status: "forming", peak: 0, supporters: [], recent: [], first_day: ep.day, last_day: ep.day, logged: 0 };
-          const wasPresent = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
-          const signal = ep.valence * (0.5 + 0.5 * ep.arousal);
-          t2.count++;
-          const alpha = Math.min(0.35, Math.max(0.12, 1 / t2.count));
-          t2.affect = t2.affect * (1 - alpha) + signal * alpha;
-          const today = t2.recent.filter(([id]) => id > ep.id - 12).length;
-          const sameDay = t2.last_day === ep.day ? today : 0;
-          if (sameDay >= 3 && ep.arousal < 0.5) t2.affect -= Math.sign(t2.affect || 1) * 0.012;
-          t2.recent.push([ep.id, Math.round(ep.valence * 100) / 100]);
-          if (t2.recent.length > 8) t2.recent.shift();
-          if (Math.abs(ep.valence) >= 0.3 || ep.importance >= 5) {
-            t2.supporters.push(ep.id);
-            if (t2.supporters.length > 6) t2.supporters.shift();
-          }
-          const last4 = t2.recent.slice(-4);
-          t2.trend = Math.round((last4.reduce((a2, [, v2]) => a2 + v2, 0) / last4.length - t2.affect) * 100) / 100;
-          t2.affect = Math.round(clamp(t2.affect, -1, 1) * 1e3) / 1e3;
-          t2.peak = Math.max(t2.peak, Math.abs(t2.affect));
-          t2.last_day = ep.day;
-          const present = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
-          const label = this.tasteLabel(t2);
-          if (present && Math.abs(t2.logged) >= 0.22 && Math.sign(t2.logged) !== Math.sign(t2.affect)) {
-            const before = `${label} (${t2.logged > 0 ? "liked" : "disliked"})`;
-            t2.status = t2.affect > 0 ? "liked" : "disliked";
-            this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `Changed its mind about ${label}`, before, after: `${label} (${t2.affect > 0 ? "now liked" : "now disliked"})`, because: `Recent experiences with ${topic} felt ${t2.affect > 0 ? "good" : "bad"}, the opposite of before.`, episodes: t2.supporters.slice(-4) });
-            t2.logged = t2.affect;
-          } else if (present && !wasPresent) {
-            t2.status = t2.affect > 0 ? "liked" : "disliked";
-            t2.logged = t2.affect;
-            this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `A new ${t2.affect > 0 ? "liking" : "dislike"}: ${label}`, before: null, after: `${label} (${t2.affect > 0 ? "+" : ""}${t2.affect.toFixed(2)} after ${t2.count} experiences)`, because: `${t2.count} experiences with ${topic}, mostly ${t2.affect > 0 ? "pleasant" : "unpleasant"}.`, episodes: t2.supporters.slice(-4) });
-          } else if (present && wasPresent && Math.abs(t2.affect) - Math.abs(t2.logged) >= 0.2 && Math.sign(t2.affect) === Math.sign(t2.logged)) {
-            this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `Feeling about ${label} grew stronger`, before: `${Math.abs(t2.logged).toFixed(2)}`, after: `${Math.abs(t2.affect).toFixed(2)}`, because: `More experiences with ${topic} kept reinforcing it.`, episodes: t2.supporters.slice(-3) });
-            t2.logged = t2.affect;
-          }
-          this.db.prepare("INSERT OR REPLACE INTO tastes(key,domain,topic,affect,count,trend,status,peak,supporters,recent,first_day,last_day,logged) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").run(
-            t2.key,
-            t2.domain,
-            t2.topic,
-            t2.affect,
-            t2.count,
-            t2.trend,
-            t2.status,
-            t2.peak,
-            JSON.stringify(t2.supporters),
-            JSON.stringify(t2.recent),
-            t2.first_day,
-            t2.last_day,
-            t2.logged
-          );
-        }
-      }
-      tasteLabel(t2) {
-        const name = t2.topic.replace(/_/g, " ").replace(/^visitor:/, "");
-        return t2.domain === "place" ? `the ${name}` : t2.domain === "activity" ? name : name;
-      }
-      /** Daily: unseen tastes fade; a liking that has faded is noted ("I used to love X"). */
-      dailyTasteDrift(day2, tick) {
-        for (const t2 of this.tastes()) {
-          if (t2.last_day > day2 - 3) continue;
-          const before = t2.affect;
-          t2.affect = Math.round(t2.affect * 0.96 * 1e3) / 1e3;
-          const present = t2.count >= 4 && Math.abs(before) >= 0.14 && (t2.status === "liked" || t2.status === "disliked");
-          if (present && Math.abs(t2.affect) < 0.14 && Math.abs(t2.logged) >= 0.14) {
-            this.addChange({ day: day2, tick, kind: "taste", subject: t2.key, title: `Drifted away from ${this.tasteLabel(t2)}`, before: `${t2.logged > 0 ? "liked" : "disliked"} it`, after: "no strong feeling any more", because: `Nothing involving ${t2.topic} has come up for ${day2 - t2.last_day} days.`, episodes: t2.supporters.slice(-3) });
-            t2.status = "faded";
-            t2.logged = t2.affect;
-          }
-          this.db.prepare("UPDATE tastes SET affect=?, status=?, logged=? WHERE key=?").run(t2.affect, t2.status, t2.logged, t2.key);
-        }
-      }
-      // ------------------------------------------------------------------ beliefs
-      mapBelief(r2) {
-        return { ...r2, evidence: JSON.parse(r2.evidence), history: JSON.parse(r2.history) };
-      }
-      beliefs(includeAbandoned = false) {
-        return this.db.prepare(`SELECT * FROM beliefs ${includeAbandoned ? "" : "WHERE status!='abandoned'"} ORDER BY confidence DESC`).all().map((r2) => this.mapBelief(r2));
-      }
-      belief(id) {
-        const r2 = this.db.prepare("SELECT * FROM beliefs WHERE id=?").get(id);
-        return r2 ? this.mapBelief(r2) : null;
-      }
-      findBelief(statement) {
-        let best = null, bs = 0;
-        for (const b2 of this.beliefs(true)) {
-          const s2 = jaccard(b2.statement, statement);
-          if (s2 > bs) {
-            bs = s2;
-            best = b2;
-          }
-        }
-        return bs >= 0.55 ? best : null;
-      }
-      saveBelief(b2) {
-        this.db.prepare("UPDATE beliefs SET statement=?, confidence=?, evidence=?, reliability=?, last_day=?, status=?, history=? WHERE id=?").run(b2.statement, b2.confidence, JSON.stringify(b2.evidence), b2.reliability, b2.last_day, b2.status, JSON.stringify(b2.history), b2.id);
-      }
-      /**
-       * Learn something, or firm up/weaken something already believed.
-       * delta > 0: supporting evidence. delta < 0: contradicting evidence; with `replacement`, enough doubt flips the belief.
-       * Every outcome is recorded in `changes` with its evidence. Evidence is required.
-       */
-      upsertBelief(i2) {
-        const evidence = this.existingIds(i2.evidence);
-        if (!evidence.length) throw new Error("a belief change needs evidence (existing episode ids)");
-        const rel = clamp(i2.reliability ?? 0.8, 0.1, 1);
-        const ex = this.findBelief(i2.statement);
-        if (!ex) {
-          const info = this.db.prepare("INSERT INTO beliefs(statement,confidence,evidence,source,reliability,first_day,last_day,topic) VALUES(?,?,?,?,?,?,?,?)").run(i2.statement.slice(0, 240), clamp(i2.initial ?? 0.5 * rel + 0.15, 0.1, 0.9), JSON.stringify(evidence), i2.source ?? "experience", rel, i2.day, i2.day, i2.topic ?? null);
-          const b2 = this.belief(Number(info.lastInsertRowid));
-          this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${b2.id}`, title: "Learned something", before: null, after: `${b2.statement} (confidence ${b2.confidence.toFixed(2)})`, because: i2.because ?? `From ${i2.source ?? "experience"}.`, episodes: evidence });
-          return { belief: b2, event: "new" };
-        }
-        const d2 = i2.delta ?? 0.3;
-        const before = ex.confidence;
-        ex.evidence = [.../* @__PURE__ */ new Set([...ex.evidence, ...evidence])].slice(-8);
-        ex.last_day = i2.day;
-        if (d2 >= 0) {
-          ex.confidence = clamp(ex.confidence + (1 - ex.confidence) * d2 * rel, 0, 0.98);
-          if (ex.status === "doubted" && ex.confidence > 0.5) ex.status = "held";
-          this.saveBelief(ex);
-          if (ex.confidence - before >= 0.12) this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Grew surer", before: `${before.toFixed(2)}`, after: `${ex.statement} (${ex.confidence.toFixed(2)})`, because: i2.because ?? "More evidence agreed with it.", episodes: evidence });
-          return { belief: ex, event: ex.confidence - before >= 0.12 ? "stronger" : "unchanged" };
-        }
-        ex.confidence = clamp(ex.confidence + ex.confidence * d2 * rel * 1.2, 0, 1);
-        if (ex.confidence < 0.3 && i2.replacement) {
-          const old = ex.statement;
-          ex.history.push({ from: old, to: i2.replacement, day: i2.day, because: i2.because ?? "It was contradicted.", evidence });
-          ex.statement = i2.replacement.slice(0, 240);
-          ex.confidence = 0.55;
-          ex.status = "revised";
-          this.saveBelief(ex);
-          this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Changed its mind", before: old, after: ex.statement, because: i2.because ?? "It was contradicted.", episodes: evidence });
-          return { belief: ex, event: "revised" };
-        }
-        if (ex.confidence < 0.15) {
-          ex.status = "abandoned";
-          this.saveBelief(ex);
-          this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Let go of a belief", before: ex.statement, after: "no longer believed", because: i2.because ?? "Too much evidence against it.", episodes: evidence });
-          return { belief: ex, event: "abandoned" };
-        }
-        if (ex.confidence < 0.4) ex.status = "doubted";
-        this.saveBelief(ex);
-        this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Started to doubt something", before: before.toFixed(2), after: `${ex.statement} (${ex.confidence.toFixed(2)})`, because: i2.because ?? "New evidence went against it.", episodes: evidence });
-        return { belief: ex, event: "weaker" };
-      }
-      // ------------------------------------------------------------------ skills
-      skills() {
-        return this.db.prepare("SELECT * FROM skills ORDER BY level DESC").all();
-      }
-      skill(name) {
-        return this.db.prepare("SELECT * FROM skills WHERE name=?").get(name) ?? null;
-      }
-      skillLevel(name) {
-        return this.skill(name)?.level ?? 0;
-      }
-      /** Deliberate practice: diminishing returns as the level rises. Returns the gain. */
-      practice(name, effort, day2, tick, episodeId) {
-        const s2 = this.skill(name) ?? { name, level: 0, practice: 0, first_day: day2, last_day: day2, milestone: 0 };
-        const gain = Math.max(0, effort) * 2.4 * (1 - s2.level / 105);
-        s2.level = Math.round(clamp(s2.level + gain, 0, 100) * 100) / 100;
-        s2.practice += effort;
-        s2.last_day = day2;
-        const ms = Math.floor(s2.level / 10);
-        if (ms > s2.milestone) {
-          this.addChange({ day: day2, tick, kind: "skill", subject: `skill:${name}`, title: `${name} reached level ${ms * 10}`, before: `${(ms - 1) * 10}`, after: `${ms * 10}`, because: `${Math.round(s2.practice)} units of practice.`, episodes: episodeId ? [episodeId] : [] });
-          s2.milestone = ms;
-        }
-        this.db.prepare("INSERT OR REPLACE INTO skills(name,level,practice,first_day,last_day,milestone) VALUES(?,?,?,?,?,?)").run(s2.name, s2.level, s2.practice, s2.first_day, s2.last_day, s2.milestone);
-        return gain;
-      }
-      dailySkillDecay(day2) {
-        for (const s2 of this.skills()) if (s2.last_day <= day2 - 3 && s2.level > 0) this.db.prepare("UPDATE skills SET level=? WHERE name=?").run(Math.max(0, Math.round((s2.level - 0.25 - s2.level * 4e-3) * 100) / 100), s2.name);
-      }
-      // ------------------------------------------------------------------ changes, journal
-      addChange(c2) {
-        this.db.prepare("INSERT INTO changes(day,tick,kind,subject,title,before,after,because,episodes) VALUES(?,?,?,?,?,?,?,?,?)").run(c2.day, c2.tick, c2.kind, c2.subject, c2.title, c2.before ?? null, c2.after ?? null, c2.because, JSON.stringify(c2.episodes));
-      }
-      changes(opts = {}) {
-        const rows = this.db.prepare(`SELECT * FROM changes WHERE day>=? ${opts.kind ? "AND kind=?" : ""} ORDER BY id DESC LIMIT ?`).all(...[opts.sinceDay ?? 0, ...opts.kind ? [opts.kind] : [], opts.limit ?? 200]);
-        return rows.map((r2) => ({ ...r2, episodes: JSON.parse(r2.episodes) }));
-      }
-      addJournal(e2) {
-        const id = Number(this.db.prepare("INSERT INTO journal(day,tick,kind,title,text,data) VALUES(?,?,?,?,?,?)").run(e2.day, e2.tick, e2.kind, e2.title, e2.text, e2.data ? JSON.stringify(e2.data) : null).lastInsertRowid);
-        try {
-          this.journalHook?.({ id, ...e2 });
-        } catch {
-        }
-        return id;
-      }
-      /** called after every journal entry (used to mirror entries to Discord) */
-      journalHook;
-      journal(opts = {}) {
-        const where = [], args = [];
-        if (opts.day !== void 0) {
-          where.push("day=?");
-          args.push(opts.day);
-        }
-        if (opts.kind) {
-          where.push("kind=?");
-          args.push(opts.kind);
-        }
-        if (opts.q) {
-          where.push("(text LIKE ? OR title LIKE ?)");
-          args.push(`%${opts.q}%`, `%${opts.q}%`);
-        }
-        args.push(opts.limit ?? 100);
-        return this.db.prepare(`SELECT * FROM journal ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id DESC LIMIT ?`).all(...args).map((r2) => ({ ...r2, data: r2.data ? JSON.parse(r2.data) : null }));
-      }
-      // ------------------------------------------------------------------ visitors (relationships)
-      visitor(id) {
-        return this.db.prepare("SELECT * FROM visitors WHERE id=?").get(id);
-      }
-      visitors() {
-        return this.db.prepare("SELECT * FROM visitors ORDER BY familiarity DESC LIMIT 50").all();
-      }
-      touchVisitor(id, name, day2, d2) {
-        const v2 = this.visitor(id) ?? { id, name, familiarity: 0, trust: 20, warmth: 0, impression: "", first_day: day2, last_day: day2, messages: 0 };
-        v2.familiarity = clamp(v2.familiarity + (d2.familiarity ?? 0), 0, 100);
-        v2.trust = clamp(v2.trust + (d2.trust ?? 0), 0, 100);
-        v2.warmth = clamp(v2.warmth + (d2.warmth ?? 0), -100, 100);
-        if (d2.impression) v2.impression = d2.impression.slice(0, 160);
-        v2.last_day = day2;
-        v2.messages++;
-        this.db.prepare("INSERT OR REPLACE INTO visitors(id,name,familiarity,trust,warmth,impression,first_day,last_day,messages) VALUES(?,?,?,?,?,?,?,?,?)").run(v2.id, v2.name, v2.familiarity, v2.trust, v2.warmth, v2.impression, v2.first_day, v2.last_day, v2.messages);
-        return v2;
-      }
-      // ------------------------------------------------------------------ curiosity, growth, snapshots, llm accounting
-      episodesSince(tick) {
-        return this.db.prepare("SELECT * FROM episodes WHERE tick>? ORDER BY id").all(tick).map((r2) => this.mapEp(r2));
-      }
-      addQuestion(question, day2, interest = 0.5, topic) {
-        const open = this.db.prepare("SELECT id, question, interest FROM curiosity WHERE status IN ('open','digging')").all();
-        const dup = open.find((q2) => jaccard(q2.question, question) >= 0.6);
-        if (dup) {
-          this.db.prepare("UPDATE curiosity SET interest=? WHERE id=?").run(Math.min(1, dup.interest + 0.1), dup.id);
-          return { id: dup.id, isNew: false };
-        }
-        if (open.length >= 12) {
-          const weakest = open.sort((a2, b2) => a2.interest - b2.interest)[0];
-          this.db.prepare("UPDATE curiosity SET status='dropped' WHERE id=?").run(weakest.id);
-        }
-        return { id: Number(this.db.prepare("INSERT INTO curiosity(question,interest,created_day,topic) VALUES(?,?,?,?)").run(question.slice(0, 240), interest, day2, topic ?? null).lastInsertRowid), isNew: true };
-      }
-      questions(status) {
-        const rows = status ? this.db.prepare("SELECT * FROM curiosity WHERE status=? ORDER BY interest DESC, id DESC LIMIT 60").all(status) : this.db.prepare("SELECT * FROM curiosity ORDER BY id DESC LIMIT 80").all();
-        return rows.map((r2) => ({ ...r2, notes: JSON.parse(r2.notes) }));
-      }
-      updateQuestion(id, d2) {
-        const q2 = this.db.prepare("SELECT * FROM curiosity WHERE id=?").get(id);
-        if (!q2) return;
-        const notes = JSON.parse(q2.notes);
-        if (d2.note) notes.push(d2.note.slice(0, 400));
-        this.db.prepare("UPDATE curiosity SET status=?, notes=?, answered_day=? WHERE id=?").run(d2.status ?? q2.status, JSON.stringify(notes.slice(-6)), d2.status === "answered" ? d2.day ?? q2.created_day : q2.answered_day, id);
-      }
-      saveGrowth(day2, row) {
-        this.db.prepare("INSERT OR REPLACE INTO growth(day,json) VALUES(?,?)").run(day2, JSON.stringify(row));
-      }
-      growth() {
-        return this.db.prepare("SELECT json FROM growth ORDER BY day").all().map((r2) => JSON.parse(r2.json));
-      }
-      saveSnapshot(day2, snap) {
-        this.db.prepare("INSERT OR REPLACE INTO snapshots(day,json) VALUES(?,?)").run(day2, JSON.stringify(snap));
-      }
-      snapshots() {
-        return this.db.prepare("SELECT day,json FROM snapshots ORDER BY day").all().map((r2) => ({ day: r2.day, snap: JSON.parse(r2.json) }));
-      }
-      recordCall(r2) {
-        this.db.prepare("INSERT INTO llm_calls(ts,role,kind,model,tokens_in,tokens_out,cached_in,cost,ms,ok) VALUES(?,?,?,?,?,?,?,?,?,?)").run(r2.ts, r2.role, r2.kind, r2.model, r2.tokensIn, r2.tokensOut, r2.cachedIn, r2.costUsd, r2.ms, r2.ok ? 1 : 0);
-      }
-      spendSince(ts) {
-        const r2 = this.db.prepare("SELECT COALESCE(SUM(cost),0) c, COUNT(*) n FROM llm_calls WHERE ts>=? AND ok=1").get(ts);
-        return { cost: r2.c, calls: r2.n };
-      }
-      spendByDay() {
-        return this.db.prepare("SELECT strftime('%Y-%m-%d', ts/1000, 'unixepoch') day, SUM(cost) cost, COUNT(*) calls, SUM(tokens_in) tokensIn, SUM(tokens_out) tokensOut FROM llm_calls WHERE ok=1 GROUP BY day ORDER BY day DESC LIMIT 30").all();
-      }
-      // ------------------------------------------------------------------ forgetting & consolidation
-      /** Old, low-stakes episodes are compressed into a weekly summary; strong, emotional, repeated or linked ones persist. */
-      consolidate(day2, tick, summarise) {
-        const cutoff = day2 - 7;
-        const rows = this.db.prepare("SELECT * FROM episodes WHERE archived=0 AND day<=? AND importance<6 AND ABS(valence)<0.55 ORDER BY id").all(cutoff).map((r2) => this.mapEp(r2));
-        const linked = /* @__PURE__ */ new Set();
-        for (const b2 of this.beliefs(true)) b2.evidence.forEach((e2) => linked.add(e2));
-        for (const t2 of this.tastes()) t2.supporters.forEach((e2) => linked.add(e2));
-        for (const c2 of this.db.prepare("SELECT episodes FROM changes").all()) JSON.parse(c2.episodes).forEach((e2) => linked.add(e2));
-        const old = rows.filter((e2) => !linked.has(e2.id));
-        if (!old.length) return 0;
-        const byWeek = /* @__PURE__ */ new Map();
-        for (const e2 of old) {
-          const w2 = Math.floor(e2.day / 7);
-          (byWeek.get(w2) ?? byWeek.set(w2, []).get(w2)).push(e2);
-        }
-        this.db.prepare("DELETE FROM episodes WHERE archived=1 AND day<?").run(day2 - 14);
-        for (const [w2, eps] of byWeek) this.db.prepare("INSERT INTO summaries(kind,start_day,end_day,text) VALUES(?,?,?,?)").run("week", w2 * 7, w2 * 7 + 6, summarise(eps, w2 * 7, w2 * 7 + 6).slice(0, 900));
-        this.db.prepare(`UPDATE episodes SET archived=1 WHERE id IN (${old.map((e2) => e2.id).join(",")})`).run();
-        const n2 = this.episodeCount();
-        if (n2 > 4e3) this.db.prepare("UPDATE episodes SET archived=1 WHERE id IN (SELECT id FROM episodes WHERE archived=0 AND importance<6 ORDER BY importance, id LIMIT ?)").run(n2 - 3500);
-        this.db.prepare("DELETE FROM llm_calls WHERE id<(SELECT MAX(id)-20000 FROM llm_calls)").run();
-        return old.length;
-      }
-      summaries(limit = 6) {
-        return this.db.prepare("SELECT * FROM summaries ORDER BY id DESC LIMIT ?").all(limit);
-      }
-      stats() {
-        const c2 = (t2) => this.db.prepare(`SELECT COUNT(*) c FROM ${t2}`).get().c;
-        return { episodes: c2("episodes"), tastes: c2("tastes"), beliefs: c2("beliefs"), skills: c2("skills"), journal: c2("journal"), changes: c2("changes"), selfVersions: c2("self_versions"), summaries: c2("summaries"), bytes: this.file === ":memory:" ? 0 : fs2.statSync(this.file).size };
-      }
-    };
-  }
-});
-
 // server/src/util/rng.ts
 function hashString(s2) {
   let h2 = 2166136261;
@@ -6158,7 +5546,7 @@ function newState(seed) {
     stats: {}
   };
 }
-var W, H, START, TICKS_PER_DAY, MINUTES_PER_TICK, DAYS_PER_SEASON, SEASONS, clamp2;
+var W, H, START, TICKS_PER_DAY, MINUTES_PER_TICK, DAYS_PER_SEASON, SEASONS, clamp;
 var init_state = __esm({
   "server/src/resident/state.ts"() {
     "use strict";
@@ -6170,7 +5558,633 @@ var init_state = __esm({
     MINUTES_PER_TICK = 10;
     DAYS_PER_SEASON = 7;
     SEASONS = ["spring", "summer", "autumn", "winter"];
-    clamp2 = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
+    clamp = (v2, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v2));
+  }
+});
+
+// server/src/resident/story.ts
+function phrases(ms) {
+  const out = [];
+  const clues = ms.filter((m2) => m2.kind === "clue"), finds = ms.filter((m2) => m2.kind === "find");
+  const solved = ms.some((m2) => m2.kind === "mystery" && m2.title.startsWith("Solved"));
+  for (const m2 of ms) {
+    if (m2.kind === "clue") {
+      if (m2 === clues[0]) out.push(clues.length > 1 ? `followed ${clues.length} clues (${join(clues.map((c2) => c2.title.replace(/^Found /, "")))})` : verb(m2));
+      continue;
+    }
+    if (m2.kind === "find") {
+      if (m2 === finds[0]) out.push(finds.length > 1 ? `found ${join(finds.map((c2) => c2.title.replace(/^Found /, "")))}` : verb(m2));
+      continue;
+    }
+    if (m2.kind === "mystery" && solved && !m2.title.startsWith("Solved")) continue;
+    out.push(verb(m2));
+  }
+  const seen = /* @__PURE__ */ new Map();
+  for (const p2 of out) seen.set(p2, (seen.get(p2) ?? 0) + 1);
+  return [...seen.entries()].map(([p2, n2]) => n2 > 1 ? `${p2} (${n2 === 2 ? "twice" : n2 + " times"})` : p2);
+}
+function looksRaw(t2) {
+  const hits = (t2.match(RAW_MARKERS) ?? []).length;
+  return hits >= 2 || /^On [\w.-]+: [\w.-]+\.(com|org|net|edu|gov)\b/.test(t2) || /^\[/.test(t2);
+}
+function learnedLine(j2) {
+  const body = j2.text.split(/\n\n\(Source/)[0].replace(/^On [\w.-]+: /, "").replace(/\s+/g, " ").trim();
+  if (body.length < 12 || looksRaw(j2.text.split(/\n\n\(Source/)[0])) return null;
+  const sentence2 = body.match(/^.{12,}?[.!?](?=\s|$)/)?.[0] ?? body;
+  return sentence2.length > 160 ? sentence2.slice(0, 157).trimEnd() + "\u2026" : sentence2;
+}
+function learnedOnDay(r2, day2) {
+  return r2.mem.journal({ day: day2, kind: "learning", limit: 10 }).map(learnedLine).filter((x2) => !!x2).slice(0, 2);
+}
+function seasonOpener(day2) {
+  if (day2 <= 0 || day2 % DAYS_PER_SEASON !== 0) return null;
+  const season = SEASONS[Math.floor(day2 % (DAYS_PER_SEASON * 4) / DAYS_PER_SEASON)];
+  const opts = SEASON_OPENERS[season];
+  return opts[Math.floor(day2 / (DAYS_PER_SEASON * 4)) % opts.length];
+}
+function storyFeed(r2, opts = {}) {
+  const name = r2.me.name ?? "The Resident";
+  const nowDay = r2.engine.time.day, from = Math.max(0, nowDay - (opts.days ?? 14) + 1);
+  const rows = r2.mem.db.prepare("SELECT * FROM moments WHERE day >= ? AND intensity >= 4 ORDER BY id").all(from);
+  const byDay = /* @__PURE__ */ new Map();
+  for (const x2 of rows) {
+    const m2 = { ...x2, trail: [] };
+    (byDay.get(m2.day) ?? byDay.set(m2.day, []).get(m2.day)).push(m2);
+  }
+  const moods = new Map(r2.inner.s.moodDays.map((d2) => [d2.day, d2.word]));
+  const out = [];
+  for (let d2 = nowDay; d2 >= from; d2--) {
+    const ms = (byDay.get(d2) ?? []).sort((a2, b2) => b2.intensity - a2.intensity || a2.id - b2.id);
+    const top2 = ms.slice(0, 4).sort((a2, b2) => a2.id - b2.id);
+    const mood = d2 === nowDay ? r2.me.mood.word : moods.get(d2) ?? null;
+    const text = top2.length ? `${name} ${join(phrases(top2))}.${mood ? ` Feeling ${mood}.` : ""}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ""}.`;
+    const learned = learnedOnDay(r2, d2);
+    const learnedText = learned.length ? ` It wrote down what it learned: \u201C${learned[0]}\u201D` : "";
+    const opener = seasonOpener(d2);
+    out.push({ day: d2, text: (opener ? `${opener} ` : "") + text.replace(/\.\.$/, ".") + learnedText, mood, learned, items: ms.slice(0, 8).map((m2) => ({ id: m2.id, tick: m2.tick, kind: m2.kind, title: m2.title, intensity: m2.intensity, x: m2.x, y: m2.y })) });
+  }
+  return out;
+}
+function recap(r2, sinceTick) {
+  const e2 = r2.engine, name = r2.me.name ?? "The Resident";
+  const ms = r2.moments.list({ sinceTick, minIntensity: 4, limit: 200 }).reverse();
+  const hours = Math.max(0, Math.round((e2.tick - sinceTick) * 10 / 60));
+  const days = Math.floor((e2.tick - sinceTick) * 10 / 1440);
+  const top2 = [...ms].sort((a2, b2) => b2.intensity - a2.intensity).slice(0, 5).sort((a2, b2) => a2.id - b2.id);
+  const gone = days >= 1 ? `${days} day${days > 1 ? "s" : ""}` : `${hours} hour${hours === 1 ? "" : "s"}`;
+  return {
+    gone,
+    ticks: e2.tick - sinceTick,
+    count: ms.length,
+    summary: top2.length ? `While you were away (${gone} of ${name}'s life): ${name} ${join(top2.map(verb))}.` : `While you were away (${gone}), ${name} had a quiet time.`,
+    highlights: top2.map((m2) => ({ id: m2.id, kind: m2.kind, title: m2.title, text: m2.text, day: m2.day, label: m2.label, intensity: m2.intensity, x: m2.x, y: m2.y }))
+  };
+}
+function esc(s2) {
+  return s2.replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+}
+function blogPosts(r2, limit = 40) {
+  const rows = r2.mem.journal({ limit: limit * 3 }).filter((j2) => ["reflection", "weekly", "note", "revision", "first_waking", "entry", "post"].includes(j2.kind) && !/^(Resting)$/.test(j2.title)).slice(0, limit);
+  return rows.map((j2) => ({ id: j2.id, day: j2.day, kind: j2.kind, title: j2.title, text: j2.text }));
+}
+function renderBlog(r2, opts = {}) {
+  const name = r2.me.name ?? "The Resident";
+  const posts = blogPosts(r2, 60);
+  const sel = opts.post ? posts.filter((p2) => p2.id === opts.post) : posts;
+  const css = "body{font:17px/1.6 Georgia,serif;max-width:40rem;margin:0 auto;padding:1rem 1rem 4rem;background:#fbf7ef;color:#2b2420}h1{font-size:1.6rem;margin:.4rem 0}article{border-top:1px solid #d9cdb8;padding:1rem 0}h2{font-size:1.15rem;margin:.2rem 0}small,.ai{color:#6b5d4f;font:14px system-ui}.ai{background:#efe4cf;padding:.5rem .75rem;border-radius:8px;display:block;margin:.6rem 0 1rem}a{color:#8a4a1c}p{white-space:pre-wrap}";
+  const body = sel.map((p2) => `<article id="p${p2.id}"><small>Day ${p2.day + 1} \xB7 ${esc(p2.kind.replace("_", " "))}</small><h2><a href="/blog/${p2.id}">${esc(p2.title)}</a></h2><p>${esc(p2.text)}</p></article>`).join("") || "<p>Nothing written yet. Check back after the first night.</p>";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)}: a journal written by an AI</title><link rel="alternate" type="application/rss+xml" href="/blog.rss"><style>${css}</style></head><body><h1>${esc(name)}'s journal</h1><span class="ai">Written by ${esc(name)}, an <b>AI</b> living in a small simulated world. It is not a human, and none of this happened to a person. <a href="/">Watch it live</a> \xB7 <a href="/blog.rss">RSS</a></span>${body}</body></html>`;
+}
+function renderRss(r2, base) {
+  const name = r2.me.name ?? "The Resident";
+  const posts = blogPosts(r2, 30);
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(name)}'s journal (an AI)</title><link>${esc(base)}/blog</link><description>A journal written by an AI living in a small simulated world.</description>${posts.map((p2) => `<item><title>${esc(p2.title)}</title><link>${esc(base)}/blog/${p2.id}</link><guid>${esc(base)}/blog/${p2.id}</guid><description>${esc(p2.text)}</description></item>`).join("")}</channel></rss>`;
+}
+var VERB, verb, join, RAW_MARKERS, SEASON_OPENERS;
+var init_story = __esm({
+  "server/src/resident/story.ts"() {
+    "use strict";
+    init_state();
+    VERB = {
+      discovery: (m2) => m2.text.replace(/^Discovered /, "worked out ").replace(/!.*$/, "").toLowerCase(),
+      build: (m2) => /^First/.test(m2.title) ? m2.title.toLowerCase().replace(/^first /, "built the first ") : "built something new",
+      collapse: () => "had a hard moment and had to recover",
+      sick: () => "felt ill after something it ate",
+      find: (m2) => m2.title.replace(/^Found /, "found "),
+      clue: (m2) => m2.title.replace(/^Found /, "found a clue: "),
+      mystery: (m2) => m2.title.startsWith("Solved") ? m2.title.replace("Solved:", "solved the mystery of").replace("of the", "of the") : m2.title.replace("A mystery:", "noticed a mystery:"),
+      sky: (m2) => `watched ${m2.title.replace(/^First /, "its first ").toLowerCase()}`,
+      goal: (m2) => m2.title === "Goal reached" ? `reached a goal: ${m2.text.toLowerCase()}` : `chose a new goal: ${m2.text.toLowerCase()}`,
+      creation: (m2) => m2.title.replace(/^Made: (.)/, (_x, c2) => `made ${c2.toLowerCase()}`),
+      place: (m2) => m2.title.replace(/^Named a place: /, "named a place ").replace("Named a place", "named a place"),
+      design: () => "drew up a new design",
+      harvest: () => "brought in a harvest",
+      learned: (m2) => m2.title.replace(/^Read about /, "read about ").replace(/^Learned something online$/, "learned something online"),
+      visit: () => "had a visitor",
+      gift: () => "was given a gift",
+      chat: () => "had a chat"
+    };
+    VERB.gather = () => "came back with a good haul";
+    verb = (m2) => VERB[m2.kind] ? VERB[m2.kind](m2) : /^an? (moment|night|day)$/i.test(m2.title) ? `had ${m2.title.toLowerCase()} worth remembering` : m2.title.toLowerCase();
+    join = (a2) => a2.length <= 1 ? a2[0] ?? "" : `${a2.slice(0, -1).join(", ")} and ${a2[a2.length - 1]}`;
+    RAW_MARKERS = /jump to content|main menu|toggle the table|log in|sign up|create account|security verification|verif(y|ies) (that )?you|are not a bot|form fields|cookie|subscribe|skip to|privacy policy|javascript|captcha|dictionary|thesaurus/gi;
+    SEASON_OPENERS = {
+      spring: ["Spring began. The ground smelled different, and it could not say why.", "Spring arrived; things it had given up on started to grow."],
+      summer: ["Summer began. The days got long and the shade became a plan.", "Summer arrived, loud with insects it still has no names for."],
+      autumn: ["Autumn began. The leaves changed colour, and it took that personally.", "Autumn arrived. It started counting branches for the cold."],
+      winter: ["Winter began. The island went quiet and the fire became the centre of everything.", "Winter arrived; it decided long nights were for stories."]
+    };
+  }
+});
+
+// server/src/resident/memory.ts
+import Database from "better-sqlite3";
+import fs2 from "node:fs";
+import path3 from "node:path";
+function jaccard(a2, b2) {
+  const x2 = new Set(tokens(a2)), y2 = new Set(tokens(b2));
+  if (!x2.size || !y2.size) return 0;
+  let n2 = 0;
+  for (const t2 of x2) if (y2.has(t2)) n2++;
+  return n2 / (x2.size + y2.size - n2);
+}
+function topicDomain(topic) {
+  if (topic.startsWith("visitor:")) return "people";
+  for (const [d2, re2] of DOMAIN) if (re2.test(topic)) return d2;
+  return "topic";
+}
+function tfidfRelevance(q2, docs) {
+  if (!q2.length) return docs.map(() => 0);
+  const N2 = docs.length;
+  const df = /* @__PURE__ */ new Map();
+  for (const d2 of docs) for (const t2 of new Set(d2)) df.set(t2, (df.get(t2) ?? 0) + 1);
+  const raw = docs.map((d2) => {
+    if (!d2.length) return 0;
+    const tf = /* @__PURE__ */ new Map();
+    for (const t2 of d2) tf.set(t2, (tf.get(t2) ?? 0) + 1);
+    let s2 = 0;
+    for (const t2 of new Set(q2)) {
+      const f2 = tf.get(t2);
+      if (f2) s2 += f2 / d2.length * Math.log(1 + N2 / (df.get(t2) ?? 1));
+    }
+    return s2;
+  });
+  const max = Math.max(...raw);
+  return max > 0 ? raw.map((r2) => r2 / max) : raw;
+}
+var SCHEMA, clamp2, STOP, tokens, DOMAIN, Memory;
+var init_memory = __esm({
+  "server/src/resident/memory.ts"() {
+    "use strict";
+    SCHEMA = `
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, json TEXT NOT NULL, tick INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS episodes (id INTEGER PRIMARY KEY AUTOINCREMENT, tick INTEGER NOT NULL, day INTEGER NOT NULL, place TEXT, kind TEXT NOT NULL DEFAULT 'life',
+  text TEXT NOT NULL, people TEXT NOT NULL DEFAULT '[]', topics TEXT NOT NULL DEFAULT '[]', valence REAL NOT NULL, arousal REAL NOT NULL, importance REAL NOT NULL, links TEXT NOT NULL DEFAULT '[]', archived INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_ep_day ON episodes(day); CREATE INDEX IF NOT EXISTS idx_ep_arch ON episodes(archived, tick);
+CREATE TABLE IF NOT EXISTS tastes (key TEXT PRIMARY KEY, domain TEXT NOT NULL, topic TEXT NOT NULL, affect REAL NOT NULL, count INTEGER NOT NULL, trend REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'forming',
+  peak REAL NOT NULL DEFAULT 0, supporters TEXT NOT NULL DEFAULT '[]', recent TEXT NOT NULL DEFAULT '[]', first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, logged REAL NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS beliefs (id INTEGER PRIMARY KEY AUTOINCREMENT, statement TEXT NOT NULL, confidence REAL NOT NULL, evidence TEXT NOT NULL DEFAULT '[]', source TEXT NOT NULL DEFAULT 'experience',
+  reliability REAL NOT NULL DEFAULT 0.8, first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'held', history TEXT NOT NULL DEFAULT '[]', topic TEXT);
+CREATE TABLE IF NOT EXISTS skills (name TEXT PRIMARY KEY, level REAL NOT NULL, practice REAL NOT NULL DEFAULT 0, first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, milestone INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS journal (id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL, tick INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, data TEXT);
+CREATE TABLE IF NOT EXISTS changes (id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL, tick INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, title TEXT NOT NULL, before TEXT, after TEXT, because TEXT NOT NULL, episodes TEXT NOT NULL DEFAULT '[]');
+CREATE INDEX IF NOT EXISTS idx_changes_day ON changes(day);
+CREATE TABLE IF NOT EXISTS self_versions (version INTEGER PRIMARY KEY, day INTEGER NOT NULL, tick INTEGER NOT NULL, doc TEXT NOT NULL, summary TEXT NOT NULL, changes TEXT NOT NULL DEFAULT '[]', stays TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS growth (day INTEGER PRIMARY KEY, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, name TEXT NOT NULL, familiarity REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 20, warmth REAL NOT NULL DEFAULT 0, impression TEXT NOT NULL DEFAULT '', first_day INTEGER NOT NULL, last_day INTEGER NOT NULL, messages INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS summaries (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, start_day INTEGER NOT NULL, end_day INTEGER NOT NULL, text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS curiosity (id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', interest REAL NOT NULL DEFAULT 0.5, created_day INTEGER NOT NULL, answered_day INTEGER, notes TEXT NOT NULL DEFAULT '[]', topic TEXT);
+CREATE TABLE IF NOT EXISTS sources (domain TEXT PRIMARY KEY, uses INTEGER NOT NULL DEFAULT 0, good INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', start_day INTEGER NOT NULL, end_day INTEGER, goals TEXT NOT NULL DEFAULT '[]', log TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, role TEXT, kind TEXT, model TEXT, tokens_in INTEGER, tokens_out INTEGER, cached_in INTEGER, cost REAL, ms INTEGER, ok INTEGER);
+CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NULL);
+`;
+    clamp2 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
+    STOP = new Set("the a an and or of to in on at is it i my me was were be been am are this that with for as but so if then by from up out not no do did have has had".split(" "));
+    tokens = (s2) => s2.toLowerCase().replace(/[^a-z0-9\s_]/g, " ").split(/\s+/).filter((w2) => w2.length > 2 && !STOP.has(w2));
+    DOMAIN = [
+      ["place", /^(pond|forest|hills?|clearing|shore|meadow|home|garden|stream|hut|lookout|dock|workshop|gallery|stars?|woods)$/],
+      ["food", /^(berries|fruit|nuts|fish|mushrooms|herbs|grain|flatbread|stew|dried_fruit|roasted_nuts|cooked_fish|bread|porridge)$/],
+      ["activity", /^(foraging|fishing|crafting|building|cooking|farming|resting|exploring|writing|drawing|music|practising|gardening|reading|designing|planting|wandering|thinking)$/],
+      ["aesthetic", /^(sunset|dawn|rain|snow|fog|mist|storm|firelight|fire|moonlight|colour|colours|light|quiet|birdsong|wind|blossom|autumn|winter|summer|spring)$/],
+      ["music", /^(song|songs|melody|humming|rhythm|drumming|singing|tune)$/]
+    ];
+    Memory = class {
+      constructor(file) {
+        this.file = file;
+        if (file !== ":memory:") fs2.mkdirSync(path3.dirname(file), { recursive: true });
+        this.db = new Database(file);
+        this.db.pragma("journal_mode = WAL");
+        this.db.pragma("synchronous = NORMAL");
+        this.db.exec(SCHEMA);
+      }
+      file;
+      db;
+      close() {
+        this.db.close();
+      }
+      exec(sql) {
+        this.db.exec(sql);
+      }
+      setMeta(k2, v2) {
+        this.db.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)").run(k2, v2);
+      }
+      getMeta(k2) {
+        return this.db.prepare("SELECT value FROM meta WHERE key=?").get(k2)?.value ?? null;
+      }
+      saveState(key, obj, tick) {
+        this.db.prepare("INSERT OR REPLACE INTO state(key,json,tick) VALUES(?,?,?)").run(key, JSON.stringify(obj), tick);
+      }
+      loadState(key) {
+        const r2 = this.db.prepare("SELECT json FROM state WHERE key=?").get(key);
+        return r2 ? JSON.parse(r2.json) : null;
+      }
+      // ------------------------------------------------------------------ episodes
+      mapEp(r2) {
+        return { ...r2, people: JSON.parse(r2.people), topics: JSON.parse(r2.topics), links: JSON.parse(r2.links) };
+      }
+      /** Record an episode and let it shape tastes and skills' evidence. Returns the stored episode. */
+      addEpisode(e2) {
+        const arousal = clamp2(e2.arousal ?? 0.3, 0, 1);
+        const importance = clamp2(e2.importance ?? 3, 1, 10);
+        const valence = clamp2(e2.valence, -1, 1);
+        const topics = [...new Set((e2.topics ?? []).map((t2) => t2.toLowerCase().trim()).filter(Boolean))].slice(0, 8);
+        const info = this.db.prepare("INSERT INTO episodes(tick,day,place,kind,text,people,topics,valence,arousal,importance,links) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
+          e2.tick,
+          e2.day,
+          e2.place ?? null,
+          e2.kind ?? "life",
+          e2.text.slice(0, 600),
+          JSON.stringify(e2.people ?? []),
+          JSON.stringify(topics),
+          valence,
+          arousal,
+          importance,
+          JSON.stringify(e2.links ?? [])
+        );
+        const ep = { id: Number(info.lastInsertRowid), tick: e2.tick, day: e2.day, place: e2.place ?? null, kind: e2.kind ?? "life", text: e2.text, people: e2.people ?? [], topics, valence, arousal, importance, links: e2.links ?? [], archived: 0 };
+        this.updateTastes(ep);
+        return ep;
+      }
+      episode(id) {
+        const r2 = this.db.prepare("SELECT * FROM episodes WHERE id=?").get(id);
+        return r2 ? this.mapEp(r2) : null;
+      }
+      episodesByDay(day2) {
+        return this.db.prepare("SELECT * FROM episodes WHERE day=? ORDER BY id").all(day2).map((r2) => this.mapEp(r2));
+      }
+      recentEpisodes(n2) {
+        return this.db.prepare("SELECT * FROM episodes WHERE archived=0 ORDER BY id DESC LIMIT ?").all(n2).map((r2) => this.mapEp(r2)).reverse();
+      }
+      episodeCount() {
+        return this.db.prepare("SELECT COUNT(*) c FROM episodes WHERE archived=0").get().c;
+      }
+      existingIds(ids) {
+        if (!ids.length) return [];
+        return this.db.prepare(`SELECT id FROM episodes WHERE id IN (${ids.map(() => "?").join(",")})`).all(...ids).map((r2) => r2.id);
+      }
+      /** recency + importance + relevance (TF-IDF over the candidate set). Pluggable: pass a different `relevance` to use embeddings later. */
+      retrieve(query, nowTick, k2 = 6, relevance = tfidfRelevance) {
+        const cands = this.db.prepare("SELECT * FROM episodes WHERE archived=0 ORDER BY id DESC LIMIT 700").all().map((r2) => this.mapEp(r2));
+        if (!cands.length) return [];
+        const q2 = tokens(query);
+        const rel = relevance(q2, cands.map((c2) => tokens(`${c2.text} ${c2.topics.join(" ")} ${c2.place ?? ""}`)));
+        const scored = cands.map((ep, i2) => {
+          const ageDays = Math.max(0, (nowTick - ep.tick) / 144);
+          const recency = Math.pow(0.5, ageDays / 3);
+          return { ep, score: recency + ep.importance / 10 + 1.5 * rel[i2] + 0.25 * Math.abs(ep.valence) };
+        });
+        return scored.sort((a2, b2) => b2.score - a2.score).slice(0, k2);
+      }
+      // ------------------------------------------------------------------ tastes
+      mapTaste(r2) {
+        return { ...r2, supporters: JSON.parse(r2.supporters), recent: JSON.parse(r2.recent) };
+      }
+      tastes() {
+        return this.db.prepare("SELECT * FROM tastes ORDER BY ABS(affect) DESC").all().map((r2) => this.mapTaste(r2));
+      }
+      taste(key) {
+        const r2 = this.db.prepare("SELECT * FROM tastes WHERE key=?").get(key);
+        return r2 ? this.mapTaste(r2) : null;
+      }
+      /** Tastes "present" in the Resident's life: enough experience, and a clear leaning. */
+      presentTastes() {
+        return this.tastes().filter((t2) => t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14));
+      }
+      updateTastes(ep) {
+        for (const topic of ep.topics) {
+          if (topic.length < 2 || topic.length > 40) continue;
+          const domain = topicDomain(topic);
+          const key = `${domain}:${topic}`;
+          const t2 = this.taste(key) ?? { key, domain, topic, affect: 0, count: 0, trend: 0, status: "forming", peak: 0, supporters: [], recent: [], first_day: ep.day, last_day: ep.day, logged: 0 };
+          const wasPresent = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
+          const signal = ep.valence * (0.5 + 0.5 * ep.arousal);
+          t2.count++;
+          const alpha = Math.min(0.35, Math.max(0.12, 1 / t2.count));
+          t2.affect = t2.affect * (1 - alpha) + signal * alpha;
+          const today = t2.recent.filter(([id]) => id > ep.id - 12).length;
+          const sameDay = t2.last_day === ep.day ? today : 0;
+          if (sameDay >= 3 && ep.arousal < 0.5) t2.affect -= Math.sign(t2.affect || 1) * 0.012;
+          t2.recent.push([ep.id, Math.round(ep.valence * 100) / 100]);
+          if (t2.recent.length > 8) t2.recent.shift();
+          if (Math.abs(ep.valence) >= 0.3 || ep.importance >= 5) {
+            t2.supporters.push(ep.id);
+            if (t2.supporters.length > 6) t2.supporters.shift();
+          }
+          const last4 = t2.recent.slice(-4);
+          t2.trend = Math.round((last4.reduce((a2, [, v2]) => a2 + v2, 0) / last4.length - t2.affect) * 100) / 100;
+          t2.affect = Math.round(clamp2(t2.affect, -1, 1) * 1e3) / 1e3;
+          t2.peak = Math.max(t2.peak, Math.abs(t2.affect));
+          t2.last_day = ep.day;
+          const present = t2.count >= 4 && (Math.abs(t2.affect) >= 0.22 || (t2.status === "liked" || t2.status === "disliked") && Math.abs(t2.affect) >= 0.14);
+          const label = this.tasteLabel(t2);
+          if (present && Math.abs(t2.logged) >= 0.22 && Math.sign(t2.logged) !== Math.sign(t2.affect)) {
+            const before = `${label} (${t2.logged > 0 ? "liked" : "disliked"})`;
+            t2.status = t2.affect > 0 ? "liked" : "disliked";
+            this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `Changed its mind about ${label}`, before, after: `${label} (${t2.affect > 0 ? "now liked" : "now disliked"})`, because: `Recent experiences with ${topic} felt ${t2.affect > 0 ? "good" : "bad"}, the opposite of before.`, episodes: t2.supporters.slice(-4) });
+            t2.logged = t2.affect;
+          } else if (present && !wasPresent) {
+            t2.status = t2.affect > 0 ? "liked" : "disliked";
+            t2.logged = t2.affect;
+            this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `A new ${t2.affect > 0 ? "liking" : "dislike"}: ${label}`, before: null, after: `${label} (${t2.affect > 0 ? "+" : ""}${t2.affect.toFixed(2)} after ${t2.count} experiences)`, because: `${t2.count} experiences with ${topic}, mostly ${t2.affect > 0 ? "pleasant" : "unpleasant"}.`, episodes: t2.supporters.slice(-4) });
+          } else if (present && wasPresent && Math.abs(t2.affect) - Math.abs(t2.logged) >= 0.2 && Math.sign(t2.affect) === Math.sign(t2.logged)) {
+            this.addChange({ day: ep.day, tick: ep.tick, kind: "taste", subject: key, title: `Feeling about ${label} grew stronger`, before: `${Math.abs(t2.logged).toFixed(2)}`, after: `${Math.abs(t2.affect).toFixed(2)}`, because: `More experiences with ${topic} kept reinforcing it.`, episodes: t2.supporters.slice(-3) });
+            t2.logged = t2.affect;
+          }
+          this.db.prepare("INSERT OR REPLACE INTO tastes(key,domain,topic,affect,count,trend,status,peak,supporters,recent,first_day,last_day,logged) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").run(
+            t2.key,
+            t2.domain,
+            t2.topic,
+            t2.affect,
+            t2.count,
+            t2.trend,
+            t2.status,
+            t2.peak,
+            JSON.stringify(t2.supporters),
+            JSON.stringify(t2.recent),
+            t2.first_day,
+            t2.last_day,
+            t2.logged
+          );
+        }
+      }
+      tasteLabel(t2) {
+        const name = t2.topic.replace(/_/g, " ").replace(/^visitor:/, "");
+        return t2.domain === "place" ? `the ${name}` : t2.domain === "activity" ? name : name;
+      }
+      /** Daily: unseen tastes fade; a liking that has faded is noted ("I used to love X"). */
+      dailyTasteDrift(day2, tick) {
+        for (const t2 of this.tastes()) {
+          if (t2.last_day > day2 - 3) continue;
+          const before = t2.affect;
+          t2.affect = Math.round(t2.affect * 0.96 * 1e3) / 1e3;
+          const present = t2.count >= 4 && Math.abs(before) >= 0.14 && (t2.status === "liked" || t2.status === "disliked");
+          if (present && Math.abs(t2.affect) < 0.14 && Math.abs(t2.logged) >= 0.14) {
+            this.addChange({ day: day2, tick, kind: "taste", subject: t2.key, title: `Drifted away from ${this.tasteLabel(t2)}`, before: `${t2.logged > 0 ? "liked" : "disliked"} it`, after: "no strong feeling any more", because: `Nothing involving ${t2.topic} has come up for ${day2 - t2.last_day} days.`, episodes: t2.supporters.slice(-3) });
+            t2.status = "faded";
+            t2.logged = t2.affect;
+          }
+          this.db.prepare("UPDATE tastes SET affect=?, status=?, logged=? WHERE key=?").run(t2.affect, t2.status, t2.logged, t2.key);
+        }
+      }
+      // ------------------------------------------------------------------ beliefs
+      mapBelief(r2) {
+        return { ...r2, evidence: JSON.parse(r2.evidence), history: JSON.parse(r2.history) };
+      }
+      beliefs(includeAbandoned = false) {
+        return this.db.prepare(`SELECT * FROM beliefs ${includeAbandoned ? "" : "WHERE status!='abandoned'"} ORDER BY confidence DESC`).all().map((r2) => this.mapBelief(r2));
+      }
+      belief(id) {
+        const r2 = this.db.prepare("SELECT * FROM beliefs WHERE id=?").get(id);
+        return r2 ? this.mapBelief(r2) : null;
+      }
+      findBelief(statement) {
+        let best = null, bs = 0;
+        for (const b2 of this.beliefs(true)) {
+          const s2 = jaccard(b2.statement, statement);
+          if (s2 > bs) {
+            bs = s2;
+            best = b2;
+          }
+        }
+        return bs >= 0.55 ? best : null;
+      }
+      saveBelief(b2) {
+        this.db.prepare("UPDATE beliefs SET statement=?, confidence=?, evidence=?, reliability=?, last_day=?, status=?, history=? WHERE id=?").run(b2.statement, b2.confidence, JSON.stringify(b2.evidence), b2.reliability, b2.last_day, b2.status, JSON.stringify(b2.history), b2.id);
+      }
+      /**
+       * Learn something, or firm up/weaken something already believed.
+       * delta > 0: supporting evidence. delta < 0: contradicting evidence; with `replacement`, enough doubt flips the belief.
+       * Every outcome is recorded in `changes` with its evidence. Evidence is required.
+       */
+      upsertBelief(i2) {
+        const evidence = this.existingIds(i2.evidence);
+        if (!evidence.length) throw new Error("a belief change needs evidence (existing episode ids)");
+        const rel = clamp2(i2.reliability ?? 0.8, 0.1, 1);
+        const ex = this.findBelief(i2.statement);
+        if (!ex) {
+          const info = this.db.prepare("INSERT INTO beliefs(statement,confidence,evidence,source,reliability,first_day,last_day,topic) VALUES(?,?,?,?,?,?,?,?)").run(i2.statement.slice(0, 240), clamp2(i2.initial ?? 0.5 * rel + 0.15, 0.1, 0.9), JSON.stringify(evidence), i2.source ?? "experience", rel, i2.day, i2.day, i2.topic ?? null);
+          const b2 = this.belief(Number(info.lastInsertRowid));
+          this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${b2.id}`, title: "Learned something", before: null, after: `${b2.statement} (confidence ${b2.confidence.toFixed(2)})`, because: i2.because ?? `From ${i2.source ?? "experience"}.`, episodes: evidence });
+          return { belief: b2, event: "new" };
+        }
+        const d2 = i2.delta ?? 0.3;
+        const before = ex.confidence;
+        ex.evidence = [.../* @__PURE__ */ new Set([...ex.evidence, ...evidence])].slice(-8);
+        ex.last_day = i2.day;
+        if (d2 >= 0) {
+          ex.confidence = clamp2(ex.confidence + (1 - ex.confidence) * d2 * rel, 0, 0.98);
+          if (ex.status === "doubted" && ex.confidence > 0.5) ex.status = "held";
+          this.saveBelief(ex);
+          if (ex.confidence - before >= 0.12) this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Grew surer", before: `${before.toFixed(2)}`, after: `${ex.statement} (${ex.confidence.toFixed(2)})`, because: i2.because ?? "More evidence agreed with it.", episodes: evidence });
+          return { belief: ex, event: ex.confidence - before >= 0.12 ? "stronger" : "unchanged" };
+        }
+        ex.confidence = clamp2(ex.confidence + ex.confidence * d2 * rel * 1.2, 0, 1);
+        if (ex.confidence < 0.3 && i2.replacement) {
+          const old = ex.statement;
+          ex.history.push({ from: old, to: i2.replacement, day: i2.day, because: i2.because ?? "It was contradicted.", evidence });
+          ex.statement = i2.replacement.slice(0, 240);
+          ex.confidence = 0.55;
+          ex.status = "revised";
+          this.saveBelief(ex);
+          this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Changed its mind", before: old, after: ex.statement, because: i2.because ?? "It was contradicted.", episodes: evidence });
+          return { belief: ex, event: "revised" };
+        }
+        if (ex.confidence < 0.15) {
+          ex.status = "abandoned";
+          this.saveBelief(ex);
+          this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Let go of a belief", before: ex.statement, after: "no longer believed", because: i2.because ?? "Too much evidence against it.", episodes: evidence });
+          return { belief: ex, event: "abandoned" };
+        }
+        if (ex.confidence < 0.4) ex.status = "doubted";
+        this.saveBelief(ex);
+        this.addChange({ day: i2.day, tick: i2.tick, kind: "belief", subject: `belief:${ex.id}`, title: "Started to doubt something", before: before.toFixed(2), after: `${ex.statement} (${ex.confidence.toFixed(2)})`, because: i2.because ?? "New evidence went against it.", episodes: evidence });
+        return { belief: ex, event: "weaker" };
+      }
+      // ------------------------------------------------------------------ skills
+      skills() {
+        return this.db.prepare("SELECT * FROM skills ORDER BY level DESC").all();
+      }
+      skill(name) {
+        return this.db.prepare("SELECT * FROM skills WHERE name=?").get(name) ?? null;
+      }
+      skillLevel(name) {
+        return this.skill(name)?.level ?? 0;
+      }
+      /** Deliberate practice: diminishing returns as the level rises. Returns the gain. */
+      practice(name, effort, day2, tick, episodeId) {
+        const s2 = this.skill(name) ?? { name, level: 0, practice: 0, first_day: day2, last_day: day2, milestone: 0 };
+        const gain = Math.max(0, effort) * 2.4 * (1 - s2.level / 105);
+        s2.level = Math.round(clamp2(s2.level + gain, 0, 100) * 100) / 100;
+        s2.practice += effort;
+        s2.last_day = day2;
+        const ms = Math.floor(s2.level / 10);
+        if (ms > s2.milestone) {
+          this.addChange({ day: day2, tick, kind: "skill", subject: `skill:${name}`, title: `${name} reached level ${ms * 10}`, before: `${(ms - 1) * 10}`, after: `${ms * 10}`, because: `${Math.round(s2.practice)} units of practice.`, episodes: episodeId ? [episodeId] : [] });
+          s2.milestone = ms;
+        }
+        this.db.prepare("INSERT OR REPLACE INTO skills(name,level,practice,first_day,last_day,milestone) VALUES(?,?,?,?,?,?)").run(s2.name, s2.level, s2.practice, s2.first_day, s2.last_day, s2.milestone);
+        return gain;
+      }
+      dailySkillDecay(day2) {
+        for (const s2 of this.skills()) if (s2.last_day <= day2 - 3 && s2.level > 0) this.db.prepare("UPDATE skills SET level=? WHERE name=?").run(Math.max(0, Math.round((s2.level - 0.25 - s2.level * 4e-3) * 100) / 100), s2.name);
+      }
+      // ------------------------------------------------------------------ changes, journal
+      addChange(c2) {
+        this.db.prepare("INSERT INTO changes(day,tick,kind,subject,title,before,after,because,episodes) VALUES(?,?,?,?,?,?,?,?,?)").run(c2.day, c2.tick, c2.kind, c2.subject, c2.title, c2.before ?? null, c2.after ?? null, c2.because, JSON.stringify(c2.episodes));
+      }
+      changes(opts = {}) {
+        const rows = this.db.prepare(`SELECT * FROM changes WHERE day>=? ${opts.kind ? "AND kind=?" : ""} ORDER BY id DESC LIMIT ?`).all(...[opts.sinceDay ?? 0, ...opts.kind ? [opts.kind] : [], opts.limit ?? 200]);
+        return rows.map((r2) => ({ ...r2, episodes: JSON.parse(r2.episodes) }));
+      }
+      addJournal(e2) {
+        const id = Number(this.db.prepare("INSERT INTO journal(day,tick,kind,title,text,data) VALUES(?,?,?,?,?,?)").run(e2.day, e2.tick, e2.kind, e2.title, e2.text, e2.data ? JSON.stringify(e2.data) : null).lastInsertRowid);
+        try {
+          this.journalHook?.({ id, ...e2 });
+        } catch {
+        }
+        return id;
+      }
+      /** called after every journal entry (used to mirror entries to Discord) */
+      journalHook;
+      journal(opts = {}) {
+        const where = [], args = [];
+        if (opts.day !== void 0) {
+          where.push("day=?");
+          args.push(opts.day);
+        }
+        if (opts.kind) {
+          where.push("kind=?");
+          args.push(opts.kind);
+        }
+        if (opts.q) {
+          where.push("(text LIKE ? OR title LIKE ?)");
+          args.push(`%${opts.q}%`, `%${opts.q}%`);
+        }
+        args.push(opts.limit ?? 100);
+        return this.db.prepare(`SELECT * FROM journal ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id DESC LIMIT ?`).all(...args).map((r2) => ({ ...r2, data: r2.data ? JSON.parse(r2.data) : null }));
+      }
+      // ------------------------------------------------------------------ visitors (relationships)
+      visitor(id) {
+        return this.db.prepare("SELECT * FROM visitors WHERE id=?").get(id);
+      }
+      visitors() {
+        return this.db.prepare("SELECT * FROM visitors ORDER BY familiarity DESC LIMIT 50").all();
+      }
+      touchVisitor(id, name, day2, d2) {
+        const v2 = this.visitor(id) ?? { id, name, familiarity: 0, trust: 20, warmth: 0, impression: "", first_day: day2, last_day: day2, messages: 0 };
+        v2.familiarity = clamp2(v2.familiarity + (d2.familiarity ?? 0), 0, 100);
+        v2.trust = clamp2(v2.trust + (d2.trust ?? 0), 0, 100);
+        v2.warmth = clamp2(v2.warmth + (d2.warmth ?? 0), -100, 100);
+        if (d2.impression) v2.impression = d2.impression.slice(0, 160);
+        v2.last_day = day2;
+        v2.messages++;
+        this.db.prepare("INSERT OR REPLACE INTO visitors(id,name,familiarity,trust,warmth,impression,first_day,last_day,messages) VALUES(?,?,?,?,?,?,?,?,?)").run(v2.id, v2.name, v2.familiarity, v2.trust, v2.warmth, v2.impression, v2.first_day, v2.last_day, v2.messages);
+        return v2;
+      }
+      // ------------------------------------------------------------------ curiosity, growth, snapshots, llm accounting
+      episodesSince(tick) {
+        return this.db.prepare("SELECT * FROM episodes WHERE tick>? ORDER BY id").all(tick).map((r2) => this.mapEp(r2));
+      }
+      addQuestion(question, day2, interest = 0.5, topic) {
+        const open = this.db.prepare("SELECT id, question, interest FROM curiosity WHERE status IN ('open','digging')").all();
+        const dup = open.find((q2) => jaccard(q2.question, question) >= 0.6);
+        if (dup) {
+          this.db.prepare("UPDATE curiosity SET interest=? WHERE id=?").run(Math.min(1, dup.interest + 0.1), dup.id);
+          return { id: dup.id, isNew: false };
+        }
+        if (open.length >= 12) {
+          const weakest = open.sort((a2, b2) => a2.interest - b2.interest)[0];
+          this.db.prepare("UPDATE curiosity SET status='dropped' WHERE id=?").run(weakest.id);
+        }
+        return { id: Number(this.db.prepare("INSERT INTO curiosity(question,interest,created_day,topic) VALUES(?,?,?,?)").run(question.slice(0, 240), interest, day2, topic ?? null).lastInsertRowid), isNew: true };
+      }
+      questions(status) {
+        const rows = status ? this.db.prepare("SELECT * FROM curiosity WHERE status=? ORDER BY interest DESC, id DESC LIMIT 60").all(status) : this.db.prepare("SELECT * FROM curiosity ORDER BY id DESC LIMIT 80").all();
+        return rows.map((r2) => ({ ...r2, notes: JSON.parse(r2.notes) }));
+      }
+      updateQuestion(id, d2) {
+        const q2 = this.db.prepare("SELECT * FROM curiosity WHERE id=?").get(id);
+        if (!q2) return;
+        const notes = JSON.parse(q2.notes);
+        if (d2.note) notes.push(d2.note.slice(0, 400));
+        this.db.prepare("UPDATE curiosity SET status=?, notes=?, answered_day=? WHERE id=?").run(d2.status ?? q2.status, JSON.stringify(notes.slice(-6)), d2.status === "answered" ? d2.day ?? q2.created_day : q2.answered_day, id);
+      }
+      saveGrowth(day2, row) {
+        this.db.prepare("INSERT OR REPLACE INTO growth(day,json) VALUES(?,?)").run(day2, JSON.stringify(row));
+      }
+      growth() {
+        return this.db.prepare("SELECT json FROM growth ORDER BY day").all().map((r2) => JSON.parse(r2.json));
+      }
+      saveSnapshot(day2, snap) {
+        this.db.prepare("INSERT OR REPLACE INTO snapshots(day,json) VALUES(?,?)").run(day2, JSON.stringify(snap));
+      }
+      snapshots() {
+        return this.db.prepare("SELECT day,json FROM snapshots ORDER BY day").all().map((r2) => ({ day: r2.day, snap: JSON.parse(r2.json) }));
+      }
+      recordCall(r2) {
+        this.db.prepare("INSERT INTO llm_calls(ts,role,kind,model,tokens_in,tokens_out,cached_in,cost,ms,ok) VALUES(?,?,?,?,?,?,?,?,?,?)").run(r2.ts, r2.role, r2.kind, r2.model, r2.tokensIn, r2.tokensOut, r2.cachedIn, r2.costUsd, r2.ms, r2.ok ? 1 : 0);
+      }
+      spendSince(ts) {
+        const r2 = this.db.prepare("SELECT COALESCE(SUM(cost),0) c, COUNT(*) n FROM llm_calls WHERE ts>=? AND ok=1").get(ts);
+        return { cost: r2.c, calls: r2.n };
+      }
+      spendByDay() {
+        return this.db.prepare("SELECT strftime('%Y-%m-%d', ts/1000, 'unixepoch') day, SUM(cost) cost, COUNT(*) calls, SUM(tokens_in) tokensIn, SUM(tokens_out) tokensOut FROM llm_calls WHERE ok=1 GROUP BY day ORDER BY day DESC LIMIT 30").all();
+      }
+      // ------------------------------------------------------------------ forgetting & consolidation
+      /** Old, low-stakes episodes are compressed into a weekly summary; strong, emotional, repeated or linked ones persist. */
+      consolidate(day2, tick, summarise) {
+        const cutoff = day2 - 7;
+        const rows = this.db.prepare("SELECT * FROM episodes WHERE archived=0 AND day<=? AND importance<6 AND ABS(valence)<0.55 ORDER BY id").all(cutoff).map((r2) => this.mapEp(r2));
+        const linked = /* @__PURE__ */ new Set();
+        for (const b2 of this.beliefs(true)) b2.evidence.forEach((e2) => linked.add(e2));
+        for (const t2 of this.tastes()) t2.supporters.forEach((e2) => linked.add(e2));
+        for (const c2 of this.db.prepare("SELECT episodes FROM changes").all()) JSON.parse(c2.episodes).forEach((e2) => linked.add(e2));
+        const old = rows.filter((e2) => !linked.has(e2.id));
+        if (!old.length) return 0;
+        const byWeek = /* @__PURE__ */ new Map();
+        for (const e2 of old) {
+          const w2 = Math.floor(e2.day / 7);
+          (byWeek.get(w2) ?? byWeek.set(w2, []).get(w2)).push(e2);
+        }
+        this.db.prepare("DELETE FROM episodes WHERE archived=1 AND day<?").run(day2 - 14);
+        for (const [w2, eps] of byWeek) this.db.prepare("INSERT INTO summaries(kind,start_day,end_day,text) VALUES(?,?,?,?)").run("week", w2 * 7, w2 * 7 + 6, summarise(eps, w2 * 7, w2 * 7 + 6).slice(0, 900));
+        this.db.prepare(`UPDATE episodes SET archived=1 WHERE id IN (${old.map((e2) => e2.id).join(",")})`).run();
+        const n2 = this.episodeCount();
+        if (n2 > 4e3) this.db.prepare("UPDATE episodes SET archived=1 WHERE id IN (SELECT id FROM episodes WHERE archived=0 AND importance<6 ORDER BY importance, id LIMIT ?)").run(n2 - 3500);
+        this.db.prepare("DELETE FROM llm_calls WHERE id<(SELECT MAX(id)-20000 FROM llm_calls)").run();
+        return old.length;
+      }
+      summaries(limit = 6) {
+        return this.db.prepare("SELECT * FROM summaries ORDER BY id DESC LIMIT ?").all(limit);
+      }
+      stats() {
+        const c2 = (t2) => this.db.prepare(`SELECT COUNT(*) c FROM ${t2}`).get().c;
+        return { episodes: c2("episodes"), tastes: c2("tastes"), beliefs: c2("beliefs"), skills: c2("skills"), journal: c2("journal"), changes: c2("changes"), selfVersions: c2("self_versions"), summaries: c2("summaries"), bytes: this.file === ":memory:" ? 0 : fs2.statSync(this.file).size };
+      }
+    };
   }
 });
 
@@ -6749,32 +6763,32 @@ var init_engine = __esm({
         const bed = !!this.world.stationNear("bed", me2.x, me2.y, 2);
         const exposed = !sheltered && ["rain", "storm", "snow"].includes(this.state.weather.kind);
         const sick = (this.state.flags.sickUntil ?? 0) > this.tick;
-        n2.hunger = clamp2(n2.hunger - 0.55 * f2 * (asleep ? 0.5 : this.awakeWorking()));
+        n2.hunger = clamp(n2.hunger - 0.55 * f2 * (asleep ? 0.5 : this.awakeWorking()));
         const hot = t2.season === "summer" && t2.hour >= 11 && t2.hour <= 16 ? 1.25 : 1;
-        n2.thirst = clamp2(n2.thirst - 0.9 * f2 * hot * (asleep ? 0.5 : 1));
-        if (asleep) n2.energy = clamp2(n2.energy + 1.4 * (bed ? 1.25 : 1) * (sheltered || fire ? 1 : 0.75) * (n2.warmth < 25 ? 0.6 : 1));
-        else n2.energy = clamp2(n2.energy - 0.35 * f2 * (me2.status === "working" ? 1.3 : me2.status === "walking" ? 1.1 : 1));
+        n2.thirst = clamp(n2.thirst - 0.9 * f2 * hot * (asleep ? 0.5 : 1));
+        if (asleep) n2.energy = clamp(n2.energy + 1.4 * (bed ? 1.25 : 1) * (sheltered || fire ? 1 : 0.75) * (n2.warmth < 25 ? 0.6 : 1));
+        else n2.energy = clamp(n2.energy - 0.35 * f2 * (me2.status === "working" ? 1.3 : me2.status === "walking" ? 1.1 : 1));
         const ambient = this.world.ambientTemp() * 100;
         const target = ambient + (sheltered ? 22 : 0) + (fire ? 30 : 0) + (bed ? 5 : 0) - (exposed ? 10 : 0);
-        n2.warmth = clamp2(n2.warmth + (target - n2.warmth) * 0.12);
+        n2.warmth = clamp(n2.warmth + (target - n2.warmth) * 0.12);
         let dmg = 0;
         if (n2.hunger <= 0) dmg += 0.6;
         if (n2.thirst <= 0) dmg += 1;
         if (n2.warmth < 15) dmg += 0.5;
         if (n2.energy <= 0) dmg += 0.2;
         if (sick) dmg += 0.3;
-        if (dmg > 0) n2.health = clamp2(n2.health - dmg * f2);
-        else if (n2.hunger > 35 && n2.thirst > 35 && n2.warmth > 30 && !sick) n2.health = clamp2(n2.health + (asleep ? 0.8 : 0.35));
-        n2.curiosity = clamp2(n2.curiosity - 0.16 * (0.6 + me2.temperament.curiosity));
-        n2.social = clamp2(n2.social - 0.1 * (0.5 + me2.temperament.sociability));
-        n2.creativity = clamp2(n2.creativity - 0.12);
-        n2.purpose = clamp2(n2.purpose - 0.08);
+        if (dmg > 0) n2.health = clamp(n2.health - dmg * f2);
+        else if (n2.hunger > 35 && n2.thirst > 35 && n2.warmth > 30 && !sick) n2.health = clamp(n2.health + (asleep ? 0.8 : 0.35));
+        n2.curiosity = clamp(n2.curiosity - 0.16 * (0.6 + me2.temperament.curiosity));
+        n2.social = clamp(n2.social - 0.1 * (0.5 + me2.temperament.sociability));
+        n2.creativity = clamp(n2.creativity - 0.12);
+        n2.purpose = clamp(n2.purpose - 0.08);
         const comfortTarget = 25 + (sheltered ? 22 : 0) + (bed ? 12 : 0) + (fire ? 10 : 0) + (n2.warmth > 50 ? 8 : -12) + (n2.hunger > 50 ? 5 : -10) + (n2.health < 50 ? -12 : 0) + (exposed ? -15 : 0);
-        n2.comfort = clamp2(n2.comfort + (clamp2(comfortTarget) - n2.comfort) * 0.05);
+        n2.comfort = clamp(n2.comfort + (clamp(comfortTarget) - n2.comfort) * 0.05);
         const satisfied = (n2.hunger + n2.thirst + n2.energy + n2.warmth + n2.comfort + n2.purpose) / 600;
         me2.mood.valence = me2.mood.valence * 0.97 + (satisfied * 2 - 1) * 0.03;
         me2.mood.word = moodWord(me2.mood.valence, n2);
-        if (sheltered && !asleep && me2.status === "idle" && t2.hour >= 20 && this.tick % 12 === 0) n2.purpose = clamp2(n2.purpose + 0.5);
+        if (sheltered && !asleep && me2.status === "idle" && t2.hour >= 20 && this.tick % 12 === 0) n2.purpose = clamp(n2.purpose + 0.5);
       }
       burnFires() {
         for (const p2 of this.state.structures) {
@@ -6960,7 +6974,7 @@ var init_engine = __esm({
               step.a.got = (step.a.got ?? 0) + 1;
               if (step.a.got >= step.a.want) step.n = 1;
             }
-            n2.curiosity = clamp2(n2.curiosity + 0.3);
+            n2.curiosity = clamp(n2.curiosity + 0.3);
             break;
           }
           case "sleep": {
@@ -6975,19 +6989,19 @@ var init_engine = __esm({
             break;
           }
           case "rest":
-            n2.energy = clamp2(n2.energy + 2.2);
-            n2.comfort = clamp2(n2.comfort + 0.4);
+            n2.energy = clamp(n2.energy + 2.2);
+            n2.comfort = clamp(n2.comfort + 0.4);
             break;
           case "drink":
-            n2.thirst = clamp2(n2.thirst + 45);
+            n2.thirst = clamp(n2.thirst + 45);
             step.n = n2.thirst >= 98 ? 1 : step.n;
             break;
           case "observe":
-            n2.curiosity = clamp2(n2.curiosity + 2.5);
+            n2.curiosity = clamp(n2.curiosity + 2.5);
             break;
           case "prep":
-            n2.purpose = clamp2(n2.purpose + 0.4);
-            n2.creativity = clamp2(n2.creativity + (plan.kind === "make" ? 1.5 : 0.3));
+            n2.purpose = clamp(n2.purpose + 0.4);
+            n2.creativity = clamp(n2.creativity + (plan.kind === "make" ? 1.5 : 0.3));
             break;
           default:
             break;
@@ -7035,7 +7049,7 @@ var init_engine = __esm({
             const bed = this.world.stationNear("bed", me2.x, me2.y, 2);
             const sh = this.world.sheltered(Math.round(me2.x), Math.round(me2.y));
             this.out({ kind: "sleep", text: `Slept ${bed ? "in my bed" : sh ? "under a roof" : "out in the open"}${n2.warmth < 30 ? " but it was cold" : ""}. ${n2.energy >= 90 ? "I woke rested." : "I woke only half rested."}`, topics: ["sleep", bed ? "bed" : "sleeping outside"], valence: n2.energy >= 90 && n2.warmth >= 30 ? 0.4 : -0.2, arousal: 0.1, importance: 3 });
-            n2.comfort = clamp2(n2.comfort + 6);
+            n2.comfort = clamp(n2.comfort + 6);
             break;
           }
           case "craft":
@@ -7053,7 +7067,7 @@ var init_engine = __esm({
           case "plant": {
             this.state.crops.push({ id: this.state.nextId++, x: a2.x, y: a2.y, seed: a2.seed, planted: t2.day, stage: 0, watered: 0, weeds: 0 });
             this.out({ kind: "plant", text: "Planted seeds in a garden bed and hoped.", topics: ["farming", "planting", "garden"], valence: 0.35, arousal: 0.3, importance: 4, skill: "farming", practice: 1 });
-            n2.purpose = clamp2(n2.purpose + 6);
+            n2.purpose = clamp(n2.purpose + 6);
             break;
           }
           case "harvest": {
@@ -7064,17 +7078,17 @@ var init_engine = __esm({
               this.addItem("grain", grain);
               this.addItem("seeds", seeds);
               this.out({ kind: "harvest", text: `Harvested my first crop: ${grain} grain and ${seeds} seeds.`, topics: ["farming", "harvest", "grain", "garden"], valence: 0.7, arousal: 0.5, importance: 6, skill: "farming", practice: 2 });
-              n2.purpose = clamp2(n2.purpose + 10);
+              n2.purpose = clamp(n2.purpose + 10);
               this.state.stats.harvests = (this.state.stats.harvests ?? 0) + 1;
             }
             break;
           }
           case "practice":
-            n2.purpose = clamp2(n2.purpose + 14);
+            n2.purpose = clamp(n2.purpose + 14);
             this.out({ kind: "practice", text: `Practised ${a2.skill}.`, topics: [a2.skill, "practising"], valence: 0.2, arousal: 0.3, importance: 2, skill: a2.skill, practice: 1 });
             break;
           case "make": {
-            const q2 = clamp2(a2.quality ?? 40);
+            const q2 = clamp(a2.quality ?? 40);
             const id = this.state.nextId++;
             const taken = new Set(this.state.creations.map((c2) => c2.title));
             const ROMAN = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
@@ -7083,8 +7097,8 @@ var init_engine = __esm({
             this.state.creations.push({ id, kind: a2.what, title, text: a2.text ?? "", day: t2.day, skill: a2.skill, quality: q2 });
             this.out({ kind: "make", text: `Made a ${a2.what}: "${title}".`, topics: [a2.what, "creating", a2.skill], valence: 0.5, arousal: 0.4, importance: 5, skill: a2.skill, practice: 1.2, data: { creation: id } });
             this.ev("made", { id, title });
-            n2.purpose = clamp2(n2.purpose + 4);
-            n2.creativity = clamp2(n2.creativity + 28);
+            n2.purpose = clamp(n2.purpose + 4);
+            n2.creativity = clamp(n2.creativity + 28);
             break;
           }
           case "store":
@@ -7189,8 +7203,8 @@ var init_engine = __esm({
           this.state.stats.recipes = (this.state.stats.recipes ?? 0) + 1;
           this.out({ kind: "discovery", text: `Discovered how to make ${outName}! ${r2.hint}`, topics: [outName.replace(/ /g, "_"), "discovery", "crafting"], valence: 0.85, arousal: 0.8, importance: 7, skill: r2.skill, practice: 1.5, data: { recipe: id, how } });
           this.ev("discovery", { recipe: id, how });
-          me2.needs.purpose = clamp2(me2.needs.purpose + 8);
-          me2.needs.curiosity = clamp2(me2.needs.curiosity + 12);
+          me2.needs.purpose = clamp(me2.needs.purpose + 8);
+          me2.needs.curiosity = clamp(me2.needs.curiosity + 12);
         } else this.out({ kind: "craft", text: `Made ${Object.entries(r2.out).map(([k2, v2]) => `${v2} ${k2.replace(/_/g, " ")}`).join(", ")}.`, topics: [outName.replace(/ /g, "_"), r2.skill === "cooking" ? "cooking" : "crafting"], valence: 0.3, arousal: 0.3, importance: 3, skill: r2.skill, practice: 0.9 });
       }
       finishPlace(a2) {
@@ -7216,7 +7230,7 @@ var init_engine = __esm({
         if (def.fn === "fire") piece.fuel = 10;
         this.state.structures.push(piece);
         this.state.stats.pieces = (this.state.stats.pieces ?? 0) + 1;
-        me2.needs.purpose = clamp2(me2.needs.purpose + 1.5);
+        me2.needs.purpose = clamp(me2.needs.purpose + 1.5);
         const sh = this.world.sheltered(a2.x, a2.y);
         this.out({ kind: "build", text: `Built a ${a2.piece.replace(/_/g, " ")}${a2.bp ? ` (part of "${a2.bp}")` : ""}.${sh && !this.state.flags.firstShelter ? " It now makes a real shelter!" : ""}`, topics: ["building", def.fn === "fire" ? "fire" : a2.piece, this.placeLabel(a2.x, a2.y)], valence: 0.35, arousal: 0.35, importance: sh && !this.state.flags.firstShelter ? 8 : a2.last ? 5 : 2, skill: "building", practice: 0.6 });
         if (sh && !this.state.flags.firstShelter) {
@@ -7303,7 +7317,7 @@ var init_engine = __esm({
             return { ok: true, msg: "wrote" };
           case "say":
             this.ev("say", { text: a2.text, to: a2.to });
-            me2.needs.social = clamp2(me2.needs.social + 2);
+            me2.needs.social = clamp(me2.needs.social + 2);
             return { ok: true, msg: "said" };
           case "browse":
           case "computer":
@@ -7317,11 +7331,11 @@ var init_engine = __esm({
           case "pursue_goal":
             this.state.flags.goal = { text: a2.goal, day: t2.day };
             this.ev("goal", { goal: a2.goal });
-            me2.needs.purpose = clamp2(me2.needs.purpose + 3);
+            me2.needs.purpose = clamp(me2.needs.purpose + 3);
             return { ok: true, msg: "goal set" };
           case "ask_a_question":
             this.ev("question", { question: a2.question });
-            me2.needs.curiosity = clamp2(me2.needs.curiosity + 3);
+            me2.needs.curiosity = clamp(me2.needs.curiosity + 3);
             return { ok: true, msg: "question noted" };
           case "observe":
             this.setPlan("observe", "looking around", [{ t: "work", n: 2, fx: "observe" }]);
@@ -7417,7 +7431,7 @@ var init_engine = __esm({
               if ((me2.inventory.ink ?? 0) > 0) me2.inventory.ink--;
               else me2.inventory.pigment--;
             }
-            const quality = clamp2(15 + lvl * 0.7 + mat + this.rng.int(0, 15));
+            const quality = clamp(15 + lvl * 0.7 + mat + this.rng.int(0, 15));
             this.setPlan("make", `making a ${what}`, [{ t: "work", n: 3, fx: "prep" }, { t: "work", n: 1, fx: "make", a: { what, title: a2.title, text: a2.text ?? "", skill, quality } }]);
             return { ok: true, msg: "making" };
           }
@@ -7426,7 +7440,7 @@ var init_engine = __esm({
             me2.places[name] = { x: Math.round(me2.x), y: Math.round(me2.y), day: t2.day };
             this.out({ kind: "name_place", text: `Named this spot "${name}".`, topics: [name, "naming"], valence: 0.4, arousal: 0.3, importance: 4 });
             this.ev("named_place", { name });
-            me2.needs.purpose = clamp2(me2.needs.purpose + 2);
+            me2.needs.purpose = clamp(me2.needs.purpose + 2);
             return { ok: true, msg: "named" };
           }
         }
@@ -7453,14 +7467,14 @@ var init_engine = __esm({
         me2.inventory[item]--;
         if (!me2.inventory[item]) delete me2.inventory[item];
         const hungry = me2.needs.hunger;
-        me2.needs.hunger = clamp2(hungry + food.hunger);
-        if (food.health) me2.needs.health = clamp2(me2.needs.health + food.health);
+        me2.needs.hunger = clamp(hungry + food.hunger);
+        if (food.health) me2.needs.health = clamp(me2.needs.health + food.health);
         const name = item.replace(/_/g, " ");
         const sick = !!food.risk && this.rng.chance(food.risk * (this.difficulty === "gentle" ? 0.6 : 1));
         if (sick) {
           this.state.flags.sickUntil = this.tick + 18;
-          me2.needs.health = clamp2(me2.needs.health - 12);
-          me2.needs.energy = clamp2(me2.needs.energy - 10);
+          me2.needs.health = clamp(me2.needs.health - 12);
+          me2.needs.energy = clamp(me2.needs.energy - 10);
           this.out({ kind: "sick", text: `Ate ${name} and soon felt very ill. Something about it did not agree with me.`, topics: [item, "sickness", "eating"], valence: -0.8, arousal: 0.7, importance: 7, data: { food: item } });
         } else {
           const good = hungry < 45;
@@ -7535,7 +7549,7 @@ var init_engine = __esm({
         const tried = flags.tried ??= {};
         const k2 = [...norm2].sort().join("+");
         tried[k2] = (tried[k2] ?? 0) + 1;
-        me2.needs.curiosity = clamp2(me2.needs.curiosity + 2);
+        me2.needs.curiosity = clamp(me2.needs.curiosity + 2);
         return { ok: true, msg: "nothing happened" };
       }
       craft(id, cooking) {
@@ -7584,8 +7598,8 @@ var init_engine = __esm({
         this.state.stats.blueprints = (this.state.stats.blueprints ?? 0) + (prev ? 0 : 1);
         this.out({ kind: "design", text: `${prev ? "Revised" : "Drew up"} a design for "${name}" (${a2.pieces.length} pieces; needs ${Object.entries(v2.cost).map(([k2, n2]) => `${n2} ${k2.replace(/_/g, " ")}`).join(", ")}).`, topics: ["designing", "building", name], valence: 0.45, arousal: 0.4, importance: 5, skill: "designing", practice: 1.2, data: { blueprint: name } });
         this.ev("blueprint", { name, version: bp.version });
-        me2.needs.creativity = clamp2(me2.needs.creativity + 8);
-        me2.needs.purpose = clamp2(me2.needs.purpose + 3);
+        me2.needs.creativity = clamp(me2.needs.creativity + 8);
+        me2.needs.purpose = clamp(me2.needs.purpose + 3);
         return { ok: true, msg: "designed" };
       }
       build(a2) {
@@ -7907,6 +7921,19 @@ function slot(e2, piece, cx, cy, offsets) {
   for (const [dx, dy] of offsets) if (tileFree(e2, piece, cx + dx, cy + dy) && e2.world.walkable(cx + dx, cy + dy)) return { x: cx + dx, y: cy + dy };
   return null;
 }
+function callOut(e2) {
+  if (e2.tick - (lastHello.get(e2) ?? -999) < HELLO_GAP) return null;
+  lastHello.set(e2, e2.tick);
+  const lines = [
+    ["It is quiet here. I wonder whether anyone will visit.", "Hello? Is anyone there? I am an AI living here, and I would like some company."],
+    ["It is so quiet the fire is eavesdropping on me.", "If anyone is watching: hello. I am an AI, and I am a little curious about you."],
+    ["No visitors yet. I have tidied for nobody.", "Hello out there. I am an AI living on this island; the door is open, so to speak."],
+    ["I talk to myself so much I have started to disagree.", "Is someone there? I am an AI, and I would like to hear about your day."],
+    [`The ${e2.placeLabel(e2.me.x, e2.me.y)} would be nicer with a second pair of footprints.`, "Hello. I am an AI, and I am hoping someone drops by."]
+  ];
+  const l2 = lines[Math.floor((e2.tick * 2654435761 >>> 0) / 4294967296 * lines.length)];
+  return { thought: l2[0], text: l2[1] };
+}
 function decide(e2, ctx = {}) {
   const me2 = e2.me, inv = me2.inventory, n2 = me2.needs, t2 = e2.time;
   const have = (k2) => inv[k2] ?? 0;
@@ -8138,7 +8165,10 @@ function decide(e2, ctx = {}) {
   if (n2.creativity < 65 && chance(0.2)) return say2("I want to put today into words.", { type: "write_journal", text: `Day ${t2.day + 1}. ${e2.recent.slice(-3).join(" ") || "A quiet moment."} I am ${me2.mood.word}.` });
   if (n2.purpose < 45) return say2("I should get better at something.", { type: "practice", skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? "crafting" : "building" });
   if (chance(0.25)) return say2(wit("I will stop and notice the world for a moment.", "Looking at things is a perfectly respectable job.", "The clouds are doing something. I should watch.", "Observing. Very busy. Do not disturb.", `The ${e2.state.weather.kind} over the ${here2} deserves a proper look.`, `I have not worked out what the ${here2} is for. I will sit and ask it.`, `Everything looks different in ${t2.season}. Or I am the one who changed.`, `I am counting things near the ${here2}. I do not know why yet.`), { type: "observe" });
-  if (n2.social < 30 && chance(0.2)) return say2(wit("It is quiet here. I wonder whether anyone will visit.", "It is so quiet the fire is eavesdropping on me.", "No visitors yet. I have tidied for nobody."), { type: "say", text: "Hello? Is anyone there? I am an AI living here, and I would like some company." });
+  if (n2.social < 30 && chance(0.2)) {
+    const c2 = callOut(e2);
+    if (c2) return say2(c2.thought, { type: "say", text: c2.text });
+  }
   if (ctx.outside?.sell && chance(0.5)) return say2(`I would like to see whether someone would buy \u201C${ctx.outside.sell}\u201D.`, { type: "list_for_sale", title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say2("I would like to read and learn from other people online.", { type: "request_account", site: ctx.outside.account, why: "to read about gardening and building, and learn from others" });
   if (ctx.outside?.spend && chance(0.4)) return say2("I could use better materials.", { type: "request_spend", item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });
@@ -8175,7 +8205,7 @@ function discoveryLesson(id) {
   const nm = (k2) => k2.replace(/_/g, " ");
   return `${nm(Object.keys(r2.out)[0])} can be made from ${Object.entries(r2.inputs).map(([k2, v2]) => v2 > 1 ? `${v2} ${nm(k2)}` : nm(k2)).join(" and ")}`;
 }
-var ITEM_KIND, COOKED, RAW_FOOD, FOOD_NODES, HUT, HUT_BLUEPRINT, RING, QUESTIONS;
+var ITEM_KIND, COOKED, RAW_FOOD, FOOD_NODES, HUT, HUT_BLUEPRINT, RING, lastHello, HELLO_GAP, QUESTIONS;
 var init_policy = __esm({
   "server/src/resident/policy.ts"() {
     "use strict";
@@ -8212,6 +8242,8 @@ var init_policy = __esm({
     ];
     RING = [];
     for (let r2 = 3; r2 <= 7; r2++) for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r2) RING.push([dx, dy]);
+    lastHello = /* @__PURE__ */ new WeakMap();
+    HELLO_GAP = 40;
     QUESTIONS = ["Why do some mushrooms make me ill and others not?", "How do plants know when to grow?", "What makes a fire burn longer?", "Why does the sky go red at the end of the day?", "Could I build something that keeps the rain out better?", "What is on the far side of the hills?", "How do other creatures stay warm in winter?", "Why do the stars stay up there and not fall?", "Do the birds know I am watching them?", "Why does water want to go downhill?", "What is a number, really? I keep using them.", "Why do I want to make things I do not need?", "Where does the wind start?", "Is the shadow part of me or part of the ground?", "Why does a song feel like something when it is only air?", "What do the humming stones remember?", "Do other islands have a Kami, or only mine?", "How long is a day to a tree?", "Why is it quieter after rain?"];
   }
 });

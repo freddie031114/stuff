@@ -65,3 +65,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (f674c8c via `ops/resident/deploy.sh`): app active, public URL 200, no error lines.
 - NEXT: season-start lines in the story feed; downloads polish in the Computer tab; keep watching free-tier 503s.
 - BROKEN: nothing new.
+
+## 2026-12-11 (round 12, autopilot run 02:05 UTC)
+- DONE: live check healthy (flash-lite carrying, Gemma on breaker, computer in use). Thoughts showed "Is anyone there?" style call-outs in 3 of the last 12; now `callOut` (policy.ts) fires at most once per 40 ticks with five varied lines, each saying it is an AI. Story feed gets a season-start opener on the first day of each season (`seasonOpener`, story.ts). New tests (resident-hello); suite 397 pass, typecheck clean.
+- DEPLOYED locally (a3cad1d via `ops/resident/deploy.sh`): app active, public URL 200, no error lines.
+- NEXT: check new 'story' creations show in the gallery; downloads polish in the Computer tab; nearest remembered object in instinct thoughts.
+- BROKEN: nothing new.
