@@ -108,7 +108,7 @@ export function Think() {
 }
 
 export function Inner() {
-  const life = useApi<any>('/api/life', 10000); const beliefs = useApi<any[]>('/api/beliefs', 30000);
+  const life = useApi<any>('/api/life', 10000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
   const md: Array<{ day: number; valence: number; word: string }> = life?.moodDays ?? [];
   const pts = md.map((d, i) => `${md.length > 1 ? (i / (md.length - 1)) * 300 : 150},${30 - d.valence * 26}`).join(' ');
   return (<div class="pane"><p class="lede">How it has changed since day one: what it wants, how it feels, who it knows, what it believes.</p>
@@ -116,6 +116,11 @@ export function Inner() {
     {life?.mood?.streak && <p class="note">{life.mood.streak}</p>}
     <h3>Goals it chose</h3>{!life?.goals?.length && <p class="empty">It hasn't chosen a long-term goal yet.</p>}
     {life?.goals?.map((g: any) => <div key={g.id} class={`goalc ${g.status}`}><b>{g.status === 'achieved' ? '✅' : g.status === 'dropped' ? '🍂' : '🎯'} {g.text}</b><small>chosen day {g.born + 1}{g.endedDay != null ? ` · ${g.status} day ${g.endedDay + 1}` : ''}</small>{g.why && <p class="note">{g.why}</p>}<Bar v={g.progress * 100} c={g.status === 'achieved' ? '#00a888' : '#338ced'} /></div>)}
+    <h3>What it is following this week</h3>{!fol?.topic && <p class="empty">It has not picked a topic yet.</p>}
+    {fol?.topic && <div class="goalc"><b>📰 {fol.topic}</b><small>since day {(fol.since ?? 0) + 1}. It reads about it once a day and writes a note at the end of the week.</small>
+      {fol.items?.length ? <ul class="thoughts">{fol.items.slice(0, 4).map((i: any, k: number) => <li key={k}><small>day {i.day + 1}{i.source ? ` · ${i.source}` : ''}</small><p>{i.title}</p></li>)}</ul> : <p class="note">Nothing read yet.</p>}</div>}
+    {fol?.notes?.map((n: any) => <div key={n.week} class="goalc"><b>🗒️ Week note: {n.topic}</b><small>day {n.day + 1}</small><p class="note">{n.text}</p></div>)}
+    {fol?.returning?.length ? <p class="note">It keeps coming back to: {fol.returning.map((t: any) => `${t.topic} (${t.days} days)`).join(', ')}.</p> : null}
     <h3>People it knows</h3>{!life?.relationships?.length && <p class="empty">Nobody yet. Say hello from the Visit tab.</p>}
     {life?.relationships?.map((p: any) => <div key={p.id} class="row2"><span><b>{p.name}</b> · {p.stage}<small> met day {p.firstDay + 1}</small></span><Bar v={p.warmth * 2} c="#e24d8b" /></div>)}
     <h3>Beliefs, and changes of mind</h3>{beliefs?.filter((b) => b.status !== 'abandoned').slice(0, 14).map((b) => <div key={b.id} class="row2"><span>{b.statement}{b.history?.length ? <small> · changed its mind {b.history.length}×</small> : ''}</span><Bar v={b.confidence * 100} c="#9887ef" /></div>)}

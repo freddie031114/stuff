@@ -129,6 +129,7 @@ export class Workstation {
         const verb = a.do === 'search' ? 'searched and read' : 'read';
         const ep = r.mem.addEpisode({ tick: e.tick, day, kind: 'learned', text: `On my computer I ${verb} “${clean.view.title || host}” (${host}). ${clean.view.text.slice(0, 220)}`.slice(0, 480), topics: ['learning', 'reading', 'computer', ...topicsOf(clean.view.title + ' ' + clean.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
         r.mem.practice('research', 0.5, day, e.tick, ep.id);
+        r.topics?.touch(topicsOf(clean.view.title + ' ' + clean.view.text, 3), day, clean.view.title);
         if ((this.learnMoments.get(day) ?? 0) < 3 && /^https?:|^(search|feed|wikipedia|weather|iss|space|news)/.test(clean.view.url)) { this.learnMoments.set(day, (this.learnMoments.get(day) ?? 0) + 1); r.moments.add({ kind: 'learned', title: `Read about ${(clean.view.title || host).replace(/ - Wikipedia$/, '').slice(0, 70)}`, text: ep.text.slice(0, 220), intensity: 4 }); }
         e.me.needs.curiosity = Math.min(100, e.me.needs.curiosity + 12);
         if (clean.flagged.length || res.flagged?.length) r.mem.addEpisode({ tick: e.tick, day, kind: 'boundary', text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ['safety', 'browsing'], valence: 0.1, arousal: 0.3, importance: 3 });
@@ -204,6 +205,7 @@ export class Workstation {
     const topics = topicsOf(t);
     const ep = r.mem.addEpisode({ tick: r.engine.tick, day: r.engine.time.day, kind: 'learned', text: `I wrote down what I learned: ${t}`.slice(0, 480), topics: ['learning', 'notes', ...topics], valence: 0.3, arousal: 0.3, importance: 5 });
     r.mem.practice('research', 0.8, r.engine.time.day, r.engine.tick, ep.id);
+    r.topics?.touch(topics, r.engine.time.day, t);
     void this.gw.act({ do: 'write_file', path: `notes/day-${String(r.engine.time.day + 1).padStart(3, '0')}.md`, text: t }).catch(() => undefined);
   }
 

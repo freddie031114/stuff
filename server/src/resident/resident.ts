@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { freshen, inventQuestion } from './musings.js';
 import type { Learner } from './outside/learn.js';
 import { concreteQuery, dailyRead } from './outside/learn.js';
+import { Follower, TopicMemory } from './follow.js';
 import type { Outside } from './outside/index.js';
 import { createHash } from 'node:crypto';
 import type { ResidentConfig } from './config.js';
@@ -97,6 +98,8 @@ export class Resident {
   inner!: InnerLife;
   wonders!: Wonders;
   works!: Works;
+  topics!: TopicMemory;
+  follow!: Follower;
   moments!: Moments;
   interact!: Interact;
   pending: Outcome[] = [];
@@ -142,6 +145,8 @@ export class Resident {
     this.moments = new Moments(this);
     this.wonders = new Wonders(this);
     this.works = new Works(this);
+    this.topics = new TopicMemory(this);
+    this.follow = new Follower(this);
     this.inner = new InnerLife(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
@@ -198,7 +203,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -207,7 +212,7 @@ export class Resident {
       role: 'routine', kind: 'turn', stable, dynamic, schema: TurnSchema, effort: 'off', maxTokens: 700,
       // someone is talking to it (and the owner allowed that text to reach the model): use the better brain for the conversation
       ...(heardVisitor ? { chain: 'visitor' as const } : e.tick > 0 && e.tick % DELIBERATE_EVERY === 0 ? { chain: 'plan' as const } : {}),
-      mock: () => { const d = decide(e, ctx); return { thought: freshen(d.thought, this.orch.thoughts, { place: e.placeLabel(e.me.x, e.me.y), weather: e.state.weather.kind, season: e.time.season, hour: e.time.hour, mood: e.me.mood.word, carrying: Object.entries(e.me.inventory).filter(([, n]) => n > 0).map(([k]) => k.replace(/_/g, ' ')), seed: e.tick }), action: d.action, appraisal: mockAppraise(pending, e) }; },
+      mock: () => { const d = decide(e, ctx); return { thought: freshen(d.thought, this.orch.thoughts, { place: e.placeLabel(e.me.x, e.me.y), weather: e.state.weather.kind, season: e.time.season, hour: e.time.hour, mood: e.me.mood.word, carrying: Object.entries(e.me.inventory).filter(([, n]) => n > 0).map(([k]) => k.replace(/_/g, ' ')), seed: e.tick, returning: this.topics.returning(3)[0]?.[0], following: this.follow.s.topic || undefined }), action: d.action, appraisal: mockAppraise(pending, e) }; },
     });
     const turn = res.value;
     this.recordOutcomes(pending, turn.appraisal);
@@ -385,6 +390,7 @@ export class Resident {
       this.learner?.releaseLater(Date.now());
       if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
       if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
+      else if (!this.killed && (this.outside?.tools.mode('computer') ?? 'auto') === 'auto') await this.follow.tick();
     }
     e.step();
     this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick();

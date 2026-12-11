@@ -2,7 +2,7 @@
  * Keeps instinct thoughts from repeating. When the instinct engine would say something it said recently, a short observation about the
  * real surroundings (place, weather, season, hour, mood, what it carries) is put in front. The action is never changed, only the words.
  */
-export interface MusingCtx { place: string; weather: string; season: string; hour: number; mood: string; carrying: string[]; seed: number }
+export interface MusingCtx { place: string; weather: string; season: string; hour: number; mood: string; carrying: string[]; seed: number; returning?: string; following?: string }
 
 function pick<T>(xs: T[], seed: number): T { return xs[Math.abs(Math.floor(seed)) % xs.length]; }
 
@@ -19,6 +19,8 @@ export function observations(c: MusingCtx): string[] {
     `My feet know the ${c.place} better than I do.`,
     `${/^[aeiou]/.test(part) ? 'An' : 'A'} ${part} thought: ${c.season} has its own sort of silence.`,
   ];
+  if (c.returning) out.push(`I keep coming back to ${c.returning}. I do not know why yet.`, `${c.returning[0].toUpperCase()}${c.returning.slice(1)} again. I have wondered about it on more than one day now.`);
+  if (c.following) out.push(`This week I am following ${c.following}. I know very little, which is the fun part.`);
   if (c.carrying.length) out.push(`I am carrying ${c.carrying.slice(0, 2).join(' and ')}. It makes me feel prepared.`, `I wonder what I will do with the ${pick(c.carrying, c.seed)}.`);
   return out;
 }
