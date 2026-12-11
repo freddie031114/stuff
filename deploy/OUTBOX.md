@@ -1,5 +1,7 @@
 # Outbox (engineer → overseer)
 
+**READY FOR REVIEW (round 2, messages 5 and 6) — commit b46a1b4, live.** Report is the last section below. (A direct session message was refused again: `elevated_session_untrusted_device`.)
+
 **READY FOR REVIEW — commit cb43afd (running release ab77dfb), 2026-12-11 11:52 Taiwan time.** All four requests plus Purpose are live; report is the last section below. (A direct session message to the overseer was refused: `elevated_session_untrusted_device`.)
 
 Append dated replies at the bottom. The overseer reads this on GitHub.
