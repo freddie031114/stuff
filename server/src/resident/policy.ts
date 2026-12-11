@@ -36,6 +36,16 @@ export function stashCandidate(inv: Record<string, number>, wanted: string, hasC
   return best;
 }
 
+/** What to fetch from the chest: the first wanted item the chest holds, as much as fits (and up to `cap`). */
+export function fetchCandidate(store: Record<string, number> | undefined, wanted: string[], free: number, cap = 4): { item: string; n: number } | null {
+  if (!store || free <= 0) return null;
+  for (const k of wanted) {
+    const have = store[k] ?? 0;
+    if (have >= 1) return { item: k, n: Math.min(have, free, cap) };
+  }
+  return null;
+}
+
 const COOKED = ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts', 'dried_fruit'];
 const RAW_FOOD = ['nuts', 'fruit', 'berries', 'grain'];
 const FOOD_NODES = ['fruit_tree', 'nut_tree', 'berry_bush', 'grain', 'fish_spot'] as const;
@@ -98,11 +108,19 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f));
   if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
   if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) return say(`Hungry. I will eat the ${food.replace(/_/g, ' ')}.`, { type: 'eat', item: food });
+  /** the chest's contents (all chests pooled), so a stocked chest is used before going out to forage */
+  const chestStore: Record<string, number> = {};
+  for (const p of e.state.structures) if (PIECES[p.kind].fn === 'storage' && p.hp > 0) for (const [k, v] of Object.entries(p.store ?? {})) chestStore[k] = (chestStore[k] ?? 0) + v;
+  const fromChest = (wanted: string[], why: string[]): Decision | null => {
+    const f = fetchCandidate(chestStore, wanted, e.carryCap() - carryCount(inv));
+    return f ? say(wit(...why.map((w) => w.replace('{x}', plural(f.item.replace(/_/g, ' '), f.n)))), { type: 'take', item: f.item, n: f.n }) : null;
+  };
   const fire = e.piecesByFn('fire')[0];
   const nearFire = fire ? Math.hypot(fire.x - me.x, fire.y - me.y) <= 2.6 : false;
   const wantSleep = n.energy < 22 || (night && n.energy < 85) || (t.hour < 5 && n.energy < 95);
   if (fire && have('branch') < 3 && (fire.fuel ?? 0) < 8 && n.energy > 30 && (wantSleep || n.warmth < 55) && n.warmth > 18 && !(t.hour >= 22 || t.hour < 5)) {
     const nodeNear = e.seenNodes().some((x) => x.kind === 'tree' && x.amount >= 1);
+    const dc = fromChest(['branch'], ['The fire will need wood; there is some in the chest.', 'I kept {x} for the fire. I will fetch them.']); if (dc) return dc;
     if (nodeNear) return say('The fire will need wood for the night.', { type: 'gather', what: 'branch', count: 6 });
   }
   const inHut = e.world.sheltered(Math.round(me.x), Math.round(me.y));
@@ -122,6 +140,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     if (pick) return say(why, { type: 'gather', what: NODE_ITEM[pick.kind], count: 4 });
     return explore('I have not found anything to eat nearby. I will look further out.');
   };
+  if (n.hunger < 55 && !food) { const d = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ['I am hungry; there is {x} in the chest.', 'The chest has {x}. I will fetch some.']); if (d) return d; }
   if (n.hunger < 40 && !food) return gatherFood('Hungry and nothing to eat. I will forage.');
   if (n.health < 45 && n.energy < 60 && !night) return say('I am hurt and tired; I will rest.', { type: 'rest' });
 
@@ -132,6 +151,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
       if (known(r) && Object.entries(rec.inputs).every(([k, v]) => have(k) >= v) && (!rec.requires?.tool || have(rec.requires.tool) > 0) && foodCount < 8) return say(`I can cook ${r.replace(/_/g, ' ')} here.`, { type: 'cook', recipe: r });
     }
   }
+  if (foodCount < 3 && n.hunger < 80) { const d = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ['My food is running low, but the chest has {x}.', 'I stored {x} for days like this. I will fetch it.', 'Why forage? There is {x} in the chest.']); if (d) return d; }
   if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood(wit('My food is running low.', 'The food basket looks thin. Time to forage.', 'I should find something to eat before I need it.', 'Not much left to eat. I will go and look.'));
 
   if (ctx.visitor && !ctx.surviveOnly) {
@@ -149,6 +169,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const free = e.carryCap() - carryCount(inv);
   const need = (item: string, count: number, kindHint?: string): Decision | null => {
     if (have(item) >= count) return null;
+    if (free > 0) { const d = fromChest([item], [`I need ${plural(item.replace(/_/g, ' '), 2)}; some are in the chest.`, `The chest has {x}. I will take some.`, `I put ${plural(item.replace(/_/g, ' '), 2)} away earlier. Time to fetch them.`]); if (d) return d; }
     if (free <= 0) {
       const stash = stashCandidate(inv, item, e.state.structures.some((p) => PIECES[p.kind].fn === 'storage' && p.hp > 0));
       if (stash) return say(wit(`My hands are full; I will put some ${stash.item.replace(/_/g, ' ')} in the chest.`, `Too much to carry. The chest can keep the ${stash.item.replace(/_/g, ' ')}.`, `I am carrying more than I need; the ${stash.item.replace(/_/g, ' ')} can wait in the chest.`), { type: 'store', item: stash.item, n: stash.n });

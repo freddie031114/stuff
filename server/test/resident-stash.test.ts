@@ -19,3 +19,17 @@ describe('instinct: full hands and wording', () => {
     expect(stashCandidate({ grain: 4, reeds: 2, branch: 7 }, 'stone', true)).toBeNull();
   });
 });
+
+import { fetchCandidate } from '../src/resident/policy.js';
+describe('instinct: taking things back out of the chest', () => {
+  it('fetches the first wanted item the chest holds, as much as fits, capped', () => {
+    expect(fetchCandidate({ grain: 9, nuts: 2 }, ['stew', 'nuts', 'grain'], 10)).toEqual({ item: 'nuts', n: 2 });
+    expect(fetchCandidate({ grain: 9 }, ['grain'], 10)).toEqual({ item: 'grain', n: 4 });
+    expect(fetchCandidate({ grain: 9 }, ['grain'], 2)).toEqual({ item: 'grain', n: 2 });
+  });
+  it('does nothing when hands are full, the chest is empty or lacks it', () => {
+    expect(fetchCandidate({ grain: 9 }, ['grain'], 0)).toBeNull();
+    expect(fetchCandidate(undefined, ['grain'], 5)).toBeNull();
+    expect(fetchCandidate({ grain: 9 }, ['branch'], 5)).toBeNull();
+  });
+});
