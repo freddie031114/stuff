@@ -92,7 +92,7 @@ export function syntheticHost(url: string): string {
 const META_HOST = /^(auth|login|accounts?|sso|id|signin|secure|donate|giving|shop|store|meta|foundation|policy|stats|status)\.|(^|\.)(wikimediafoundation\.org|donate\.wikimedia\.org|foundation\.wikimedia\.org|meta\.wikimedia\.org|auth\.wikimedia\.org|login\.wikimedia\.org)$/i;
 const META_PATH = /\/(special:|talk:|user:|user_talk:|help:|wikipedia:|wikipedia_talk:|template:|template_talk:|category_talk:|file_talk:|portal:|draft:|login|signin|sign-in|signup|register|donate|donation|privacy|terms|cookie|about-us|contact)\b/i;
 const META_QUERY = /[?&](action=|oldid=|diff=|printable=|veaction=|returnto=|title=special)/i;
-const META_TITLE = /(revision history|talk page|edit history|log in|sign in|create account|page information|permanent link|what links here|related changes|special:|donate to|privacy policy|terms of use|cookie)/i;
+const META_TITLE = /(signin|sign-in|identifier|revision history|talk page|edit history|log in|sign in|create account|page information|permanent link|what links here|related changes|special:|donate to|privacy policy|terms of use|cookie)/i;
 /** edit histories, talk pages, login, auth, donation and policy pages are not places and are never counted, chosen or remembered */
 export function isMeta(url: string, title = ''): boolean {
   let u: URL; try { u = new URL(url); } catch { return false; }
@@ -115,6 +115,12 @@ const STOP = new Set(('a an the and or but of in on at to for from with by as is
   'one two three four five six seven eight nine ten top best latest recent today tonight week year years day days reveals reveal shows show found find finds finding looks look looking help helps why uses use used using ' +
   'could study research researchers scientists scientist people team new big little way things thing every all some any many much very real really also still only even such own other another').split(' '));
 
+/** the thing a window itself shows, when its page has no headline of its own (the space station, the weather of a far town) */
+export function windowThing(host: string, title: string): string | null {
+  if (host === 'open-notify.org') return 'the space station';
+  if (host === 'open-meteo.com') { const m = /Weather in ([A-Za-z .'-]{3,24}?)(,|$)/.exec(title); return m ? m[1].toLowerCase() : 'a far town'; }
+  return null;
+}
 /** one concrete thing from a title, as a short noun phrase of 1 to 3 words ("spiral galaxy", "tonga", "moss lamp"); null when nothing concrete is there. Never the title itself. */
 export function thingFrom(title: string): string | null {
   if (META_TITLE.test(String(title ?? ''))) return null; // an edit history or login page has nothing to bring home
@@ -183,9 +189,9 @@ const CARDS: Record<Cat, Card[]> = {
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 
 /** one line in its own words about one thing it found; never a pasted title; never the same card as one it wrote lately */
-export function postcard(cat: Cat, titles: string[], rng: Rng, recent: string[] = []): string | null {
+export function postcard(cat: Cat, titles: string[], rng: Rng, recent: string[] = [], preset: string[] = []): string | null {
   const seen = new Set(recent.map(norm)); const seen8 = new Set(recent.map((x) => norm(x).split(' ').slice(0, 8).join(' ')));
-  const things: string[] = []; for (const t of titles) { const th = thingFrom(t); if (th && !things.includes(th)) things.push(th); }
+  const things: string[] = [...preset]; for (const t of titles) { const th = thingFrom(t); if (th && !things.includes(th)) things.push(th); }
   if (!things.length) return null;
   for (let i = 0; i < 24; i++) {
     const thing = things[i % things.length], text = rng.pick(CARDS[cat])(thing, '');

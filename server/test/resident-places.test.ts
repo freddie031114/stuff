@@ -82,6 +82,7 @@ describe('postcards', () => {
     }
     expect(made.size).toBeGreaterThan(20);
     expect(thingFrom('Hubble Spots a Spiral Galaxy Behind the Veil - NASA')).toBeTruthy();
+    expect(postcard('sky', ['Where the International Space Station is'], new Rng(2), [], ['the space station'])).toMatch(/the space station/);
     expect(thingFrom('Is it ok?')).toBeNull();
     expect(thingFrom('The AI Avalanche Continues to Sweep Over Math')).not.toMatch(/\bai\b|model|server|simulation/i);
     expect(String(thingFrom('Large Language Model Simulation Server Update'))).not.toMatch(/model|simulation|server/i);

@@ -3,7 +3,7 @@ import type { WsView } from './workstation/types.js';
 import { Rng, hashString } from '../util/rng.js';
 import { pickHit } from './outside/learn.js';
 import { checkUrl } from './outside/hardno.js';
-import { isMeta, catsFor, pickPlace, placeAction, syntheticHost, postcard, thingFrom, PLACES, type Cat, type Place } from './places.js';
+import { isMeta, catsFor, pickPlace, placeAction, syntheticHost, postcard, thingFrom, windowThing, PLACES, type Cat, type Place } from './places.js';
 
 /**
  * Its life on the internet. The internet is a set of windows onto far-off places. Several times a day it goes "out" for a stretch
@@ -174,7 +174,8 @@ export class SiteLife {
     // the postcard: one line in its own words about one specific thing, never a pasted title
     const cat: Cat = o.cat ?? catsFor(o.seed)[0];
     const titles = [best, ...real.filter((x) => x !== best)].map((x) => x.title);
-    const card = postcard(cat, titles, new Rng(hashString(`card:${o.id}:${t.day}`)), (s.cards ?? []).slice(-14).map((c) => c.text));
+    const wt = windowThing(best.host, best.title);
+    const card = postcard(cat, titles, new Rng(hashString(`card:${o.id}:${t.day}`)), (s.cards ?? []).slice(-14).map((c) => c.text), wt ? [wt] : []);
     const hosts = [...new Set(stops.map((x) => x.host))].slice(0, 3);
     const where = hosts.length > 1 ? `${hosts.slice(0, -1).join(', ')} and ${hosts[hosts.length - 1]}` : hosts[0];
     const text = `${o.why[0].toUpperCase()}${o.why.slice(1)}, so I looked out of the window${where ? `, at ${where}` : ''}. ${card ?? 'I read for a while and did not find the one thing to bring home.'}${liked ? ` I liked ${liked.host}.` : ''}${bad ? ` ${bad.host} nagged me, and I did not enjoy it.` : ''}`;
