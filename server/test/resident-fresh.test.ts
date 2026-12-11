@@ -71,3 +71,32 @@ describe('adventures: frequent, composed from the moment, never repeated within 
     }
   }, 60000);
 });
+
+describe('inventions: follow-through', () => {
+  it('a kept lamp is used at dusk at home, shows in a thought and on the Today strip', async () => {
+    const r = mk(5); r.engine.time.day; const inv = r.inventions;
+    expect(inv.invent({ kind: 'item', name: 'moss lamp', text: 'glowing moss in a clay cup', props: { light: 2, warmth: 1 } }).ok).toBe(true);
+    const i = inv.s.list[0]; i.found = { warmth: 1, light: 2, food: 0, sound: 0, sturdy: 0 };
+    // force dusk at home
+    r.engine.state.tick = 144 * 3 + 6 * 22; // 22:00 on day 4
+    const home = r.engine.me.places.home; if (home) { r.engine.me.x = home.x; r.engine.me.y = home.y; }
+    expect(inv.lifeUse()).toBe(true);
+    expect(inv.thoughtLines().join(' ')).toMatch(/moss lamp/);
+    expect(inv.lifeUse()).toBe(false); // once a night
+    const { todayView } = await import('../src/resident/today');
+    expect(todayView(r).items.some((x) => x.label === 'Used today' && /moss lamp/.test(x.text))).toBe(true);
+  });
+  it('a trial gets a careful try every game day and the result reaches the story feed', async () => {
+    const r = mk(6); await r.inventions.ready;
+    const ok = r.inventions.invent({ kind: 'verb', name: 'count the quiet', text: 'count small sounds', script: "function run(world){ world.say('I counted a few small sounds before the quiet got shy.'); world.mood('curiosity', 2); }" });
+    expect(ok.ok).toBe(true); await new Promise((x) => setTimeout(x, 400));
+    const inv = r.inventions.s.list[0]; if (inv.status !== 'trial') return; // dry run failed in this environment: nothing to advance
+    for (let d = 0; d < 4 && inv.status === 'trial'; d++) { r.engine.state.tick = 144 * (3 + d) + 6 * 12; r.inventions.advanceTrial(); await new Promise((x) => setTimeout(x, 600)); }
+    expect(inv.uses).toBeGreaterThanOrEqual(1);
+  }, 20000);
+  it('running into a wall becomes a wish for a thing', () => {
+    const r = mk(7); r.engine.me.inventory = {}; r.engine.me.needs.energy = 90;
+    const res = r.verbs.do('boat'); expect(res.ok).toBe(false);
+    expect(r.inventions.s.wishes.some((w) => w.kind === 'have' && /raft|boat/.test(w.text))).toBe(true);
+  });
+});

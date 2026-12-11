@@ -65,6 +65,9 @@ export class Urges {
       if (s.day !== t.day) { s.day = t.day; s.today = 0; s.invented = 0; }
       if (r.killed || me.status === 'sleeping' || me.status === 'collapsed') return;
       if (me.needs.health < 40 || me.needs.energy < 30 || e.urgent() || r.adventures.s.pending) return;
+      // using what it made, as a person would: first, and not counted against the adventurous urges below
+      if (r.inventions.lifeUse()) return;
+      if (r.inventions.advanceTrial()) return;
       if (e.tick - s.lastTick < 14) return; // at most one urge every couple of hours of game time
       const rng = new Rng(hashString(`urge:${e.tick}:${t.day}`));
       // inventing: first, rarely, only when the creative itch is strong

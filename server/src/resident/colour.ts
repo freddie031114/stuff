@@ -42,6 +42,7 @@ export function lifeThoughts(r: Resident): string[] {
   const q = adv.dares.find((d) => d.status === 'queued');
   if (q) out.push(`${q.from} dared me to ${q.text.replace(/[.!]+$/, '').toLowerCase()}. I have not decided if I will.`);
   for (const i of r.interests.active.slice(0, 3)) { const b = BANK[i.name] ?? (i.from ? [`${i.name}. Two odd loves become one odd question: ${i.blurb}.`] : generic(i.name, i.blurb)); out.push(...b); if (i.depth >= 2) out.push(`I am deep down the rabbit hole of ${i.name} now and I do not want to come out.`); }
+  out.unshift(...(r.inventions?.thoughtLines() ?? []));
   const inv = r.inventions.s.list.filter((x) => x.status !== 'discarded' && x.status !== 'disabled').slice(-2);
   for (const x of inv) out.push(...(x.kind === 'verb' ? [`I want to try “${x.name}” again, just to see if it still works.`] : [`I wonder whether my ${x.name} will work again tomorrow.`, `My ${x.name} is still my favourite thing I made up.`]));
   const v = r.verbs.s;

@@ -28,8 +28,9 @@ export interface Invention {
   id: number; kind: (typeof KINDS)[number]; name: string; text: string; day: number; status: Status; props: Record<string, number>; found: Record<string, number> | null;
   needs: Record<string, number>; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
 }
-export interface Wish { id: number; text: string; day: number; from: 'it' | 'a watcher'; status: 'open' | 'seen' | 'done' | 'declined' }
-interface IState { importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
+export interface Wish { id: number; text: string; day: number; from: 'it' | 'a watcher'; status: 'open' | 'seen' | 'done' | 'declined'; /** 'have': "I wish I had <text>" (a thing it ran into a wall without); default: "I wish the world could <text>" */ kind?: 'have' | 'could' }
+export interface LifeUse { day: number; name: string; text: string; thought: string }
+interface IState { lastUse?: LifeUse; life?: { day: number; used: string[]; trialDay: number }; importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
 
 const GIVE_OK = new Set(['stone', 'clay', 'flint', 'sand', 'seeds', 'berries', 'nuts', 'stick', 'reeds', 'herbs']);
 const NEEDS = new Set(['comfort', 'curiosity', 'creativity', 'purpose', 'social']);
@@ -49,13 +50,13 @@ export class Inventions {
   private find(name: string) { const n = name.toLowerCase().trim(); return this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase() === n) ?? this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase().includes(n)); }
 
   // ------------------------------------------------------------------ wishes: things it would like the world to be able to do
-  wish(text: string, from: Wish['from'] = 'it'): { ok: boolean; msg: string } {
+  wish(text: string, from: Wish['from'] = 'it', kind: 'have' | 'could' = 'could'): { ok: boolean; msg: string } {
     const s = this.s, t = text.replace(/\s+/g, ' ').trim().slice(0, 200), sc = screenText(t);
     if (t.length < 8 || sc.severity >= 2) return { ok: false, msg: 'A wish needs a few honest words.' };
     if (s.wishes.filter((w) => w.status === 'open').length >= 20) return { ok: false, msg: 'My wish pile is already tall; I will wait.' };
     if (s.wishes.some((w) => w.text.toLowerCase() === t.toLowerCase())) return { ok: false, msg: 'I have wished that one already.' };
-    s.wishes.push({ id: s.wishId++, text: t, day: this.r.engine.time.day, from, status: 'open' });
-    this.r.mem.addJournal({ day: this.r.engine.time.day, tick: this.r.engine.tick, kind: 'note', title: 'A wish', text: `I wish the world could: ${t}` });
+    s.wishes.push({ id: s.wishId++, text: t, day: this.r.engine.time.day, from, status: 'open', kind });
+    this.r.mem.addJournal({ day: this.r.engine.time.day, tick: this.r.engine.tick, kind: 'note', title: 'A wish', text: kind === 'have' ? `I wish I had ${t}` : `I wish the world could: ${t}` });
     return { ok: true, msg: 'wished' };
   }
 
@@ -124,7 +125,7 @@ export class Inventions {
       const trial = inv.status === 'trial';
       const applied = this.apply(res.effects, trial ? 3 : 8, trial ? 1 : 3);
       inv.clean++;
-      if (trial && inv.clean >= TRIAL_USES) { inv.status = 'kept'; inv.log.push('kept'); this.say(`Kept: ${inv.name}`, `“${inv.name}” has behaved ${TRIAL_USES} times in a row. I am keeping it.`, 5, 0.7); }
+      if (trial && inv.clean >= TRIAL_USES) { inv.status = 'kept'; inv.log.push('kept'); this.say(`Kept: ${inv.name}`, `“${inv.name}” has behaved ${TRIAL_USES} times in a row. I am keeping it.`, 6, 0.7); }
       else if (applied) this.say(inv.name, applied, 3, 0.4);
     } catch (err: any) { this.fail(inv, String(err?.message ?? err), false); }
   }
@@ -157,8 +158,41 @@ export class Inventions {
 
   private fail(inv: Invention, why: string, dry: boolean) {
     inv.strikes++; inv.lastError = why.slice(0, 120); inv.log.push(`failed: ${why.slice(0, 60)}`);
-    if (dry || inv.strikes >= 2) { inv.status = dry ? 'discarded' : 'disabled'; this.say(dry ? `Dropped: ${inv.name}` : `Switched off: ${inv.name}`, dry ? `The pretend run of “${inv.name}” failed (${why}). I let it go and kept the lesson.` : `“${inv.name}” bit back twice (${why}), so I switched it off. Maybe a gentler version later.`, 4, -0.1); }
+    if (dry || inv.strikes >= 2) { inv.status = dry ? 'discarded' : 'disabled'; this.say(dry ? `Dropped: ${inv.name}` : `Switched off: ${inv.name}`, dry ? `The pretend run of “${inv.name}” failed (${why}). I let it go and kept the lesson.` : `“${inv.name}” bit back twice (${why}), so I switched it off. Maybe a gentler version later.`, dry ? 4 : 6, -0.1); }
     else this.say(`Hiccup: ${inv.name}`, `“${inv.name}” hiccuped (${why}). One more like that and I will switch it off.`, 3, -0.1);
+  }
+
+  // ------------------------------------------------------------------ daily life with what it made
+  /** a kept thing is used the way a person uses a lamp or a warm stone: when the moment calls for it (not a test, not a roll of the dice) */
+  lifeUse(): boolean {
+    const r = this.r, e = r.engine, me = e.me, t = e.time, s = this.s;
+    const l = (s.life ??= { day: t.day, used: [], trialDay: -1 }); if (l.day !== t.day) { l.day = t.day; l.used = []; }
+    const home = me.places.home, nearHome = !home || Math.hypot(home.x - me.x, home.y - me.y) <= 9;
+    const dusk = t.daylight < 0.4, cold = me.needs.warmth < 45 || (t.season === 'winter' && t.daylight < 0.6), rain = /rain|storm/.test(e.state.weather.kind);
+    const kept = s.list.filter((i) => i.status === 'kept' && i.kind !== 'verb' && i.kind !== 'recipe' && !l.used.includes(i.name));
+    const prop = (i: Invention, k: string) => (i.found ?? i.props)[k] ?? 0;
+    for (const i of kept) {
+      let text = '', thought = '';
+      if (prop(i, 'light') >= 1 && dusk && nearHome) { text = `I set my ${i.name} down at home and the corner went soft and bright.`; thought = `My ${i.name} is glowing in the corner of home, and the dark is a little less sure of itself.`; me.needs.comfort = clamp(me.needs.comfort + 5); me.needs.curiosity = clamp(me.needs.curiosity + 2); }
+      else if (prop(i, 'warmth') >= 2 && cold) { text = `I held my ${i.name} against my chest until my fingers came back.`; thought = `My ${i.name} is a small summer in my hands.`; me.needs.warmth = clamp(me.needs.warmth + 6); }
+      else if (prop(i, 'sound') >= 2 && !dusk && t.daylight > 0.5 && nearHome && (e.tick % 3 === 0)) { text = `My ${i.name} sang a little while I worked, and I hummed along.`; thought = `My ${i.name} keeps me company while I work.`; me.needs.creativity = clamp(me.needs.creativity + 4); }
+      else if (/rain|bowl|catcher/.test(i.name) && rain && nearHome) { text = `My ${i.name} is filling up. I like keeping a little of the storm.`; thought = `My ${i.name} is catching the storm a drop at a time.`; me.needs.curiosity = clamp(me.needs.curiosity + 3); }
+      else continue;
+      i.uses++; l.used.push(i.name); s.lastUse = { day: t.day, name: i.name, text, thought };
+      this.say(`In daily life: ${i.name}`, text, 3, 0.5);
+      return true;
+    }
+    return false;
+  }
+  /** things it used lately, as thoughts (the most recent first) */
+  thoughtLines(): string[] { const u = this.s.lastUse; return u && this.r.engine.time.day - u.day <= 1 ? [u.thought] : []; }
+  /** at most once a game day, while awake, a verb still in trial gets one more careful try, so a trial does not sit for days */
+  advanceTrial(): boolean {
+    const t = this.r.engine.time, s = this.s, l = (s.life ??= { day: t.day, used: [], trialDay: -1 });
+    if (l.trialDay === t.day || t.hour < 9) return false;
+    const trial = s.list.filter((i) => i.status === 'trial' && i.kind === 'verb' && i.strikes < 2).sort((a, b) => a.uses - b.uses)[0];
+    if (!trial) return false;
+    l.trialDay = t.day; return this.use(trial.name).ok;
   }
 
   // ------------------------------------------------------------------ the owner's controls

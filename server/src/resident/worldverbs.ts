@@ -74,7 +74,16 @@ export class WorldVerbs {
   }
 
   /** Perform one venture. Always returns a plain-language result; never throws. */
+  /** the wall it ran into becomes a wish for a thing ("I wish I had a boat"), once, so it can show on its page and the engineer can read it */
   do(verb: Verb, text?: string): { ok: boolean; msg: string } {
+    const res = this.act(verb, text);
+    try {
+      const WANT: Partial<Record<Verb, string>> = { boat: 'a raft or a boat sturdy enough to cross the water', paint: 'colours to paint with, real ones', trap: 'a length of rope for traps', machine: 'the right parts for a machine', beacon: 'a good armful of dry wood for a beacon', dig: 'a digging stick, so my hands stop doing all the work' };
+      if (!res.ok && /\b(need|nothing to|would need)\b/i.test(res.msg) && WANT[verb]) this.r.inventions.wish(WANT[verb]!, 'it', 'have');
+    } catch { /* a wish is a nicety */ }
+    return res;
+  }
+  private act(verb: Verb, text?: string): { ok: boolean; msg: string } {
     const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
     if (s.today >= 12) return { ok: false, msg: 'I have done enough wandering about for one day.' };
     if (me.needs.energy < 12 && verb !== 'name') return { ok: false, msg: 'I am too tired for that right now.' };
@@ -109,7 +118,7 @@ export class WorldVerbs {
         const roll = rng.next();
         if (roll < 0.35) { const item = rng.pick(['clay', 'flint', 'stone', 'sand']); give(item, rng.int(1, 3)); return this.record('Dug a hole', `I dug a good deep hole at ${place} and got ${item} for my trouble.`, 'dig', 3, 0.3); }
         if (roll < 0.6) { const old = rng.pick(['a bent copper ring', 'a clay whistle', 'a flat blue pebble with a hole in it', 'a spoon older than the trees around it', 'a tiny stone fish']); s.specimens.push({ name: old, day: t.day, where: place, story: 'dug up' }); me.needs.curiosity = clamp(me.needs.curiosity + 12); return this.record('Something buried', `Under the dirt at ${place}: ${old}. Someone was here before me, or the ground makes things when it is bored.`, 'dig', 6, 0.7); }
-        if (roll < 0.8) { me.needs.comfort = clamp(me.needs.comfort - 5); return this.record('A very deep nothing', 'I dug and dug and found only more dirt and one confused worm. I apologised to it.', 'dig', 2, 0.1); }
+        if (roll < 0.8) { me.needs.comfort = clamp(me.needs.comfort - 5); this.r.inventions.wish('a digging stick, so my hands stop doing all the work', 'it', 'have'); return this.record('A very deep nothing', 'I dug and dug and found only more dirt and one confused worm. I apologised to it.', 'dig', 2, 0.1); }
         me.needs.health = Math.max(25, me.needs.health - 4); return this.record('The hole fought back', 'The side of my hole came down on my boots. I got out, muddy and unharmed, and put a stick in the spot to warn future me.', 'dig', 3, -0.1);
       }
       case 'fish': {
