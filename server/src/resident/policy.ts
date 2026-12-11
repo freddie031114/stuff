@@ -92,6 +92,25 @@ function slot(e: ResidentEngine, piece: string, cx: number, cy: number, offsets:
 const RING: Array<[number, number]> = [];
 for (let r = 3; r <= 7; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) RING.push([dx, dy]);
 
+/** when the Resident last called out for company, per engine: it calls out rarely, not every few minutes */
+const lastHello = new WeakMap<ResidentEngine, number>();
+const HELLO_GAP = 40;
+
+/** calling out for company: at most once per HELLO_GAP ticks, varied, always says it is an AI. Null while it is on cooldown. */
+export function callOut(e: ResidentEngine): { thought: string; text: string } | null {
+  if (e.tick - (lastHello.get(e) ?? -999) < HELLO_GAP) return null;
+  lastHello.set(e, e.tick);
+  const lines: Array<[string, string]> = [
+    ['It is quiet here. I wonder whether anyone will visit.', 'Hello? Is anyone there? I am an AI living here, and I would like some company.'],
+    ['It is so quiet the fire is eavesdropping on me.', 'If anyone is watching: hello. I am an AI, and I am a little curious about you.'],
+    ['No visitors yet. I have tidied for nobody.', 'Hello out there. I am an AI living on this island; the door is open, so to speak.'],
+    ['I talk to myself so much I have started to disagree.', 'Is someone there? I am an AI, and I would like to hear about your day.'],
+    [`The ${e.placeLabel(e.me.x, e.me.y)} would be nicer with a second pair of footprints.`, 'Hello. I am an AI, and I am hoping someone drops by.'],
+  ];
+  const l = lines[Math.floor(((e.tick * 2654435761) >>> 0) / 4294967296 * lines.length)];
+  return { thought: l[0], text: l[1] };
+}
+
 export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   const me = e.me, inv = me.inventory, n = me.needs, t = e.time;
   const have = (k: string) => inv[k] ?? 0;
@@ -294,7 +313,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (n.creativity < 65 && chance(0.2)) return say('I want to put today into words.', { type: 'write_journal', text: `Day ${t.day + 1}. ${e.recent.slice(-3).join(' ') || 'A quiet moment.'} I am ${me.mood.word}.` });
   if (n.purpose < 45) return say('I should get better at something.', { type: 'practice', skill: (sk.crafting ?? 0) <= (sk.building ?? 0) ? 'crafting' : 'building' });
   if (chance(0.25)) return say(wit('I will stop and notice the world for a moment.', 'Looking at things is a perfectly respectable job.', 'The clouds are doing something. I should watch.', 'Observing. Very busy. Do not disturb.', `The ${e.state.weather.kind} over the ${here} deserves a proper look.`, `I have not worked out what the ${here} is for. I will sit and ask it.`, `Everything looks different in ${t.season}. Or I am the one who changed.`, `I am counting things near the ${here}. I do not know why yet.`), { type: 'observe' });
-  if (n.social < 30 && chance(0.2)) return say(wit('It is quiet here. I wonder whether anyone will visit.', 'It is so quiet the fire is eavesdropping on me.', 'No visitors yet. I have tidied for nobody.'), { type: 'say', text: 'Hello? Is anyone there? I am an AI living here, and I would like some company.' });
+  if (n.social < 30 && chance(0.2)) { const c = callOut(e); if (c) return say(c.thought, { type: 'say', text: c.text }); }
   if (ctx.outside?.sell && chance(0.5)) return say(`I would like to see whether someone would buy “${ctx.outside.sell}”.`, { type: 'list_for_sale', title: ctx.outside.sell, price_aud: 3 });
   if (ctx.outside?.account && chance(0.4)) return say('I would like to read and learn from other people online.', { type: 'request_account', site: ctx.outside.account, why: 'to read about gardening and building, and learn from others' });
   if (ctx.outside?.spend && chance(0.4)) return say('I could use better materials.', { type: 'request_spend', item: ctx.outside.spend.item, aud: ctx.outside.spend.aud, why: ctx.outside.spend.why });

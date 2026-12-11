@@ -1,5 +1,6 @@
 import type { Resident } from './resident.js';
 import type { Moment } from './moments.js';
+import { DAYS_PER_SEASON, SEASONS } from './state.js';
 
 /**
  * The auto-written story: a short narrator-voice line per day, built from the day's highlights (never from raw logs,
@@ -60,6 +61,20 @@ export function learnedOnDay(r: Resident, day: number): string[] {
   return r.mem.journal({ day, kind: 'learning', limit: 10 }).map(learnedLine).filter((x): x is string => !!x).slice(0, 2);
 }
 
+const SEASON_OPENERS: Record<string, string[]> = {
+  spring: ['Spring began. The ground smelled different, and it could not say why.', 'Spring arrived; things it had given up on started to grow.'],
+  summer: ['Summer began. The days got long and the shade became a plan.', 'Summer arrived, loud with insects it still has no names for.'],
+  autumn: ['Autumn began. The leaves changed colour, and it took that personally.', 'Autumn arrived. It started counting branches for the cold.'],
+  winter: ['Winter began. The island went quiet and the fire became the centre of everything.', 'Winter arrived; it decided long nights were for stories.'],
+};
+/** a one-line opener for the first day of a season (null on other days); wording rotates by year so it never repeats back to back */
+export function seasonOpener(day: number): string | null {
+  if (day <= 0 || day % DAYS_PER_SEASON !== 0) return null;
+  const season = SEASONS[Math.floor((day % (DAYS_PER_SEASON * 4)) / DAYS_PER_SEASON)];
+  const opts = SEASON_OPENERS[season];
+  return opts[Math.floor(day / (DAYS_PER_SEASON * 4)) % opts.length];
+}
+
 export interface FeedDay { day: number; text: string; mood: string | null; learned: string[]; items: Array<{ id: number; tick: number; kind: string; title: string; intensity: number; x: number; y: number }> }
 
 export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] {
@@ -77,7 +92,8 @@ export function storyFeed(r: Resident, opts: { days?: number } = {}): FeedDay[] 
     const text = top.length ? `${name} ${join(phrases(top))}.${mood ? ` Feeling ${mood}.` : ''}` : `A quiet day. ${name} looked after the basics${mood ? ` and felt ${mood}` : ''}.`;
     const learned = learnedOnDay(r, d);
     const learnedText = learned.length ? ` It wrote down what it learned: “${learned[0]}”` : '';
-    out.push({ day: d, text: text.replace(/\.\.$/, '.') + learnedText, mood, learned, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
+    const opener = seasonOpener(d);
+    out.push({ day: d, text: (opener ? `${opener} ` : '') + text.replace(/\.\.$/, '.') + learnedText, mood, learned, items: ms.slice(0, 8).map((m) => ({ id: m.id, tick: m.tick, kind: m.kind, title: m.title, intensity: m.intensity, x: m.x, y: m.y })) });
   }
   return out;
 }

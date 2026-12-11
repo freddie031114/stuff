@@ -35,4 +35,6 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [x] Story line 'Kami a moment.' fixed (gather moments are 'a good haul'; generic titles become sentences).
 - [x] Root cause of the starved leisure was a permanent 10-branch fire chore after day 17; now winter 10 / autumn 7 / else 5. Added 'story' as a make option ('tell the fire a story' in winter) (2026-12-11 01:10).
 - [x] `freshen` skips the observation when the base thought is urgent (hungry, cold, thirst, tired, full hands) (2026-12-11).
-- [ ] Idea: season-start lines in the story feed; check that new 'story' creations show in the gallery.
+- [x] Season-start lines in the story feed (`seasonOpener` in story.ts; 2026-12-11 02:10).
+- [x] Calling out for company ('Is anyone there?') was 3 of 12 thoughts; now at most once per 40 ticks, five varied lines, always says it is an AI (`callOut` in policy.ts).
+- [ ] Check that new 'story' creations show in the gallery.
