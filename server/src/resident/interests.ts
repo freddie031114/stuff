@@ -49,12 +49,12 @@ const HOW: Record<string, string[]> = {
   read: ['I came across a story about far-off places, and the part about {b} stuck to me', 'I read something through one of the windows and could not shake {b}', 'I read a few lines I did not fully understand, and they were about {b}'],
   dream: ['I woke from a dream I could not shake, and it was full of {b}', 'I dreamed about {b} and carried it around all morning'],
   made: ['I was busy making something and my hands kept drifting toward {b}', 'I made something with my hands and, halfway through, began to wonder about {b}'],
-  saw: ['I was out walking and could not stop thinking about {b}', 'I was out walking, and something on the way set me wondering about {b}', 'I stopped on a walk to look at something and found myself wondering about {b}'],
+  saw: ['I was out walking and could not stop thinking about {b}', 'I was out walking, and something on the way set me wondering about {b}', 'I stopped on a walk to look at something and found myself wondering about {b}', 'the light fell on something ordinary one evening and, afterwards, all I could think about was {b}', 'I sat still for a while for no reason, and {b} wandered in and stayed', 'I noticed something small at the edge of my day, and it grew into {b}', 'something I passed by every day suddenly looked like a question about {b}', 'I was thinking about nothing in particular, and {b} came and sat down beside me'],
   chat: ['a stranger stopped to talk, and somewhere in it I began to wonder about {b}'],
 };
-export function originStory(lead: string, kind: string, text: string, blurb: string): string {
+export function originStory(lead: string, kind: string, text: string, blurb: string, salt = ''): string {
   const opts = HOW[kind] ?? HOW.saw, b = blurb.replace(/[.!?]+$/, '');
-  const pick = opts[hashString(`${kind}:${b}:${text.slice(0, 20)}`) % opts.length];
+  const pick = opts[hashString(`${kind}:${b}:${text.slice(0, 20)}:${salt}`) % opts.length];
   return `${lead} ${pick.replace('{b}', b)}.`;
 }
 
@@ -103,6 +103,14 @@ export class Interests {
       if (LEAK.test(it.origin)) it.origin = originStory('It started when', 'chat', it.origin, it.blurb);
       else if (/[“"]/.test(it.origin)) it.origin = originStory(ORIGIN_LEAD[hashString(it.name) % ORIGIN_LEAD.length], 'saw', it.name, it.blurb);
       if (it.status === 'active' && it.strength < 12) it.status = 'dormant';
+    }
+    // two origins must not open with the same words: re-tell the later one
+    const opened = new Set<string>();
+    for (const it of [...this.s.list].sort((a, b) => a.bornDay - b.bornDay || a.id - b.id)) {
+      if (it.from || /^I do not remember/.test(it.origin) || /two things I love/.test(it.origin)) continue;
+      const key = it.origin.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 12).join(' ');
+      if (opened.has(key)) { const lead = ORIGIN_LEAD[hashString(it.name + day) % ORIGIN_LEAD.length]; for (let k = 0; k < 6; k++) { const o = originStory(lead, 'saw', it.name, it.blurb, `${day}:${k}`); const key2 = o.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 12).join(' '); if (!opened.has(key2)) { it.origin = o; break; } } }
+      opened.add(it.origin.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 12).join(' '));
     }
     this.compete(day);
     this.collide(day);

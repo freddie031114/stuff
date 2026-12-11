@@ -80,3 +80,5 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Episode: optional once-a-day model polish of the title and joke on the `reflect` chain; weekly recap episode.
 - [ ] Audience: show a creature's watcher-given name as a floating label; name suggestions for neighbors' camps.
 - [ ] Look at the filmstrip of the new 3D layers on a real phone (the box has no GPU: frame cost is only estimated).
+- [ ] Make a failing mock/instinct action non-fatal: `llm.call` throws on schema failure and the runner then retries the same tick every 10 s; fall back to a safe wander and log it (found 2026-12-12).
+- [ ] Teach the instinct engine more recipes by curiosity (only tools and now foods are tried; clay pot, dried fruit, nets are still left to the model).

@@ -51,4 +51,12 @@ describe('interests compete for attention', () => {
     for (const i of r.interests.publicView()) expect(i.origin).not.toMatch(/\b(AI|simulation|model|server|owner)\b/);
     const water = r.interests.publicView().find((i: any) => i.name === 'water'); expect(water).toBeTruthy(); if (water) expect(water.origin).toMatch(/stranger/);
   });
+  it('interests that began the same way are retold so no two origins open alike', () => {
+    const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '62', RESIDENT_DIFFICULTY: 'gentle' } as any));
+    for (const t of ['the stars were out', 'a stone hummed', 'the rain came', 'the fire crackled', 'the pond rippled']) r.interests.notice(t, 3, 'saw');
+    r.interests.onNewDay(4);
+    const open = r.interests.publicView().filter((i: any) => !i.from).map((i: any) => i.origin.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 12).join(' '));
+    expect(open.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(open).size).toBe(open.length);
+  });
 });
