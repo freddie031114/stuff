@@ -1462,6 +1462,7 @@ var Machine = class {
     this.snapDir = path3.join(d, "snapshots");
     this.stateFile = path3.join(d, "state.json");
     for (const x of [this.home, this.root, this.tmp, this.jobsDir, this.snapDir, path3.join(this.home, "site")]) fs4.mkdirSync(x, { recursive: true });
+    if (o.fakeRoot) this.writeShims();
     try {
       const s = JSON.parse(fs4.readFileSync(this.stateFile, "utf8"));
       this.cron = s.cron ?? [];
@@ -1482,6 +1483,32 @@ var Machine = class {
   now;
   killed = false;
   timer = null;
+  /** `sudo` just runs the command (we are already the pretend root); `apt`/`apt-get install` fetches signed .deb files through the policy proxy and unpacks them into the machine's own root folder */
+  writeShims() {
+    const bin = path3.join(this.home, ".local/bin");
+    fs4.mkdirSync(bin, { recursive: true });
+    fs4.writeFileSync(path3.join(bin, "sudo"), '#!/bin/bash\nwhile [ "${1:-}" != "" ] && [ "${1#-}" != "$1" ]; do shift; done\nexec "$@"\n', { mode: 493 });
+    const apt = `#!/bin/bash
+# apt inside the Resident's machine: installs work, files land in the machine's own root folder (not the host)
+cmd="\${1:-}"; shift || true
+case "$cmd" in
+  install)
+    pk=(); for a in "$@"; do case "$a" in -*) ;; *) pk+=("$a");; esac; done
+    [ \${#pk[@]} -gt 0 ] && [ \${#pk[@]} -le 8 ] || { echo "give 1 to 8 package names"; exit 1; }
+    for a in "\${pk[@]}"; do [[ "$a" =~ ^[a-zA-Z0-9][a-zA-Z0-9+.:_-]{0,60}$ ]] || { echo "bad package name: $a"; exit 1; }; done
+    set -e; mkdir -p "$TMPDIR/debs"; cd "$TMPDIR/debs"
+    want=$(/usr/bin/apt-get -s -o Debug::NoLocking=1 install --no-install-recommends -y "\${pk[@]}" 2>/dev/null | awk '/^Inst /{print $2}')
+    [ -n "$want" ] || { echo "nothing new to install (already present, or not found)"; exit 0; }
+    echo "fetching: $want"
+    /usr/bin/apt-get -o Debug::NoLocking=1 -o Acquire::http::Proxy="$http_proxy" download $want >/dev/null
+    for f in *.deb; do /usr/bin/dpkg-deb -x "$f" "$MACHINE_ROOT"; done; rm -f ./*.deb
+    echo "installed into the machine: $want";;
+  update|upgrade|dist-upgrade|clean|autoclean|autoremove) echo "ok (nothing to do: the package lists are the system's and your packages live in your own root folder)";;
+  *) echo "only 'install' is supported in this machine"; exit 1;;
+esac
+`;
+    for (const n of ["apt", "apt-get"]) fs4.writeFileSync(path3.join(bin, n), apt, { mode: 493 });
+  }
   save() {
     try {
       fs4.writeFileSync(this.stateFile, JSON.stringify({ cron: this.cron, seq: this.seq }));
@@ -1514,6 +1541,8 @@ var Machine = class {
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_TERMINAL_PROMPT: "0"
     };
+    e.MACHINE_ROOT = this.root;
+    if (this.o.fakeRoot) Object.assign(e, { USER: "root", LOGNAME: "root", PROOT_TMP_DIR: this.tmp });
     if (p) Object.assign(e, { http_proxy: p, https_proxy: p, HTTP_PROXY: p, HTTPS_PROXY: p, ALL_PROXY: p, no_proxy: "", NO_PROXY: "" });
     return e;
   }
@@ -1591,7 +1620,8 @@ var Machine = class {
   }
   // ------------------------------------------------------------------ commands
   launch(cmd, logFd) {
-    const argv = (this.o.confine ?? ((a) => a))(["/bin/bash", "-c", cmd], { home: this.home, root: this.root, tmp: this.tmp });
+    const inner = this.o.fakeRoot ? [this.o.fakeRoot, "-0", "-w", this.home, "/bin/bash", "-c", cmd] : ["/bin/bash", "-c", cmd];
+    const argv = (this.o.confine ?? ((a) => a))(inner, { home: this.home, root: this.root, tmp: this.tmp });
     return spawn(argv[0], argv.slice(1), { cwd: this.home, env: this.env(), detached: true, stdio: logFd !== void 0 ? ["ignore", logFd, logFd] : ["ignore", "pipe", "pipe"] });
   }
   running() {
@@ -1919,14 +1949,17 @@ if (process.env.WS_SANDBOX === "landlock" && fs5.existsSync(llPy)) {
   await new Promise((ok2) => sproxy.server.listen(sport, "127.0.0.1", ok2));
   const nodeDir = path4.dirname(process.execPath);
   shellNet = () => ({ allowed: sproxy.log.filter((l) => l.verdict === "allow").length, denied: sproxy.log.filter((l) => l.verdict === "deny").length });
+  const proot = path4.join(home, "bin", "proot");
+  const fakeRoot = process.env.WS_FAKE_ROOT !== "off" && fs5.existsSync(proot) ? proot : void 0;
   machine = new Machine({
+    fakeRoot,
     dir: path4.join(home, "machine"),
     proxyPort: sproxy.server.address().port,
     pathExtra: [nodeDir],
-    confine: (argv, d) => ["/usr/bin/python3", llPy, ...["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/var/lib/apt", "/var/lib/dpkg", path4.dirname(nodeDir)].flatMap((x) => ["--ro", x]), "--rw", "/dev", ...[d.home, d.root, d.tmp].flatMap((x) => ["--rw", x]), "--connect", String(sproxy.server.address().port), "--", ...argv]
+    confine: (argv, d) => ["/usr/bin/python3", llPy, ...["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/var/lib/apt", "/var/lib/dpkg", path4.dirname(nodeDir), ...fakeRoot ? [path4.dirname(fakeRoot)] : []].flatMap((x) => ["--ro", x]), "--rw", "/dev", ...[d.home, d.root, d.tmp].flatMap((x) => ["--rw", x]), "--connect", String(sproxy.server.address().port), "--", ...argv]
   });
   machine.startTimer();
-  console.log(`[workstation] machine ready (${path4.join(home, "machine")}), shell network via policy proxy on :${sproxy.server.address().port}`);
+  console.log(`[workstation] machine ready (${path4.join(home, "machine")}${fakeRoot ? ", fake root via proot" : ""}), shell network via policy proxy on :${sproxy.server.address().port}`);
 }
 var ws = createWorkstation({ token, browser, workspace: home, preflight, proxyStats, machine, sites, shellNet, sandbox: process.env.WS_SANDBOX, get: (u, x) => safeGet(u, { deny, ...x?.json ? { accept: "application/json" } : {} }) });
 ws.server.listen(port, "127.0.0.1", () => console.log(`[workstation] ${browser.name} browser, workspace ${home}, listening on 127.0.0.1:${port}${fs5.existsSync(ws.stopFile) ? " (FROZEN: remove the STOP file to resume)" : ""}`));
