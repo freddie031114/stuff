@@ -21,7 +21,7 @@ const BY = new Map(CAST.map((c) => [c.id, c]));
 const TAGS: Tag[] = ['friendship', 'rivalry', 'crush', 'debt', 'project', 'gossip'];
 
 interface Rel { score: number; tag: Tag }
-export interface NState { id: string; here: boolean; x: number; y: number; mode: 'arriving' | 'sleep' | 'work' | 'wander' | 'gather' | 'visit' | 'leaving'; mood: string; relKami: number; rel: Record<string, Rel>; mem: string[]; arrived: number; say: { text: string; until: number } | null; talks: number; gifts: number }
+export interface NState { id: string; here: boolean; x: number; y: number; mode: 'arriving' | 'sleep' | 'work' | 'wander' | 'gather' | 'visit' | 'leaving'; mood: string; relKami: number; rel: Record<string, Rel>; mem: string[]; arrived: number; say: { text: string; until: number } | null; /* until = a tick number */ talks: number; gifts: number }
 export interface Convo { id: number; tick: number; day: number; a: string; b: string; lines: Array<{ who: string; text: string }>; tag: Tag; via: 'model' | 'script' }
 interface NbState { n: NState[]; log: Convo[]; nextId: number; llm: { key: string; n: number }; lastTalk: number; pairLast: Record<string, number>; day: number; momentsToday: number; kite: number; lanternBack: boolean; seeded: boolean }
 const NONE = (): NbState => ({ n: [], log: [], nextId: 1, llm: { key: '', n: 0 }, lastTalk: -99, pairLast: {}, day: -1, momentsToday: 0, kite: 0, lanternBack: false, seeded: false });
@@ -168,7 +168,7 @@ export class Neighbors {
     if (s.day !== t.day) { s.day = t.day; s.momentsToday = 0; this.rollover(); }
     for (const c of CAST) {
       const n = this.nb(c.id); if (!n.here) continue;
-      if (n.say && n.say.until < Date.now()) n.say = null;
+      if (n.say && n.say.until < e.tick) n.say = null;
       this.stepTo(n, this.goal(n, c, t.hour));
     }
     if (!this.busy && e.tick - s.lastTalk > 12 && !this.r.killed) { const pair = this.pickPair(); if (pair) void this.converse(pair).catch(() => { this.busy = false; }); }
@@ -249,8 +249,8 @@ export class Neighbors {
     const convo: Convo = { id: s.nextId++, tick: e.tick, day: e.time.day, a: a.id, b: b?.id ?? 'kami', lines: lines.slice(0, 4), tag, via };
     s.log.push(convo); if (s.log.length > 30) s.log.shift();
     a.talks++; if (b) b.talks++;
-    const last = lines.find((l) => l.who === A.name) ?? lines[0]; a.say = { text: last.text, until: Date.now() + 18_000 };
-    const other = lines.find((l) => l.who !== A.name); if (b && other) b.say = { text: other.text, until: Date.now() + 18_000 };
+    const last = lines.find((l) => l.who === A.name) ?? lines[0]; a.say = { text: last.text, until: e.tick + 3 };
+    const other = lines.find((l) => l.who !== A.name); if (b && other) b.say = { text: other.text, until: e.tick + 3 };
     // feelings move; a crush, a rivalry and a friendship each have their own ways of changing
     let line = '', title = '';
     if (b) {
@@ -300,7 +300,7 @@ export class Neighbors {
   publicView() {
     const s = this.s, day = this.e.time.day;
     return {
-      here: s.n.filter((n) => n.here).map((n) => { const c = BY.get(n.id)!; return { id: n.id, name: c.name, trait: c.trait, job: c.job, mode: n.mode, mood: n.mood, color: c.color, accent: c.accent, shape: c.shape, x: Math.round(n.x * 100) / 100, y: Math.round(n.y * 100) / 100, say: n.say && n.say.until > Date.now() ? n.say.text : null, feel: n.relKami, memory: n.mem[n.mem.length - 1] ?? null, daysHere: Math.max(0, day - n.arrived) }; }),
+      here: s.n.filter((n) => n.here).map((n) => { const c = BY.get(n.id)!; return { id: n.id, name: c.name, trait: c.trait, job: c.job, mode: n.mode, mood: n.mood, color: c.color, accent: c.accent, shape: c.shape, x: Math.round(n.x * 100) / 100, y: Math.round(n.y * 100) / 100, say: n.say && n.say.until >= this.e.tick ? n.say.text : null, feel: n.relKami, memory: n.mem[n.mem.length - 1] ?? null, daysHere: Math.max(0, day - n.arrived) }; }),
       away: s.n.filter((n) => !n.here).map((n) => { const c = BY.get(n.id)!; let back = day; for (let i = 0; i < 40; i++, back++) if (this.presentOn(c, back)) break; return { id: n.id, name: c.name, from: c.from, back: back + 1 }; }),
       web: s.n.flatMap((n) => Object.entries(n.rel).filter(([, r]) => r.tag !== 'friendship' || Math.abs(r.score) > 30).map(([o, r]) => ({ from: BY.get(n.id)!.name, to: BY.get(o)!.name, tag: r.tag, score: r.score }))),
       talks: s.log.slice(-6).reverse().map((c) => ({ id: c.id, day: c.day, a: BY.get(c.a)?.name ?? c.a, b: c.b === 'kami' ? 'Kami' : BY.get(c.b)?.name, tag: c.tag, lines: c.lines })),

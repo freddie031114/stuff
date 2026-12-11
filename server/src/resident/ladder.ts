@@ -61,7 +61,7 @@ export const RUNGS: Rung[] = [
   { id: 'day100', title: 'One hundred days', goal: 'See day one hundred', why: 'A hundred is a very round number.', line: 'A hundred days. It sat very still and let that sink in.', check: (c) => (c.day >= 100 ? 100 : null) },
 ];
 
-export interface LadderState { done: Record<string, { day: number; line: string }>; order: string[]; lastCheck: number; celebrate: { n: number; title: string; at: number } | null }
+export interface LadderState { done: Record<string, { day: number; line: string }>; order: string[]; lastCheck: number; celebrate: { n: number; title: string; at: number } | null /* at = a tick number */ }
 export class Ladder {
   constructor(private r: Resident) { r.engine.state.flags.ladder ??= { done: {}, order: [], lastCheck: -99, celebrate: null } satisfies LadderState; for (const [k, v] of Object.entries({ done: {}, order: [], lastCheck: -99, celebrate: null })) (this.s as any)[k] ??= v; }
   get s(): LadderState { return this.r.engine.state.flags.ladder as LadderState; }
@@ -88,7 +88,7 @@ export class Ladder {
       if (fresh && loud < 2) {
         loud++; const n = s.order.length;
         try { this.r.moments.add({ kind: 'wonder', title: `Wonder ${n} of ${RUNGS.length}: ${rung.title}`, text: rung.line, intensity: 7 }); } catch { /* best effort */ }
-        s.celebrate = { n, title: rung.title, at: Date.now() };
+        s.celebrate = { n, title: rung.title, at: e.tick };
         this.r.emit('milestone', { n, total: RUNGS.length, title: rung.title, line: rung.line });
         try { this.r.mem.addEpisode({ tick: e.tick, day: c.day, kind: 'wonder', text: `A wonder: ${rung.title}. ${rung.line}`, topics: ['wonders', 'milestone'], valence: 0.7, arousal: 0.6, importance: 7 }); } catch { /* best effort */ }
         e.me.needs.purpose = Math.min(100, e.me.needs.purpose + 6); e.me.needs.comfort = Math.min(100, e.me.needs.comfort + 3);
@@ -108,7 +108,7 @@ export class Ladder {
       rungs: RUNGS.map((x, i) => ({ id: x.id, n: i + 1, title: x.title, done: !!s.done[x.id], day: s.done[x.id]?.day ?? null, line: s.done[x.id]?.line ?? null })),
       recent: s.order.slice(-5).reverse().map((id) => { const x = RUNGS.find((q) => q.id === id)!; return { id, title: x.title, day: s.done[id].day, line: s.done[id].line }; }),
       next: nxt.map((x) => ({ id: x.id, title: x.title, hint: x.why })),
-      celebrate: s.celebrate && Date.now() - s.celebrate.at < 60_000 ? s.celebrate : null,
+      celebrate: s.celebrate && this.r.engine.tick - s.celebrate.at <= 8 ? s.celebrate : null,
     };
   }
 }

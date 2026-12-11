@@ -23,6 +23,6 @@ export function todayView(r: Resident) {
   if (top) items.push({ kind: 'interest', icon: '🔍', label: 'Into', text: `${top.name}${top.depth >= 2 ? ' (deep down the rabbit hole)' : ''}: ${top.blurb}`, tab: 'inner' });
   if (items.length < 4) { const w = r.workshop.publicView().project; if (w) items.push({ kind: 'project', icon: '🛠️', label: 'Making', text: w.title, tab: 'world' }); }
   const lad = r.ladder.publicView(); const nx = lad.next[0];
-  if (items.length < 5 && nx) items.push({ kind: 'wonder', icon: '🪜', label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: 'world' });
-  return { day: day + 1, items: items.slice(0, 5), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
+  if (items.length < 4 && nx) items.push({ kind: 'wonder', icon: '🪜', label: `Wonders ${lad.done}/${lad.total}`, text: `Next, maybe: ${nx.title}`, tab: 'world' });
+  return { day: day + 1, items: items.slice(0, 4), lastAdventure: last ? { title: last.title, momentId: last.momentId ?? null } : null };
 }
