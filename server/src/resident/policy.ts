@@ -178,7 +178,9 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     }
     const kind = ITEM_KIND[item];
     if (kind && !e.seenNodes().some((nd) => nd.kind === kind && nd.amount >= 1)) return explore(`I have not seen any ${item.replace(/_/g, ' ')} yet. I will explore.`);
-    return say(`I need ${count - have(item)} more ${plural(item.replace(/_/g, ' '), count - have(item))}${kindHint ? ' ' + kindHint : ''}.`, { type: 'gather', what: item, count: Math.max(1, Math.min(count - have(item), free)) });
+    const miss = count - have(item), nm = plural(item.replace(/_/g, ' '), miss);
+    const line = kindHint ? wit(`I need ${miss} more ${nm} ${kindHint}.`, `The fire is hungry too: ${miss} more ${nm}.`, `${miss} more ${nm}, and the fire stays happy.`, `Off to find ${miss} more ${nm} ${kindHint}.`) : `I need ${miss} more ${nm}.`;
+    return say(line, { type: 'gather', what: item, count: Math.max(1, Math.min(count - have(item), free)) });
   };
   /** Recursively make or fetch whatever is missing for `count` of `item`, following the recipe graph. */
   const obtain = (item: string, count = 1, depth = 0): Decision | null => {
@@ -262,7 +264,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
     if (worn) { const mat = Object.keys(PIECES[worn.kind].cost)[0]; if (have(mat) > 0) return say(`The ${worn.kind.replace(/_/g, ' ')} is wearing down; I will repair it.`, { type: 'repair', x: worn.x, y: worn.y }); }
   }
   // keep the fire fed
-  if (e.hasFn('fire') && have('branch') < (t.season === 'winter' || day >= 17 ? 10 : 5) && n.energy > 40 && !night) { const d = need('branch', 10, 'to feed the fire'); if (d) return d; }
+  if (e.hasFn('fire') && have('branch') < (t.season === 'winter' ? 10 : t.season === 'autumn' ? 7 : 5) && n.energy > 40 && !night) { const d = need('branch', t.season === 'winter' ? 10 : t.season === 'autumn' ? 7 : 5, 'to feed the fire'); if (d) return d; }
 
   // ---- leisure, shaped by temperament and what has been liked before
   const rng = e.rng;
@@ -277,11 +279,11 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   if (n.curiosity < 40 && e.unexploredTarget()) return explore('I am curious what is out there.');
   if (ctx.pollMake && chance(0.5)) { const w = ctx.pollMake; return say(`The people watching voted for a ${w}. I will make one.`, { type: 'make', what: w, title: `${titleFor(w, e)}`, text: `A ${w} made because the watchers asked for one, about the ${e.placeLabel(me.x, me.y)}.` }); }
   if (n.creativity < 72 && chance(0.5)) {
-    const options = ['drawing', 'poem', 'song', 'carving'];
+    const options = ['drawing', 'poem', 'song', 'carving', 'story'];
     const lik = (w: string) => 1 + 3 * Math.max(0, ...(ctx.tastes ?? []).filter((x) => x.topic === w || x.topic === (w === 'poem' ? 'writing' : w)).map((x) => x.affect));
-    const what = rng.weighted(options, options.map((o) => lik(o) * (o === 'poem' ? 0.6 + me.temperament.sensitivity : o === 'song' ? 0.6 + me.temperament.sociability : o === 'drawing' ? 0.6 + me.temperament.lean.order : 0.5 + me.temperament.lean.wild)));
+    const what = rng.weighted(options, options.map((o) => lik(o) * (o === 'poem' || o === 'story' ? 0.6 + me.temperament.sensitivity : o === 'song' ? 0.6 + me.temperament.sociability : o === 'drawing' ? 0.6 + me.temperament.lean.order : 0.5 + me.temperament.lean.wild)));
     const dreamy = ctx.dream && chance(0.7);
-    return say(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : `I feel like making something: a ${what}.`, { type: 'make', what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream!.slice(0, 160)}` : `A ${what} about the ${e.placeLabel(me.x, me.y)} on a ${e.state.weather.kind} ${t.season} day.` });
+    return say(dreamy ? `I keep thinking about my dream. I want to make a ${what} from it.` : (what === 'story' && t.season === 'winter' ? wit('The nights are long. I will tell the fire a story.', 'Winter is for stories. I will make one up.') : `I feel like making something: a ${what}.`), { type: 'make', what, title: dreamy ? `A ${what} from a dream` : `${titleFor(what, e)}`, text: dreamy ? `A ${what} that came to me in a dream: ${ctx.dream!.slice(0, 160)}` : `A ${what} about the ${e.placeLabel(me.x, me.y)} on a ${e.state.weather.kind} ${t.season} day.` });
   }
   const here = e.placeLabel(me.x, me.y);
   const fond = (ctx.tastes ?? []).find((x) => x.affect > 0.25 && x.topic === here);
@@ -311,7 +313,7 @@ const QUESTIONS = ['Why do some mushrooms make me ill and others not?', 'How do 
 function titleFor(what: string, e: ResidentEngine) {
   const p = e.placeLabel(e.me.x, e.me.y);
   const w = e.state.weather.kind;
-  return `${what === 'poem' ? 'Lines' : what === 'song' ? 'A tune' : 'A sketch'} from the ${p} (${w})`;
+  return `${what === 'poem' ? 'Lines' : what === 'song' ? 'A tune' : what === 'story' ? 'A story' : 'A sketch'} from the ${p} (${w})`;
 }
 
 /** The Mock mind's feelings: deterministic from the outcome, shaded by temperament. */

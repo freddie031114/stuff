@@ -6,6 +6,7 @@ import { freshen, dreamText, observations, visitorReply } from '../src/resident/
 const ctx = { place: 'meadow', weather: 'fog', season: 'autumn', hour: 10, mood: 'calm', carrying: ['branch', 'flint'], seed: 3 };
 
 describe('musings', () => {
+  it('does not put chatter in front of an urgent repeated thought', () => { expect(freshen('Hungry. I will eat the nuts.', ['Hungry. I will eat the nuts.'], ctx)).toBe('Hungry. I will eat the nuts.'); expect(freshen('I am freezing; I need the fire.', ['I am freezing; I need the fire.'], ctx)).toBe('I am freezing; I need the fire.'); });
   it('leaves a fresh thought alone', () => { expect(freshen('Hungry.', ['Something else.'], ctx)).toBe('Hungry.'); });
   it('puts a new observation in front of a repeat, keeping the original words', () => {
     const t = freshen('It is quiet here.', ['It is quiet here.'], ctx);
