@@ -135,12 +135,17 @@ export function Think() {
 }
 
 export function Inner() {
-  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const wild = useApi<any>('/api/creatures', 20000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
+  const life = useApi<any>('/api/life', 10000); const ints = useApi<any[]>('/api/interests', 30000); const wide = useApi<any>('/api/wider', 30000); const wild = useApi<any>('/api/creatures', 20000); const nbs = useApi<any>('/api/neighbors', 15000); const invs = useApi<any>('/api/inventions', 30000); const adv = useApi<any>('/api/adventures', 20000); const beliefs = useApi<any[]>('/api/beliefs', 30000); const fol = useApi<any>('/api/follow', 30000);
   const md: Array<{ day: number; valence: number; word: string }> = life?.moodDays ?? [];
   const pts = md.map((d, i) => `${md.length > 1 ? (i / (md.length - 1)) * 300 : 150},${30 - d.valence * 26}`).join(' ');
   return (<div class="pane"><p class="lede">How it has changed since day one: what it wants, how it feels, who it knows, what it believes.</p>
     <h3>Mood over the days</h3>{md.length > 1 ? <svg viewBox="0 0 300 60" class="spark" role="img" aria-label="Mood over recent days"><line x1="0" x2="300" y1="30" y2="30" class="mid" /><polyline points={pts} fill="none" stroke="#e8b84a" stroke-width="2" /></svg> : <p class="empty">Mood history builds up day by day.</p>}
     {life?.mood?.streak && <p class="note">{life.mood.streak}</p>}
+    <h3>Neighbors</h3>{!nbs?.here?.length && !nbs?.away?.length && <p class="empty">No one else lives near here yet.</p>}
+    {nbs?.here?.map((n: any) => <div key={n.id} class="goalc"><b>{n.name}</b><small> · {n.trait} · {n.job}{n.feel > 40 ? ' · a friend' : n.feel > 15 ? ' · friendly' : ''}</small>{n.memory && <div>{n.memory}</div>}</div>)}
+    {nbs?.away?.length ? <p class="note">Away: {nbs.away.map((n: any) => `${n.name} (back about day ${n.back})`).join(', ')}.</p> : null}
+    {nbs?.talks?.slice(0, 3).map((c: any) => <div key={c.id} class="goalc"><small>{c.a} &amp; {c.b} · {c.tag} · day {c.day + 1}</small>{c.lines.map((l: any, i: number) => <div key={i}><b>{l.who}:</b> {l.text}</div>)}</div>)}
+    {nbs?.web?.filter((w: any) => w.tag !== 'friendship').length ? <p class="note">{nbs.web.filter((w: any) => w.tag !== 'friendship').slice(0, 4).map((w: any) => `${w.from} → ${w.to}: ${w.tag}`).join(' · ')}</p> : null}
     <h3>What it is into right now</h3>{!ints?.length && <p class="empty">It is still looking around.</p>}
     {ints?.filter((i: any) => i.status === 'active').slice(0, 5).map((i: any) => <div key={i.id} class="goalc"><b>{i.name}</b><small> since day {i.since} · {i.depth >= 2 ? 'deep in the rabbit hole' : i.depth >= 1 ? 'getting hooked' : 'just curious'}</small><div class="progress"><div style={{ width: `${i.strength}%` }} /></div><small>{i.origin}</small></div>)}
     <h3>Adventures</h3>{!adv?.log?.length && <p class="empty">Nothing reckless yet.</p>}

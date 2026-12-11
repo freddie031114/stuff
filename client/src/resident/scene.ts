@@ -1,4 +1,5 @@
 import { CreatureLayer, type CView } from './creatures3d';
+import { NeighborLayer, type NView } from './neighbors3d';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RState } from './net';
@@ -92,7 +93,7 @@ export class ResidentScene {
   private camAngle = 0.9; private camDist = 15; private closeUntil = 0; private focus: { v: THREE.Vector3; until: number; dist: number } | null = null;
   private tone: 'low' | 'tense' | 'calm' | 'bright' = 'calm'; private toneK = { warm: 0, cool: 0, red: 0 }; private halo: THREE.Mesh; private haloLight: THREE.PointLight;
   private sky: string | null = null; private skyA = 0; private skyKind = ''; private skyGroup = new THREE.Group(); private skyBits: Record<string, any> = {};
-  private creatures = new CreatureLayer((x, z) => this.h(Math.max(0, Math.min(this.W - 1, Math.floor(x))), Math.max(0, Math.min(this.H - 1, Math.floor(z))))); private realCreatures = 0;
+  private creatures = new CreatureLayer((x, z) => this.h(Math.max(0, Math.min(this.W - 1, Math.floor(x))), Math.max(0, Math.min(this.H - 1, Math.floor(z))))); private realCreatures = 0; private neighbors = new NeighborLayer((x, z) => this.h(Math.max(0, Math.min(this.W - 1, Math.floor(x))), Math.max(0, Math.min(this.H - 1, Math.floor(z)))));
   private critter = new THREE.Group(); private critterBody!: THREE.Mesh; private critterHead!: THREE.Mesh;
   private extras = new THREE.Group(); private spinners: Array<{ o: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }> = []; private beaconLights: THREE.Mesh[] = []; private extrasKey = '';
   private foundGroup = new THREE.Group(); private foundKey = ''; private replayS: { pts: THREE.Vector3[]; t0: number; ghost: THREE.Mesh; ring: THREE.Mesh; line: THREE.Line; end: number } | null = null;
@@ -130,7 +131,7 @@ export class ResidentScene {
     this.resize(); window.addEventListener('resize', this.resize);
     this.halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.halo.rotation.x = -Math.PI / 2; this.scene.add(this.halo);
     this.haloLight = new THREE.PointLight(0xffffff, 0, 6, 1.5); this.scene.add(this.haloLight);
-    this.scene.add(this.skyGroup, this.foundGroup, this.extras, this.critter, this.creatures.group); this.critter.visible = false; this.buildCritter(); this.buildSky();
+    this.scene.add(this.skyGroup, this.foundGroup, this.extras, this.critter, this.creatures.group, this.neighbors.group); this.critter.visible = false; this.buildCritter(); this.buildSky();
     this.bodyKey = ''; this.rebuildBody(null);
     this.loop();
   }
@@ -223,6 +224,7 @@ export class ResidentScene {
     const home = this.world?.places?.home;
     if (home && x.specimens > 0) { const hx = home.x + 3.5, hz = home.y - 1.5; const hh = inside(Math.floor(hx), Math.floor(hz)) ? this.h(Math.floor(hx), Math.floor(hz)) : 0; add(new THREE.BoxGeometry(0.7, 1.1, 0.35), std('#7a5a3a'), hx, hh + 0.55, hz); for (let i = 0; i < Math.min(12, x.specimens); i++) add(new THREE.SphereGeometry(0.06, 6, 5), std(new THREE.Color().setHSL((i * 0.13) % 1, 0.5, 0.6)), hx - 0.22 + (i % 4) * 0.15, hh + 0.3 + Math.floor(i / 4) * 0.3, hz + 0.19); }
   }
+  setNeighbors(list: NView[] | null) { this.neighbors.setList(list ?? []); }
   setCreatures(list: CView[] | null) { this.realCreatures = list?.length ?? 0; this.creatures.setList(list ?? []); }
   private tickExtras(t: number) {
     if (this.reduceMotion) return;
@@ -412,7 +414,7 @@ export class ResidentScene {
       const c = this.controls.target, want = new THREE.Vector3(c.x + Math.sin(this.camAngle) * this.camDist * Math.cos(elev), c.y + this.camDist * Math.sin(elev), c.z + Math.cos(this.camAngle) * this.camDist * Math.cos(elev));
       this.camera.position.lerp(want, Math.min(1, dt * 1.4));
     }
-    this.tickSky(dt, t); this.tickCritter(t); this.tickExtras(t); this.creatures.reduce = this.reduceMotion; this.creatures.tick(dt, t, { daylight: s?.time.daylight ?? 1, weather: s?.weather ?? 'clear' });
+    this.tickSky(dt, t); this.tickCritter(t); this.tickExtras(t); this.neighbors.reduce = this.reduceMotion; this.neighbors.tick(dt, t); this.creatures.reduce = this.reduceMotion; this.creatures.tick(dt, t, { daylight: s?.time.daylight ?? 1, weather: s?.weather ?? 'clear' });
     // time of day
     const daylight = s?.time.daylight ?? 1, hour = s ? s.time.hour + s.time.minute / 60 : 12;
     const sunA = ((hour - 6) / 12) * Math.PI;
