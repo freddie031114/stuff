@@ -124,3 +124,6 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED locally (ed16c5b via `ops/resident/deploy.sh`): app active, `/api/health` ok, public URL 200, no error lines.
 - NEXT: watch `/api/wider` and `/api/inventions` fill up; draw marks/beacons/machines in the 3D scene; daily timelapse.
 - BROKEN: nothing new.
+
+## 2026-12-11 (engineer chat session, ~13:00 Taiwan 12:55 UTC)
+- CLAIMED by the live engineer chat session: **message 15 item 5, layer 3 (computer-to-world data bridge: `server/src/resident/bridge.ts`, folder `to-world`, JSON definitions and short notes only, no code)**. Do not build it in parallel; it will be committed shortly from a separate worktree. Everything else in messages 15 and 16 is free for the unattended run.
