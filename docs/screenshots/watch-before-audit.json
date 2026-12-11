@@ -1,0 +1,30 @@
+{
+ "thoughts": [
+  "“It is cold; I will go i”calminstinct",
+  "“It is cold; I will go inside the shelter.”next → walk somewherecalminstinct",
+  "“I am thirsty.”next → drinkcalminstinct"
+ ],
+ "repeatedThoughts": [],
+ "issues": [
+  "small: span.sub 11px \"living alone, building a world\"",
+  "small: span.chip 11px \"calm\"",
+  "small: span.chip brain 10px \"instinct\"",
+  "small: footer.mode 11px \"live · gemini 18 pieces built \"",
+  "small: a. 11px \"its blog\"",
+  "small: button.linkish 11px \"notify me\"",
+  "small: span.lb 11px \"Watch\"",
+  "small: span.lb 11px \"Talk\"",
+  "small: span.lb 11px \"Mind\"",
+  "small: span.lb 11px \"Computer\"",
+  "small: span.lb 11px \"More\"",
+  "taps: button.bubble tone-calm 351x44 \"“It is cold; I will go i\"",
+  "taps: button.primary 61x36 \"Next\"",
+  "taps: button.linkish 33x22 \"Skip\"",
+  "taps: button. 52x33 \"HUD\"",
+  "taps: button. 64x33 \"🎥 Auto\"",
+  "taps: button. 62x33 \"Sound\"",
+  "taps: a. 41x13 \"its blog\"",
+  "taps: button.linkish 54x16 \"notify me\""
+ ],
+ "errs": []
+}

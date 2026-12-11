@@ -323,10 +323,17 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   return say(wit('Nothing pressing. I will wander a little.', 'No plan. Excellent. I will wander.', 'I am a professional wanderer today.', 'The to-do list is empty, which is suspicious.', `I will drift past the ${here} and see if it has moved.`, 'Walking is thinking with my feet.', `Somewhere past the ${here} there might be something I have not understood yet.`), { type: 'wander' });
 }
 
-function lookPhrase(q: string, r: number): string {
+let lastLook = -1;
+/** the opening line for taking a question to the web: ten shapes, never the same one twice in a row */
+export function lookPhrase(q: string, r: number): string {
   const lower = q.charAt(0).toLowerCase() + q.slice(1);
-  const forms = [`I want to look this up: ${q}`, `I will go and find out: ${lower}`, `Time to ask the wider world: ${lower}`, `I cannot stop wondering, so I will look it up: ${lower}`];
-  return forms[Math.floor(r * forms.length) % forms.length];
+  const forms = [`I want to look this up: ${q}`, `I will go and find out: ${lower}`, `Time to ask the wider world: ${lower}`, `I cannot stop wondering, so I will look it up: ${lower}`,
+    `Someone must have written this down somewhere: ${lower}`, `Let me see what the computer says. ${q}`, `A question has been itching at me. ${q}`, `I will take this one to the library of the internet: ${lower}`,
+    `I do not know, and that bothers me. ${q}`, `Off to my computer to ask: ${lower}`];
+  let i = Math.floor(r * forms.length) % forms.length;
+  if (i === lastLook) i = (i + 1) % forms.length;
+  lastLook = i;
+  return forms[i];
 }
 const QUESTIONS = ['Why do some mushrooms make me ill and others not?', 'How do plants know when to grow?', 'What makes a fire burn longer?', 'Why does the sky go red at the end of the day?', 'Could I build something that keeps the rain out better?', 'What is on the far side of the hills?', 'How do other creatures stay warm in winter?', 'Why do the stars stay up there and not fall?', 'Do the birds know I am watching them?', 'Why does water want to go downhill?', 'What is a number, really? I keep using them.', 'Why do I want to make things I do not need?', 'Where does the wind start?', 'Is the shadow part of me or part of the ground?', 'Why does a song feel like something when it is only air?', 'What do the humming stones remember?', 'Do other islands have a Kami, or only mine?', 'How long is a day to a tree?', 'Why is it quieter after rain?'];
 function titleFor(what: string, e: ResidentEngine) {

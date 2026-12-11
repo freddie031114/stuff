@@ -96,3 +96,9 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - NEXT: check `/api/follow` has items after a day or two (Google News feed may be noisy; fallback BBC topic feeds); daily timelapse; PNG share previews; name the wren in the story feed; off-box check could confirm the offsite backup exists.
 - BROKEN: nothing known. Note: I stopped the workstation by mistake while deploying and brought it back with `run.sh ensure` (about 30 s without the computer).
 
+
+## 2026-12-11 (message 9 items 4-6, run 08:05 UTC)
+- DONE: Health view on the panel (host snapshot timer + `health.ts`), chat quality (`chatmind.ts`: real working-on line, grounded prompt, varied instinct fallback, ask chips), watch quality pass at 390 px (font and tap-target fixes, "About to ..." instead of Idle, `scripts/watch-audit.mjs`, before/after screenshots). 480 tests pass, typecheck clean.
+- DEPLOYED once (e8f1c90 via `ops/resident/deploy.sh`), `run.sh install` run to add the health timer; app and tunnel active, public URL 200.
+- NEXT (not yet live): ten look-it-up phrasings and the shorter working-on line; winter loop (cold, shelter, branches) still fills most thoughts; offsite-copy age in the Health view; daily timelapse.
+- BROKEN: nothing known. The last chat reply history showed the older canned fallback; new replies use the new instinct.

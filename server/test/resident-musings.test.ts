@@ -59,3 +59,15 @@ describe('musing grammar', () => {
     }
   });
 });
+
+import { lookPhrase } from '../src/resident/policy.js';
+describe('lookPhrase', () => {
+  it('never uses the same opening twice in a row and keeps the question in it', () => {
+    let prev = '';
+    for (let i = 0; i < 40; i++) {
+      const t = lookPhrase('What makes a fire burn longer?', 0.5);
+      expect(t).toMatch(/fire burn longer/i);
+      expect(t).not.toBe(prev); prev = t;
+    }
+  });
+});

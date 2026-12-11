@@ -161,3 +161,12 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .tchips { display:flex; gap:8px; overflow-x:auto; padding:6px 0 8px; scrollbar-width:none; } .tchips::-webkit-scrollbar { display:none; }
 .tchips .chip { flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:22px; border:1px solid var(--line); background:var(--card, #1a2029); color:var(--ink); font:inherit; font-size:14px; }
 .tchips .chip:disabled { opacity:.5; }
+
+/* quality pass (390 px): nothing under 12 px, every control at least 44 px to tap */
+.top .sub, .bubble .chip, .chip.brain, .mode, .tabs button.slot .lb, .nowsub { font-size:12px; }
+@media (max-width: 700px) { .top .sub { font-size:12px; } }
+.tools button { min-height:44px; min-width:44px; }
+.tourbtns button { min-height:44px; min-width:64px; }
+.mode a, .mode .linkish, .tourbtns .linkish { display:inline-flex; align-items:center; min-height:44px; padding:0 8px; margin:-16px -4px; }
+.tourbtns .linkish { margin:0; }
+.bubble { min-height:44px; }

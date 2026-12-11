@@ -375,17 +375,17 @@ function pick(xs, seed) {
   return xs[Math.abs(Math.floor(seed)) % xs.length];
 }
 function observations(c2) {
-  const part = c2.hour < 5 ? "night" : c2.hour < 9 ? "early morning" : c2.hour < 12 ? "morning" : c2.hour < 17 ? "afternoon" : c2.hour < 21 ? "evening" : "night";
+  const part2 = c2.hour < 5 ? "night" : c2.hour < 9 ? "early morning" : c2.hour < 12 ? "morning" : c2.hour < 17 ? "afternoon" : c2.hour < 21 ? "evening" : "night";
   const out = [
-    `The ${c2.place} is quiet in the ${part}.`,
+    `The ${c2.place} is quiet in the ${part2}.`,
     `${c2.weather[0].toUpperCase()}${c2.weather.slice(1)} again over the ${c2.place}.`,
     `It smells like ${c2.season} out here.`,
     `Feeling ${c2.mood}, for what that is worth.`,
-    `The light is different at the ${c2.place} in the ${part}.`,
+    `The light is different at the ${c2.place} in the ${part2}.`,
     `Something small moved near the ${c2.place}. Probably nothing.`,
-    `I have been in the ${c2.place} before, but never in ${/^[aeiou]/.test(c2.season) ? "an" : "a"} ${c2.season} ${part} quite like this one.`,
+    `I have been in the ${c2.place} before, but never in ${/^[aeiou]/.test(c2.season) ? "an" : "a"} ${c2.season} ${part2} quite like this one.`,
     `My feet know the ${c2.place} better than I do.`,
-    `${/^[aeiou]/.test(part) ? "An" : "A"} ${part} thought: ${c2.season} has its own sort of silence.`
+    `${/^[aeiou]/.test(part2) ? "An" : "A"} ${part2} thought: ${c2.season} has its own sort of silence.`
   ];
   if (c2.near) {
     const a2 = /^[aeiou]/.test(c2.near.name) ? "an" : "a";
@@ -431,10 +431,10 @@ function visitorReply(c2) {
   return `${hi} ${body}${tail}`;
 }
 function inventQuestion(things, weather, season, seed, asked) {
-  const clean3 = (x2) => x2.replace(/_/g, " ");
+  const clean4 = (x2) => x2.replace(/_/g, " ");
   const done = new Set(asked.map((q2) => q2.toLowerCase()));
   const pool = [];
-  for (const t2 of things.map(clean3)) {
+  for (const t2 of things.map(clean4)) {
     if (t2.length < 3) continue;
     pool.push(`What is ${/^[aeiou]/i.test(t2) ? "an" : "a"} ${t2} made of?`, `Who first worked out how to use ${/s$/.test(t2) ? t2 : "a " + t2}?`, `Why does ${t2} feel the way it does in my hand?`);
   }
@@ -882,8 +882,8 @@ var init_parseUtil = __esm({
     init_errors();
     init_en();
     makeIssue = (params) => {
-      const { data, path: path10, errorMaps, issueData } = params;
-      const fullPath = [...path10, ...issueData.path || []];
+      const { data, path: path11, errorMaps, issueData } = params;
+      const fullPath = [...path11, ...issueData.path || []];
       const fullIssue = {
         ...issueData,
         path: fullPath
@@ -1191,11 +1191,11 @@ var init_types = __esm({
     init_parseUtil();
     init_util();
     ParseInputLazyPath = class {
-      constructor(parent, value, path10, key) {
+      constructor(parent, value, path11, key) {
         this._cachedPath = [];
         this.parent = parent;
         this.data = value;
-        this._path = path10;
+        this._path = path11;
         this._key = key;
       }
       get path() {
@@ -4957,15 +4957,15 @@ function pickHit(hits) {
   let bestScore = -Infinity;
   for (const h2 of hits) {
     if (!checkUrl(h2.url).ok) continue;
-    let host = "", path10 = "";
+    let host = "", path11 = "";
     try {
       const u2 = new URL(h2.url);
       host = u2.hostname.toLowerCase();
-      path10 = u2.pathname.toLowerCase();
+      path11 = u2.pathname.toLowerCase();
     } catch {
       continue;
     }
-    if (NOT_READING.test(host) || NOT_READING.test(path10)) continue;
+    if (NOT_READING.test(host) || NOT_READING.test(path11)) continue;
     const score = REFERENCE.test(host) ? 3 : 0;
     if (score > bestScore) {
       best = h2;
@@ -4996,10 +4996,10 @@ function dailyRead(day2, seed = 0) {
   }
 }
 function concreteQuery(topic, things) {
-  const clean3 = (x2) => x2.replace(/_/g, " ").trim();
-  const t2 = topic ? clean3(topic) : "";
+  const clean4 = (x2) => x2.replace(/_/g, " ").trim();
+  const t2 = topic ? clean4(topic) : "";
   if (t2.length >= 4 && !t2.split(/\s+/).every((w2) => ABSTRACT.has(w2.toLowerCase()))) return `${t2} explained for beginners`;
-  const thing = things.map(clean3).find((x2) => x2.length >= 3 && !ABSTRACT.has(x2.toLowerCase()));
+  const thing = things.map(clean4).find((x2) => x2.length >= 3 && !ABSTRACT.has(x2.toLowerCase()));
   return thing ? `what is ${/^[aeiou]/i.test(thing) ? "an" : "a"} ${thing} and what is it used for` : null;
 }
 var NotesSchema, REFERENCE, NOT_READING, FAR_PLACES, ABSTRACT, Learner;
@@ -5324,10 +5324,10 @@ function storyFeed(r2, opts = {}) {
 function recap(r2, sinceTick) {
   const e2 = r2.engine, name = r2.me.name ?? "The Resident";
   const ms = r2.moments.list({ sinceTick, minIntensity: 4, limit: 200 }).reverse();
-  const hours = Math.max(0, Math.round((e2.tick - sinceTick) * 10 / 60));
+  const hours2 = Math.max(0, Math.round((e2.tick - sinceTick) * 10 / 60));
   const days = Math.floor((e2.tick - sinceTick) * 10 / 1440);
   const top2 = [...ms].sort((a2, b2) => b2.intensity - a2.intensity).slice(0, 5).sort((a2, b2) => a2.id - b2.id);
-  const gone = days >= 1 ? `${days} day${days > 1 ? "s" : ""}` : `${hours} hour${hours === 1 ? "" : "s"}`;
+  const gone = days >= 1 ? `${days} day${days > 1 ? "s" : ""}` : `${hours2} hour${hours2 === 1 ? "" : "s"}`;
   return {
     gone,
     ticks: e2.tick - sinceTick,
@@ -5427,8 +5427,8 @@ var init_client = __esm({
       url;
       token;
       fetchImpl;
-      async call(path10, init2 = {}, ms = 4e4) {
-        return this.fetchImpl(this.url.replace(/\/$/, "") + path10, { ...init2, headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", ...init2.headers ?? {} }, signal: AbortSignal.timeout(ms) });
+      async call(path11, init2 = {}, ms = 4e4) {
+        return this.fetchImpl(this.url.replace(/\/$/, "") + path11, { ...init2, headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", ...init2.headers ?? {} }, signal: AbortSignal.timeout(ms) });
       }
       async act(a2) {
         try {
@@ -5478,9 +5478,9 @@ var init_client = __esm({
           return { ok: false, error: "could not reach the computer" };
         }
       }
-      async site(path10) {
+      async site(path11) {
         try {
-          const r2 = await this.call("/site" + (path10.startsWith("/") ? path10 : "/" + path10), {}, 8e3);
+          const r2 = await this.call("/site" + (path11.startsWith("/") ? path11 : "/" + path11), {}, 8e3);
           return r2.ok ? { type: r2.headers.get("content-type") ?? "text/plain", body: Buffer.from(await r2.arrayBuffer()) } : null;
         } catch {
           return null;
@@ -5650,23 +5650,23 @@ var init_client = __esm({
           return { ok: res.ok, text: res.ok ? out || "done" : `${res.error ?? "failed"}${out ? ": " + out : ""}` };
         }
         if (res.view) {
-          const clean3 = this.screen(res.view);
-          this.view = clean3.view;
+          const clean4 = this.screen(res.view);
+          this.view = clean4.view;
           this.viewAt = this.now();
           if (!opts.quiet && ["open", "click", "back", "search", "feed", "wiki", "api"].includes(a2.do)) {
-            const host = hostPath(clean3.view.url);
+            const host = hostPath(clean4.view.url);
             const verb2 = a2.do === "search" ? "searched and read" : "read";
-            const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `On my computer I ${verb2} \u201C${clean3.view.title || host}\u201D (${host}). ${clean3.view.text.slice(0, 220)}`.slice(0, 480), topics: ["learning", "reading", "computer", ...topicsOf(clean3.view.title + " " + clean3.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
+            const ep = r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "learned", text: `On my computer I ${verb2} \u201C${clean4.view.title || host}\u201D (${host}). ${clean4.view.text.slice(0, 220)}`.slice(0, 480), topics: ["learning", "reading", "computer", ...topicsOf(clean4.view.title + " " + clean4.view.text)], valence: 0.2, arousal: 0.3, importance: 3 });
             r2.mem.practice("research", 0.5, day2, e2.tick, ep.id);
-            r2.topics?.touch(topicsOf(clean3.view.title + " " + clean3.view.text, 3), day2, clean3.view.title);
-            if ((this.learnMoments.get(day2) ?? 0) < 3 && /^https?:|^(search|feed|wikipedia|weather|iss|space|news)/.test(clean3.view.url)) {
+            r2.topics?.touch(topicsOf(clean4.view.title + " " + clean4.view.text, 3), day2, clean4.view.title);
+            if ((this.learnMoments.get(day2) ?? 0) < 3 && /^https?:|^(search|feed|wikipedia|weather|iss|space|news)/.test(clean4.view.url)) {
               this.learnMoments.set(day2, (this.learnMoments.get(day2) ?? 0) + 1);
-              r2.moments.add({ kind: "learned", title: `Read about ${(clean3.view.title || host).replace(/ - Wikipedia$/, "").slice(0, 70)}`, text: ep.text.slice(0, 220), intensity: 4 });
+              r2.moments.add({ kind: "learned", title: `Read about ${(clean4.view.title || host).replace(/ - Wikipedia$/, "").slice(0, 70)}`, text: ep.text.slice(0, 220), intensity: 4 });
             }
             e2.me.needs.curiosity = Math.min(100, e2.me.needs.curiosity + 12);
-            if (clean3.flagged.length || res.flagged?.length) r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "boundary", text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ["safety", "browsing"], valence: 0.1, arousal: 0.3, importance: 3 });
+            if (clean4.flagged.length || res.flagged?.length) r2.mem.addEpisode({ tick: e2.tick, day: day2, kind: "boundary", text: `A page on my computer (${host}) contained text trying to give me orders. I ignored it.`, topics: ["safety", "browsing"], valence: 0.1, arousal: 0.3, importance: 3 });
           }
-          return { ok: true, text: `${clean3.view.title} (${hostPath(clean3.view.url)})`, view: clean3.view };
+          return { ok: true, text: `${clean4.view.title} (${hostPath(clean4.view.url)})`, view: clean4.view };
         }
         if (res.text) return say2(`On my computer: ${res.text}`, 0.1, 1);
         return { ok: true, text: "done" };
@@ -8219,8 +8219,8 @@ var init_engine = __esm({
         }
         return best;
       }
-      walkStep(path10) {
-        return path10.length ? [{ t: "walk", path: path10 }] : [];
+      walkStep(path11) {
+        return path11.length ? [{ t: "walk", path: path11 }] : [];
       }
       /** Start an action. Returns immediately with whether it was accepted; the work then runs over the following ticks. */
       act(a2) {
@@ -8278,9 +8278,9 @@ var init_engine = __esm({
             let walk = [];
             if (!here2) {
               const w2 = this.world.nearestWater(me2.x, me2.y);
-              const path10 = w2 ? this.world.path({ x: Math.round(me2.x), y: Math.round(me2.y) }, w2) : null;
-              if (!path10) return fail("I cannot find any water to drink.");
-              walk = this.walkStep(path10);
+              const path11 = w2 ? this.world.path({ x: Math.round(me2.x), y: Math.round(me2.y) }, w2) : null;
+              if (!path11) return fail("I cannot find any water to drink.");
+              walk = this.walkStep(path11);
             }
             this.setPlan("drink", "drinking", [...walk, { t: "work", n: 2, fx: "drink" }]);
             return { ok: true, msg: "going to drink" };
@@ -8296,15 +8296,15 @@ var init_engine = __esm({
               ty = p2.y;
             }
             if (tx === void 0 || ty === void 0) return fail("Where?");
-            const path10 = this.world.path({ x: Math.round(me2.x), y: Math.round(me2.y) }, { x: tx, y: ty });
-            if (!path10) {
+            const path11 = this.world.path({ x: Math.round(me2.x), y: Math.round(me2.y) }, { x: tx, y: ty });
+            if (!path11) {
               const cells = this.state.flags.cells ??= [];
               const c2 = Math.floor(ty / 7) * 10 + Math.floor(tx / 7);
               if (!cells.includes(c2)) cells.push(c2);
               return fail("I cannot get there.");
             }
-            if (!path10.length) return { ok: true, msg: "already there" };
-            this.setPlan("move", `walking to (${tx},${ty})`, this.walkStep(path10));
+            if (!path11.length) return { ok: true, msg: "already there" };
+            this.setPlan("move", `walking to (${tx},${ty})`, this.walkStep(path11));
             return { ok: true, msg: "walking" };
           }
           case "wander": {
@@ -8312,9 +8312,9 @@ var init_engine = __esm({
             for (let i2 = 0; i2 < 12; i2++) {
               const ang = r2.next() * Math.PI * 2, dist2 = r2.int(6, 14);
               const x2 = Math.round(me2.x + Math.cos(ang) * dist2), y2 = Math.round(me2.y + Math.sin(ang) * dist2);
-              const path10 = this.world.path({ x: Math.round(me2.x), y: Math.round(me2.y) }, { x: x2, y: y2 }, 2500);
-              if (path10 && path10.length > 3) {
-                this.setPlan("wander", "wandering", [...this.walkStep(path10), { t: "work", n: 1, fx: "observe" }]);
+              const path11 = this.world.path({ x: Math.round(me2.x), y: Math.round(me2.y) }, { x: x2, y: y2 }, 2500);
+              if (path11 && path11.length > 3) {
+                this.setPlan("wander", "wandering", [...this.walkStep(path11), { t: "work", n: 1, fx: "observe" }]);
                 return { ok: true, msg: "wandering" };
               }
             }
@@ -8418,9 +8418,9 @@ var init_engine = __esm({
         };
         const g2 = this.state.ground.filter((x2) => x2.item === what).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y))[0];
         if (g2 && Math.hypot(g2.x - me2.x, g2.y - me2.y) < 30) {
-          const path10 = this.approach(g2.x, g2.y, false) ?? this.approach(g2.x, g2.y);
-          if (path10) {
-            this.setPlan("gather", `picking up ${what}`, [...this.walkStep(path10), { t: "work", n: 1, fx: "pickup", a: { x: g2.x, y: g2.y, item: what } }]);
+          const path11 = this.approach(g2.x, g2.y, false) ?? this.approach(g2.x, g2.y);
+          if (path11) {
+            this.setPlan("gather", `picking up ${what}`, [...this.walkStep(path11), { t: "work", n: 1, fx: "pickup", a: { x: g2.x, y: g2.y, item: what } }]);
             return { ok: true, msg: "picking up" };
           }
         }
@@ -8432,10 +8432,10 @@ var init_engine = __esm({
         const cands = this.seenNodes().filter((n2) => n2.kind === kind2 && (item === "log" ? (n2.logs ?? 0) > 0 : n2.amount >= 1)).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
         if (!cands.length) return fail(`I do not know where to find any ${item.replace(/_/g, " ")}. I should look around.`);
         for (const node of cands.slice(0, 4)) {
-          const path10 = this.approach(node.x, node.y);
-          if (!path10) continue;
+          const path11 = this.approach(node.x, node.y);
+          if (!path11) continue;
           const want = Math.max(1, Math.min(count, item === "log" ? node.logs ?? 1 : Math.ceil(node.amount), this.carryCap() - carryCount(me2.inventory)));
-          this.setPlan("gather", `gathering ${item.replace(/_/g, " ")}`, [...this.walkStep(path10), { t: "work", n: want + (item === "fish" ? 3 : 0), fx: "gather", a: { id: node.id, item, want } }]);
+          this.setPlan("gather", `gathering ${item.replace(/_/g, " ")}`, [...this.walkStep(path11), { t: "work", n: want + (item === "fish" ? 3 : 0), fx: "gather", a: { id: node.id, item, want } }]);
           return { ok: true, msg: "gathering" };
         }
         return fail(`I cannot reach any ${item.replace(/_/g, " ")}.`);
@@ -8557,10 +8557,10 @@ var init_engine = __esm({
         let cur = { x: Math.round(me2.x), y: Math.round(me2.y) };
         list2.forEach((p2, i2) => {
           if (Math.max(Math.abs(p2.x - cur.x), Math.abs(p2.y - cur.y)) > 3 || p2.x === cur.x && p2.y === cur.y) {
-            const path10 = this.approach(p2.x, p2.y);
-            if (path10 && path10.length) {
-              q2.push({ t: "walk", path: path10 });
-              cur = path10[path10.length - 1];
+            const path11 = this.approach(p2.x, p2.y);
+            if (path11 && path11.length) {
+              q2.push({ t: "walk", path: path11 });
+              cur = path11[path11.length - 1];
             }
           }
           q2.push({ t: "work", n: PIECES[p2.piece].ticks, fx: "place", a: { piece: p2.piece, x: p2.x, y: p2.y, bp: bpName, last: i2 === list2.length - 1 } });
@@ -8584,9 +8584,9 @@ var init_engine = __esm({
         }
         me2.inventory[mat]--;
         if (!me2.inventory[mat]) delete me2.inventory[mat];
-        const path10 = this.approach(p2.x, p2.y);
-        if (!path10) return { ok: false, msg: "unreachable" };
-        this.setPlan("repair", `repairing the ${p2.kind.replace(/_/g, " ")}`, [...this.walkStep(path10), { t: "work", n: 2, fx: "repair", a: { id: p2.id } }]);
+        const path11 = this.approach(p2.x, p2.y);
+        if (!path11) return { ok: false, msg: "unreachable" };
+        this.setPlan("repair", `repairing the ${p2.kind.replace(/_/g, " ")}`, [...this.walkStep(path11), { t: "work", n: 2, fx: "repair", a: { id: p2.id } }]);
         return { ok: true, msg: "repairing" };
       }
       plant(a2) {
@@ -8602,11 +8602,11 @@ var init_engine = __esm({
         bed ??= this.state.structures.filter((p2) => PIECES[p2.kind].fn === "garden" && p2.hp > 0 && !this.state.crops.some((c2) => c2.x === p2.x && c2.y === p2.y)).sort((p2, q2) => Math.hypot(p2.x - me2.x, p2.y - me2.y) - Math.hypot(q2.x - me2.x, q2.y - me2.y))[0];
         if (!bed) return fail("I need a garden bed (and a digging stick to make one) to plant in.");
         if (this.state.crops.some((c2) => c2.x === bed.x && c2.y === bed.y)) return fail("Something is already growing there.");
-        const path10 = this.approach(bed.x, bed.y);
-        if (!path10) return fail("I cannot reach the garden bed.");
+        const path11 = this.approach(bed.x, bed.y);
+        if (!path11) return fail("I cannot reach the garden bed.");
         me2.inventory[seed]--;
         if (!me2.inventory[seed]) delete me2.inventory[seed];
-        this.setPlan("plant", "planting", [...this.walkStep(path10), { t: "work", n: 2, fx: "plant", a: { x: bed.x, y: bed.y, seed } }]);
+        this.setPlan("plant", "planting", [...this.walkStep(path11), { t: "work", n: 2, fx: "plant", a: { x: bed.x, y: bed.y, seed } }]);
         return { ok: true, msg: "planting" };
       }
       harvest() {
@@ -8616,9 +8616,9 @@ var init_engine = __esm({
           this.out({ kind: "cannot", text: this.state.crops.length ? "Nothing is ripe yet." : "I have not planted anything.", valence: -0.05, importance: 1, topics: ["farming"] });
           return { ok: false, msg: "nothing ripe" };
         }
-        const path10 = this.approach(ripe.x, ripe.y);
-        if (!path10) return { ok: false, msg: "unreachable" };
-        this.setPlan("harvest", "harvesting", [...this.walkStep(path10), { t: "work", n: 2, fx: "harvest", a: { id: ripe.id } }]);
+        const path11 = this.approach(ripe.x, ripe.y);
+        if (!path11) return { ok: false, msg: "unreachable" };
+        this.setPlan("harvest", "harvesting", [...this.walkStep(path11), { t: "work", n: 2, fx: "harvest", a: { id: ripe.id } }]);
         return { ok: true, msg: "harvesting" };
       }
       storeAct(kind2, item, n2) {
@@ -8628,9 +8628,9 @@ var init_engine = __esm({
           this.out({ kind: "cannot", text: "I have no chest.", valence: -0.1, importance: 1 });
           return { ok: false, msg: "no chest" };
         }
-        const path10 = this.approach(chest.x, chest.y);
-        if (!path10) return { ok: false, msg: "unreachable" };
-        this.setPlan("make", kind2 === "store" ? "storing things" : "fetching things", [...this.walkStep(path10), { t: "work", n: 1, fx: kind2, a: { item: item.toLowerCase().replace(/ /g, "_"), n: n2, id: chest.id } }]);
+        const path11 = this.approach(chest.x, chest.y);
+        if (!path11) return { ok: false, msg: "unreachable" };
+        this.setPlan("make", kind2 === "store" ? "storing things" : "fetching things", [...this.walkStep(path11), { t: "work", n: 1, fx: kind2, a: { item: item.toLowerCase().replace(/ /g, "_"), n: n2, id: chest.id } }]);
         return { ok: true, msg: kind2 };
       }
       // ------------------------------------------------------------------ gifts (visitors)
@@ -8802,11 +8802,11 @@ function stashCandidate(inv, wanted, hasChest) {
   }
   return best;
 }
-function fetchCandidate(store, wanted, free, cap3 = 4) {
+function fetchCandidate(store, wanted, free, cap4 = 4) {
   if (!store || free <= 0) return null;
   for (const k2 of wanted) {
     const have = store[k2] ?? 0;
-    if (have >= 1) return { item: k2, n: Math.min(have, free, cap3) };
+    if (have >= 1) return { item: k2, n: Math.min(have, free, cap4) };
   }
   return null;
 }
@@ -8900,8 +8900,8 @@ function decide(e2, ctx = {}) {
   };
   const gatherFood = (why) => {
     const cands = e2.seenNodes().filter((x2) => FOOD_NODES.includes(x2.kind) && x2.amount >= 1 && !avoid.has(NODE_ITEM[x2.kind])).sort((a2, b2) => Math.hypot(a2.x - me2.x, a2.y - me2.y) - Math.hypot(b2.x - me2.x, b2.y - me2.y));
-    const pick4 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
-    if (pick4) return say2(why, { type: "gather", what: NODE_ITEM[pick4.kind], count: 4 });
+    const pick5 = cands.find((c2) => c2.kind !== "fish_spot" || have("spear") > 0) ?? cands[0];
+    if (pick5) return say2(why, { type: "gather", what: NODE_ITEM[pick5.kind], count: 4 });
     return explore("I have not found anything to eat nearby. I will look further out.");
   };
   if (n2.hunger < 55 && !food) {
@@ -9105,8 +9105,22 @@ function decide(e2, ctx = {}) {
 }
 function lookPhrase(q2, r2) {
   const lower = q2.charAt(0).toLowerCase() + q2.slice(1);
-  const forms = [`I want to look this up: ${q2}`, `I will go and find out: ${lower}`, `Time to ask the wider world: ${lower}`, `I cannot stop wondering, so I will look it up: ${lower}`];
-  return forms[Math.floor(r2 * forms.length) % forms.length];
+  const forms = [
+    `I want to look this up: ${q2}`,
+    `I will go and find out: ${lower}`,
+    `Time to ask the wider world: ${lower}`,
+    `I cannot stop wondering, so I will look it up: ${lower}`,
+    `Someone must have written this down somewhere: ${lower}`,
+    `Let me see what the computer says. ${q2}`,
+    `A question has been itching at me. ${q2}`,
+    `I will take this one to the library of the internet: ${lower}`,
+    `I do not know, and that bothers me. ${q2}`,
+    `Off to my computer to ask: ${lower}`
+  ];
+  let i2 = Math.floor(r2 * forms.length) % forms.length;
+  if (i2 === lastLook) i2 = (i2 + 1) % forms.length;
+  lastLook = i2;
+  return forms[i2];
 }
 function titleFor(what, e2) {
   const p2 = e2.placeLabel(e2.me.x, e2.me.y);
@@ -9128,7 +9142,7 @@ function discoveryLesson(id) {
   const nm = (k2) => k2.replace(/_/g, " ");
   return `${nm(Object.keys(r2.out)[0])} can be made from ${Object.entries(r2.inputs).map(([k2, v2]) => v2 > 1 ? `${v2} ${nm(k2)}` : nm(k2)).join(" and ")}`;
 }
-var ITEM_KIND, COOKED, RAW_FOOD, FOOD_NODES, HUT, HUT_BLUEPRINT, RING, lastHello, HELLO_GAP, QUESTIONS;
+var ITEM_KIND, COOKED, RAW_FOOD, FOOD_NODES, HUT, HUT_BLUEPRINT, RING, lastHello, HELLO_GAP, lastLook, QUESTIONS;
 var init_policy2 = __esm({
   "server/src/resident/policy.ts"() {
     "use strict";
@@ -9167,6 +9181,7 @@ var init_policy2 = __esm({
     for (let r2 = 3; r2 <= 7; r2++) for (let dy = -r2; dy <= r2; dy++) for (let dx = -r2; dx <= r2; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r2) RING.push([dx, dy]);
     lastHello = /* @__PURE__ */ new WeakMap();
     HELLO_GAP = 40;
+    lastLook = -1;
     QUESTIONS = ["Why do some mushrooms make me ill and others not?", "How do plants know when to grow?", "What makes a fire burn longer?", "Why does the sky go red at the end of the day?", "Could I build something that keeps the rain out better?", "What is on the far side of the hills?", "How do other creatures stay warm in winter?", "Why do the stars stay up there and not fall?", "Do the birds know I am watching them?", "Why does water want to go downhill?", "What is a number, really? I keep using them.", "Why do I want to make things I do not need?", "Where does the wind start?", "Is the shadow part of me or part of the ground?", "Why does a song feel like something when it is only air?", "What do the humming stones remember?", "Do other islands have a Kami, or only mine?", "How long is a day to a tree?", "Why is it quieter after rain?"];
   }
 });
@@ -9460,8 +9475,8 @@ var init_inner = __esm({
         if (open.length) opts.push({ kind: "mystery", w: 3 + 2 * t2.curiosity, text: `Solve the mystery of ${open[0]}`, why: "I cannot stop thinking about it." });
         const avail = opts.filter((o2) => !this.s.goals.some((g2) => g2.kind === o2.kind && g2.status !== "dropped"));
         if (!avail.length) return null;
-        const pick4 = rng.weighted(avail, avail.map((o2) => o2.w));
-        return { text: pick4.text, why: pick4.why, kind: pick4.kind };
+        const pick5 = rng.weighted(avail, avail.map((o2) => o2.w));
+        return { text: pick5.text, why: pick5.why, kind: pick5.kind };
       }
       // ------------------------------------------------------------------ the night: goals, private note, belief review
       /** Apply what the night's reflection said (or the scripted equivalents). */
@@ -9880,9 +9895,9 @@ function titleFor2(kind2, character, place, rnd) {
 function factsNow(r2) {
   const e2 = r2.engine, t2 = e2.time, me2 = e2.me;
   const h2 = t2.hour;
-  const part = h2 < 5 ? "night" : h2 < 11 ? "morning" : h2 < 17 ? "afternoon" : h2 < 21 ? "evening" : "night";
+  const part2 = h2 < 5 ? "night" : h2 < 11 ? "morning" : h2 < 17 ? "afternoon" : h2 < 21 ? "evening" : "night";
   const items = Object.entries(me2.inventory).filter(([, n2]) => n2 > 0).map(([k2]) => k2.replace(/_/g, " "));
-  return { place: e2.placeLabel(me2.x, me2.y), weather: e2.state.weather.kind, season: t2.season, part, item: items.length ? items[(t2.day * 7 + me2.x) % items.length | 0] : null, mood: me2.mood.word, hungry: me2.needs.hunger < 35, cold: me2.needs.warmth < 35 };
+  return { place: e2.placeLabel(me2.x, me2.y), weather: e2.state.weather.kind, season: t2.season, part: part2, item: items.length ? items[(t2.day * 7 + me2.x) % items.length | 0] : null, mood: me2.mood.word, hungry: me2.needs.hunger < 35, cold: me2.needs.warmth < 35 };
 }
 function writeChapter(w2, f2, n2) {
   const rnd = mulberry(w2.id * 977 + n2 * 131 + f2.place.length * 7);
@@ -10808,22 +10823,22 @@ var init_resident = __esm({
             e2.me.lastTurnTick = e2.tick;
             const mode = this.outside?.tools.mode("publish") ?? "auto";
             const today = this.mem.journal({ kind: "post", day: t2.day, limit: 10 }).length;
-            const clean3 = a2.text.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
+            const clean4 = a2.text.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
             if (this.killed || mode !== "auto") {
               e2.note({ kind: "cannot", text: "I wanted to post on my blog, but that is switched off right now.", valence: -0.1, importance: 2, topics: ["publishing"] });
               return;
             }
-            if (today >= 3 || clean3.length < 20) {
+            if (today >= 3 || clean4.length < 20) {
               e2.note({ kind: "cannot", text: today >= 3 ? "I have already posted three times today; the rest can wait for tomorrow." : "That was too short to be worth posting.", valence: -0.05, importance: 1, topics: ["publishing"] });
               return;
             }
-            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "post", title: a2.title.slice(0, 80), text: clean3.slice(0, 1500) });
+            const id = this.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "post", title: a2.title.slice(0, 80), text: clean4.slice(0, 1500) });
             this.outside?.tools.log("publish", a2.title, "done");
             const ep = this.mem.addEpisode({ tick: e2.tick, day: t2.day, place: e2.placeLabel(e2.me.x, e2.me.y), kind: "journal", text: `Posted on my blog: "${a2.title.slice(0, 60)}"`, topics: ["writing", "blog", "sharing"], valence: 0.35, arousal: 0.3, importance: 4, links: [id] });
             this.mem.practice("writing", 0.8, t2.day, e2.tick, ep.id);
             e2.me.needs.creativity = clamp4(e2.me.needs.creativity + 10, 0, 100);
             e2.me.needs.purpose = clamp4(e2.me.needs.purpose + 4, 0, 100);
-            this.moments.add({ kind: "post", title: `Posted: ${a2.title.slice(0, 50)}`, text: clean3.slice(0, 200), intensity: 4 });
+            this.moments.add({ kind: "post", title: `Posted: ${a2.title.slice(0, 50)}`, text: clean4.slice(0, 200), intensity: 4 });
             return;
           }
           case "browse": {
@@ -17600,8 +17615,8 @@ var require_req = __commonJS({
       if (req.originalUrl) {
         _req.url = req.originalUrl;
       } else {
-        const path10 = req.path;
-        _req.url = typeof path10 === "string" ? path10 : req.url ? req.url.path || req.url : void 0;
+        const path11 = req.path;
+        _req.url = typeof path11 === "string" ? path11 : req.url ? req.url.path || req.url : void 0;
       }
       if (req.query) {
         _req.query = req.query;
@@ -17771,14 +17786,14 @@ var require_redact = __commonJS({
       }
       return obj;
     }
-    function parsePath(path10) {
+    function parsePath(path11) {
       const parts = [];
       let current = "";
       let inBrackets = false;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i2 = 0; i2 < path10.length; i2++) {
-        const char = path10[i2];
+      for (let i2 = 0; i2 < path11.length; i2++) {
+        const char = path11[i2];
         if (!inBrackets && char === ".") {
           if (current) {
             parts.push(current);
@@ -17881,38 +17896,38 @@ var require_redact = __commonJS({
     var PATH_NOT_FOUND = /* @__PURE__ */ Symbol("PATH_NOT_FOUND");
     function getValueIfExists(obj, parts) {
       let current = obj;
-      for (const part of parts) {
+      for (const part2 of parts) {
         if (current === null || current === void 0) {
           return PATH_NOT_FOUND;
         }
         if (typeof current !== "object" || current === null) {
           return PATH_NOT_FOUND;
         }
-        if (!(part in current)) {
+        if (!(part2 in current)) {
           return PATH_NOT_FOUND;
         }
-        current = current[part];
+        current = current[part2];
       }
       return current;
     }
     function getValue(obj, parts) {
       let current = obj;
-      for (const part of parts) {
+      for (const part2 of parts) {
         if (current === null || current === void 0) {
           return void 0;
         }
         if (typeof current !== "object" || current === null) {
           return void 0;
         }
-        current = current[part];
+        current = current[part2];
       }
       return current;
     }
     function redactPaths(obj, paths, censor, remove = false) {
-      for (const path10 of paths) {
-        const parts = parsePath(path10);
+      for (const path11 of paths) {
+        const parts = parsePath(path11);
         if (parts.includes("*")) {
-          redactWildcardPath(obj, parts, censor, path10, remove);
+          redactWildcardPath(obj, parts, censor, path11, remove);
         } else {
           if (remove) {
             removeKey(obj, parts);
@@ -17932,10 +17947,10 @@ var require_redact = __commonJS({
       if (wildcardIndex === parts.length - 1) {
         const parentParts = parts.slice(0, -1);
         let current = obj;
-        for (const part of parentParts) {
+        for (const part2 of parentParts) {
           if (current === null || current === void 0) return;
           if (typeof current !== "object" || current === null) return;
-          current = current[part];
+          current = current[part2];
         }
         if (Array.isArray(current)) {
           if (remove) {
@@ -17997,8 +18012,8 @@ var require_redact = __commonJS({
           }
         } else {
           if (afterWildcard.includes("*")) {
-            const wrappedCensor = typeof censor === "function" ? (value, path10) => {
-              const fullPath = [...pathArray.slice(0, pathLength), ...path10];
+            const wrappedCensor = typeof censor === "function" ? (value, path11) => {
+              const fullPath = [...pathArray.slice(0, pathLength), ...path11];
               return censor(value, fullPath);
             } : censor;
             redactWildcardPath(current, afterWildcard, wrappedCensor, originalPath, remove);
@@ -18017,11 +18032,11 @@ var require_redact = __commonJS({
       } else {
         let current = obj;
         for (let i2 = 0; i2 < beforeWildcard.length; i2++) {
-          const part = beforeWildcard[i2];
+          const part2 = beforeWildcard[i2];
           if (current === null || current === void 0) return;
           if (typeof current !== "object" || current === null) return;
-          current = current[part];
-          pathArray[i2] = part;
+          current = current[part2];
+          pathArray[i2] = part2;
         }
         if (current !== null && current !== void 0) {
           traverse(current, beforeWildcard.length);
@@ -18033,15 +18048,15 @@ var require_redact = __commonJS({
         return null;
       }
       const pathStructure = /* @__PURE__ */ new Map();
-      for (const path10 of pathsToClone) {
-        const parts = parsePath(path10);
+      for (const path11 of pathsToClone) {
+        const parts = parsePath(path11);
         let current = pathStructure;
         for (let i2 = 0; i2 < parts.length; i2++) {
-          const part = parts[i2];
-          if (!current.has(part)) {
-            current.set(part, /* @__PURE__ */ new Map());
+          const part2 = parts[i2];
+          if (!current.has(part2)) {
+            current.set(part2, /* @__PURE__ */ new Map());
           }
-          current = current.get(part);
+          current = current.get(part2);
         }
       }
       return pathStructure;
@@ -18086,24 +18101,24 @@ var require_redact = __commonJS({
       }
       return cloneSelectively(obj, pathStructure);
     }
-    function validatePath(path10) {
-      if (typeof path10 !== "string") {
+    function validatePath(path11) {
+      if (typeof path11 !== "string") {
         throw new Error("Paths must be (non-empty) strings");
       }
-      if (path10 === "") {
+      if (path11 === "") {
         throw new Error("Invalid redaction path ()");
       }
-      if (path10.includes("..")) {
-        throw new Error(`Invalid redaction path (${path10})`);
+      if (path11.includes("..")) {
+        throw new Error(`Invalid redaction path (${path11})`);
       }
-      if (path10.includes(",")) {
-        throw new Error(`Invalid redaction path (${path10})`);
+      if (path11.includes(",")) {
+        throw new Error(`Invalid redaction path (${path11})`);
       }
       let bracketCount = 0;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i2 = 0; i2 < path10.length; i2++) {
-        const char = path10[i2];
+      for (let i2 = 0; i2 < path11.length; i2++) {
+        const char = path11[i2];
         if ((char === '"' || char === "'") && bracketCount > 0) {
           if (!inQuotes) {
             inQuotes = true;
@@ -18117,20 +18132,20 @@ var require_redact = __commonJS({
         } else if (char === "]" && !inQuotes) {
           bracketCount--;
           if (bracketCount < 0) {
-            throw new Error(`Invalid redaction path (${path10})`);
+            throw new Error(`Invalid redaction path (${path11})`);
           }
         }
       }
       if (bracketCount !== 0) {
-        throw new Error(`Invalid redaction path (${path10})`);
+        throw new Error(`Invalid redaction path (${path11})`);
       }
     }
     function validatePaths(paths) {
       if (!Array.isArray(paths)) {
         throw new TypeError("paths must be an array");
       }
-      for (const path10 of paths) {
-        validatePath(path10);
+      for (const path11 of paths) {
+        validatePath(path11);
       }
     }
     function slowRedact(options = {}) {
@@ -18300,8 +18315,8 @@ var require_redaction = __commonJS({
         if (shape[k2] === null) {
           o2[k2] = (value) => topCensor(value, [k2]);
         } else {
-          const wrappedCensor = typeof censor === "function" ? (value, path10) => {
-            return censor(value, [k2, ...path10]);
+          const wrappedCensor = typeof censor === "function" ? (value, path11) => {
+            return censor(value, [k2, ...path11]);
           } : censor;
           o2[k2] = Redact({
             paths: shape[k2],
@@ -18352,10 +18367,10 @@ var require_time = __commonJS({
       const year = date.getUTCFullYear();
       const month = (date.getUTCMonth() + 1).toString().padStart(2, "0");
       const day2 = date.getUTCDate().toString().padStart(2, "0");
-      const hours = date.getUTCHours().toString().padStart(2, "0");
+      const hours2 = date.getUTCHours().toString().padStart(2, "0");
       const minutes = date.getUTCMinutes().toString().padStart(2, "0");
       const seconds = date.getUTCSeconds().toString().padStart(2, "0");
-      return `,"time":"${year}-${month}-${day2}T${hours}:${minutes}:${seconds}.${nanosWithinSecond.toString().padStart(9, "0")}Z"`;
+      return `,"time":"${year}-${month}-${day2}T${hours2}:${minutes}:${seconds}.${nanosWithinSecond.toString().padStart(9, "0")}Z"`;
     };
     module.exports = { nullTime, epochTime, unixTime, isoTime, isoTimeNano };
   }
@@ -18519,10 +18534,10 @@ var require_atomic_sleep = __commonJS({
 var require_sonic_boom = __commonJS({
   "node_modules/sonic-boom/index.js"(exports, module) {
     "use strict";
-    var fs11 = __require("fs");
+    var fs12 = __require("fs");
     var EventEmitter = __require("events");
     var inherits = __require("util").inherits;
-    var path10 = __require("path");
+    var path11 = __require("path");
     var sleep2 = require_atomic_sleep();
     var assert2 = __require("assert");
     var BUSY_WRITE_TIMEOUT = 100;
@@ -18576,20 +18591,20 @@ var require_sonic_boom = __commonJS({
       const mode = sonic.mode;
       if (sonic.sync) {
         try {
-          if (sonic.mkdir) fs11.mkdirSync(path10.dirname(file), { recursive: true });
-          const fd = fs11.openSync(file, flags, mode);
+          if (sonic.mkdir) fs12.mkdirSync(path11.dirname(file), { recursive: true });
+          const fd = fs12.openSync(file, flags, mode);
           fileOpened(null, fd);
         } catch (err) {
           fileOpened(err);
           throw err;
         }
       } else if (sonic.mkdir) {
-        fs11.mkdir(path10.dirname(file), { recursive: true }, (err) => {
+        fs12.mkdir(path11.dirname(file), { recursive: true }, (err) => {
           if (err) return fileOpened(err);
-          fs11.open(file, flags, mode, fileOpened);
+          fs12.open(file, flags, mode, fileOpened);
         });
       } else {
-        fs11.open(file, flags, mode, fileOpened);
+        fs12.open(file, flags, mode, fileOpened);
       }
     }
     function SonicBoom(opts) {
@@ -18630,8 +18645,8 @@ var require_sonic_boom = __commonJS({
         this.flush = flushBuffer;
         this.flushSync = flushBufferSync;
         this._actualWrite = actualWriteBuffer;
-        fsWriteSync = () => fs11.writeSync(this.fd, this._writingBuf);
-        fsWrite = () => fs11.write(this.fd, this._writingBuf, this.release);
+        fsWriteSync = () => fs12.writeSync(this.fd, this._writingBuf);
+        fsWrite = () => fs12.write(this.fd, this._writingBuf, this.release);
       } else if (contentMode === void 0 || contentMode === kContentModeUtf8) {
         this._writingBuf = "";
         this.write = write;
@@ -18640,15 +18655,15 @@ var require_sonic_boom = __commonJS({
         this._actualWrite = actualWrite;
         fsWriteSync = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs11.writeSync(this.fd, this._writingBuf);
+            return fs12.writeSync(this.fd, this._writingBuf);
           }
-          return fs11.writeSync(this.fd, this._writingBuf, "utf8");
+          return fs12.writeSync(this.fd, this._writingBuf, "utf8");
         };
         fsWrite = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs11.write(this.fd, this._writingBuf, this.release);
+            return fs12.write(this.fd, this._writingBuf, this.release);
           }
-          return fs11.write(this.fd, this._writingBuf, "utf8", this.release);
+          return fs12.write(this.fd, this._writingBuf, "utf8", this.release);
         };
       } else {
         throw new Error(`SonicBoom supports "${kContentModeUtf8}" and "${kContentModeBuffer}", but passed ${contentMode}`);
@@ -18705,7 +18720,7 @@ var require_sonic_boom = __commonJS({
           }
         }
         if (this._fsync) {
-          fs11.fsyncSync(this.fd);
+          fs12.fsyncSync(this.fd);
         }
         const len = this._len;
         if (this._reopening) {
@@ -18819,7 +18834,7 @@ var require_sonic_boom = __commonJS({
       const onDrain = () => {
         if (!this._fsync) {
           try {
-            fs11.fsync(this.fd, (err) => {
+            fs12.fsync(this.fd, (err) => {
               this._flushPending = false;
               cb(err);
             });
@@ -18921,7 +18936,7 @@ var require_sonic_boom = __commonJS({
       const fd = this.fd;
       this.once("ready", () => {
         if (fd !== this.fd) {
-          fs11.close(fd, (err) => {
+          fs12.close(fd, (err) => {
             if (err) {
               return this.emit("error", err);
             }
@@ -18970,7 +18985,7 @@ var require_sonic_boom = __commonJS({
           buf = this._bufs[0];
         }
         try {
-          const n2 = Buffer.isBuffer(buf) ? fs11.writeSync(this.fd, buf) : fs11.writeSync(this.fd, buf, "utf8");
+          const n2 = Buffer.isBuffer(buf) ? fs12.writeSync(this.fd, buf) : fs12.writeSync(this.fd, buf, "utf8");
           const releasedBufObj = releaseWritingBuf(buf, this._len, n2);
           buf = releasedBufObj.writingBuf;
           this._len = releasedBufObj.len;
@@ -18986,7 +19001,7 @@ var require_sonic_boom = __commonJS({
         }
       }
       try {
-        fs11.fsyncSync(this.fd);
+        fs12.fsyncSync(this.fd);
       } catch {
       }
     }
@@ -19007,7 +19022,7 @@ var require_sonic_boom = __commonJS({
           buf = mergeBuf(this._bufs[0], this._lens[0]);
         }
         try {
-          const n2 = fs11.writeSync(this.fd, buf);
+          const n2 = fs12.writeSync(this.fd, buf);
           buf = buf.subarray(n2);
           this._len = Math.max(this._len - n2, 0);
           if (buf.length <= 0) {
@@ -19035,13 +19050,13 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : this._bufs.shift() || "";
       if (this.sync) {
         try {
-          const written = Buffer.isBuffer(this._writingBuf) ? fs11.writeSync(this.fd, this._writingBuf) : fs11.writeSync(this.fd, this._writingBuf, "utf8");
+          const written = Buffer.isBuffer(this._writingBuf) ? fs12.writeSync(this.fd, this._writingBuf) : fs12.writeSync(this.fd, this._writingBuf, "utf8");
           release(null, written);
         } catch (err) {
           release(err);
         }
       } else {
-        fs11.write(this.fd, this._writingBuf, release);
+        fs12.write(this.fd, this._writingBuf, release);
       }
     }
     function actualWriteBuffer() {
@@ -19050,7 +19065,7 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : mergeBuf(this._bufs.shift(), this._lens.shift());
       if (this.sync) {
         try {
-          const written = fs11.writeSync(this.fd, this._writingBuf);
+          const written = fs12.writeSync(this.fd, this._writingBuf);
           release(null, written);
         } catch (err) {
           release(err);
@@ -19059,7 +19074,7 @@ var require_sonic_boom = __commonJS({
         if (kCopyBuffer) {
           this._writingBuf = Buffer.from(this._writingBuf);
         }
-        fs11.write(this.fd, this._writingBuf, release);
+        fs12.write(this.fd, this._writingBuf, release);
       }
     }
     function actualClose(sonic) {
@@ -19075,12 +19090,12 @@ var require_sonic_boom = __commonJS({
       sonic._lens = [];
       assert2(typeof sonic.fd === "number", `sonic.fd must be a number, got ${typeof sonic.fd}`);
       try {
-        fs11.fsync(sonic.fd, closeWrapped);
+        fs12.fsync(sonic.fd, closeWrapped);
       } catch {
       }
       function closeWrapped() {
         if (sonic.fd !== 1 && sonic.fd !== 2) {
-          fs11.close(sonic.fd, done);
+          fs12.close(sonic.fd, done);
         } else {
           done();
         }
@@ -19979,15 +19994,15 @@ var require_transport = __commonJS({
       if (!unquoted) {
         return false;
       }
-      let path10 = unquoted;
-      if (path10.startsWith("file://")) {
+      let path11 = unquoted;
+      if (path11.startsWith("file://")) {
         try {
-          path10 = fileURLToPath3(path10);
+          path11 = fileURLToPath3(path11);
         } catch {
           return false;
         }
       }
-      return isAbsolute(path10) && !existsSync(path10);
+      return isAbsolute(path11) && !existsSync(path11);
     }
     function stripQuotes(value) {
       const first2 = value[0];
@@ -22393,11 +22408,11 @@ var require_serializer = __commonJS({
       asTime(date) {
         if (date == null) return '""';
         if (date instanceof Date) {
-          const hours = TWO_DIGITS[date.getHours()];
-          if (hours === void 0) {
+          const hours2 = TWO_DIGITS[date.getHours()];
+          if (hours2 === void 0) {
             return '"' + new Date(date.getTime() - date.getTimezoneOffset() * 6e4).toISOString().slice(11, 19) + '"';
           }
-          return '"' + hours + ":" + TWO_DIGITS[date.getMinutes()] + ":" + TWO_DIGITS[date.getSeconds()] + '"';
+          return '"' + hours2 + ":" + TWO_DIGITS[date.getMinutes()] + ":" + TWO_DIGITS[date.getSeconds()] + '"';
         }
         if (typeof date === "string") {
           return asString(date);
@@ -22414,7 +22429,7 @@ var require_serializer = __commonJS({
         if (!(year >= 0 && year <= 9999)) return date.toISOString();
         const month = date.getUTCMonth() + 1;
         const day2 = date.getUTCDate();
-        const hours = date.getUTCHours();
+        const hours2 = date.getUTCHours();
         const minutes = date.getUTCMinutes();
         const seconds = date.getUTCSeconds();
         const ms = date.getUTCMilliseconds();
@@ -22430,8 +22445,8 @@ var require_serializer = __commonJS({
           48 + (day2 / 10 | 0),
           48 + day2 % 10,
           84,
-          48 + (hours / 10 | 0),
-          48 + hours % 10,
+          48 + (hours2 / 10 | 0),
+          48 + hours2 % 10,
           58,
           48 + (minutes / 10 | 0),
           48 + minutes % 10,
@@ -23862,18 +23877,18 @@ var require_ipaddr = __commonJS({
         if (first2.length !== second.length) {
           throw new Error("ipaddr: cannot match CIDR for objects with different lengths");
         }
-        let part = 0;
+        let part2 = 0;
         let shift;
         while (cidrBits > 0) {
           shift = partSize - cidrBits;
           if (shift < 0) {
             shift = 0;
           }
-          if (first2[part] >> shift !== second[part] >> shift) {
+          if (first2[part2] >> shift !== second[part2] >> shift) {
             return false;
           }
           cidrBits -= partSize;
-          part += 1;
+          part2 += 1;
         }
         return true;
       }
@@ -23889,11 +23904,11 @@ var require_ipaddr = __commonJS({
         }
         return parseInt(string, 10);
       }
-      function padPart(part, length) {
-        while (part.length < length) {
-          part = `0${part}`;
+      function padPart(part2, length) {
+        while (part2.length < length) {
+          part2 = `0${part2}`;
         }
-        return part;
+        return part2;
       }
       const ipaddr = {};
       ipaddr.IPv4 = (function() {
@@ -24101,14 +24116,14 @@ var require_ipaddr = __commonJS({
         throw new Error("ipaddr: string is not formatted like an IPv4 CIDR range");
       };
       ipaddr.IPv4.parser = function(string) {
-        let match, part, value;
+        let match, part2, value;
         if (match = string.match(ipv4Regexes.fourOctet)) {
           return (function() {
             const ref = match.slice(1, 6);
             const results = [];
             for (let i2 = 0; i2 < ref.length; i2++) {
-              part = ref[i2];
-              results.push(parseIntAuto(part));
+              part2 = ref[i2];
+              results.push(parseIntAuto(part2));
             }
             return results;
           })();
@@ -24176,7 +24191,7 @@ var require_ipaddr = __commonJS({
       };
       ipaddr.IPv6 = (function() {
         function IPv6(parts, zoneId) {
-          let i2, part;
+          let i2, part2;
           if (parts.length === 16) {
             this.parts = [];
             for (i2 = 0; i2 <= 14; i2 += 2) {
@@ -24188,8 +24203,8 @@ var require_ipaddr = __commonJS({
             throw new Error("ipaddr: ipv6 part count should be 8 or 16");
           }
           for (i2 = 0; i2 < this.parts.length; i2++) {
-            part = this.parts[i2];
-            if (!(0 <= part && part <= 65535)) {
+            part2 = this.parts[i2];
+            if (!(0 <= part2 && part2 <= 65535)) {
               throw new Error("ipaddr: ipv6 part should fit in 16 bits");
             }
           }
@@ -24288,11 +24303,11 @@ var require_ipaddr = __commonJS({
             65534: 1,
             65535: 0
           };
-          let part, zeros;
+          let part2, zeros;
           for (let i2 = 7; i2 >= 0; i2 -= 1) {
-            part = this.parts[i2];
-            if (part in zerotable) {
-              zeros = zerotable[part];
+            part2 = this.parts[i2];
+            if (part2 in zerotable) {
+              zeros = zerotable[part2];
               if (stop && zeros !== 0) {
                 return null;
               }
@@ -24310,13 +24325,13 @@ var require_ipaddr = __commonJS({
           return ipaddr.subnetMatch(this, this.SpecialRanges);
         };
         IPv6.prototype.toByteArray = function() {
-          let part;
+          let part2;
           const bytes = [];
           const ref = this.parts;
           for (let i2 = 0; i2 < ref.length; i2++) {
-            part = ref[i2];
-            bytes.push(part >> 8);
-            bytes.push(part & 255);
+            part2 = ref[i2];
+            bytes.push(part2 >> 8);
+            bytes.push(part2 & 255);
           }
           return bytes;
         };
@@ -28703,15 +28718,15 @@ var require_compile = __commonJS({
       var _a2;
       if (((_a2 = parsedRef.fragment) === null || _a2 === void 0 ? void 0 : _a2[0]) !== "/")
         return;
-      for (const part of parsedRef.fragment.slice(1).split("/")) {
+      for (const part2 of parsedRef.fragment.slice(1).split("/")) {
         if (typeof schema === "boolean")
           return;
-        const partSchema = schema[(0, util_1.unescapeFragment)(part)];
+        const partSchema = schema[(0, util_1.unescapeFragment)(part2)];
         if (partSchema === void 0)
           return;
         schema = partSchema;
         const schId = typeof schema === "object" && schema[this.opts.schemaId];
-        if (!PREVENT_SCOPE_CHANGE.has(part) && schId) {
+        if (!PREVENT_SCOPE_CHANGE.has(part2) && schId) {
           baseId = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, schId);
         }
       }
@@ -28851,15 +28866,15 @@ var require_utils = __commonJS({
       const parts = left.concat(right);
       let hextetCount = 0;
       for (let i2 = 0; i2 < parts.length; i2++) {
-        const part = parts[i2];
-        if (part === "") return void 0;
-        if (part.indexOf(".") !== -1) {
-          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
+        const part2 = parts[i2];
+        if (part2 === "") return void 0;
+        if (part2.indexOf(".") !== -1) {
+          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part2)) return void 0;
           hextetCount += 2;
           continue;
         }
-        if (!isHextet(part)) return void 0;
-        parts[i2] = parseInt(part, 16).toString(16);
+        if (!isHextet(part2)) return void 0;
+        parts[i2] = parseInt(part2, 16).toString(16);
         hextetCount++;
       }
       if (compression === -1) {
@@ -28907,8 +28922,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input = path10;
+    function removeDotSegments(path11) {
+      let input = path11;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -28982,11 +28997,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path10) {
-      if (path10 === "" || path10[0] === "/") {
-        return removeDotSegments(path10);
+    function removeDotSegmentsRelative(path11) {
+      if (path11 === "" || path11[0] === "/") {
+        return removeDotSegments(path11);
       }
-      const segments = path10.split("/");
+      const segments = path11.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -29349,8 +29364,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -34411,15 +34426,15 @@ var require_utils2 = __commonJS({
       const parts = left.concat(right);
       let hextetCount = 0;
       for (let i2 = 0; i2 < parts.length; i2++) {
-        const part = parts[i2];
-        if (part === "") return void 0;
-        if (part.indexOf(".") !== -1) {
-          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
+        const part2 = parts[i2];
+        if (part2 === "") return void 0;
+        if (part2.indexOf(".") !== -1) {
+          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part2)) return void 0;
           hextetCount += 2;
           continue;
         }
-        if (!isHextet(part)) return void 0;
-        parts[i2] = parseInt(part, 16).toString(16);
+        if (!isHextet(part2)) return void 0;
+        parts[i2] = parseInt(part2, 16).toString(16);
         hextetCount++;
       }
       if (compression === -1) {
@@ -34467,11 +34482,11 @@ var require_utils2 = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      if (path10.indexOf(".") === -1) {
-        return path10;
+    function removeDotSegments(path11) {
+      if (path11.indexOf(".") === -1) {
+        return path11;
       }
-      let input = path10;
+      let input = path11;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -34545,11 +34560,11 @@ var require_utils2 = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path10) {
-      if (path10 === "" || path10[0] === "/") {
-        return removeDotSegments(path10);
+    function removeDotSegmentsRelative(path11) {
+      if (path11 === "" || path11[0] === "/") {
+        return removeDotSegments(path11);
       }
-      const segments = path10.split("/");
+      const segments = path11.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -34985,8 +35000,8 @@ var require_schemes2 = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -39073,15 +39088,15 @@ var require_compile2 = __commonJS({
       var _a2;
       if (((_a2 = parsedRef.fragment) === null || _a2 === void 0 ? void 0 : _a2[0]) !== "/")
         return;
-      for (const part of parsedRef.fragment.slice(1).split("/")) {
+      for (const part2 of parsedRef.fragment.slice(1).split("/")) {
         if (typeof schema === "boolean")
           return;
-        const partSchema = schema[(0, util_1.unescapeFragment)(part)];
+        const partSchema = schema[(0, util_1.unescapeFragment)(part2)];
         if (partSchema === void 0)
           return;
         schema = partSchema;
         const schId = typeof schema === "object" && schema[this.opts.schemaId];
-        if (!PREVENT_SCOPE_CHANGE.has(part) && schId) {
+        if (!PREVENT_SCOPE_CHANGE.has(part2) && schId) {
           baseId = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, schId);
         }
       }
@@ -39221,15 +39236,15 @@ var require_utils3 = __commonJS({
       const parts = left.concat(right);
       let hextetCount = 0;
       for (let i2 = 0; i2 < parts.length; i2++) {
-        const part = parts[i2];
-        if (part === "") return void 0;
-        if (part.indexOf(".") !== -1) {
-          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
+        const part2 = parts[i2];
+        if (part2 === "") return void 0;
+        if (part2.indexOf(".") !== -1) {
+          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part2)) return void 0;
           hextetCount += 2;
           continue;
         }
-        if (!isHextet(part)) return void 0;
-        parts[i2] = parseInt(part, 16).toString(16);
+        if (!isHextet(part2)) return void 0;
+        parts[i2] = parseInt(part2, 16).toString(16);
         hextetCount++;
       }
       if (compression === -1) {
@@ -39277,8 +39292,8 @@ var require_utils3 = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input = path10;
+    function removeDotSegments(path11) {
+      let input = path11;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -39352,11 +39367,11 @@ var require_utils3 = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path10) {
-      if (path10 === "" || path10[0] === "/") {
-        return removeDotSegments(path10);
+    function removeDotSegmentsRelative(path11) {
+      if (path11 === "" || path11[0] === "/") {
+        return removeDotSegments(path11);
       }
-      const segments = path10.split("/");
+      const segments = path11.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -39719,8 +39734,8 @@ var require_schemes3 = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -43054,12 +43069,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f2;
     };
-    function addFormats(ajv, list2, fs11, exportName) {
+    function addFormats(ajv, list2, fs12, exportName) {
       var _a2;
       var _b;
       (_a2 = (_b = ajv.opts.code).formats) !== null && _a2 !== void 0 ? _a2 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f2 of list2)
-        ajv.addFormat(f2, fs11[f2]);
+        ajv.addFormat(f2, fs12[f2]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -43666,12 +43681,12 @@ var require_json_schema_ref_resolver = __commonJS({
     function getDataByJSONPointer(data, jsonPointer) {
       const parts = jsonPointer.split("/");
       let current = data;
-      for (const part of parts) {
-        if (part === "" || part === "#") continue;
+      for (const part2 of parts) {
+        if (part2 === "" || part2 === "#") continue;
         if (typeof current !== "object" || current === null) {
           return null;
         }
-        current = current[part];
+        current = current[part2];
       }
       return current ?? null;
     }
@@ -47125,15 +47140,15 @@ var require_compile3 = __commonJS({
       var _a2;
       if (((_a2 = parsedRef.fragment) === null || _a2 === void 0 ? void 0 : _a2[0]) !== "/")
         return;
-      for (const part of parsedRef.fragment.slice(1).split("/")) {
+      for (const part2 of parsedRef.fragment.slice(1).split("/")) {
         if (typeof schema === "boolean")
           return;
-        const partSchema = schema[(0, util_1.unescapeFragment)(part)];
+        const partSchema = schema[(0, util_1.unescapeFragment)(part2)];
         if (partSchema === void 0)
           return;
         schema = partSchema;
         const schId = typeof schema === "object" && schema[this.opts.schemaId];
-        if (!PREVENT_SCOPE_CHANGE.has(part) && schId) {
+        if (!PREVENT_SCOPE_CHANGE.has(part2) && schId) {
           baseId = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, schId);
         }
       }
@@ -47273,15 +47288,15 @@ var require_utils4 = __commonJS({
       const parts = left.concat(right);
       let hextetCount = 0;
       for (let i2 = 0; i2 < parts.length; i2++) {
-        const part = parts[i2];
-        if (part === "") return void 0;
-        if (part.indexOf(".") !== -1) {
-          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
+        const part2 = parts[i2];
+        if (part2 === "") return void 0;
+        if (part2.indexOf(".") !== -1) {
+          if (i2 !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part2)) return void 0;
           hextetCount += 2;
           continue;
         }
-        if (!isHextet(part)) return void 0;
-        parts[i2] = parseInt(part, 16).toString(16);
+        if (!isHextet(part2)) return void 0;
+        parts[i2] = parseInt(part2, 16).toString(16);
         hextetCount++;
       }
       if (compression === -1) {
@@ -47329,8 +47344,8 @@ var require_utils4 = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input = path10;
+    function removeDotSegments(path11) {
+      let input = path11;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -47404,11 +47419,11 @@ var require_utils4 = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path10) {
-      if (path10 === "" || path10[0] === "/") {
-        return removeDotSegments(path10);
+    function removeDotSegmentsRelative(path11) {
+      if (path11 === "" || path11[0] === "/") {
+        return removeDotSegments(path11);
       }
-      const segments = path10.split("/");
+      const segments = path11.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -47771,8 +47786,8 @@ var require_schemes4 = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -52695,8 +52710,8 @@ var require_standalone4 = __commonJS({
     function buildStandaloneCode(contextFunc, context, serializer, validator) {
       const esm = context.options?.ajv?.code?.esm === true;
       let hoistedImports = "";
-      const requireOrImport = (name, path10) => esm ? `import ${name} from '${path10}.js'
-` : `const ${name} = require('${path10}')
+      const requireOrImport = (name, path11) => esm ? `import ${name} from '${path11}.js'
+` : `const ${name} = require('${path11}')
 `;
       let ajvDependencyCode = "";
       if (context.validatorSchemasIds.size > 0) {
@@ -52854,7 +52869,7 @@ const asInteger = serializer.asInteger.bind(serializer)
       if (typeof schema !== "object" || schema === null) return false;
       const values = [schema];
       const depths = [0];
-      const path10 = [];
+      const path11 = [];
       let hasRef = false;
       while (values.length > 0) {
         const value = values.pop();
@@ -52862,11 +52877,11 @@ const asInteger = serializer.asInteger.bind(serializer)
         if (depth > maxDepth * 2) {
           throw schemaDepthError(maxDepth, name);
         }
-        path10.length = depth;
-        if (path10.includes(value)) {
+        path11.length = depth;
+        if (path11.includes(value)) {
           throw new Error("schema contains a circular object reference; use $ref instead");
         }
-        path10.push(value);
+        path11.push(value);
         for (const key in value) {
           const child = value[key];
           if (key === "$ref" && typeof child === "string") {
@@ -55019,11 +55034,11 @@ var require_clean = __commonJS({
   "node_modules/semver/functions/clean.js"(exports, module) {
     "use strict";
     var parse = require_parse2();
-    var clean3 = (version, options) => {
+    var clean4 = (version, options) => {
       const s2 = parse(version.trim().replace(/^[=v]+/, ""), options);
       return s2 ? s2.version : null;
     };
-    module.exports = clean3;
+    module.exports = clean4;
   }
 });
 
@@ -56611,7 +56626,7 @@ var require_semver2 = __commonJS({
     var identifiers = require_identifiers();
     var parse = require_parse2();
     var valid = require_valid();
-    var clean3 = require_clean();
+    var clean4 = require_clean();
     var inc = require_inc();
     var diff = require_diff();
     var major = require_major();
@@ -56650,7 +56665,7 @@ var require_semver2 = __commonJS({
     module.exports = {
       parse,
       valid,
-      clean: clean3,
+      clean: clean4,
       inc,
       diff,
       major,
@@ -58866,8 +58881,8 @@ var require_node = __commonJS({
         return matchSingleCharPrefix;
       }
       if (prefix.length >= LONG_PREFIX_MIN_LENGTH) {
-        return function matchLongPrefix(path10, i2) {
-          return path10.indexOf(prefix, i2) === i2;
+        return function matchLongPrefix(path11, i2) {
+          return path11.indexOf(prefix, i2) === i2;
         };
       }
       const lines = [];
@@ -58918,13 +58933,13 @@ return ${lines.join(" && ")}`);
           this.staticChildrenNodes[index] = node;
         }
       }
-      findStaticMatchingChild(path10, pathIndex) {
-        const charCode = path10.charCodeAt(pathIndex);
+      findStaticMatchingChild(path11, pathIndex) {
+        const charCode = path11.charCodeAt(pathIndex);
         const charCodes = this.staticChildrenCharCodes;
         for (let i2 = 0; i2 < charCodes.length; i2++) {
           if (charCodes[i2] === charCode) {
             const staticChild = this.staticChildrenNodes[i2];
-            if (staticChild.matchPrefix(path10, pathIndex)) {
+            if (staticChild.matchPrefix(path11, pathIndex)) {
               return staticChild;
             }
             return null;
@@ -58932,34 +58947,34 @@ return ${lines.join(" && ")}`);
         }
         return null;
       }
-      getStaticChild(path10, pathIndex = 0) {
-        if (path10.length === pathIndex) {
+      getStaticChild(path11, pathIndex = 0) {
+        if (path11.length === pathIndex) {
           return this;
         }
-        const staticChild = this.findStaticMatchingChild(path10, pathIndex);
+        const staticChild = this.findStaticMatchingChild(path11, pathIndex);
         if (staticChild) {
-          return staticChild.getStaticChild(path10, pathIndex + staticChild.prefix.length);
+          return staticChild.getStaticChild(path11, pathIndex + staticChild.prefix.length);
         }
         return null;
       }
-      createStaticChild(path10) {
-        if (path10.length === 0) {
+      createStaticChild(path11) {
+        if (path11.length === 0) {
           return this;
         }
-        const childIndex = this.staticChildrenCharCodes.indexOf(path10.charCodeAt(0));
+        const childIndex = this.staticChildrenCharCodes.indexOf(path11.charCodeAt(0));
         let staticChild = childIndex === -1 ? void 0 : this.staticChildrenNodes[childIndex];
         if (staticChild) {
           let i2 = 1;
           for (; i2 < staticChild.prefix.length; i2++) {
-            if (path10.charCodeAt(i2) !== staticChild.prefix.charCodeAt(i2)) {
+            if (path11.charCodeAt(i2) !== staticChild.prefix.charCodeAt(i2)) {
               staticChild = staticChild.split(this, i2);
               break;
             }
           }
-          return staticChild.createStaticChild(path10.slice(i2));
+          return staticChild.createStaticChild(path11.slice(i2));
         }
-        const node = createStaticNode(path10);
-        this.setStaticChild(path10.charAt(0), node);
+        const node = createStaticNode(path11);
+        this.setStaticChild(path11.charAt(0), node);
         return node;
       }
       getParametricChild(regex) {
@@ -59007,8 +59022,8 @@ return ${lines.join(" && ")}`);
       // static child, then the first parametric child, then the wildcard. Every
       // sibling that is skipped over is pushed on nodeStack as a flat triple
       // (node, pathIndex, paramsCount) so lookup can backtrack to it later.
-      getNextNode(path10, pathIndex, nodeStack, paramsCount) {
-        let node = this.findStaticMatchingChild(path10, pathIndex);
+      getNextNode(path11, pathIndex, nodeStack, paramsCount) {
+        let node = this.findStaticMatchingChild(path11, pathIndex);
         let parametricBrotherNodeIndex = 0;
         if (node === null) {
           if (this.parametricChildren.length === 0) {
@@ -59091,62 +59106,62 @@ var require_url_sanitizer = __commonJS({
       return String.fromCharCode(charCode);
     }
     var MIN_NATIVE_SCAN_LENGTH = 12;
-    function safeDecodeURI(path10, useSemicolonDelimiter) {
-      if (path10.length >= MIN_NATIVE_SCAN_LENGTH) {
-        return safeDecodeURINativeScan(path10, useSemicolonDelimiter);
+    function safeDecodeURI(path11, useSemicolonDelimiter) {
+      if (path11.length >= MIN_NATIVE_SCAN_LENGTH) {
+        return safeDecodeURINativeScan(path11, useSemicolonDelimiter);
       }
-      return safeDecodeURICharScan(path10, useSemicolonDelimiter, 1);
+      return safeDecodeURICharScan(path11, useSemicolonDelimiter, 1);
     }
-    function safeDecodeURINativeScan(path10, useSemicolonDelimiter) {
-      const percentIndex = path10.indexOf("%", 1);
-      let delimIndex = path10.indexOf("?", 1);
-      const hashIndex = path10.indexOf("#", 1);
+    function safeDecodeURINativeScan(path11, useSemicolonDelimiter) {
+      const percentIndex = path11.indexOf("%", 1);
+      let delimIndex = path11.indexOf("?", 1);
+      const hashIndex = path11.indexOf("#", 1);
       if (hashIndex !== -1 && (delimIndex === -1 || hashIndex < delimIndex)) {
         delimIndex = hashIndex;
       }
       if (useSemicolonDelimiter) {
-        const semicolonIndex = path10.indexOf(";", 1);
+        const semicolonIndex = path11.indexOf(";", 1);
         if (semicolonIndex !== -1 && (delimIndex === -1 || semicolonIndex < delimIndex)) {
           delimIndex = semicolonIndex;
         }
       }
       if (percentIndex === -1 || delimIndex !== -1 && percentIndex > delimIndex) {
         if (delimIndex === -1) {
-          return { path: path10, querystring: "", shouldDecodeParam: false };
+          return { path: path11, querystring: "", shouldDecodeParam: false };
         }
         return {
-          path: path10.slice(0, delimIndex),
-          querystring: path10.slice(delimIndex + 1),
+          path: path11.slice(0, delimIndex),
+          querystring: path11.slice(delimIndex + 1),
           shouldDecodeParam: false
         };
       }
-      return safeDecodeURIPercentScan(path10, useSemicolonDelimiter, percentIndex);
+      return safeDecodeURIPercentScan(path11, useSemicolonDelimiter, percentIndex);
     }
-    function safeDecodeURICharScan(path10, useSemicolonDelimiter, startIndex) {
-      for (let i2 = startIndex; i2 < path10.length; i2++) {
-        const charCode = path10.charCodeAt(i2);
+    function safeDecodeURICharScan(path11, useSemicolonDelimiter, startIndex) {
+      for (let i2 = startIndex; i2 < path11.length; i2++) {
+        const charCode = path11.charCodeAt(i2);
         if (charCode === 37) {
-          return safeDecodeURIPercentScan(path10, useSemicolonDelimiter, i2);
+          return safeDecodeURIPercentScan(path11, useSemicolonDelimiter, i2);
         } else if (charCode === 63 || charCode === 35 || charCode === 59 && useSemicolonDelimiter) {
           return {
-            path: path10.slice(0, i2),
-            querystring: path10.slice(i2 + 1),
+            path: path11.slice(0, i2),
+            querystring: path11.slice(i2 + 1),
             shouldDecodeParam: false
           };
         }
       }
-      return { path: path10, querystring: "", shouldDecodeParam: false };
+      return { path: path11, querystring: "", shouldDecodeParam: false };
     }
-    function safeDecodeURIPercentScan(path10, useSemicolonDelimiter, startIndex) {
+    function safeDecodeURIPercentScan(path11, useSemicolonDelimiter, startIndex) {
       let shouldDecode = false;
       let shouldDecodeParam = false;
       let querystring = "";
       let percentIndexes = null;
       let pathEnd = -1;
-      for (let i2 = startIndex; i2 < path10.length; i2++) {
-        const charCode = path10.charCodeAt(i2);
+      for (let i2 = startIndex; i2 < path11.length; i2++) {
+        const charCode = path11.charCodeAt(i2);
         if (charCode === 37) {
-          const componentCharCode = decodeComponentCharCode(path10.charCodeAt(i2 + 1), path10.charCodeAt(i2 + 2));
+          const componentCharCode = decodeComponentCharCode(path11.charCodeAt(i2 + 1), path11.charCodeAt(i2 + 2));
           if (componentCharCode === 0) {
             shouldDecode = true;
           } else {
@@ -59159,22 +59174,22 @@ var require_url_sanitizer = __commonJS({
             i2 += 2;
           }
         } else if (charCode === 63 || charCode === 35 || charCode === 59 && useSemicolonDelimiter) {
-          querystring = path10.slice(i2 + 1);
+          querystring = path11.slice(i2 + 1);
           pathEnd = i2;
           break;
         }
       }
       let decodedPath;
       if (percentIndexes === null) {
-        decodedPath = pathEnd === -1 ? path10 : path10.slice(0, pathEnd);
+        decodedPath = pathEnd === -1 ? path11 : path11.slice(0, pathEnd);
       } else {
         const parts = [];
         let last = 0;
         for (const index of percentIndexes) {
-          parts.push(path10.slice(last, index), "%2525");
+          parts.push(path11.slice(last, index), "%2525");
           last = index + 3;
         }
-        parts.push(path10.slice(last, pathEnd === -1 ? path10.length : pathEnd));
+        parts.push(path11.slice(last, pathEnd === -1 ? path11.length : pathEnd));
         decodedPath = parts.join("");
       }
       if (shouldDecode) decodedPath = decodeURI(decodedPath);
@@ -59692,14 +59707,14 @@ var require_compiler = __commonJS({
     }
     function compileTree(router, root) {
       const sanitized = new TreeCompiler(router, false).compile(root, null);
-      const slow = function findSanitized(path10, derivedConstraints) {
-        return router._findSanitized(sanitized, path10, derivedConstraints);
+      const slow = function findSanitized(path11, derivedConstraints) {
+        return router._findSanitized(sanitized, path11, derivedConstraints);
       };
       if (!supportsRawMatching(router, root)) {
         return {
           find: slow,
-          lookup: function lookupSanitized(path10, derivedConstraints, req, res, ctx) {
-            return router.callHandler(slow(path10, derivedConstraints), req, res, ctx);
+          lookup: function lookupSanitized(path11, derivedConstraints, req, res, ctx) {
+            return router.callHandler(slow(path11, derivedConstraints), req, res, ctx);
           }
         };
       }
@@ -60099,7 +60114,7 @@ var require_find_my_way = __commonJS({
       const byPattern = router._routesByMethodAndPattern.get(method);
       return byPattern === void 0 ? void 0 : byPattern.get(pattern);
     }
-    Router.prototype.on = function on(method, path10, opts, handler, store) {
+    Router.prototype.on = function on(method, path11, opts, handler, store) {
       if (typeof opts === "function") {
         if (handler !== void 0) {
           store = handler;
@@ -60107,34 +60122,34 @@ var require_find_my_way = __commonJS({
         handler = opts;
         opts = {};
       }
-      assert2(typeof path10 === "string", "Path should be a string");
-      assert2(path10.length > 0, "The path could not be empty");
-      assert2(path10[0] === "/" || path10[0] === "*", "The first character of a path should be `/` or `*`");
+      assert2(typeof path11 === "string", "Path should be a string");
+      assert2(path11.length > 0, "The path could not be empty");
+      assert2(path11[0] === "/" || path11[0] === "*", "The first character of a path should be `/` or `*`");
       assert2(typeof handler === "function", "Handler should be a function");
-      const optionalParamMatch = path10.match(OPTIONAL_PARAM_REGEXP);
+      const optionalParamMatch = path11.match(OPTIONAL_PARAM_REGEXP);
       if (optionalParamMatch) {
-        assert2(path10.length === optionalParamMatch.index + optionalParamMatch[0].length, "Optional Parameter needs to be the last parameter of the path");
-        const pathFull = path10.replace(OPTIONAL_PARAM_REGEXP, "$1$2");
-        const pathOptional = path10.replace(OPTIONAL_PARAM_REGEXP, "$2") || "/";
+        assert2(path11.length === optionalParamMatch.index + optionalParamMatch[0].length, "Optional Parameter needs to be the last parameter of the path");
+        const pathFull = path11.replace(OPTIONAL_PARAM_REGEXP, "$1$2");
+        const pathOptional = path11.replace(OPTIONAL_PARAM_REGEXP, "$2") || "/";
         this.on(method, pathFull, opts, handler, store);
         this.on(method, pathOptional, opts, handler, store);
         return;
       }
-      const route = path10;
+      const route = path11;
       if (this.ignoreDuplicateSlashes) {
-        path10 = removeDuplicateSlashes(path10);
+        path11 = removeDuplicateSlashes(path11);
       }
       if (this.ignoreTrailingSlash) {
-        path10 = trimLastSlash(path10);
+        path11 = trimLastSlash(path11);
       }
       const methods = Array.isArray(method) ? method : [method];
       for (const method2 of methods) {
         assert2(typeof method2 === "string", "Method should be a string");
         assert2(httpMethods.includes(method2), `Method '${method2}' is not an http method.`);
-        this._on(method2, path10, opts, handler, store, route);
+        this._on(method2, path11, opts, handler, store, route);
       }
     };
-    Router.prototype._on = function _on(method, path10, opts, handler, store) {
+    Router.prototype._on = function _on(method, path11, opts, handler, store) {
       let constraints = {};
       if (opts.constraints !== void 0) {
         assert2(typeof opts.constraints === "object" && opts.constraints !== null, "Constraints should be an object");
@@ -60149,7 +60164,7 @@ var require_find_my_way = __commonJS({
       if (this.trees[method] === void 0) {
         this.trees[method] = createStaticNode("/");
       }
-      let pattern = path10;
+      let pattern = path11;
       if (pattern === "*" && this.trees[method].prefix.length !== 0) {
         const currentRoot = this.trees[method];
         this.trees[method] = createStaticNode("");
@@ -60264,7 +60279,7 @@ var require_find_my_way = __commonJS({
           }
         }
       }
-      const route = { method, path: path10, pattern, params, opts, handler, store };
+      const route = { method, path: path11, pattern, params, opts, handler, store };
       this.routes.push(route);
       if (sameRoutes !== void 0) {
         sameRoutes.push(route);
@@ -60278,21 +60293,21 @@ var require_find_my_way = __commonJS({
       }
       currentNode.addRoute(route, this.constrainer);
     };
-    Router.prototype.hasRoute = function hasRoute(method, path10, constraints) {
-      const route = this.findRoute(method, path10, constraints);
+    Router.prototype.hasRoute = function hasRoute(method, path11, constraints) {
+      const route = this.findRoute(method, path11, constraints);
       return route !== null;
     };
-    Router.prototype.findRoute = function findNode(method, path10, constraints = {}) {
+    Router.prototype.findRoute = function findNode(method, path11, constraints = {}) {
       if (this.trees[method] === void 0) {
         return null;
       }
       if (this.ignoreDuplicateSlashes) {
-        path10 = removeDuplicateSlashes(path10);
+        path11 = removeDuplicateSlashes(path11);
       }
       if (this.ignoreTrailingSlash) {
-        path10 = trimLastSlash(path10);
+        path11 = trimLastSlash(path11);
       }
-      let pattern = path10;
+      let pattern = path11;
       let currentNode = this.trees[method];
       let parentNodePathIndex = currentNode.prefix.length;
       const params = [];
@@ -60420,39 +60435,39 @@ var require_find_my_way = __commonJS({
       this.routes = [];
       this._routesByMethodAndPattern = /* @__PURE__ */ new Map();
     };
-    Router.prototype.off = function off(method, path10, constraints) {
-      assert2(typeof path10 === "string", "Path should be a string");
-      assert2(path10.length > 0, "The path could not be empty");
-      assert2(path10[0] === "/" || path10[0] === "*", "The first character of a path should be `/` or `*`");
+    Router.prototype.off = function off(method, path11, constraints) {
+      assert2(typeof path11 === "string", "Path should be a string");
+      assert2(path11.length > 0, "The path could not be empty");
+      assert2(path11[0] === "/" || path11[0] === "*", "The first character of a path should be `/` or `*`");
       assert2(
         typeof constraints === "undefined" || typeof constraints === "object" && !Array.isArray(constraints) && constraints !== null,
         "Constraints should be an object or undefined."
       );
-      const optionalParamMatch = path10.match(OPTIONAL_PARAM_REGEXP);
+      const optionalParamMatch = path11.match(OPTIONAL_PARAM_REGEXP);
       if (optionalParamMatch) {
-        assert2(path10.length === optionalParamMatch.index + optionalParamMatch[0].length, "Optional Parameter needs to be the last parameter of the path");
-        const pathFull = path10.replace(OPTIONAL_PARAM_REGEXP, "$1$2");
-        const pathOptional = path10.replace(OPTIONAL_PARAM_REGEXP, "$2") || "/";
+        assert2(path11.length === optionalParamMatch.index + optionalParamMatch[0].length, "Optional Parameter needs to be the last parameter of the path");
+        const pathFull = path11.replace(OPTIONAL_PARAM_REGEXP, "$1$2");
+        const pathOptional = path11.replace(OPTIONAL_PARAM_REGEXP, "$2") || "/";
         this.off(method, pathFull, constraints);
         this.off(method, pathOptional, constraints);
         return;
       }
       if (this.ignoreDuplicateSlashes) {
-        path10 = removeDuplicateSlashes(path10);
+        path11 = removeDuplicateSlashes(path11);
       }
       if (this.ignoreTrailingSlash) {
-        path10 = trimLastSlash(path10);
+        path11 = trimLastSlash(path11);
       }
       const methods = Array.isArray(method) ? method : [method];
       for (const method2 of methods) {
-        this._off(method2, path10, constraints);
+        this._off(method2, path11, constraints);
       }
     };
-    Router.prototype._off = function _off(method, path10, constraints) {
+    Router.prototype._off = function _off(method, path11, constraints) {
       assert2(typeof method === "string", "Method should be a string");
       assert2(httpMethods.includes(method), `Method '${method}' is not an http method.`);
       function matcherWithoutConstraints(route) {
-        return method !== route.method || path10 !== route.path;
+        return method !== route.method || path11 !== route.path;
       }
       function matcherWithConstraints(route) {
         return matcherWithoutConstraints(route) || !deepEqual(constraints, route.opts.constraints || {});
@@ -60489,40 +60504,40 @@ var require_find_my_way = __commonJS({
       if (handle === null) return this._defaultRoute(req, res, ctx);
       return ctx === void 0 ? handle.handler(req, res, handle.params, handle.store, handle.searchParams) : handle.handler.call(ctx, req, res, handle.params, handle.store, handle.searchParams);
     };
-    Router.prototype.find = function find(method, path10, derivedConstraints) {
+    Router.prototype.find = function find(method, path11, derivedConstraints) {
       let currentNode = method === "GET" ? this._treeGET : this.trees[method];
       if (currentNode == null) return null;
-      if (path10.charCodeAt(0) !== 47) {
-        const absolutePath = getPathFromAbsoluteUrl(path10);
+      if (path11.charCodeAt(0) !== 47) {
+        const absolutePath = getPathFromAbsoluteUrl(path11);
         if (absolutePath === null) {
-          return this._onBadUrl(path10);
+          return this._onBadUrl(path11);
         }
-        path10 = absolutePath;
+        path11 = absolutePath;
       }
       let sanitizedUrl;
       let querystring2;
       let shouldDecodeParam;
       try {
-        sanitizedUrl = path10.length >= MIN_NATIVE_SCAN_LENGTH ? safeDecodeURINativeScan(path10, this.useSemicolonDelimiter) : safeDecodeURICharScan(path10, this.useSemicolonDelimiter, 1);
-        path10 = sanitizedUrl.path;
+        sanitizedUrl = path11.length >= MIN_NATIVE_SCAN_LENGTH ? safeDecodeURINativeScan(path11, this.useSemicolonDelimiter) : safeDecodeURICharScan(path11, this.useSemicolonDelimiter, 1);
+        path11 = sanitizedUrl.path;
         querystring2 = sanitizedUrl.querystring;
         shouldDecodeParam = sanitizedUrl.shouldDecodeParam;
       } catch (error) {
-        return this._onBadUrl(path10);
+        return this._onBadUrl(path11);
       }
       if (this.ignoreDuplicateSlashes) {
-        path10 = removeDuplicateSlashes(path10);
+        path11 = removeDuplicateSlashes(path11);
       }
       if (this.ignoreTrailingSlash) {
-        path10 = trimLastSlash(path10);
+        path11 = trimLastSlash(path11);
       }
-      const originPath = path10;
+      const originPath = path11;
       if (this.caseSensitive === false) {
-        path10 = path10.toLowerCase();
+        path11 = path11.toLowerCase();
       }
       const maxParamLength = this.maxParamLength;
       let pathIndex = currentNode.prefix.length;
-      const pathLen = path10.length;
+      const pathLen = path11.length;
       let paramsCount = 0;
       let param0, param1, param2, param3;
       let extraParams = null;
@@ -60540,7 +60555,7 @@ var require_find_my_way = __commonJS({
             };
           }
         }
-        let node = currentNode.getNextNode(path10, pathIndex, brothersNodesStack, paramsCount);
+        let node = currentNode.getNextNode(path11, pathIndex, brothersNodesStack, paramsCount);
         if (node === null) {
           if (brothersNodesStack.length === 0) {
             if (maxParamLengthExceeded && this.onMaxParamLength) {
@@ -60654,13 +60669,13 @@ var require_find_my_way = __commonJS({
       }
       return compiled;
     };
-    Router.prototype._findCompiled = function _findCompiled(method, path10, derivedConstraints) {
+    Router.prototype._findCompiled = function _findCompiled(method, path11, derivedConstraints) {
       let compiled = method === "GET" ? this._compiledGET : this._compiledTrees[method];
       if (compiled == null) {
         compiled = this._compileTree(method);
         if (compiled === null) return null;
       }
-      return compiled.find(path10, derivedConstraints);
+      return compiled.find(path11, derivedConstraints);
     };
     Router.prototype._lookupCompiled = function _lookupCompiled(req, res, ctx, done) {
       if (typeof ctx === "function" || done !== void 0) {
@@ -60675,42 +60690,42 @@ var require_find_my_way = __commonJS({
       }
       return compiled.lookup(req.url, derivedConstraints, req, res, ctx);
     };
-    Router.prototype._findSanitized = function _findSanitized(matcher, path10, derivedConstraints) {
-      if (path10.charCodeAt(0) !== 47) {
-        const absolutePath = getPathFromAbsoluteUrl(path10);
+    Router.prototype._findSanitized = function _findSanitized(matcher, path11, derivedConstraints) {
+      if (path11.charCodeAt(0) !== 47) {
+        const absolutePath = getPathFromAbsoluteUrl(path11);
         if (absolutePath === null) {
-          return this._onBadUrl(path10);
+          return this._onBadUrl(path11);
         }
-        path10 = absolutePath;
+        path11 = absolutePath;
       }
       let sanitizedUrl;
       let querystring2;
       let shouldDecodeParam;
       try {
-        sanitizedUrl = path10.length >= MIN_NATIVE_SCAN_LENGTH ? safeDecodeURINativeScan(path10, this.useSemicolonDelimiter) : safeDecodeURICharScan(path10, this.useSemicolonDelimiter, 1);
-        path10 = sanitizedUrl.path;
+        sanitizedUrl = path11.length >= MIN_NATIVE_SCAN_LENGTH ? safeDecodeURINativeScan(path11, this.useSemicolonDelimiter) : safeDecodeURICharScan(path11, this.useSemicolonDelimiter, 1);
+        path11 = sanitizedUrl.path;
         querystring2 = sanitizedUrl.querystring;
         shouldDecodeParam = sanitizedUrl.shouldDecodeParam;
       } catch (error) {
-        return this._onBadUrl(path10);
+        return this._onBadUrl(path11);
       }
       if (this.ignoreDuplicateSlashes) {
-        path10 = removeDuplicateSlashes(path10);
+        path11 = removeDuplicateSlashes(path11);
       }
       if (this.ignoreTrailingSlash) {
-        path10 = trimLastSlash(path10);
+        path11 = trimLastSlash(path11);
       }
-      const originPath = path10;
+      const originPath = path11;
       if (this.caseSensitive === false) {
-        path10 = path10.toLowerCase();
+        path11 = path11.toLowerCase();
       }
-      return matcher(path10, originPath, shouldDecodeParam, derivedConstraints, querystring2);
+      return matcher(path11, originPath, shouldDecodeParam, derivedConstraints, querystring2);
     };
     Router.prototype._rebuild = function(routes) {
       this.reset();
       for (const route of routes) {
-        const { method, path: path10, opts, handler, store } = route;
-        this._on(method, path10, opts, handler, store);
+        const { method, path: path11, opts, handler, store } = route;
+        this._on(method, path11, opts, handler, store);
       }
     };
     Router.prototype._defaultRoute = function(req, res, ctx) {
@@ -60721,24 +60736,24 @@ var require_find_my_way = __commonJS({
         res.end();
       }
     };
-    Router.prototype._onBadUrl = function(path10) {
+    Router.prototype._onBadUrl = function(path11) {
       if (this.onBadUrl === null) {
         return null;
       }
       const onBadUrl = this.onBadUrl;
       return {
-        handler: (req, res, ctx) => onBadUrl(path10, req, res),
+        handler: (req, res, ctx) => onBadUrl(path11, req, res),
         params: {},
         store: null
       };
     };
-    Router.prototype._onMaxParamLength = function(path10) {
+    Router.prototype._onMaxParamLength = function(path11) {
       if (this.onMaxParamLength === null) {
         return null;
       }
       const onMaxParamLength = this.onMaxParamLength;
       return {
-        handler: (req, res, ctx) => onMaxParamLength(path10, req, res),
+        handler: (req, res, ctx) => onMaxParamLength(path11, req, res),
         params: {},
         store: null
       };
@@ -60770,12 +60785,12 @@ var require_find_my_way = __commonJS({
       if (!httpMethods.hasOwnProperty(i2)) continue;
       const m2 = httpMethods[i2];
       const methodName = m2.toLowerCase();
-      Router.prototype[methodName] = function(path10, handler, store) {
-        return this.on(m2, path10, handler, store);
+      Router.prototype[methodName] = function(path11, handler, store) {
+        return this.on(m2, path11, handler, store);
       };
     }
-    Router.prototype.all = function(path10, handler, store) {
-      this.on(httpMethods, path10, handler, store);
+    Router.prototype.all = function(path11, handler, store) {
+      this.on(httpMethods, path11, handler, store);
     };
     Router.sanitizeUrlPath = function sanitizeUrlPath(url, useSemicolonDelimiter) {
       const decoded = safeDecodeURI(url, useSemicolonDelimiter);
@@ -60827,14 +60842,14 @@ var require_find_my_way = __commonJS({
       }
       return url.slice(pathStart);
     }
-    function removeDuplicateSlashes(path10) {
-      return path10.indexOf("//") !== -1 ? path10.replace(REMOVE_DUPLICATE_SLASHES_REGEXP, "/") : path10;
+    function removeDuplicateSlashes(path11) {
+      return path11.indexOf("//") !== -1 ? path11.replace(REMOVE_DUPLICATE_SLASHES_REGEXP, "/") : path11;
     }
-    function trimLastSlash(path10) {
-      if (path10.length > 1 && path10.charCodeAt(path10.length - 1) === 47) {
-        return path10.slice(0, -1);
+    function trimLastSlash(path11) {
+      if (path11.length > 1 && path11.charCodeAt(path11.length - 1) === 47) {
+        return path11.slice(0, -1);
       }
-      return path10;
+      return path11;
     }
     function trimRegExpStartAndEnd(regexString) {
       if (regexString.charCodeAt(1) === 94) {
@@ -60845,22 +60860,22 @@ var require_find_my_way = __commonJS({
       }
       return regexString;
     }
-    function getClosingParenthensePosition(path10, idx3) {
+    function getClosingParenthensePosition(path11, idx3) {
       let parentheses = 1;
-      while (idx3 < path10.length) {
+      while (idx3 < path11.length) {
         idx3++;
-        if (path10.charCodeAt(idx3) === 92) {
+        if (path11.charCodeAt(idx3) === 92) {
           idx3++;
           continue;
         }
-        if (path10.charCodeAt(idx3) === 41) {
+        if (path11.charCodeAt(idx3) === 41) {
           parentheses--;
-        } else if (path10.charCodeAt(idx3) === 40) {
+        } else if (path11.charCodeAt(idx3) === 40) {
           parentheses++;
         }
         if (!parentheses) return idx3;
       }
-      throw new TypeError('Invalid regexp expression in "' + path10 + '"');
+      throw new TypeError('Invalid regexp expression in "' + path11 + '"');
     }
     function defaultBuildPrettyMeta(route) {
       if (!route) return {};
@@ -61096,12 +61111,12 @@ var require_route = __commonJS({
       function route({ options: options2, isFastify }) {
         throwIfAlreadyStarted("Cannot add route!");
         const opts = { ...options2 };
-        const path10 = opts.url || opts.path || "";
+        const path11 = opts.url || opts.path || "";
         if (!opts.handler) {
-          throw new FST_ERR_ROUTE_MISSING_HANDLER(opts.method, path10);
+          throw new FST_ERR_ROUTE_MISSING_HANDLER(opts.method, path11);
         }
         if (opts.errorHandler !== void 0 && typeof opts.errorHandler !== "function") {
-          throw new FST_ERR_ROUTE_HANDLER_NOT_FN(opts.method, path10);
+          throw new FST_ERR_ROUTE_HANDLER_NOT_FN(opts.method, path11);
         }
         validateBodyLimitOption(opts.bodyLimit);
         validateHandlerTimeoutOption(opts.handlerTimeout);
@@ -61111,22 +61126,22 @@ var require_route = __commonJS({
         if (Array.isArray(opts.method)) {
           for (let i2 = 0; i2 < opts.method.length; ++i2) {
             opts.method[i2] = normalizeAndValidateMethod.call(this, opts.method[i2]);
-            validateSchemaBodyOption.call(this, opts.method[i2], path10, opts.schema);
+            validateSchemaBodyOption.call(this, opts.method[i2], path11, opts.schema);
             isGetRoute = opts.method.includes("GET");
             isHeadRoute = opts.method.includes("HEAD");
           }
         } else {
           opts.method = normalizeAndValidateMethod.call(this, opts.method);
-          validateSchemaBodyOption.call(this, opts.method, path10, opts.schema);
+          validateSchemaBodyOption.call(this, opts.method, path11, opts.schema);
           isGetRoute = opts.method === "GET";
           isHeadRoute = opts.method === "HEAD";
         }
         const headOpts = shouldExposeHead && isGetRoute ? { ...options2 } : null;
         const prefix = this[kRoutePrefix];
-        if (path10 === "/" && prefix.length > 0 && opts.method !== "HEAD") {
+        if (path11 === "/" && prefix.length > 0 && opts.method !== "HEAD") {
           switch (opts.prefixTrailingSlash) {
             case "slash":
-              addNewRoute.call(this, { path: path10, isFastify });
+              addNewRoute.call(this, { path: path11, isFastify });
               break;
             case "no-slash":
               addNewRoute.call(this, { path: "", isFastify });
@@ -61135,20 +61150,20 @@ var require_route = __commonJS({
             default:
               addNewRoute.call(this, { path: "", isFastify });
               if (ignoreTrailingSlash !== true && (ignoreDuplicateSlashes !== true || !prefix.endsWith("/"))) {
-                addNewRoute.call(this, { path: path10, prefixing: true, isFastify });
+                addNewRoute.call(this, { path: path11, prefixing: true, isFastify });
               }
           }
-        } else if (path10[0] === "/" && prefix.endsWith("/")) {
-          addNewRoute.call(this, { path: path10.slice(1), isFastify });
+        } else if (path11[0] === "/" && prefix.endsWith("/")) {
+          addNewRoute.call(this, { path: path11.slice(1), isFastify });
         } else {
-          addNewRoute.call(this, { path: path10, isFastify });
+          addNewRoute.call(this, { path: path11, isFastify });
         }
         return this;
-        function addNewRoute({ path: path11, prefixing = false, isFastify: isFastify2 = false }) {
-          const url = prefix + path11;
+        function addNewRoute({ path: path12, prefixing = false, isFastify: isFastify2 = false }) {
+          const url = prefix + path12;
           opts.url = url;
           opts.path = url;
-          opts.routePath = path11;
+          opts.routePath = path12;
           opts.prefix = prefix;
           opts.logLevel = opts.logLevel || this[kLogLevel];
           validateLogLevelOption(opts.logLevel, opts.method, opts.url, logger);
@@ -61281,7 +61296,7 @@ var require_route = __commonJS({
           });
           if (shouldExposeHead && isGetRoute && !isHeadRoute && !hasHEADHandler) {
             const onSendHandlers = parseHeadOnSendHandlers(headOpts.onSend);
-            prepareRoute.call(this, { method: "HEAD", url: path11, options: { ...headOpts, onSend: onSendHandlers }, isFastify: true });
+            prepareRoute.call(this, { method: "HEAD", url: path12, options: { ...headOpts, onSend: onSendHandlers }, isFastify: true });
           }
         }
       }
@@ -61415,9 +61430,9 @@ var require_route = __commonJS({
       }
       return method;
     }
-    function validateSchemaBodyOption(method, path10, schema) {
+    function validateSchemaBodyOption(method, path11, schema) {
       if (this[kSupportedHTTPMethods].bodyless.has(method) && schema?.body) {
-        throw new FST_ERR_ROUTE_BODY_VALIDATION_SCHEMA_NOT_SUPPORTED(method, path10);
+        throw new FST_ERR_ROUTE_BODY_VALIDATION_SCHEMA_NOT_SUPPORTED(method, path11);
       }
     }
     function validateBodyLimitOption(bodyLimit) {
@@ -61432,11 +61447,11 @@ var require_route = __commonJS({
         throw new FST_ERR_ROUTE_HANDLER_TIMEOUT_OPTION_NOT_INT(handlerTimeout);
       }
     }
-    function validateLogLevelOption(logLevel, method, path10, logger) {
+    function validateLogLevelOption(logLevel, method, path11, logger) {
       if (logLevel == null || logLevel === "") return;
       if (logger?.levels?.values == null) return;
       if (typeof logLevel !== "string" || logger.levels.values[logLevel] === void 0) {
-        throw new FST_ERR_ROUTE_LOG_LEVEL_INVALID(method, path10, logLevel);
+        throw new FST_ERR_ROUTE_LOG_LEVEL_INVALID(method, path11, logLevel);
       }
     }
     function runPreParsing(err, request, reply) {
@@ -62081,14 +62096,14 @@ var require_cookies = __commonJS({
     "use strict";
     var { stringifySetCookie: stringifySetCookie2 } = (init_dist(), __toCommonJS(dist_exports));
     function cookiePathMatches(cookiePath, requestPath) {
-      const path10 = cookiePath || "/";
-      if (requestPath === path10) {
+      const path11 = cookiePath || "/";
+      if (requestPath === path11) {
         return true;
       }
-      if (!requestPath.startsWith(path10)) {
+      if (!requestPath.startsWith(path11)) {
         return false;
       }
-      return path10.endsWith("/") || requestPath.charAt(path10.length) === "/";
+      return path11.endsWith("/") || requestPath.charAt(path11.length) === "/";
     }
     function listCookies(cookies) {
       if (Array.isArray(cookies)) {
@@ -62506,12 +62521,12 @@ var require_set_cookie = __commonJS({
       var cookie = createNullObj();
       cookie.name = name;
       cookie.value = value;
-      parts.forEach(function(part) {
-        var sides = part.split("=");
+      parts.forEach(function(part2) {
+        var sides = part2.split("=");
         var key = sides.shift().trim().toLowerCase();
         if (isForbiddenKey(key) || key === "name" || key === "value") {
           if (!options.silent) {
-            console.warn("set-cookie-parser: ignoring attribute:", part);
+            console.warn("set-cookie-parser: ignoring attribute:", part2);
           }
           return;
         }
@@ -64614,19 +64629,19 @@ var require_fastify = __commonJS({
         }
         fourOhFour.router.lookup(req, res);
       }
-      function onBadUrl(path10, req, res) {
+      function onBadUrl(path11, req, res) {
         if (options.frameworkErrors) {
           const id = getGenReqId(routeEventContext.server, req);
           const childLogger = createChildLogger(routeEventContext, options.logger, req, id);
           const request = new Request3(id, null, req, null, childLogger, routeEventContext);
           const reply = new Reply(res, request, childLogger);
           routeEventContext.server[kLogController].incomingRequest(request, reply);
-          return options.frameworkErrors(new FST_ERR_BAD_URL(path10), request, reply);
+          return options.frameworkErrors(new FST_ERR_BAD_URL(path11), request, reply);
         }
         const body = JSON.stringify({
           error: "Bad Request",
           code: "FST_ERR_BAD_URL",
-          message: `'${path10}' is not a valid url component`,
+          message: `'${path11}' is not a valid url component`,
           statusCode: 400
         });
         res.writeHead(400, {
@@ -64635,19 +64650,19 @@ var require_fastify = __commonJS({
         });
         res.end(body);
       }
-      function onMaxParamLength(path10, req, res) {
+      function onMaxParamLength(path11, req, res) {
         if (options.frameworkErrors) {
           const id = getGenReqId(routeEventContext.server, req);
           const childLogger = createChildLogger(routeEventContext, options.logger, req, id);
           const request = new Request3(id, null, req, null, childLogger, routeEventContext);
           const reply = new Reply(res, request, childLogger);
           routeEventContext.server[kLogController].incomingRequest(request, reply);
-          return options.frameworkErrors(new FST_ERR_MAX_PARAM_LENGTH(path10), request, reply);
+          return options.frameworkErrors(new FST_ERR_MAX_PARAM_LENGTH(path11), request, reply);
         }
         const body = JSON.stringify({
           error: "Bad Request",
           code: "FST_ERR_MAX_PARAM_LENGTH",
-          message: `'${path10}' is exceeding the max param length`,
+          message: `'${path11}' is exceeding the max param length`,
           statusCode: 414
         });
         res.writeHead(414, {
@@ -72767,7 +72782,7 @@ var require_websocket2 = __commonJS({
       delete wssOptions.server;
       const wss = new WebSocket.Server(wssOptions);
       fastify.decorate("websocketServer", wss);
-      async function injectWS(path10 = "/", upgradeContext = {}, options = {}) {
+      async function injectWS(path11 = "/", upgradeContext = {}, options = {}) {
         const server2Client = new PassThrough();
         const client2Server = new PassThrough();
         const serverStream = new Duplexify(server2Client, client2Server);
@@ -72807,7 +72822,7 @@ var require_websocket2 = __commonJS({
             "sec-websocket-key": randomBytes4(16).toString("base64")
           },
           httpVersion: "1.1",
-          url: path10,
+          url: path11,
           [kWs]: serverStream,
           [kWsHead]: head
         };
@@ -73734,11 +73749,11 @@ var require_ast = __commonJS({
           let pp = p2.#parent;
           while (pp) {
             for (let i2 = p2.#parentIndex + 1; !pp.type && i2 < pp.#parts.length; i2++) {
-              for (const part of n2.#parts) {
-                if (typeof part === "string") {
+              for (const part2 of n2.#parts) {
+                if (typeof part2 === "string") {
                   throw new Error("string part in extglob AST??");
                 }
-                part.copyIn(pp.#parts[i2]);
+                part2.copyIn(pp.#parts[i2]);
               }
             }
             p2 = pp;
@@ -73794,11 +73809,11 @@ var require_ast = __commonJS({
         const pl = this.#parent ? this.#parent.#parts.length : 0;
         return this.#parentIndex === pl - 1;
       }
-      copyIn(part) {
-        if (typeof part === "string")
-          this.push(part);
+      copyIn(part2) {
+        if (typeof part2 === "string")
+          this.push(part2);
         else
-          this.push(part.clone(this));
+          this.push(part2.clone(this));
       }
       clone(parent) {
         const c2 = new _a2(this.type, parent);
@@ -73855,7 +73870,7 @@ var require_ast = __commonJS({
           return i3;
         }
         let i2 = pos + 1;
-        let part = new _a2(null, ast);
+        let part2 = new _a2(null, ast);
         const parts = [];
         let acc = "";
         while (i2 < str.length) {
@@ -73886,27 +73901,27 @@ var require_ast = __commonJS({
           (extDepth <= maxDepth || ast && ast.#canAdoptType(c2));
           if (doRecurse) {
             const depthAdd = ast && ast.#canAdoptType(c2) ? 0 : 1;
-            part.push(acc);
+            part2.push(acc);
             acc = "";
-            const ext = new _a2(c2, part);
-            part.push(ext);
+            const ext = new _a2(c2, part2);
+            part2.push(ext);
             i2 = _a2.#parseAST(str, ext, i2, opt2, extDepth + depthAdd);
             continue;
           }
           if (c2 === "|") {
-            part.push(acc);
+            part2.push(acc);
             acc = "";
-            parts.push(part);
-            part = new _a2(null, ast);
+            parts.push(part2);
+            part2 = new _a2(null, ast);
             continue;
           }
           if (c2 === ")") {
             if (acc === "" && ast.#parts.length === 0) {
               ast.#emptyExt = true;
             }
-            part.push(acc);
+            part2.push(acc);
             acc = "";
-            ast.push(...parts, part);
+            ast.push(...parts, part2);
             return i2;
           }
           acc += c2;
@@ -74333,11 +74348,11 @@ var require_commonjs3 = __commonJS({
       return (f2) => f2.length === len && f2 !== "." && f2 !== "..";
     };
     var defaultPlatform = typeof process === "object" && process ? typeof process.env === "object" && process.env && process.env.__MINIMATCH_TESTING_PLATFORM__ || process.platform : "posix";
-    var path10 = {
+    var path11 = {
       win32: { sep: "\\" },
       posix: { sep: "/" }
     };
-    exports.sep = defaultPlatform === "win32" ? path10.win32.sep : path10.posix.sep;
+    exports.sep = defaultPlatform === "win32" ? path11.win32.sep : path11.posix.sep;
     exports.minimatch.sep = exports.sep;
     exports.GLOBSTAR = /* @__PURE__ */ Symbol("globstar **");
     exports.minimatch.GLOBSTAR = exports.GLOBSTAR;
@@ -74462,8 +74477,8 @@ var require_commonjs3 = __commonJS({
           return true;
         }
         for (const pattern of this.set) {
-          for (const part of pattern) {
-            if (typeof part !== "string")
+          for (const part2 of pattern) {
+            if (typeof part2 !== "string")
               return true;
           }
         }
@@ -74563,18 +74578,18 @@ var require_commonjs3 = __commonJS({
       // get rid of adjascent ** and resolve .. portions
       levelOneOptimize(globParts) {
         return globParts.map((parts) => {
-          parts = parts.reduce((set, part) => {
+          parts = parts.reduce((set, part2) => {
             const prev = set[set.length - 1];
-            if (part === "**" && prev === "**") {
+            if (part2 === "**" && prev === "**") {
               return set;
             }
-            if (part === "..") {
+            if (part2 === "..") {
               if (prev && prev !== ".." && prev !== "." && prev !== "**") {
                 set.pop();
                 return set;
               }
             }
-            set.push(part);
+            set.push(part2);
             return set;
           }, []);
           return parts.length === 0 ? [""] : parts;
@@ -76946,20 +76961,20 @@ var require_commonjs5 = __commonJS({
       /**
        * Get the Path object referenced by the string path, resolved from this Path
        */
-      resolve(path10) {
-        if (!path10) {
+      resolve(path11) {
+        if (!path11) {
           return this;
         }
-        const rootPath = this.getRootString(path10);
-        const dir = path10.substring(rootPath.length);
+        const rootPath = this.getRootString(path11);
+        const dir = path11.substring(rootPath.length);
         const dirParts = dir.split(this.splitSep);
         const result = rootPath ? this.getRoot(rootPath).#resolveParts(dirParts) : this.#resolveParts(dirParts);
         return result;
       }
       #resolveParts(dirParts) {
         let p2 = this;
-        for (const part of dirParts) {
-          p2 = p2.child(part);
+        for (const part2 of dirParts) {
+          p2 = p2.child(part2);
         }
         return p2;
       }
@@ -77704,8 +77719,8 @@ var require_commonjs5 = __commonJS({
       /**
        * @internal
        */
-      getRootString(path10) {
-        return node_path_1.win32.parse(path10).root;
+      getRootString(path11) {
+        return node_path_1.win32.parse(path11).root;
       }
       /**
        * @internal
@@ -77752,8 +77767,8 @@ var require_commonjs5 = __commonJS({
       /**
        * @internal
        */
-      getRootString(path10) {
-        return path10.startsWith("/") ? "/" : "";
+      getRootString(path11) {
+        return path11.startsWith("/") ? "/" : "";
       }
       /**
        * @internal
@@ -77803,8 +77818,8 @@ var require_commonjs5 = __commonJS({
        *
        * @internal
        */
-      constructor(cwd = process.cwd(), pathImpl, sep, { nocase, childrenCacheSize = 16 * 1024, fs: fs11 = defaultFS } = {}) {
-        this.#fs = fsFromOption(fs11);
+      constructor(cwd = process.cwd(), pathImpl, sep, { nocase, childrenCacheSize = 16 * 1024, fs: fs12 = defaultFS } = {}) {
+        this.#fs = fsFromOption(fs12);
         if (cwd instanceof URL || cwd.startsWith("file://")) {
           cwd = (0, node_url_1.fileURLToPath)(cwd);
         }
@@ -77829,12 +77844,12 @@ var require_commonjs5 = __commonJS({
         const joinSep = pathImpl.sep;
         let abs = this.rootPath;
         let sawFirst = false;
-        for (const part of split) {
+        for (const part2 of split) {
           const l2 = len--;
-          prev = prev.child(part, {
+          prev = prev.child(part2, {
             relative: new Array(l2).fill("..").join(joinSep),
             relativePosix: new Array(l2).fill("..").join("/"),
-            fullpath: abs += (sawFirst ? "" : joinSep) + part
+            fullpath: abs += (sawFirst ? "" : joinSep) + part2
           });
           sawFirst = true;
         }
@@ -77843,11 +77858,11 @@ var require_commonjs5 = __commonJS({
       /**
        * Get the depth of a provided path, string, or the cwd
        */
-      depth(path10 = this.cwd) {
-        if (typeof path10 === "string") {
-          path10 = this.cwd.resolve(path10);
+      depth(path11 = this.cwd) {
+        if (typeof path11 === "string") {
+          path11 = this.cwd.resolve(path11);
         }
-        return path10.depth();
+        return path11.depth();
       }
       /**
        * Return the cache of child entries.  Exposed so subclasses can create
@@ -78334,9 +78349,9 @@ var require_commonjs5 = __commonJS({
         process2();
         return results;
       }
-      chdir(path10 = this.cwd) {
+      chdir(path11 = this.cwd) {
         const oldCwd = this.cwd;
-        this.cwd = typeof path10 === "string" ? this.cwd.resolve(path10) : path10;
+        this.cwd = typeof path11 === "string" ? this.cwd.resolve(path11) : path11;
         this.cwd[setAsCwd](oldCwd);
       }
     };
@@ -78363,8 +78378,8 @@ var require_commonjs5 = __commonJS({
       /**
        * @internal
        */
-      newRoot(fs11) {
-        return new PathWin32(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs11 });
+      newRoot(fs12) {
+        return new PathWin32(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs12 });
       }
       /**
        * Return true if the provided path string is an absolute path
@@ -78393,8 +78408,8 @@ var require_commonjs5 = __commonJS({
       /**
        * @internal
        */
-      newRoot(fs11) {
-        return new PathPosix(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs11 });
+      newRoot(fs12) {
+        return new PathPosix(this.rootPath, IFDIR, void 0, this.roots, this.nocase, this.childrenCache(), { fs: fs12 });
       }
       /**
        * Return true if the provided path string is an absolute path
@@ -78724,8 +78739,8 @@ var require_processor = __commonJS({
       }
       // match, absolute, ifdir
       entries() {
-        return [...this.store.entries()].map(([path10, n2]) => [
-          path10,
+        return [...this.store.entries()].map(([path11, n2]) => [
+          path11,
           !!(n2 & 2),
           !!(n2 & 1)
         ]);
@@ -78943,9 +78958,9 @@ var require_walker = __commonJS({
       signal;
       maxDepth;
       includeChildMatches;
-      constructor(patterns, path10, opts) {
+      constructor(patterns, path11, opts) {
         this.patterns = patterns;
-        this.path = path10;
+        this.path = path11;
         this.opts = opts;
         this.#sep = !opts.posix && opts.platform === "win32" ? "\\" : "/";
         this.includeChildMatches = opts.includeChildMatches !== false;
@@ -78964,11 +78979,11 @@ var require_walker = __commonJS({
           });
         }
       }
-      #ignored(path10) {
-        return this.seen.has(path10) || !!this.#ignore?.ignored?.(path10);
+      #ignored(path11) {
+        return this.seen.has(path11) || !!this.#ignore?.ignored?.(path11);
       }
-      #childrenIgnored(path10) {
-        return !!this.#ignore?.childrenIgnored?.(path10);
+      #childrenIgnored(path11) {
+        return !!this.#ignore?.childrenIgnored?.(path11);
       }
       // backpressure mechanism
       pause() {
@@ -79184,8 +79199,8 @@ var require_walker = __commonJS({
     exports.GlobUtil = GlobUtil;
     var GlobWalker = class extends GlobUtil {
       matches = /* @__PURE__ */ new Set();
-      constructor(patterns, path10, opts) {
-        super(patterns, path10, opts);
+      constructor(patterns, path11, opts) {
+        super(patterns, path11, opts);
       }
       matchEmit(e2) {
         this.matches.add(e2);
@@ -79223,8 +79238,8 @@ var require_walker = __commonJS({
     exports.GlobWalker = GlobWalker;
     var GlobStream = class extends GlobUtil {
       results;
-      constructor(patterns, path10, opts) {
-        super(patterns, path10, opts);
+      constructor(patterns, path11, opts) {
+        super(patterns, path11, opts);
         this.results = new minipass_1.Minipass({
           signal: this.signal,
           objectMode: true
@@ -79626,11 +79641,11 @@ var require_Mime = __commonJS({
         }
       }
     };
-    Mime.prototype.getType = function(path10) {
-      path10 = String(path10);
-      let last = path10.replace(/^.*[/\\]/, "").toLowerCase();
+    Mime.prototype.getType = function(path11) {
+      path11 = String(path11);
+      let last = path11.replace(/^.*[/\\]/, "").toLowerCase();
       let ext = last.replace(/^.*\./, "").toLowerCase();
-      let hasPath = last.length < path10.length;
+      let hasPath = last.length < path11.length;
       let hasDot = ext.length < last.length - 1;
       return (hasDot || !hasPath) && this._types[ext] || null;
     };
@@ -80613,8 +80628,8 @@ var require_createHttpError = __commonJS({
 var require_send = __commonJS({
   "node_modules/@fastify/send/lib/send.js"(exports, module) {
     "use strict";
-    var fs11 = __require("node:fs");
-    var path10 = __require("node:path");
+    var fs12 = __require("node:fs");
+    var path11 = __require("node:path");
     var stream = __require("node:stream");
     var debug4 = __require("node:util").debuglog("send");
     var decode2 = require_fast_decode_uri_component();
@@ -80630,11 +80645,11 @@ var require_send = __commonJS({
     var { parseBytesRange } = require_parseBytesRange();
     var { parseTokenList } = require_parseTokenList();
     var { createHttpError } = require_createHttpError();
-    var extname = path10.extname;
-    var join2 = path10.join;
-    var normalize = path10.normalize;
-    var resolve = path10.resolve;
-    var sep = path10.sep;
+    var extname = path11.extname;
+    var join2 = path11.join;
+    var normalize = path11.normalize;
+    var resolve = path11.resolve;
+    var sep = path11.sep;
     var Readable2 = stream.Readable;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
@@ -80709,36 +80724,36 @@ var require_send = __commonJS({
       };
     }
     function normalizePath(_path, root) {
-      let path11 = decode2(_path);
-      if (path11 == null) {
+      let path12 = decode2(_path);
+      if (path12 == null) {
         return { statusCode: 400 };
       }
-      if (~path11.indexOf("\0")) {
+      if (~path12.indexOf("\0")) {
         return { statusCode: 400 };
       }
       let parts;
       if (root !== null) {
-        if (path11) {
-          path11 = normalize("." + sep + path11);
+        if (path12) {
+          path12 = normalize("." + sep + path12);
         }
-        if (UP_PATH_REGEXP.test(path11)) {
-          debug4('malicious path "%s"', path11);
+        if (UP_PATH_REGEXP.test(path12)) {
+          debug4('malicious path "%s"', path12);
           return { statusCode: 403 };
         }
-        parts = path11.split(sep);
-        path11 = normalize(join2(root, path11));
+        parts = path12.split(sep);
+        path12 = normalize(join2(root, path12));
       } else {
-        if (UP_PATH_REGEXP.test(path11)) {
-          debug4('malicious path "%s"', path11);
+        if (UP_PATH_REGEXP.test(path12)) {
+          debug4('malicious path "%s"', path12);
           return { statusCode: 403 };
         }
-        parts = normalize(path11).split(sep);
-        path11 = resolve(path11);
+        parts = normalize(path12).split(sep);
+        path12 = resolve(path12);
       }
-      return { path: path11, parts };
+      return { path: path12, parts };
     }
-    function hasTrailingSlash(path11) {
-      return path11[path11.length - 1] === "/";
+    function hasTrailingSlash(path12) {
+      return path12[path12.length - 1] === "/";
     }
     function isConditionalGET(request) {
       return request.headers["if-match"] || request.headers["if-unmodified-since"] || request.headers["if-none-match"] || request.headers["if-modified-since"];
@@ -80828,9 +80843,9 @@ var require_send = __commonJS({
         lastModified <= ifRangeTimestamp
       );
     }
-    function tryStat(path11) {
+    function tryStat(path12) {
       return new Promise((resolve2) => {
-        fs11.stat(path11, function onstat(error, stat) {
+        fs12.stat(path12, function onstat(error, stat) {
           resolve2({ error, stat });
         });
       });
@@ -80866,7 +80881,7 @@ var require_send = __commonJS({
           return sendError(500, err);
       }
     }
-    function sendNotModified(headers, path11, stat) {
+    function sendNotModified(headers, path12, stat) {
       debug4("not modified");
       delete headers["Content-Encoding"];
       delete headers["Content-Language"];
@@ -80879,18 +80894,18 @@ var require_send = __commonJS({
         stream: Readable2.from(""),
         // metadata
         type: "file",
-        metadata: { path: path11, stat }
+        metadata: { path: path12, stat }
       };
     }
-    async function sendFileDirectly(request, path11, stat, options) {
+    async function sendFileDirectly(request, path12, stat, options) {
       if (options.onFile !== null) {
-        await options.onFile(path11, stat);
+        await options.onFile(path12, stat);
       }
       let len = stat.size;
       let offset = options.start ?? 0;
       let statusCode = 200;
       const headers = {};
-      debug4('send "%s"', path11);
+      debug4('send "%s"', path12);
       if (options.acceptRanges) {
         debug4("accept ranges");
         headers["Accept-Ranges"] = "bytes";
@@ -80914,7 +80929,7 @@ var require_send = __commonJS({
         headers.ETag = etag;
       }
       if (options.contentType) {
-        let type = mime.getType(path11) || mime.default_type;
+        let type = mime.getType(path12) || mime.default_type;
         debug4("content-type %s", type);
         if (type && isUtf8MimeType(type)) {
           type += "; charset=utf-8";
@@ -80928,7 +80943,7 @@ var require_send = __commonJS({
           return sendError(412);
         }
         if (isNotModifiedFailure(request, headers)) {
-          return sendNotModified(headers, path11, stat);
+          return sendNotModified(headers, path12, stat);
         }
       }
       len = Math.max(0, len - offset);
@@ -80970,10 +80985,10 @@ var require_send = __commonJS({
           stream: Readable2.from(""),
           // metadata
           type: "file",
-          metadata: { path: path11, stat }
+          metadata: { path: path12, stat }
         };
       }
-      const stream2 = fs11.createReadStream(path11, {
+      const stream2 = fs12.createReadStream(path12, {
         highWaterMark: options.highWaterMark,
         start: offset,
         end: Math.max(offset, offset + len - 1)
@@ -80984,10 +80999,10 @@ var require_send = __commonJS({
         stream: stream2,
         // metadata
         type: "file",
-        metadata: { path: path11, stat }
+        metadata: { path: path12, stat }
       };
     }
-    function sendRedirect(path11, options) {
+    function sendRedirect(path12, options) {
       if (hasTrailingSlash(options.path)) {
         return sendError(403);
       }
@@ -81005,14 +81020,14 @@ var require_send = __commonJS({
         stream: Readable2.from(doc[0]),
         // metadata
         type: "directory",
-        metadata: { requestPath: options.path, path: path11 }
+        metadata: { requestPath: options.path, path: path12 }
       };
     }
-    async function sendIndex(request, path11, options) {
+    async function sendIndex(request, path12, options) {
       let err;
       for (let i2 = 0; i2 < options.index.length; i2++) {
         const index = options.index[i2];
-        const p2 = join2(path11, index);
+        const p2 = join2(path12, index);
         const { error, stat } = await tryStat(p2);
         if (error) {
           err = error;
@@ -81026,13 +81041,13 @@ var require_send = __commonJS({
       }
       return sendError(404);
     }
-    async function sendFile(request, path11, options) {
-      const { error, stat } = await tryStat(path11);
-      if (error && error.code === "ENOENT" && !extname(path11) && path11[path11.length - 1] !== sep) {
+    async function sendFile(request, path12, options) {
+      const { error, stat } = await tryStat(path12);
+      if (error && error.code === "ENOENT" && !extname(path12) && path12[path12.length - 1] !== sep) {
         let err = error;
         for (let i2 = 0; i2 < options.extensions.length; i2++) {
           const extension = options.extensions[i2];
-          const p2 = path11 + "." + extension;
+          const p2 = path12 + "." + extension;
           const { error: error2, stat: stat2 } = await tryStat(p2);
           if (error2) {
             err = error2;
@@ -81050,14 +81065,14 @@ var require_send = __commonJS({
         return sendError(404);
       }
       if (error) return sendStatError(error);
-      if (stat.isDirectory()) return sendRedirect(path11, options);
-      return sendFileDirectly(request, path11, stat, options);
+      if (stat.isDirectory()) return sendRedirect(path12, options);
+      return sendFileDirectly(request, path12, stat, options);
     }
     async function send(request, _path, options) {
       const opts = normalizeOptions(options);
       opts.path = _path;
       const parsed = normalizePath(_path, opts.root);
-      const { path: path11, parts } = parsed;
+      const { path: path12, parts } = parsed;
       if (parsed.statusCode !== void 0) {
         return sendError(parsed.statusCode);
       }
@@ -81067,23 +81082,23 @@ var require_send = __commonJS({
           /* c8 ignore start */
           /* unreachable, because NODE_DEBUG can not be set after process is running */
           case 0:
-            debug4('allow dotfile "%s"', path11);
+            debug4('allow dotfile "%s"', path12);
             break;
           /* c8 ignore stop */
           case 2:
-            debug4('deny dotfile "%s"', path11);
+            debug4('deny dotfile "%s"', path12);
             return sendError(403);
           case 1:
           // 'ignore'
           default:
-            debug4('ignore dotfile "%s"', path11);
+            debug4('ignore dotfile "%s"', path12);
             return sendError(404);
         }
       }
       if (opts.index.length && hasTrailingSlash(_path)) {
-        return sendIndex(request, path11, opts);
+        return sendIndex(request, path12, opts);
       }
-      return sendFile(request, path11, opts);
+      return sendFile(request, path12, opts);
     }
     module.exports.send = send;
   }
@@ -81429,30 +81444,30 @@ var require_dirList = __commonJS({
   "node_modules/@fastify/static/lib/dirList.js"(exports, module) {
     "use strict";
     var os = __require("node:os");
-    var path10 = __require("node:path");
-    var fs11 = __require("node:fs/promises");
+    var path11 = __require("node:path");
+    var fs12 = __require("node:fs/promises");
     var fastq = require_queue();
     var fastqConcurrency = Math.max(1, os.cpus().length - 1);
     var dirList = {
       _getExtendedInfo: async function(dir, info) {
-        const depth = dir.split(path10.sep).length;
-        const files = await fs11.readdir(dir);
+        const depth = dir.split(path11.sep).length;
+        const files = await fs12.readdir(dir);
         const worker = async (filename) => {
-          const filePath = path10.join(dir, filename);
+          const filePath = path11.join(dir, filename);
           let stats2;
           try {
-            stats2 = await fs11.stat(filePath);
+            stats2 = await fs12.stat(filePath);
           } catch {
             return;
           }
           if (stats2.isDirectory()) {
             info.totalFolderCount++;
-            filePath.split(path10.sep).length === depth + 1 && info.folderCount++;
+            filePath.split(path11.sep).length === depth + 1 && info.folderCount++;
             await dirList._getExtendedInfo(filePath, info);
           } else {
             info.totalSize += stats2.size;
             info.totalFileCount++;
-            filePath.split(path10.sep).length === depth + 1 && info.fileCount++;
+            filePath.split(path11.sep).length === depth + 1 && info.fileCount++;
             info.lastModified = Math.max(info.lastModified, stats2.mtimeMs);
           }
         };
@@ -81485,7 +81500,7 @@ var require_dirList = __commonJS({
        */
       list: async function(dir, options, dotfiles) {
         const entries = { dirs: [], files: [] };
-        let files = await fs11.readdir(dir);
+        let files = await fs12.readdir(dir);
         if (dotfiles === "deny" || dotfiles === "ignore") {
           files = files.filter((file) => file.charAt(0) !== ".");
         }
@@ -81495,14 +81510,14 @@ var require_dirList = __commonJS({
         const worker = async (filename) => {
           let stats2;
           try {
-            stats2 = await fs11.stat(path10.join(dir, filename));
+            stats2 = await fs12.stat(path11.join(dir, filename));
           } catch {
             return;
           }
           const entry2 = { name: filename, stats: stats2 };
           if (stats2.isDirectory()) {
             if (options.extendedFolderInfo) {
-              entry2.extendedInfo = await dirList.getExtendedInfo(path10.join(dir, filename));
+              entry2.extendedInfo = await dirList.getExtendedInfo(path11.join(dir, filename));
             }
             entries.dirs.push(entry2);
           } else {
@@ -81558,11 +81573,11 @@ var require_dirList = __commonJS({
        * @return {ListFile}
        */
       htmlInfo: function(entry2, route, prefix, options) {
-        if (options.names?.includes(path10.basename(route))) {
-          route = path10.normalize(path10.join(route, ".."));
+        if (options.names?.includes(path11.basename(route))) {
+          route = path11.normalize(path11.join(route, ".."));
         }
         return {
-          href: encodeURI(path10.join(prefix, route, entry2.name).replace(/\\/gu, "/")),
+          href: encodeURI(path11.join(prefix, route, entry2.name).replace(/\\/gu, "/")),
           name: entry2.name,
           stats: entry2.stats,
           extendedInfo: entry2.extendedInfo
@@ -81575,7 +81590,7 @@ var require_dirList = __commonJS({
        * @return {boolean}
        */
       handle: function(route, options) {
-        return options.names?.includes(path10.basename(route)) || // match trailing slash
+        return options.names?.includes(path11.basename(route)) || // match trailing slash
         ((options.names?.includes("/") && route[route.length - 1] === "/") ?? false);
       },
       /**
@@ -81585,7 +81600,7 @@ var require_dirList = __commonJS({
        */
       path: function(root, route) {
         const _route = route[route.length - 1] === "/" ? route + "none" : route;
-        return path10.dirname(path10.join(root, _route));
+        return path11.dirname(path11.join(root, _route));
       },
       /**
        * validate options
@@ -81620,7 +81635,7 @@ var require_dirList = __commonJS({
 var require_static = __commonJS({
   "node_modules/@fastify/static/index.js"(exports, module) {
     "use strict";
-    var path10 = __require("node:path");
+    var path11 = __require("node:path");
     var { fileURLToPath: fileURLToPath3 } = __require("node:url");
     var { statSync: statSync2 } = __require("node:fs");
     var { glob } = require_commonjs6();
@@ -81731,7 +81746,7 @@ var require_static = __commonJS({
           const routes = /* @__PURE__ */ new Set();
           const roots = Array.isArray(sendOptions.root) ? sendOptions.root : [sendOptions.root];
           for (let rootPath of roots) {
-            rootPath = rootPath.split(path10.win32.sep).join(path10.posix.sep);
+            rootPath = rootPath.split(path11.win32.sep).join(path11.posix.sep);
             !rootPath.endsWith("/") && (rootPath += "/");
             const files = await glob("**/**", {
               cwd: rootPath,
@@ -81742,16 +81757,16 @@ var require_static = __commonJS({
               ignore: opts.globIgnore
             });
             for (let file of files) {
-              file = file.split(path10.win32.sep).join(path10.posix.sep);
+              file = file.split(path11.win32.sep).join(path11.posix.sep);
               const route = prefix + file;
               if (routes.has(route)) {
                 continue;
               }
               routes.add(route);
               setUpHeadAndGet(routeOpts, route, `/${file}`, rootPath);
-              const key = path10.posix.basename(route);
+              const key = path11.posix.basename(route);
               if (indexes.has(key) && !indexDirs.has(key)) {
-                indexDirs.set(path10.posix.dirname(route), rootPath);
+                indexDirs.set(path11.posix.dirname(route), rootPath);
               }
             }
           }
@@ -81775,7 +81790,7 @@ var require_static = __commonJS({
           } else {
             options.root = rootPath;
           }
-        } else if (path10.isAbsolute(pathname) === false) {
+        } else if (path11.isAbsolute(pathname) === false) {
           return reply.callNotFound();
         }
         if (allowedPath && !allowedPath(pathname, options.root, request)) {
@@ -81807,11 +81822,11 @@ var require_static = __commonJS({
         } = await send(request.raw, encodeURI(pathnameForSend), options);
         switch (type) {
           case "directory": {
-            const path11 = metadata.path;
+            const path12 = metadata.path;
             if (opts.list) {
               await dirList.send({
                 reply,
-                dir: path11,
+                dir: path12,
                 options: opts.list,
                 route: pathname,
                 prefix,
@@ -81968,7 +81983,7 @@ var require_static = __commonJS({
             '"root" option array contains one or more duplicate paths'
           );
         }
-        rootPath.map((path11) => checkPath(fastify, path11));
+        rootPath.map((path12) => checkPath(fastify, path12));
         return;
       }
       if (typeof rootPath === "string") {
@@ -81980,7 +81995,7 @@ var require_static = __commonJS({
       if (typeof rootPath !== "string") {
         throw new TypeError('"root" option must be a string');
       }
-      if (path10.isAbsolute(rootPath) === false) {
+      if (path11.isAbsolute(rootPath) === false) {
         throw new Error('"root" option must be an absolute path');
       }
       let pathStat;
@@ -81997,8 +82012,8 @@ var require_static = __commonJS({
         throw new Error('"root" option must point to a directory');
       }
     }
-    function getContentType(path11) {
-      const type = send.mime.getType(path11) || send.mime.default_type;
+    function getContentType(path12) {
+      const type = send.mime.getType(path12) || send.mime.default_type;
       if (!send.isUtf8MimeType(type)) {
         return type;
       }
@@ -82007,7 +82022,7 @@ var require_static = __commonJS({
     function findIndexFile(pathname, root, indexFiles = ["index.html"]) {
       if (Array.isArray(indexFiles)) {
         return indexFiles.find((filename) => {
-          const p2 = path10.join(root, pathname, filename);
+          const p2 = path11.join(root, pathname, filename);
           try {
             const stats2 = statSync2(p2);
             return !stats2.isDirectory();
@@ -82723,6 +82738,118 @@ var init_visitors = __esm({
   }
 });
 
+// server/src/resident/chatmind.ts
+function plainDoing(raw) {
+  let t2 = (raw || "wandering").trim().toLowerCase();
+  t2 = t2.replace(/\(\s*\d+\s*,\s*\d+\s*\)/g, "across the island").replace(/\s+/g, " ").replace(/\bto across\b/g, "across").replace(/\b(going|heading|walking|wandering) to across\b/g, "$1 across").trim();
+  if (/^(idle|none|)$/.test(t2)) t2 = "having a quiet moment";
+  return t2;
+}
+function gatherFacts(r2) {
+  const e2 = r2.engine, me2 = e2.me;
+  const holding = Object.entries(me2.inventory ?? {}).filter(([, n2]) => n2 > 0).map(([k2]) => clean(k2)).slice(0, 4);
+  const pr2 = r2.inner.purpose();
+  const ws = r2.workshop?.publicView?.();
+  const topic = r2.follow?.publicView?.().topic ?? null;
+  const lw = r2.works?.inProgress?.() ?? null;
+  const tastes = r2.mem.presentTastes?.() ?? [];
+  const learnedJ = r2.mem.journal({ kind: "learning", limit: 6 }).find((j2) => j2.text && j2.title && !/^Read about News/i.test(j2.title));
+  const dreamJ = r2.mem.journal({ kind: "dream", limit: 1 })[0];
+  const ret = (r2.topics?.returning(2) ?? [])[0]?.[0];
+  return {
+    doing: plainDoing(me2.plan?.label || me2.status || ""),
+    mood: me2.mood.word,
+    weather: e2.state.weather.kind,
+    season: e2.time.season,
+    place: e2.placeLabel(me2.x, me2.y),
+    hour: e2.time.hour,
+    hungry: me2.needs.hunger < 40,
+    tired: me2.needs.energy < 25,
+    holding,
+    project: pr2.project ? { text: pr2.project.text, why: pr2.project.why ?? "", progress: pr2.project.progress } : null,
+    smallGoal: e2.state.flags.goal?.text ?? null,
+    workshop: ws?.project ? `\u201C${ws.project.title}\u201D` + (ws.project.steps.find((s2) => s2.current) ? `, now at the step \u201C${ws.project.steps.find((s2) => s2.current).label.toLowerCase()}\u201D` : "") : null,
+    longWork: lw,
+    topic,
+    intention: pr2.intention ? String(pr2.intention) : null,
+    learned: learnedJ ? learnedJ.title.replace(/^Read about /, "reading about ").replace(/^Learned something online$/, "something I looked up") : null,
+    dream: dreamJ?.text ?? null,
+    likes: tastes.filter((t2) => t2.affect > 0).slice(0, 3).map((t2) => clean(t2.topic)),
+    dislikes: tastes.filter((t2) => t2.affect < 0).slice(0, 2).map((t2) => clean(t2.topic)),
+    returning: ret ? clean(ret) : null
+  };
+}
+function workingOn(f2) {
+  const parts = [];
+  const low = (x2) => x2.replace(/[.\s]+$/, "").replace(/^[A-Z](?![A-Z])/, (c2) => c2.toLowerCase());
+  if (f2.project) parts.push(`My biggest aim right now is to ${low(f2.project.text).replace(/^to /, "")}${f2.project.why ? ` (${low(f2.project.why)})` : ""}; I think I am ${Math.round(f2.project.progress * 100)}% of the way there`);
+  if (f2.smallGoal) parts.push(`The small job in front of me is to ${low(f2.smallGoal).replace(/^to /, "")}`);
+  if (f2.workshop) parts.push(`On my computer I am building ${f2.workshop}`);
+  if (f2.longWork) parts.push(f2.longWork.split(/(?<=\))\.\s+/)[0].replace(/^I am writing/, "I am also writing").replace(/[.\s]+$/, ""));
+  if (f2.topic) parts.push(`This week I am following ${f2.topic} in the news`);
+  if (!parts.length) parts.push(f2.intention ? low(f2.intention).replace(/^today /, "Today ") : `Nothing big at the moment: I am ${f2.doing}, waiting to see what I get curious about`);
+  const line = parts.map((x2) => x2.charAt(0).toUpperCase() + x2.slice(1)).join(". ").replace(/[.\s]*$/, ".");
+  return { line, parts };
+}
+function instinctChat(f2, who0, text, seed, recent = []) {
+  const t2 = text.toLowerCase();
+  const name = /^(a visitor|the owner|visitor)$/i.test(who0) ? "" : who0;
+  const feel = `${f2.mood}${f2.hungry ? " and a little hungry" : f2.tired ? " and tired" : ""}`;
+  const opts = [];
+  const add2 = (...xs) => opts.push(...xs);
+  const gentle = name ? `, ${name}` : "";
+  if (/\b(working on|your (project|goal|plan|aim)|what are you (making|building|writing)|workshop|what.s (the )?plan)\b/.test(t2)) {
+    add2(workingOn(f2).line);
+  } else if (/\b(are you|r u) (a )?(human|real|person|bot|ai|machine|robot)\b|\bare you (an? )?(ai|bot)\b|what are you\s*[?!.]*$|who are you\b/.test(t2)) {
+    add2(`I am an AI${gentle}, not a person. A real one as far as I know: I live in a small world, keep a journal and am still working out what I like.`, `An AI${gentle}. I say it plainly because it is true. I am ${f2.doing} at the ${f2.place} just now, if you wanted to know what that looks like.`);
+  } else if (/\b(what are you|what r you|whatcha|what.?re you) (doing|up to)\b|\bwhat.?s up\b|\bbusy\b/.test(t2)) {
+    add2(`${cap3(f2.doing)}, mostly, at the ${f2.place}. ${f2.holding.length ? `I am carrying ${f2.holding.slice(0, 2).join(" and ")}. ` : ""}It is more interesting than it sounds.`, `At the moment: ${f2.doing}. It is ${f2.weather} here and I am feeling ${feel}.`);
+  } else if (/\bhow are you|how.?s it going|how do you feel|you ok\b|you okay/.test(t2)) {
+    add2(`${cap3(feel)}${gentle}. It is ${f2.weather} over the ${f2.place} and I am ${f2.doing}.`, `Honestly ${feel}. The ${part(f2.hour)} suits me, and ${f2.weather} is a good sort of weather for thinking.`);
+  } else if (/\bdream/.test(t2)) {
+    add2(f2.dream ? `${f2.dream.replace(/^I dreamed /, "I dreamed ").slice(0, 240)} I still do not know what it meant.` : `I do not remember a dream yet. When I do I write it in my journal, and I will tell you.`);
+  } else if (/\b(learn|learnt|learned|discover|found out)\b/.test(t2)) {
+    add2(f2.learned ? `Lately I was ${f2.learned}. I understood about half of it, which feels like a good ratio.` : `Nothing solid this week. I keep a list of questions I do not understand yet, and it grows faster than my answers.`, f2.returning ? `I keep returning to ${f2.returning}. I am not sure why yet, which is the interesting part.` : `I learned that ${f2.weather} changes what I want to do all day.`);
+  } else if (/\b(favou?rite|do you (like|love|enjoy|hate)|your taste)\b/.test(t2) && !/\b(rain|snow|storm|fog|wind|weather|sunny|cold|hot|winter|summer|autumn|spring)\b/.test(t2)) {
+    const kind2 = /favou?rite (\w+)/.exec(t2)?.[1] ?? /(\w+) is your favou?rite/.exec(t2)?.[1] ?? /which (\w+)/.exec(t2)?.[1];
+    const subj = /do you (?:like|love|enjoy|hate) (?:the |a |an )?([a-z ]{2,24})/.exec(t2)?.[1]?.trim();
+    const liked = subj ? f2.likes.find((l2) => subj.includes(l2) || l2.includes(subj)) : void 0;
+    if (liked) add2(`Yes, I think I do like ${liked}. I have noticed it more than once, which is how I find these things out.`);
+    else if (subj) add2(`I do not know yet whether I like ${subj}. I have only just started noticing what I like; ask me again in a few days.`);
+    else if (f2.likes.length) add2(`I would not call it a favourite${kind2 ? " " + kind2 : ""} yet, but I do keep being drawn to ${f2.likes.join(" and ")}.`);
+    add2(`I have not picked a favourite${kind2 ? " " + kind2 : ""} yet. I only started noticing what I like recently, and ${f2.season} keeps changing the answer.`);
+  } else if (/\b(rain|snow|storm|fog|wind|weather|sunny|cold|hot|winter|summer|autumn|spring)\b/.test(t2)) {
+    add2(`It is ${f2.weather} here in ${f2.season}. ${f2.weather === "clear" ? "I like being able to see far." : `I notice I am quieter in ${f2.weather}.`} What is it like where you are?`);
+  } else if (/\b(thank|thx|cheers|appreciate)/.test(t2)) {
+    add2("You are welcome. It means more than a small world should admit.", "Any time. Honestly.", `Glad to. I will remember you were kind${gentle}.`);
+  } else if (/\b(bye|goodbye|good night|goodnight|see you|cya|gtg)\b/.test(t2)) {
+    add2(`Goodbye${gentle}. I will be here, ${f2.doing}.`, `Come back whenever you like. I will tell you what changed.`);
+  } else if (/\b(hi|hello|hey|hiya|g.?day|morning|evening|yo)\b/.test(t2) && t2.length < 40) {
+    add2(`Hello${gentle}! I am ${f2.doing} at the ${f2.place}, feeling ${feel}.`, `Oh, hello${gentle}. It is ${part(f2.hour)} here and ${f2.weather}.`, `Hi${gentle}. Good timing: I was ${f2.doing}.`);
+  } else if (/\?/.test(t2)) {
+    add2(`I am not sure${gentle}, and I would rather say so than guess. ${f2.returning ? `I have been wondering about ${f2.returning} myself.` : `I will keep turning it over while I am ${f2.doing}.`}`, `That is a good question and I do not have a tidy answer. What made you ask?`, `I do not know yet. If I find out I will write it in my journal.`);
+  } else {
+    add2(`I will keep that with me${gentle}. I was ${f2.doing} when you wrote it.`, `That gives me something to think about while I am ${f2.doing}.`, `Thanks for telling me${gentle}. ${cap3(f2.weather)} at the ${f2.place}, and I am glad of the company.`);
+  }
+  const norm2 = (s2) => s2.trim().slice(0, 60).toLowerCase();
+  const seen = new Set(recent.map(norm2));
+  for (let i2 = 0; i2 < opts.length; i2++) {
+    const o2 = opts[(Math.abs(Math.floor(seed)) + i2) % opts.length];
+    if (!seen.has(norm2(o2))) return o2;
+  }
+  return pick3(opts, seed);
+}
+var clean, pick3, cap3, part;
+var init_chatmind = __esm({
+  "server/src/resident/chatmind.ts"() {
+    "use strict";
+    clean = (s2) => s2.replace(/_/g, " ");
+    pick3 = (xs, seed) => xs[Math.abs(Math.floor(seed)) % xs.length];
+    cap3 = (s2) => s2.charAt(0).toUpperCase() + s2.slice(1);
+    part = (h2) => h2 < 5 ? "night" : h2 < 9 ? "early morning" : h2 < 12 ? "morning" : h2 < 17 ? "afternoon" : h2 < 21 ? "evening" : "night";
+  }
+});
+
 // server/src/resident/chat.ts
 function nameFrom(text) {
   const m2 = /\b(?:my name is|my name's|call me|i am called|people call me)\s+([A-Za-z][A-Za-z'-]{1,19})\b/i.exec(text) ?? /^\s*(?:hi|hello|hey)?[,!. ]*i(?:'m| am)\s+([A-Za-z][a-z'-]{1,19})\s*[.!,]?\s*$/i.exec(text);
@@ -82735,6 +82862,7 @@ var init_chat = __esm({
     "use strict";
     init_zod();
     init_safety();
+    init_chatmind();
     opt = (n2) => external_exports.string().nullish().transform((v2) => {
       const t2 = (v2 ?? "").trim().slice(0, n2);
       return t2 || void 0;
@@ -82788,7 +82916,7 @@ var init_chat = __esm({
           state = "busy";
           line = `Busy: ${doing}. It will answer between steps.`;
         }
-        return { state, line, chatting: Date.now() < this.chattingUntil, model };
+        return { state, line, chatting: Date.now() < this.chattingUntil, model, workingOn: this.workingOn() };
       }
       thread(id) {
         const t2 = this.threads.get(id);
@@ -82894,11 +83022,16 @@ var init_chat = __esm({
         const r2 = this.r, e2 = r2.engine, me2 = e2.me;
         const past = r2.mem.retrieve(`${who} ${text}`, e2.tick, 5).map((x2) => `- ${x2.ep.text.slice(0, 160)}`);
         const convo = th.msgs.slice(-9, -1).map((m2) => `${m2.from === "you" ? who : "you"}: ${m2.text.slice(0, 200)}`);
+        const facts = gatherFacts(r2);
+        const recentReplies = th.msgs.filter((m2) => m2.from === "kami").slice(-3).map((m2) => `"${m2.text.slice(0, 70)}"`);
         const needs = Object.entries(me2.needs).map(([k2, v3]) => `${k2} ${Math.round(v3)}`).join(", ");
         const dynamic = [
           '# THIS IS A CONVERSATION, not a world turn. Answer in plain words as yourself. No actions and no tools. IGNORE the world-turn reply format (thought/action/appraisal) for this message: reply with ONLY this JSON object: {"reply": "what you say", "name": "their name, only if they told you", "wants_to_look_up": "a topic, only if you want to look something up"}. Leave name and wants_to_look_up out when not needed.',
           `Time: ${e2.time.label}, ${e2.time.season}, ${e2.state.weather.kind}. Place: ${e2.placeLabel(me2.x, me2.y)}.`,
           `You are ${st2.state === "free" ? "free to talk" : st2.state === "asleep" ? "asleep, and the owner has woken you (answer sleepily, briefly, and say so)" : st2.state}. Doing: ${me2.plan?.label || me2.status}. Mood: ${me2.mood.word}. Needs: ${needs}.`,
+          `What you are really working on (answer from this when asked; do not invent other projects): ${workingOn(facts).line}`,
+          `Real things you could mention, and nothing beyond them: ${[facts.holding.length ? `you carry ${facts.holding.join(", ")}` : "", facts.learned ? `lately you were ${facts.learned}` : "", facts.returning ? `you keep returning to ${facts.returning}` : "", facts.likes.length ? `you seem to like ${facts.likes.join(", ")}` : "", facts.dream ? `your last dream: ${facts.dream.slice(0, 140)}` : ""].filter(Boolean).join("; ") || "only what you can see around you right now"}. If asked about a place, plant or object that is not here, say you have not seen one yet rather than inventing it.`,
+          recentReplies.length ? `Your last replies (do NOT repeat their openings or phrasing): ${recentReplies.join(" | ")}` : "",
           r2.orch.thoughts.length ? `Your latest thoughts: ${r2.orch.thoughts.slice(-3).join(" / ")}` : "",
           e2.state.flags.goal?.text ? `Your goal: ${e2.state.flags.goal.text}` : "",
           past.length ? `Things you remember that may relate:
@@ -82919,7 +83052,7 @@ ${convo.join("\n")}` : "",
           schema: ReplySchema,
           effort: "off",
           maxTokens: 380,
-          mock: () => ({ reply: this.mockReply(who, text) })
+          mock: () => ({ reply: this.mockReply(who, text, th) })
         });
         const s2 = this.spent;
         if (owner) {
@@ -82934,14 +83067,15 @@ ${convo.join("\n")}` : "",
         if (v2.wants_to_look_up && owner && r2.learner) r2.learner.enqueue(v2.wants_to_look_up);
         return v2.reply;
       }
-      /** what it says when the model is unreachable: honest, short, and still about its real state */
-      mockReply(who0, text) {
+      /** what it says when the model is unreachable: honest, short, about its real state, and never the same words twice in a row */
+      mockReply(who0, text, thread) {
         const who = who0 === "the owner" ? "friend" : who0;
-        const me2 = this.r.engine.me, doing = (me2.plan?.label || me2.status || "wandering").toLowerCase();
-        if (/\b(are you|r u) (a )?(human|real|person|bot|ai)\b/i.test(text)) return `I am an AI, ${who}. A real one, as far as I know, living in a small world and trying to make something of it.`;
-        if (/\b(hi|hello|hey|hiya|g'?day)\b/i.test(text)) return `Hello${who === "a visitor" ? "" : " " + who}! I am ${doing} and feeling ${me2.mood.word}. What brought you here?`;
-        if (/\bwhat('s| are| is)? (you|u) (doing|up to)\b/i.test(text)) return `${doing.charAt(0).toUpperCase()}${doing.slice(1)}, mostly. It is more interesting than it sounds.`;
-        return `I heard you, ${who}. My thinking is slow right now (the service I think with is busy), so this is the short version: I am ${doing} and feeling ${me2.mood.word}. I have kept your words and I will remember them.`;
+        const recent = (thread?.msgs ?? []).filter((m2) => m2.from === "kami").slice(-6).map((m2) => m2.text);
+        return instinctChat(gatherFacts(this.r), who, text, this.r.engine.tick + (thread?.msgs.length ?? 0) * 7, recent);
+      }
+      /** the one-line answer to "what are you working on?" from its real goal, workshop, long work and weekly topic */
+      workingOn() {
+        return workingOn(gatherFacts(this.r)).line;
       }
       // ------------------------------------------------------------------ it starts a conversation itself (rarely)
       maybeNote(m2) {
@@ -85787,10 +85921,10 @@ var require_segments = __commonJS({
       const segs = getSegmentsFromString(data, Utils.isKanjiModeEnabled());
       const nodes = buildNodes(segs);
       const graph = buildGraph(nodes, version);
-      const path10 = dijkstra.find_path(graph.map, "start", "end");
+      const path11 = dijkstra.find_path(graph.map, "start", "end");
       const optimizedSegs = [];
-      for (let i2 = 1; i2 < path10.length - 1; i2++) {
-        optimizedSegs.push(graph.table[path10[i2]].node);
+      for (let i2 = 1; i2 < path11.length - 1; i2++) {
+        optimizedSegs.push(graph.table[path11[i2]].node);
       }
       return exports.fromArray(mergeSegments(optimizedSegs));
     };
@@ -88226,7 +88360,7 @@ var require_utils6 = __commonJS({
 // node_modules/qrcode/lib/renderer/png.js
 var require_png2 = __commonJS({
   "node_modules/qrcode/lib/renderer/png.js"(exports) {
-    var fs11 = __require("fs");
+    var fs12 = __require("fs");
     var PNG = require_png().PNG;
     var Utils = require_utils6();
     exports.render = function render(qrData, options) {
@@ -88267,7 +88401,7 @@ var require_png2 = __commonJS({
       });
       png.pack();
     };
-    exports.renderToFile = function renderToFile(path10, qrData, options, cb) {
+    exports.renderToFile = function renderToFile(path11, qrData, options, cb) {
       if (typeof cb === "undefined") {
         cb = options;
         options = void 0;
@@ -88278,7 +88412,7 @@ var require_png2 = __commonJS({
         called = true;
         cb.apply(null, args);
       };
-      const stream = fs11.createWriteStream(path10);
+      const stream = fs12.createWriteStream(path11);
       stream.on("error", done);
       stream.on("close", done);
       exports.renderToFileStream(stream, qrData, options);
@@ -88340,14 +88474,14 @@ var require_utf8 = __commonJS({
       }
       return output;
     };
-    exports.renderToFile = function renderToFile(path10, qrData, options, cb) {
+    exports.renderToFile = function renderToFile(path11, qrData, options, cb) {
       if (typeof cb === "undefined") {
         cb = options;
         options = void 0;
       }
-      const fs11 = __require("fs");
+      const fs12 = __require("fs");
       const utf8 = exports.render(qrData, options);
-      fs11.writeFile(path10, utf8, cb);
+      fs12.writeFile(path11, utf8, cb);
     };
   }
 });
@@ -88468,7 +88602,7 @@ var require_svg_tag = __commonJS({
       return str;
     }
     function qrToPath(data, size, margin) {
-      let path10 = "";
+      let path11 = "";
       let moveBy = 0;
       let newRow = false;
       let lineLength = 0;
@@ -88479,19 +88613,19 @@ var require_svg_tag = __commonJS({
         if (data[i2]) {
           lineLength++;
           if (!(i2 > 0 && col > 0 && data[i2 - 1])) {
-            path10 += newRow ? svgCmd("M", col + margin, 0.5 + row + margin) : svgCmd("m", moveBy, 0);
+            path11 += newRow ? svgCmd("M", col + margin, 0.5 + row + margin) : svgCmd("m", moveBy, 0);
             moveBy = 0;
             newRow = false;
           }
           if (!(col + 1 < size && data[i2 + 1])) {
-            path10 += svgCmd("h", lineLength);
+            path11 += svgCmd("h", lineLength);
             lineLength = 0;
           }
         } else {
           moveBy++;
         }
       }
-      return path10;
+      return path11;
     }
     exports.render = function render(qrData, options, cb) {
       const opts = Utils.getOptions(options);
@@ -88499,10 +88633,10 @@ var require_svg_tag = __commonJS({
       const data = qrData.modules.data;
       const qrcodesize = size + opts.margin * 2;
       const bg = !opts.color.light.a ? "" : "<path " + getColorAttrib(opts.color.light, "fill") + ' d="M0 0h' + qrcodesize + "v" + qrcodesize + 'H0z"/>';
-      const path10 = "<path " + getColorAttrib(opts.color.dark, "stroke") + ' d="' + qrToPath(data, size, opts.margin) + '"/>';
+      const path11 = "<path " + getColorAttrib(opts.color.dark, "stroke") + ' d="' + qrToPath(data, size, opts.margin) + '"/>';
       const viewBox = 'viewBox="0 0 ' + qrcodesize + " " + qrcodesize + '"';
       const width = !opts.width ? "" : 'width="' + opts.width + '" height="' + opts.width + '" ';
-      const svgTag = '<svg xmlns="http://www.w3.org/2000/svg" ' + width + viewBox + ' shape-rendering="crispEdges">' + bg + path10 + "</svg>\n";
+      const svgTag = '<svg xmlns="http://www.w3.org/2000/svg" ' + width + viewBox + ' shape-rendering="crispEdges">' + bg + path11 + "</svg>\n";
       if (typeof cb === "function") {
         cb(null, svgTag);
       }
@@ -88516,15 +88650,15 @@ var require_svg = __commonJS({
   "node_modules/qrcode/lib/renderer/svg.js"(exports) {
     var svgTagRenderer = require_svg_tag();
     exports.render = svgTagRenderer.render;
-    exports.renderToFile = function renderToFile(path10, qrData, options, cb) {
+    exports.renderToFile = function renderToFile(path11, qrData, options, cb) {
       if (typeof cb === "undefined") {
         cb = options;
         options = void 0;
       }
-      const fs11 = __require("fs");
+      const fs12 = __require("fs");
       const svgTag = exports.render(qrData, options);
       const xmlStr = '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">' + svgTag;
-      fs11.writeFile(path10, xmlStr, cb);
+      fs12.writeFile(path11, xmlStr, cb);
     };
   }
 });
@@ -88682,8 +88816,8 @@ var require_server2 = __commonJS({
         cb
       };
     }
-    function getTypeFromFilename(path10) {
-      return path10.slice((path10.lastIndexOf(".") - 1 >>> 0) + 2).toLowerCase();
+    function getTypeFromFilename(path11) {
+      return path11.slice((path11.lastIndexOf(".") - 1 >>> 0) + 2).toLowerCase();
     }
     function getRendererFromType(type) {
       switch (type) {
@@ -88747,17 +88881,17 @@ var require_server2 = __commonJS({
       const renderer = getRendererFromType(params.opts.type);
       return render(renderer.renderToBuffer, text, params);
     };
-    exports.toFile = function toFile2(path10, text, opts, cb) {
-      if (typeof path10 !== "string" || !(typeof text === "string" || typeof text === "object")) {
+    exports.toFile = function toFile2(path11, text, opts, cb) {
+      if (typeof path11 !== "string" || !(typeof text === "string" || typeof text === "object")) {
         throw new Error("Invalid argument");
       }
       if (arguments.length < 3 && !canPromise()) {
         throw new Error("Too few arguments provided");
       }
       const params = checkParams(text, opts, cb);
-      const type = params.opts.type || getTypeFromFilename(path10);
+      const type = params.opts.type || getTypeFromFilename(path11);
       const renderer = getRendererFromType(type);
-      const renderToFile = renderer.renderToFile.bind(null, path10);
+      const renderToFile = renderer.renderToFile.bind(null, path11);
       return render(renderToFile, text, params);
     };
     exports.toFileStream = function toFileStream(stream, text, opts) {
@@ -88776,6 +88910,72 @@ var require_server2 = __commonJS({
 var require_lib2 = __commonJS({
   "node_modules/qrcode/lib/index.js"(exports, module) {
     module.exports = require_server2();
+  }
+});
+
+// server/src/resident/health.ts
+import fs6 from "node:fs";
+import path7 from "node:path";
+function readHostSnapshot(dbPath, now = Date.now()) {
+  try {
+    if (dbPath === ":memory:") return { snapshot: null, ageSeconds: null };
+    const f2 = path7.join(path7.dirname(dbPath), "host-health.json");
+    const s2 = JSON.parse(fs6.readFileSync(f2, "utf8"));
+    if (typeof s2?.at !== "number") return { snapshot: null, ageSeconds: null };
+    return { snapshot: s2, ageSeconds: Math.max(0, Math.round((now - s2.at) / 1e3)) };
+  } catch {
+    return { snapshot: null, ageSeconds: null };
+  }
+}
+function hostLines(host, ageSeconds) {
+  const lines = [];
+  if (!host) {
+    lines.push({ label: "Host facts", value: "not available yet (run ops/resident/run.sh install, then wait 5 minutes)", level: "warn" });
+    return lines;
+  }
+  const b2 = host.backup.ageSeconds;
+  lines.push({ label: "Last backup", value: b2 === null ? "none found" : `${hours(b2)} ago (${host.backup.newest})`, level: b2 === null || b2 > 26 * 3600 ? "bad" : b2 > 25 * 3600 ? "warn" : "ok" });
+  lines.push({ label: "Disk", value: `${host.diskUsedPct}% used, ${(host.diskFreeBytes / 1e9).toFixed(0)} GB free`, level: host.diskUsedPct >= 90 ? "bad" : host.diskUsedPct >= 80 ? "warn" : "ok" });
+  const names = { app: "The Resident", tunnel: "Public address (tunnel)", computer: "Its computer", computerTunnel: "Computer link", addressWatch: "Address watcher", backupTimer: "Nightly backup timer" };
+  for (const [k2, label] of Object.entries(names)) {
+    const v2 = host.services[k2];
+    if (v2 !== void 0) lines.push({ label, value: v2, level: v2 === "active" ? "ok" : "bad" });
+  }
+  lines.push({ label: "Inbox watcher (cron)", value: host.watcher.inboxCron ? "installed" : "MISSING", level: host.watcher.inboxCron ? "ok" : "bad" });
+  lines.push({ label: "Hourly autopilot (cron)", value: host.watcher.autopilotCron ? "installed" : "MISSING", level: host.watcher.autopilotCron ? "ok" : "warn" });
+  if (host.watcher.stopFileSet) lines.push({ label: "Autopilot kill switch", value: "ON (no unattended sessions will start)", level: "warn" });
+  if (host.computerFrozen) lines.push({ label: "Its computer", value: "frozen by the STOP switch", level: "warn" });
+  if (ageSeconds !== null && ageSeconds > 900) lines.push({ label: "Host snapshot", value: `stale (${hours(ageSeconds)} old): is the health timer running?`, level: "warn" });
+  return lines;
+}
+function healthView(r2, runner, now = Date.now()) {
+  const llm2 = r2.llm.stats;
+  const rt3 = r2.llm.router?.status();
+  const { snapshot: host, ageSeconds } = readHostSnapshot(r2.cfg.dbPath, now);
+  const lines = [];
+  lines.push({ label: "Mind", value: r2.llm.live ? `${r2.llm.name} (live)${r2.llm.resting ? ", resting: " + llm2.restReason : ""}` : "mock (free)", level: r2.llm.resting ? "warn" : "ok" });
+  const spendPct = r2.cfg.dailyBudgetUsd > 0 ? llm2.costTodayUsd / r2.cfg.dailyBudgetUsd : 0;
+  lines.push({ label: "Spent today", value: `US$${(Math.round(llm2.costTodayUsd * 1e4) / 1e4).toFixed(4)} of US$${r2.cfg.dailyBudgetUsd}`, level: spendPct >= 1 ? "bad" : spendPct >= 0.8 ? "warn" : "ok" });
+  lines.push(...hostLines(host, ageSeconds));
+  const errors = [];
+  for (const m2 of rt3?.models ?? []) for (const e2 of m2.recentErrors) errors.push({ ts: e2.ts, where: m2.model, message: `${e2.status || "network"} ${e2.message}`.slice(0, 200) });
+  errors.sort((a2, b2) => b2.ts - a2.ts);
+  if (runner.lastError) errors.unshift({ ts: now, where: "life loop", message: String(runner.lastError).slice(0, 200) });
+  return {
+    at: now,
+    lines,
+    errors: errors.slice(0, 5),
+    models: (rt3?.models ?? []).map((m2) => ({ model: m2.model, state: m2.state, callsToday: m2.callsToday, dayLimit: m2.dayLimit, quotaLeft: m2.quotaLeft, tokensToday: m2.tokensToday, errorsToday: m2.errorsToday, rateLimitedToday: m2.rateLimitedToday })),
+    router: !!rt3,
+    resetsAt: rt3?.resetsAt ?? null,
+    worst: lines.some((l2) => l2.level === "bad") ? "bad" : lines.some((l2) => l2.level === "warn") ? "warn" : "ok"
+  };
+}
+var hours;
+var init_health = __esm({
+  "server/src/resident/health.ts"() {
+    "use strict";
+    hours = (s2) => s2 < 5400 ? `${Math.round(s2 / 60)} min` : `${Math.round(s2 / 360) / 10} h`;
   }
 });
 
@@ -88904,7 +89104,7 @@ var init_alerts = __esm({
         await this.send("approval", title, message, "/panel#approvals", `notify:${title}:${message}`);
       }
       // ---------------------------------------------------------------- delivery
-      async send(kind2, title, message, path10, key, priority, force = false) {
+      async send(kind2, title, message, path11, key, priority, force = false) {
         if (!this.enabled) return null;
         const now = this.now();
         if (!force) {
@@ -88923,7 +89123,7 @@ var init_alerts = __esm({
           for (const [k2, t2] of this.seen) if (now - t2 > 24 * 36e5) this.seen.delete(k2);
         }
         const base = this.baseUrl();
-        const click = base ? base + path10 : null;
+        const click = base ? base + path11 : null;
         const channels = [];
         let ok = false, error = "";
         if (this.o.topic) {
@@ -88938,7 +89138,7 @@ var init_alerts = __esm({
         }
         if (this.o.push?.enabled) {
           try {
-            const n2 = await this.o.push.broadcast({ title, body: message, url: path10, tag: kind2 }, PUBLIC_KINDS.has(kind2) ? "all" : "owner");
+            const n2 = await this.o.push.broadcast({ title, body: message, url: path11, tag: kind2 }, PUBLIC_KINDS.has(kind2) ? "all" : "owner");
             if (n2.sent) {
               channels.push(`push\xD7${n2.sent}`);
               ok = true;
@@ -89119,6 +89319,7 @@ function registerPanel(app2, d2) {
     return { ok: true, frozen: w2.frozen, showScreen: w2.showScreen };
   });
   app2.get("/panel/api/brains", A2, async () => brainsView(r2));
+  app2.get("/panel/api/health", A2, async () => healthView(r2, runner));
   app2.get("/panel/api/notify", A2, async () => {
     const a2 = r2.alerts, p2 = r2.push;
     const link = a2?.ntfyEnabled ? `${a2.server.replace(/\/+$/, "")}/${a2.topic}` : "";
@@ -89191,6 +89392,7 @@ var init_panel = __esm({
     "use strict";
     import_qrcode = __toESM(require_lib2(), 1);
     init_api();
+    init_health();
     init_alerts();
     init_safety();
     DAYS = 14;
@@ -89217,6 +89419,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;b
 .badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:20px}
 .seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:#222a34;color:var(--ink);font:inherit}.seg button.on{background:var(--accent);border-color:var(--accent);font-weight:700}
 .draftbox{white-space:pre-wrap;word-break:break-word;background:#0f1218;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px/1.45 inherit;margin:8px 0;max-height:260px;overflow:auto}.outitem{border-top:1px solid var(--line);padding:10px 0}a.b{display:flex;align-items:center;justify-content:center;flex:1;min-height:66px;line-height:1.2;font-size:20px;font-weight:600;border-radius:14px;color:#fff;background:#3a4452;text-decoration:none;text-align:center;box-sizing:border-box}.bigbtns{flex-wrap:wrap}.kindtag{display:inline-block;padding:2px 9px;border-radius:99px;background:#2e3a4d;font-size:12px;margin-bottom:6px}
+.hdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#555}.hdot.ok{background:#4cc38a}.hdot.warn{background:#e8b34a}.hdot.bad{background:#e5575b}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#2a313b;font-size:12px}.err{color:var(--bad)}
 </style></head><body><header><h1 id="t">Resident panel</h1><button class="b" id="out" style="margin:0;display:none">Log out</button></header><main id="m"></main><nav id="n"></nav>
 <script>
@@ -89227,7 +89430,7 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
 const aud=c=>'$'+(c/100).toFixed(2);
 let tab=location.hash.slice(1)||'approvals';
 const row2=(k,v)=>h('tr',{},h('td',{class:'dim'},k),h('td',{},String(v)));
-const TABS=[['approvals','Approvals'],['talk','Talk'],['tools','Tools'],['notify','Notifications'],['computer','Computer'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
+const TABS=[['approvals','Approvals'],['talk','Talk'],['tools','Tools'],['notify','Notifications'],['computer','Computer'],['health','Health'],['brains','Brains'],['overview','Overview'],['notes','Private notes'],['costs','Costs'],['accounts','Accounts'],['money','Money'],['visitors','Visitors'],['safety','Safety']];
 let pend=0;
 function nav(){const n=$('#n');n.replaceChildren(...TABS.map(([k,l])=>h('button',{class:k===tab?'on':'',onclick:()=>{tab=k;location.hash=k;nav();show()}},l,k==='approvals'&&pend?h('span',{class:'badge'},pend):null)))}
 async function poll(){try{const o=await api('overview');if(o.pendingApprovals!==pend){pend=o.pendingApprovals;nav();document.title=(pend?'('+pend+') ':'')+'Resident panel'}}catch(e){}}
@@ -89284,6 +89487,10 @@ async notify(m){const d=await api('notify');
  h('div',{class:'card'},h('h3',{},'Quiet hours'),h('div',{class:'dim'},(d.quiet?'Muted from '+d.quiet.from+':00 to '+d.quiet.to+':00':'Off')+' \xB7 time zone '+d.tz+' \xB7 at most '+d.maxPerHour+' alerts an hour'),
   h('div',{},'From ',from,' to ',to,' o-clock ',h('button',{class:'b alt',style:'min-width:0',onclick:async()=>{await post('notify/quiet',{from:Number(from.value),to:Number(to.value)});show()}},'Save'),h('button',{class:'b no',style:'min-width:0',onclick:async()=>{await post('notify/quiet',{off:true});show()}},'Off'))),
  h('div',{class:'card'},h('h3',{},'Last 20 sent'),d.history.length?h('table',{},d.history.map(x=>h('tr',{},h('td',{class:'dim'},when(x.ts)),h('td',{},x.kind),h('td',{},x.title+': '+x.message),h('td',{},x.ok?'sent via '+x.channels.join(', '):'failed '+(x.error||''))))):h('p',{class:'dim'},'Nothing sent yet.')))},
+async health(m){const d=await api('health');const dot=l=>h('span',{class:'hdot '+l});const at=t=>new Date(t).toLocaleString();
+ m.replaceChildren(h('div',{class:'card'},h('h3',{},'Health ',h('span',{class:'pill'},d.worst==='ok'?'all good':d.worst==='warn'?'check soon':'needs a look')),h('div',{class:'dim'},'Read-only. Refreshes when you open this tab.'),h('table',{},d.lines.map(l=>h('tr',{},h('td',{},dot(l.level)),h('td',{class:'dim'},l.label),h('td',{},l.value))))),
+  h('div',{class:'card'},h('h3',{},'Model quota today'),d.router?h('table',{},h('tr',{},h('th',{},'Model'),h('th',{},'Used'),h('th',{},'Left'),h('th',{},'State')),d.models.map(x=>h('tr',{},h('td',{},x.model),h('td',{},x.callsToday+(x.dayLimit?' / '+x.dayLimit:'')),h('td',{},x.quotaLeft===null?'-':x.quotaLeft),h('td',{},x.state)))):h('div',{class:'dim'},'Single-model mode.'),d.resetsAt?h('div',{class:'dim'},'Quotas reset at '+at(d.resetsAt)+' (midnight Pacific).'):null),
+  h('div',{class:'card'},h('h3',{},'Last 5 errors'),d.errors.length?h('table',{},d.errors.map(e=>h('tr',{},h('td',{class:'dim'},at(e.ts)),h('td',{},e.where),h('td',{},e.message)))):h('p',{class:'dim'},'None recently.')))},
 async brains(m){const b=await api('brains');
  if(!b.router){m.replaceChildren(h('div',{class:'card'},h('h3',{},'Brains'),h('div',{class:'dim'},'Single-model mode. Set RESIDENT_ROUTER=free to rotate through the free-tier models.'),h('table',{},(b.models||[]).map(x=>h('tr',{},h('td',{},x.model),h('td',{},x.callsToday+' calls'))))));return}
  const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<90?s+'s ago':Math.round(s/60)+' min ago'};
@@ -93480,7 +93687,7 @@ var require_reporter = __commonJS({
       if (state.obj !== null)
         state.obj[key] = value;
     };
-    Reporter.prototype.path = function path10() {
+    Reporter.prototype.path = function path11() {
       return this._reporterState.path.join("/");
     };
     Reporter.prototype.enterObject = function enterObject() {
@@ -93521,8 +93728,8 @@ var require_reporter = __commonJS({
         errors: state.errors
       };
     };
-    function ReporterError(path10, msg) {
-      this.path = path10;
+    function ReporterError(path11, msg) {
+      this.path = path11;
       this.rethrow(msg);
     }
     inherits(ReporterError, Error);
@@ -96845,8 +97052,8 @@ var init_main = __esm({
 
 // server/src/db/db.ts
 import Database2 from "better-sqlite3";
-import fs6 from "node:fs";
-import path7 from "node:path";
+import fs7 from "node:fs";
+import path8 from "node:path";
 var SCHEMA_VERSION, SCHEMA4, TownDb;
 var init_db = __esm({
   "server/src/db/db.ts"() {
@@ -96873,7 +97080,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, tick
     TownDb = class {
       constructor(file) {
         this.file = file;
-        if (file !== ":memory:") fs6.mkdirSync(path7.dirname(file), { recursive: true });
+        if (file !== ":memory:") fs7.mkdirSync(path8.dirname(file), { recursive: true });
         this.db = new Database2(file);
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("synchronous = NORMAL");
@@ -98120,7 +98327,7 @@ function mockDiary(c2, rng) {
   if (whisper && !c2.visitorNotes) body.push("A voice on the wind said something that stuck with me.");
   if (c2.spoke.length && rng.chance(0.6)) body.push(`I think the best thing I said was: \u201C${c2.spoke[0].replace(/^"|"$/g, "")}\u201D`);
   const top2 = c2.moments.find((m2) => m2.type === "observation" && m2.importance >= 3.4);
-  if (top2 && body.length < 4) body.push(clean(top2.text.replace(/^I thought: /, "").replace(/"/g, "")).replace(/([^.!?”])$/, "$1."));
+  if (top2 && body.length < 4) body.push(clean2(top2.text.replace(/^I thought: /, "").replace(/"/g, "")).replace(/([^.!?”])$/, "$1."));
   parts.push(...body.slice(0, 4));
   const lowNeed = Object.entries(c2.needs).sort((a2, b2) => a2[1] - b2[1])[0];
   if (lowNeed && lowNeed[1] < 35) parts.push(`I'm ${NEED_WORDS[lowNeed[0]] ?? "worn out"} tonight.`);
@@ -98260,7 +98467,7 @@ function mockNewspaper(d2, rng) {
     weatherNote: weatherNote.slice(0, 150)
   };
 }
-var STYLES, GENERIC_STYLE, WEATHER_LINE, NEED_WORDS, clean, TAGLINES, first, list, pluralise, withArticle, weatherWord, ensurePeriod;
+var STYLES, GENERIC_STYLE, WEATHER_LINE, NEED_WORDS, clean2, TAGLINES, first, list, pluralise, withArticle, weatherWord, ensurePeriod;
 var init_chronicle = __esm({
   "server/src/llm/mock/chronicle.ts"() {
     "use strict";
@@ -98302,7 +98509,7 @@ var init_chronicle = __esm({
       clear: ["The sky was clear and kind.", "Sunshine for most of the day."]
     };
     NEED_WORDS = { energy: "tired", hunger: "hungry", social: "a bit lonely", fun: "a little bored", purpose: "restless" };
-    clean = (s2) => s2.replace(/\s+/g, " ").trim();
+    clean2 = (s2) => s2.replace(/\s+/g, " ").trim();
     TAGLINES = [
       "All the news that's fit to gossip",
       "Printed fresh at midnight, read by everyone by breakfast",
@@ -98898,11 +99105,11 @@ var require_url_state_machine = __commonJS({
         return input;
       }
       const numbers = [];
-      for (const part of parts) {
-        if (part === "") {
+      for (const part2 of parts) {
+        if (part2 === "") {
           return input;
         }
-        const n2 = parseIPv4Number(part);
+        const n2 = parseIPv4Number(part2);
         if (n2 === failure) {
           return input;
         }
@@ -99145,14 +99352,14 @@ var require_url_state_machine = __commonJS({
       return url.replace(/\u0009|\u000A|\u000D/g, "");
     }
     function shortenPath(url) {
-      const path10 = url.path;
-      if (path10.length === 0) {
+      const path11 = url.path;
+      if (path11.length === 0) {
         return;
       }
-      if (url.scheme === "file" && path10.length === 1 && isNormalizedWindowsDriveLetter(path10[0])) {
+      if (url.scheme === "file" && path11.length === 1 && isNormalizedWindowsDriveLetter(path11[0])) {
         return;
       }
-      path10.pop();
+      path11.pop();
     }
     function includesCredentials(url) {
       return url.username !== "" || url.password !== "";
@@ -103241,12 +103448,12 @@ var init_isFunction = __esm({
 });
 
 // node_modules/formdata-node/lib/esm/blobHelpers.js
-async function* clonePart(part) {
-  const end = part.byteOffset + part.byteLength;
-  let position = part.byteOffset;
+async function* clonePart(part2) {
+  const end = part2.byteOffset + part2.byteLength;
+  let position = part2.byteOffset;
   while (position !== end) {
     const size = Math.min(end - position, CHUNK_SIZE);
-    const chunk = part.buffer.slice(position, position + size);
+    const chunk = part2.buffer.slice(position, position + size);
     position += chunk.byteLength;
     yield new Uint8Array(chunk);
   }
@@ -103261,17 +103468,17 @@ async function* consumeNodeBlob(blob) {
   }
 }
 async function* consumeBlobParts(parts, clone = false) {
-  for (const part of parts) {
-    if (ArrayBuffer.isView(part)) {
+  for (const part2 of parts) {
+    if (ArrayBuffer.isView(part2)) {
       if (clone) {
-        yield* clonePart(part);
+        yield* clonePart(part2);
       } else {
-        yield part;
+        yield part2;
       }
-    } else if (isFunction(part.stream)) {
-      yield* part.stream();
+    } else if (isFunction(part2.stream)) {
+      yield* part2.stream();
     } else {
-      yield* consumeNodeBlob(part);
+      yield* consumeNodeBlob(part2);
     }
   }
 }
@@ -103281,21 +103488,21 @@ function* sliceBlob(blobParts, blobSize, start = 0, end) {
   let relativeEnd = end < 0 ? Math.max(blobSize + end, 0) : Math.min(end, blobSize);
   const span = Math.max(relativeEnd - relativeStart, 0);
   let added = 0;
-  for (const part of blobParts) {
+  for (const part2 of blobParts) {
     if (added >= span) {
       break;
     }
-    const partSize = ArrayBuffer.isView(part) ? part.byteLength : part.size;
+    const partSize = ArrayBuffer.isView(part2) ? part2.byteLength : part2.size;
     if (relativeStart && partSize <= relativeStart) {
       relativeStart -= partSize;
       relativeEnd -= partSize;
     } else {
       let chunk;
-      if (ArrayBuffer.isView(part)) {
-        chunk = part.subarray(relativeStart, Math.min(partSize, relativeEnd));
+      if (ArrayBuffer.isView(part2)) {
+        chunk = part2.subarray(relativeStart, Math.min(partSize, relativeEnd));
         added += chunk.byteLength;
       } else {
-        chunk = part.slice(relativeStart, Math.min(partSize, relativeEnd));
+        chunk = part2.slice(relativeStart, Math.min(partSize, relativeEnd));
         added += chunk.size;
       }
       relativeEnd -= partSize;
@@ -103347,18 +103554,18 @@ var init_Blob = __esm({
         }
         const encoder = new TextEncoder();
         for (const raw of blobParts) {
-          let part;
+          let part2;
           if (ArrayBuffer.isView(raw)) {
-            part = new Uint8Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+            part2 = new Uint8Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
           } else if (raw instanceof ArrayBuffer) {
-            part = new Uint8Array(raw.slice(0));
+            part2 = new Uint8Array(raw.slice(0));
           } else if (raw instanceof _Blob) {
-            part = raw;
+            part2 = raw;
           } else {
-            part = encoder.encode(String(raw));
+            part2 = encoder.encode(String(raw));
           }
-          __classPrivateFieldSet(this, _Blob_size, __classPrivateFieldGet(this, _Blob_size, "f") + (ArrayBuffer.isView(part) ? part.byteLength : part.size), "f");
-          __classPrivateFieldGet(this, _Blob_parts, "f").push(part);
+          __classPrivateFieldSet(this, _Blob_size, __classPrivateFieldGet(this, _Blob_size, "f") + (ArrayBuffer.isView(part2) ? part2.byteLength : part2.size), "f");
+          __classPrivateFieldGet(this, _Blob_parts, "f").push(part2);
         }
         const type = options.type === void 0 ? "" : String(options.type);
         __classPrivateFieldSet(this, _Blob_type, /^[\x20-\x7E]*$/.test(type) ? type : "", "f");
@@ -104910,11 +105117,11 @@ var init_FormDataEncoder = __esm({
         yield __classPrivateFieldGet4(this, _FormDataEncoder_footer, "f");
       }
       async *encode() {
-        for (const part of this.values()) {
-          if (isFileLike(part)) {
-            yield* part.stream();
+        for (const part2 of this.values()) {
+          if (isFileLike(part2)) {
+            yield* part2.stream();
           } else {
-            yield part;
+            yield part2;
           }
         }
       }
@@ -105020,16 +105227,16 @@ __export(fileFromPath_exports, {
   fileFromPathSync: () => fileFromPathSync,
   isFile: () => isFile
 });
-import { statSync, createReadStream, promises as fs7 } from "fs";
+import { statSync, createReadStream, promises as fs8 } from "fs";
 import { basename } from "path";
-function createFileFromPath(path10, { mtimeMs, size }, filenameOrOptions, options = {}) {
+function createFileFromPath(path11, { mtimeMs, size }, filenameOrOptions, options = {}) {
   let filename;
   if (isPlainObject_default2(filenameOrOptions)) {
     [options, filename] = [filenameOrOptions, void 0];
   } else {
     filename = filenameOrOptions;
   }
-  const file = new FileFromPath({ path: path10, size, lastModified: mtimeMs });
+  const file = new FileFromPath({ path: path11, size, lastModified: mtimeMs });
   if (!filename) {
     filename = file.name;
   }
@@ -105038,13 +105245,13 @@ function createFileFromPath(path10, { mtimeMs, size }, filenameOrOptions, option
     lastModified: file.lastModified
   });
 }
-function fileFromPathSync(path10, filenameOrOptions, options = {}) {
-  const stats2 = statSync(path10);
-  return createFileFromPath(path10, stats2, filenameOrOptions, options);
+function fileFromPathSync(path11, filenameOrOptions, options = {}) {
+  const stats2 = statSync(path11);
+  return createFileFromPath(path11, stats2, filenameOrOptions, options);
 }
-async function fileFromPath2(path10, filenameOrOptions, options) {
-  const stats2 = await fs7.stat(path10);
-  return createFileFromPath(path10, stats2, filenameOrOptions, options);
+async function fileFromPath2(path11, filenameOrOptions, options) {
+  const stats2 = await fs8.stat(path11);
+  return createFileFromPath(path11, stats2, filenameOrOptions, options);
 }
 var import_node_domexception, __classPrivateFieldSet4, __classPrivateFieldGet5, _FileFromPath_path, _FileFromPath_start, MESSAGE, FileFromPath;
 var init_fileFromPath = __esm({
@@ -105084,7 +105291,7 @@ var init_fileFromPath = __esm({
         });
       }
       async *stream() {
-        const { mtimeMs } = await fs7.stat(__classPrivateFieldGet5(this, _FileFromPath_path, "f"));
+        const { mtimeMs } = await fs8.stat(__classPrivateFieldGet5(this, _FileFromPath_path, "f"));
         if (mtimeMs > this.lastModified) {
           throw new import_node_domexception.default(MESSAGE, "NotReadableError");
         }
@@ -105106,13 +105313,13 @@ var init_fileFromPath = __esm({
 import { ReadStream as FsReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { ReadableStream as ReadableStream3 } from "node:stream/web";
-async function fileFromPath3(path10, ...args) {
+async function fileFromPath3(path11, ...args) {
   const { fileFromPath: _fileFromPath } = await Promise.resolve().then(() => (init_fileFromPath(), fileFromPath_exports));
   if (!fileFromPathWarned) {
-    console.warn(`fileFromPath is deprecated; use fs.createReadStream(${JSON.stringify(path10)}) instead`);
+    console.warn(`fileFromPath is deprecated; use fs.createReadStream(${JSON.stringify(path11)}) instead`);
     fileFromPathWarned = true;
   }
-  return await _fileFromPath(path10, ...args);
+  return await _fileFromPath(path11, ...args);
 }
 async function getMultipartRequestOptions2(form, opts) {
   const encoder = new FormDataEncoder(form);
@@ -105961,29 +106168,29 @@ var init_core = __esm({
       defaultIdempotencyKey() {
         return `stainless-node-retry-${uuid4()}`;
       }
-      get(path10, opts) {
-        return this.methodRequest("get", path10, opts);
+      get(path11, opts) {
+        return this.methodRequest("get", path11, opts);
       }
-      post(path10, opts) {
-        return this.methodRequest("post", path10, opts);
+      post(path11, opts) {
+        return this.methodRequest("post", path11, opts);
       }
-      patch(path10, opts) {
-        return this.methodRequest("patch", path10, opts);
+      patch(path11, opts) {
+        return this.methodRequest("patch", path11, opts);
       }
-      put(path10, opts) {
-        return this.methodRequest("put", path10, opts);
+      put(path11, opts) {
+        return this.methodRequest("put", path11, opts);
       }
-      delete(path10, opts) {
-        return this.methodRequest("delete", path10, opts);
+      delete(path11, opts) {
+        return this.methodRequest("delete", path11, opts);
       }
-      methodRequest(method, path10, opts) {
+      methodRequest(method, path11, opts) {
         return this.request(Promise.resolve(opts).then(async (opts2) => {
           const body = opts2 && isBlobLike(opts2?.body) ? new DataView(await opts2.body.arrayBuffer()) : opts2?.body instanceof DataView ? opts2.body : opts2?.body instanceof ArrayBuffer ? new DataView(opts2.body) : opts2 && ArrayBuffer.isView(opts2?.body) ? new DataView(opts2.body.buffer) : opts2?.body;
-          return { method, path: path10, ...opts2, body };
+          return { method, path: path11, ...opts2, body };
         }));
       }
-      getAPIList(path10, Page2, opts) {
-        return this.requestAPIList(Page2, { method: "get", path: path10, ...opts });
+      getAPIList(path11, Page2, opts) {
+        return this.requestAPIList(Page2, { method: "get", path: path11, ...opts });
       }
       calculateContentLength(body) {
         if (typeof body === "string") {
@@ -106002,10 +106209,10 @@ var init_core = __esm({
       }
       buildRequest(inputOptions, { retryCount = 0 } = {}) {
         const options = { ...inputOptions };
-        const { method, path: path10, query, headers = {} } = options;
+        const { method, path: path11, query, headers = {} } = options;
         const body = ArrayBuffer.isView(options.body) || options.__binaryRequest && typeof options.body === "string" ? options.body : isMultipartBody(options.body) ? options.body.body : options.body ? JSON.stringify(options.body, null, 2) : null;
         const contentLength = this.calculateContentLength(body);
-        const url = this.buildURL(path10, query);
+        const url = this.buildURL(path11, query);
         if ("timeout" in options)
           validatePositiveInteger("timeout", options.timeout);
         options.timeout = options.timeout ?? this.timeout;
@@ -106129,8 +106336,8 @@ var init_core = __esm({
         const request = this.makeRequest(options, null);
         return new PagePromise(this, request, Page2);
       }
-      buildURL(path10, query) {
-        const url = isAbsoluteURL(path10) ? new URL(path10) : new URL(this.baseURL + (this.baseURL.endsWith("/") && path10.startsWith("/") ? path10.slice(1) : path10));
+      buildURL(path11, query) {
+        const url = isAbsoluteURL(path11) ? new URL(path11) : new URL(this.baseURL + (this.baseURL.endsWith("/") && path11.startsWith("/") ? path11.slice(1) : path11));
         const defaultQuery = this.defaultQuery();
         if (!isEmptyObj(defaultQuery)) {
           query = { ...defaultQuery, ...query };
@@ -109152,8 +109359,8 @@ var init_state2 = __esm({
 });
 
 // server/src/sim/world.ts
-import fs8 from "node:fs";
-import path8 from "node:path";
+import fs9 from "node:fs";
+import path9 from "node:path";
 var World;
 var init_world2 = __esm({
   "server/src/sim/world.ts"() {
@@ -109222,8 +109429,8 @@ var init_world2 = __esm({
       }
       // ------------------------------------------------------------------ factory
       static loadProfiles() {
-        const file = path8.join(ROOT, "server/data/characters.json");
-        return JSON.parse(fs8.readFileSync(file, "utf8"));
+        const file = path9.join(ROOT, "server/data/characters.json");
+        return JSON.parse(fs9.readFileSync(file, "utf8"));
       }
       static freshState(cfg2, map, profiles) {
         const chars = {};
@@ -109552,9 +109759,9 @@ function findPath(map, from, to, blocked) {
     }
   }
   if (prev[goal] === -1) return null;
-  const path10 = [];
-  for (let c2 = goal; c2 !== start; c2 = prev[c2]) path10.push({ x: c2 % W3, y: Math.floor(c2 / W3) });
-  return path10.reverse();
+  const path11 = [];
+  for (let c2 = goal; c2 !== start; c2 = prev[c2]) path11.push({ x: c2 % W3, y: Math.floor(c2 / W3) });
+  return path11.reverse();
 }
 var MinHeap, DIRS2;
 var init_pathfinding = __esm({
@@ -110237,10 +110444,10 @@ function sell(w2, c2, shop) {
   const affordable = priced.filter((x2) => owner || x2.p <= c2.coins);
   if (!affordable.length) return null;
   const hungry = c2.needs.hunger < 55;
-  const pick4 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
-  let paid = owner ? 0 : pick4.p;
+  const pick5 = hungry ? [...affordable].sort((a2, b2) => b2.m.hunger - a2.m.hunger)[0] : [...affordable].sort((a2, b2) => a2.p - b2.p)[0];
+  let paid = owner ? 0 : pick5.p;
   let cheated = 0;
-  if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick4.p);
+  if (seller && !owner && shop === "market") cheated = maybeCheat(w2, seller, c2, pick5.p);
   paid += cheated;
   if (paid > c2.coins) paid = c2.coins;
   if (seller && !owner) {
@@ -110250,7 +110457,7 @@ function sell(w2, c2, shop) {
     spendCoins(w2, seller, Math.round(paid * 0.4), "supplies");
   } else if (!owner) spendCoins(w2, c2, paid, shop);
   if (cheated && paid) afterCheat(w2, seller, c2, cheated);
-  return { ...pick4.m, paid };
+  return { ...pick5.m, paid };
 }
 function maybeCheat(w2, seller, buyer, price) {
   if (!seller.profile.traits.includes("sly")) return 0;
@@ -110384,16 +110591,16 @@ function onCraftEvent(w2, c2, kind2, place, objKind) {
   p2[c2.id] = (p2[c2.id] ?? 0) + e2;
   if (p2[c2.id] >= m2.threshold) {
     const made = w2.state.items.filter((i2) => i2.kind === "creation" && i2.creator === c2.id && i2.sub === m2.sub).length + (w2.state.flags.craftArchived?.[c2.id] ?? 0);
-    const cap3 = m2.sub === "pumpkin" && made >= 12;
+    const cap4 = m2.sub === "pumpkin" && made >= 12;
     p2[c2.id] = 0;
-    if (!cap3) makeThing(w2, c2, m2);
+    if (!cap4) makeThing(w2, c2, m2);
   }
   if (kind2 === "used" && c2.id === "bea" && objKind === "dock" && !w2.state.flags.beaFish && w2.rng.chance(0.1)) {
     w2.state.flags.beaFish = true;
     catchFish(w2, c2);
   }
 }
-function pick3(w2, xs) {
+function pick4(w2, xs) {
   return w2.rng.pick(xs);
 }
 function freshName(w2, gen) {
@@ -110409,13 +110616,13 @@ function describe(w2, c2, m2) {
   switch (m2.sub) {
     case "invention":
       if (c2.id === "odd" && have === 0) return ODD_FIRST;
-      return { name: freshName(w2, () => `The ${pick3(w2, INV_ADJ)} ${pick3(w2, INV_NOUN)}`), desc: pick3(w2, INV_DESC) };
+      return { name: freshName(w2, () => `The ${pick4(w2, INV_ADJ)} ${pick4(w2, INV_NOUN)}`), desc: pick4(w2, INV_DESC) };
     case "book":
-      return { name: freshName(w2, () => `The ${pick3(w2, BOOK_A)} ${pick3(w2, BOOK_N)}`), desc: pick3(w2, BOOK_DESC) };
+      return { name: freshName(w2, () => `The ${pick4(w2, BOOK_A)} ${pick4(w2, BOOK_N)}`), desc: pick4(w2, BOOK_DESC) };
     case "pumpkin":
-      return { name: freshName(w2, () => `${pick3(w2, PUMP_NAMES)} the giant pumpkin`), desc: "Pip talks to it every morning. It has not replied yet." };
+      return { name: freshName(w2, () => `${pick4(w2, PUMP_NAMES)} the giant pumpkin`), desc: "Pip talks to it every morning. It has not replied yet." };
     case "recipe":
-      return { name: freshName(w2, () => `${c2.profile.name}'s ${pick3(w2, ["gingerbread", "plum cake", "barley soup", "honey scones", "cardamom buns", "rhubarb crumble"])} recipe card`), desc: "Written out neatly, with a coffee ring on the corner." };
+      return { name: freshName(w2, () => `${c2.profile.name}'s ${pick4(w2, ["gingerbread", "plum cake", "barley soup", "honey scones", "cardamom buns", "rhubarb crumble"])} recipe card`), desc: "Written out neatly, with a coffee ring on the corner." };
     default:
       return { name: `A ${m2.sub} by ${c2.profile.name}`, desc: "Handmade." };
   }
@@ -110434,8 +110641,8 @@ function addCreation(w2, item) {
 function addItem(w2, item) {
   const it2 = { ...item, id: w2.state.nextItemId++, tick: w2.state.tick, claimedBy: null };
   const mine = w2.state.items.filter((i2) => i2.kind === "creation" && i2.creator === item.creator && i2.sub === item.sub);
-  const cap3 = item.sub === "pumpkin" ? 3 : 8;
-  if (mine.length >= cap3) {
+  const cap4 = item.sub === "pumpkin" ? 3 : 8;
+  if (mine.length >= cap4) {
     const old = mine[0];
     w2.state.items.splice(w2.state.items.indexOf(old), 1);
     const arch = w2.state.flags.craftArchived ??= {};
@@ -110600,9 +110807,9 @@ function startMove(w2, c2, dest) {
     onArrive(w2, c2);
     return true;
   }
-  const path10 = findPath(w2.map, { x: c2.x, y: c2.y }, { x: dest.x, y: dest.y });
-  if (!path10) return false;
-  c2.path = path10;
+  const path11 = findPath(w2.map, { x: c2.x, y: c2.y }, { x: dest.x, y: dest.y });
+  if (!path11) return false;
+  c2.path = path11;
   c2.dest = dest;
   c2.status = "walking";
   setAction(c2, dest.label);
@@ -110712,21 +110919,21 @@ function useObjectNow(w2, c2, obj) {
   w2.onObjectUsed?.(c2, obj);
 }
 function speak(w2, c2, text, to, thought = false, exclude = []) {
-  const clean3 = truncate(text, 240);
-  c2.speech = { text: clean3, to, thought, tick: w2.state.tick };
+  const clean4 = truncate(text, 240);
+  c2.speech = { text: clean4, to, thought, tick: w2.state.tick };
   if (thought) {
-    w2.log("think", `${c2.profile.name} thinks: "${clean3}"`, { actors: [c2.id], place: c2.locationId ?? void 0, importance: 1 });
-    w2.remember(c2.id, `I thought: "${clean3}"`, { type: "thought", importance: 2.2, place: c2.locationId ?? void 0 });
+    w2.log("think", `${c2.profile.name} thinks: "${clean4}"`, { actors: [c2.id], place: c2.locationId ?? void 0, importance: 1 });
+    w2.remember(c2.id, `I thought: "${clean4}"`, { type: "thought", importance: 2.2, place: c2.locationId ?? void 0 });
     return;
   }
   const said = w2.recentSaid.get(c2.id) ?? [];
-  said.push(lineKey(clean3, to ? w2.name(to) : void 0));
+  said.push(lineKey(clean4, to ? w2.name(to) : void 0));
   if (said.length > 40) said.shift();
   w2.recentSaid.set(c2.id, said);
-  w2.log("say", `${c2.profile.name}${to ? ` (to ${w2.name(to)})` : ""}: "${clean3}"`, { actors: to ? [c2.id, to] : [c2.id], place: c2.locationId ?? void 0, importance: 2 });
+  w2.log("say", `${c2.profile.name}${to ? ` (to ${w2.name(to)})` : ""}: "${clean4}"`, { actors: to ? [c2.id, to] : [c2.id], place: c2.locationId ?? void 0, importance: 2 });
   for (const o2 of w2.nearbyChars(c2, 6)) {
     if (o2.status === "sleeping" || exclude.includes(o2.id)) continue;
-    w2.remember(o2.id, `${c2.profile.name} said${to ? ` to ${to === o2.id ? "me" : w2.name(to)}` : ""}: "${clean3}"`, { type: "observation", importance: to === o2.id ? 3 : 1.8, people: [c2.id], place: c2.locationId ?? void 0 });
+    w2.remember(o2.id, `${c2.profile.name} said${to ? ` to ${to === o2.id ? "me" : w2.name(to)}` : ""}: "${clean4}"`, { type: "observation", importance: to === o2.id ? 3 : 1.8, people: [c2.id], place: c2.locationId ?? void 0 });
   }
 }
 async function executeAction(w2, c2, a2) {
@@ -112598,20 +112805,20 @@ function profileFrom(w2, out, home) {
   const rng = w2.rng;
   return {
     id,
-    name: clean2(out.name, 30),
+    name: clean3(out.name, 30),
     age: out.age,
-    pronouns: clean2(out.pronouns, 20),
+    pronouns: clean3(out.pronouns, 20),
     appearance: { ...out.look, height: Math.round((0.9 + rng.next() * 0.2) * 100) / 100, build: Math.round((0.95 + rng.next() * 0.2) * 100) / 100 },
-    personality: clean2(out.personality, 400),
-    traits: out.traits.map((t2) => clean2(t2, 30)),
-    backstory: clean2(out.backstory, 500),
-    job: loc ? { title: clean2(out.jobTitle, 60), location: loc, start, end, wage: 2 } : null,
-    goals: { short: out.shortGoals.map((g2) => clean2(g2, 120)), long: out.longGoals.map((g2) => clean2(g2, 120)) },
-    quirks: out.quirks.map((q2) => clean2(q2, 120)),
-    speechStyle: clean2(out.speechStyle, 300),
+    personality: clean3(out.personality, 400),
+    traits: out.traits.map((t2) => clean3(t2, 30)),
+    backstory: clean3(out.backstory, 500),
+    job: loc ? { title: clean3(out.jobTitle, 60), location: loc, start, end, wage: 2 } : null,
+    goals: { short: out.shortGoals.map((g2) => clean3(g2, 120)), long: out.longGoals.map((g2) => clean3(g2, 120)) },
+    quirks: out.quirks.map((q2) => clean3(q2, 120)),
+    speechStyle: clean3(out.speechStyle, 300),
     home,
-    secret: { text: clean2(out.secret, 300), shame: 5, confession: `Between us... ${clean2(out.secret, 280)}` },
-    catchphrases: out.catchphrases.map((q2) => clean2(q2, 80))
+    secret: { text: clean3(out.secret, 300), shame: 5, confession: `Between us... ${clean3(out.secret, 280)}` },
+    catchphrases: out.catchphrases.map((q2) => clean3(q2, 80))
   };
 }
 async function maybeArrive(w2, finishedDay) {
@@ -112646,13 +112853,13 @@ async function maybeArrive(w2, finishedDay) {
   w2.state.flags.lastArrivalDay = finishedDay;
   (w2.state.flags.arrivals ??= []).push(profile.id);
   const job = profile.job ? ` and will be working as the ${profile.job.title.toLowerCase()} at the ${w2.locName(profile.job.location)}` : "";
-  w2.log("arrival", `${profile.name} has arrived in Tiny Town${job}. \u201C${clean2(out.arrivalLine, 200)}\u201D`, { actors: [profile.id], importance: 8 });
+  w2.log("arrival", `${profile.name} has arrived in Tiny Town${job}. \u201C${clean3(out.arrivalLine, 200)}\u201D`, { actors: [profile.id], importance: 8 });
   w2.addTimeline("arrival", `${profile.name} arrives`, `${profile.backstory}`, [profile.id]);
   w2.remember(profile.id, `I arrived in Tiny Town today and moved into ${w2.locName(home)}. ${out.arrivalLine}`, { importance: 8, place: home });
   for (const o2 of w2.chars) if (o2.id !== profile.id) w2.remember(o2.id, `A newcomer called ${profile.name} has moved to town (${profile.job?.title ?? "no fixed job"}).`, { importance: 5, people: [profile.id] });
   return true;
 }
-var JOB_HOURS, clean2;
+var JOB_HOURS, clean3;
 var init_newcomer2 = __esm({
   "server/src/sim/newcomer.ts"() {
     "use strict";
@@ -112664,7 +112871,7 @@ var init_newcomer2 = __esm({
     init_sanitize();
     init_src2();
     JOB_HOURS = { cafe: [9, 17], library: [10, 16], market: [9, 15], workshop: [9, 16], park: [9, 15] };
-    clean2 = (s2, n2) => cleanGenerated(s2, n2);
+    clean3 = (s2, n2) => cleanGenerated(s2, n2);
   }
 });
 
@@ -113483,7 +113690,7 @@ var init_newspaper = __esm({
 });
 
 // server/src/api/admin.ts
-import fs9 from "node:fs";
+import fs10 from "node:fs";
 function adminView(rt3) {
   const w2 = rt3.world;
   const mem = process.memoryUsage();
@@ -113498,7 +113705,7 @@ function adminView(rt3) {
       }
     }
     try {
-      if (w2.db.file !== ":memory:") for (const suffix of ["", "-wal"]) dbBytes += fs9.existsSync(w2.db.file + suffix) ? fs9.statSync(w2.db.file + suffix).size : 0;
+      if (w2.db.file !== ":memory:") for (const suffix of ["", "-wal"]) dbBytes += fs10.existsSync(w2.db.file + suffix) ? fs10.statSync(w2.db.file + suffix).size : 0;
     } catch {
     }
   }
@@ -113589,8 +113796,8 @@ if(tok)refresh();setInterval(()=>{if(tok&&!document.hidden)refresh()},5000);
 });
 
 // server/src/api/app.ts
-import fs10 from "node:fs";
-import path9 from "node:path";
+import fs11 from "node:fs";
+import path10 from "node:path";
 async function buildApp(rt3) {
   const app2 = (0, import_fastify2.default)({ logger: false, trustProxy: process.env.TRUST_PROXY === "1" });
   await app2.register(import_cors2.default, { origin: true });
@@ -113694,9 +113901,9 @@ async function buildApp(rt3) {
       rt3.visitorLeft();
     });
   });
-  const dist2 = path9.join(ROOT, "client/dist");
-  if (fs10.existsSync(path9.join(dist2, "town.html")) || fs10.existsSync(path9.join(dist2, "index.html"))) {
-    const entry2 = fs10.existsSync(path9.join(dist2, "town.html")) ? "town.html" : "index.html";
+  const dist2 = path10.join(ROOT, "client/dist");
+  if (fs11.existsSync(path10.join(dist2, "town.html")) || fs11.existsSync(path10.join(dist2, "index.html"))) {
+    const entry2 = fs11.existsSync(path10.join(dist2, "town.html")) ? "town.html" : "index.html";
     await app2.register(import_static2.default, { root: dist2, wildcard: false, index: entry2 });
     app2.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api")) return reply.code(404).send({ error: "not found" });

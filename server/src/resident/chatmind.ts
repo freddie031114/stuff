@@ -53,7 +53,7 @@ export function workingOn(f: ChatFacts): { line: string; parts: string[] } {
   if (f.project) parts.push(`My biggest aim right now is to ${low(f.project.text).replace(/^to /, '')}${f.project.why ? ` (${low(f.project.why)})` : ''}; I think I am ${Math.round(f.project.progress * 100)}% of the way there`);
   if (f.smallGoal) parts.push(`The small job in front of me is to ${low(f.smallGoal).replace(/^to /, '')}`);
   if (f.workshop) parts.push(`On my computer I am building ${f.workshop}`);
-  if (f.longWork) parts.push(f.longWork.replace(/^I am writing/, 'I am also writing').replace(/[.\s]+$/, ''));
+  if (f.longWork) parts.push(f.longWork.split(/(?<=\))\.\s+/)[0].replace(/^I am writing/, 'I am also writing').replace(/[.\s]+$/, ''));
   if (f.topic) parts.push(`This week I am following ${f.topic} in the news`);
   if (!parts.length) parts.push(f.intention ? low(f.intention).replace(/^today /, 'Today ') : `Nothing big at the moment: I am ${f.doing}, waiting to see what I get curious about`);
   const line = parts.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('. ').replace(/[.\s]*$/, '.');

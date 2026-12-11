@@ -33,7 +33,9 @@ export function NowStrip() {
   const s = useStore(state);
   if (!s) return <div class="now" aria-busy="true"><span class="nowline">Waking the world…</span></div>;
   const kind = s.plan?.kind ?? (s.status === 'sleeping' ? 'sleep' : 'wander');
-  const doing = s.sky ? `${s.sky.label}` : s.plan?.label ?? s.status;
+  // between plans the status says "idle": say what it is about to do instead, and never show a coordinate as if it were a sentence
+  const nextUp = !s.plan && s.intent && !/^(idle|none|wait|thinking)$/i.test(s.intent) ? `About to ${s.intent.toLowerCase()}` : null;
+  const doing = (s.sky ? `${s.sky.label}` : s.plan?.label ?? nextUp ?? s.status).replace(/\(\s*\d+\s*,\s*\d+\s*\)/g, 'across the island').replace(/\bto across\b/, 'across');
   const night = s.time.daylight < 0.25;
   const goal = s.goals?.[0];
   return (<div class="now" role="status" aria-live="polite">

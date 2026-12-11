@@ -132,3 +132,5 @@ One line each: decision, why.
 - 2026-12-11: Weekly follow habit is deterministic (no model call) and reads through the workstation like any Tier 0 read; headlines are filtered for violence, crime, finance, adult content and must mention the topic; drafts for the owner go through the existing `draft` approval path, at most one a day from the habit, never sent by the Resident.
 - 2026-12-11: Garden dressing and the wren/fox are drawn client-side from day count and season so they cost the server nothing and need no new state.
 
+- 2026-12-11: The panel Health view is read-only and fed by a 5-minute host snapshot file (ops/resident/health-snapshot.sh, systemd user timer) because the sandboxed app cannot look at the host; the file holds no secrets.
+- 2026-12-11: Talk answers draw only on real state (goal, workshop piece, long work, weekly topic, journal); the model is told to say it has not seen a thing rather than invent one, and the instinct fallback never repeats a recent reply and never shows coordinates.

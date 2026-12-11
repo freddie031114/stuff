@@ -52,3 +52,12 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] Off-box check could also confirm a recent backup exists on vpn2 (the first night's offsite copy arrives at 04:17 UTC 2026-12-11).
 - [x] Message 5/6 round: visitor chat via model, AI-disclaimer cleanup, sign-up proposal flow, persistent profile, vault bridge, filmstrip script (2026-12-11).
 - [ ] proot fake-root: waiting for the owner to run `ops/workstation/install-proot.sh`, then wire `proot -0` into the machine shell and test isolation.
+
+## Message 9 (set 2026-12-11)
+- [x] 1 fake root, 2 workshop, 3 share PNGs + off-box check + restore test (done in earlier runs).
+- [x] 4 Watch quality pass at 390 px (`scripts/watch-audit.mjs`; before/after in docs/screenshots/watch-before-* and watch-after-*): text under 12 px and controls under 44 px fixed; the strip says "About to ..." instead of "Idle"; coordinates never shown as a sentence; the look-it-up line has ten shapes (not live until the next deploy).
+- [x] 5 Chat quality: answers from real goal/workshop/long work/topic, ask chips on Talk, varied instinct replies (`chatmind.ts`).
+- [x] 6 Owner Health view on the panel (`health.ts`, `ops/resident/health-snapshot.sh`, timer `resident-health.timer`).
+- [ ] Winter loop: cold -> shelter -> branches -> cold fills most thoughts; give it cosy indoor things to do when warmth is fine (watch with `scripts/watch-audit.mjs`).
+- [ ] Health view could show the age of the offsite copy (today only the off-box timer on vpn2 checks it and sends ntfy).
+- [ ] A daily timelapse clip is still open (the /day card with a PNG exists).
