@@ -72,3 +72,21 @@ export function visitorReply(c: ReplyCtx): string {
   const hi = pick([`Hi ${c.name}.`, `${c.name}, hello.`, `Oh, ${c.name}.`, `Hello ${c.name}.`], c.seed + 7);
   return `${hi} ${body}${tail}`;
 }
+
+/**
+ * A new question of its own, from a concrete thing in front of it (something carried, the weather, the season): naive, short, never a lecture.
+ * `asked` is everything it has wondered before, so it never invents the same one twice. Null when every shape is used up.
+ */
+export function inventQuestion(things: string[], weather: string, season: string, seed: number, asked: string[]): string | null {
+  const clean = (x: string) => x.replace(/_/g, ' ');
+  const done = new Set(asked.map((q) => q.toLowerCase()));
+  const pool: string[] = [];
+  for (const t of things.map(clean)) {
+    if (t.length < 3) continue;
+    pool.push(`What is ${/^[aeiou]/i.test(t) ? 'an' : 'a'} ${t} made of?`, `Who first worked out how to use ${/s$/.test(t) ? t : 'a ' + t}?`, `Why does ${t} feel the way it does in my hand?`);
+  }
+  if (/rain|storm|fog|snow|mist|wind|aurora/.test(weather)) pool.push(`What makes ${weather === 'snow' ? 'snow' : weather === 'aurora' ? 'an aurora' : weather}?`);
+  pool.push(`Why is ${season} the way it is, and who decides?`);
+  const fresh = pool.filter((q) => !done.has(q.toLowerCase()));
+  return fresh.length ? fresh[Math.abs(Math.floor(seed)) % fresh.length] : null;
+}

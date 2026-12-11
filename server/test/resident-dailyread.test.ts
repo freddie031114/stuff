@@ -17,3 +17,14 @@ describe('story wording', () => {
     expect(phrases([m('weird', 'A moment')])[0]).toBe('had a moment worth remembering');
   });
 });
+
+import { inventQuestion } from '../src/resident/musings.js';
+describe('invented questions', () => {
+  it('asks about what it holds, never the same question twice, and runs out gracefully', () => {
+    const asked: string[] = [];
+    for (let i = 0; i < 30; i++) { const q = inventQuestion(['clay', 'stone_axe'], 'fog', 'winter', i, asked); if (!q) break; expect(asked).not.toContain(q); asked.push(q); }
+    expect(asked.length).toBeGreaterThanOrEqual(8);
+    expect(asked.some((q) => /stone axe/.test(q))).toBe(true);
+    expect(inventQuestion([], 'clear', 'summer', 1, ['Why is summer the way it is, and who decides?'])).toBeNull();
+  });
+});

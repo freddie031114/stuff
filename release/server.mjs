@@ -4941,6 +4941,27 @@ function pickHit(hits) {
   }
   return best;
 }
+function dailyRead(day2, seed = 0) {
+  const k2 = Math.abs(Math.floor(day2) + Math.floor(seed)) % 8;
+  switch (k2) {
+    case 0:
+      return { name: "news", arg: "science" };
+    case 1:
+      return { name: "iss", arg: "" };
+    case 2:
+      return { name: "weather", arg: FAR_PLACES[Math.abs(Math.floor(day2 / 8) * 3 + seed) % FAR_PLACES.length] };
+    case 3:
+      return { name: "space", arg: "" };
+    case 4:
+      return { name: "news", arg: "technology" };
+    case 5:
+      return { name: "weather", arg: FAR_PLACES[Math.abs(Math.floor(day2 / 8) * 3 + seed + 5) % FAR_PLACES.length] };
+    case 6:
+      return { name: "news", arg: "health" };
+    default:
+      return { name: "news", arg: "world" };
+  }
+}
 function concreteQuery(topic, things) {
   const clean3 = (x2) => x2.replace(/_/g, " ").trim();
   const t2 = topic ? clean3(topic) : "";
@@ -4948,7 +4969,7 @@ function concreteQuery(topic, things) {
   const thing = things.map(clean3).find((x2) => x2.length >= 3 && !ABSTRACT.has(x2.toLowerCase()));
   return thing ? `what is ${/^[aeiou]/i.test(thing) ? "an" : "a"} ${thing} and what is it used for` : null;
 }
-var NotesSchema, REFERENCE, NOT_READING, ABSTRACT, Learner;
+var NotesSchema, REFERENCE, NOT_READING, FAR_PLACES, ABSTRACT, Learner;
 var init_learn = __esm({
   "server/src/resident/outside/learn.ts"() {
     "use strict";
@@ -4962,6 +4983,7 @@ var init_learn = __esm({
     });
     REFERENCE = /(wikipedia\.org|wikimedia\.org|britannica\.com|\.edu(\.[a-z]{2})?$|\.gov(\.[a-z]{2})?$|nasa\.gov|bbc\.(co\.uk|com)|nationalgeographic\.com|kids\.|howstuffworks\.com|sciencefocus\.com|smithsonianmag\.com|khanacademy\.org|abc\.net\.au)/;
     NOT_READING = /(shop|store|cart|checkout|collections?|products?|buy|pricing|login|sign-?in|signup|windy\.com|pinterest|facebook|instagram|tiktok|youtube|youtu\.be|amazon|ebay|aliexpress|temu|booking\.com|\.(jbhifi|bunnings|kmart|target|walmart)\.)/;
+    FAR_PLACES = ["Reykjavik", "Nairobi", "Hobart", "Ulaanbaatar", "Lima", "Kathmandu", "Anchorage", "Cape Town", "Tromso", "Honolulu"];
     ABSTRACT = /* @__PURE__ */ new Set(["discovery", "discover", "observing", "observe", "exploring", "exploration", "building", "resting", "rest", "sleeping", "sleep", "learning", "walking", "foraging", "thinking", "curiosity", "making", "crafting", "carrying", "drinking", "eating", "waiting", "planning", "wandering", "comfort", "survival", "creation", "creating", "music", "singing", "looking", "reading", "research", "writing"]);
     Learner = class {
       constructor(r2, web, log = () => {
@@ -5498,7 +5520,8 @@ var init_story = __esm({
       gift: () => "was given a gift",
       chat: () => "had a chat"
     };
-    verb = (m2) => VERB[m2.kind] ? VERB[m2.kind](m2) : m2.title.toLowerCase();
+    VERB.gather = () => "came back with a good haul";
+    verb = (m2) => VERB[m2.kind] ? VERB[m2.kind](m2) : /^an? (moment|night|day)$/i.test(m2.title) ? `had ${m2.title.toLowerCase()} worth remembering` : m2.title.toLowerCase();
     join = (a2) => a2.length <= 1 ? a2[0] ?? "" : `${a2.slice(0, -1).join(", ")} and ${a2[a2.length - 1]}`;
     RAW_MARKERS = /jump to content|main menu|toggle the table|log in|sign up|create account|security verification|verif(y|ies) (that )?you|are not a bot|form fields|cookie|subscribe|skip to|privacy policy|javascript|captcha|dictionary|thesaurus/gi;
   }
@@ -9376,7 +9399,7 @@ var init_resident = __esm({
     init_interact();
     init_mind();
     MOMENT_SKIP = /* @__PURE__ */ new Set(["found", "wonder", "mystery", "mystery_solved", "goal", "journal", "holiday", "identity", "asked", "cannot"]);
-    MOMENT_TITLE = { discovery: "A discovery", build: "Built something", collapse: "A hard moment", sick: "Fell ill", harvest: "A harvest", visit: "A visitor", gift: "A gift", chat: "Someone to talk to", sale: "A sale", learned: "Learned something online", design: "A new design", make: "Made something", sleep: "A night" };
+    MOMENT_TITLE = { discovery: "A discovery", build: "Built something", collapse: "A hard moment", sick: "Fell ill", harvest: "A harvest", visit: "A visitor", gift: "A gift", chat: "Someone to talk to", sale: "A sale", learned: "Learned something online", design: "A new design", make: "Made something", sleep: "A night", gather: "A good haul" };
     FIRST_WAKING_TICKS = Math.round(2.5 * TICKS_PER_DAY);
     clamp4 = (v2, lo, hi) => Math.max(lo, Math.min(hi, v2));
     DELIBERATE_EVERY = 40;
@@ -9698,7 +9721,8 @@ var init_resident = __esm({
         if (n2.hunger < 35 || n2.thirst < 35 || n2.energy < 30 || n2.health < 50) return;
         if (this.lastHeadlineDay !== e2.time.day && n2.curiosity > 40) {
           this.lastHeadlineDay = e2.time.day;
-          this.workstation.enqueue({ do: "api", name: "news", arg: "science" });
+          const rd = dailyRead(e2.time.day, e2.state.seed % 8);
+          this.workstation.enqueue({ do: "api", name: rd.name, arg: rd.arg });
           return;
         }
         if (e2.tick - this.lastTrip < 180 || n2.curiosity < 55) return;

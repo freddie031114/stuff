@@ -69,6 +69,8 @@ export class Learner {
   /** questions whose reading could not be thought about yet; they rejoin the queue after a pause */
   later: string[] = [];
   private retries = new Map<string, number>();
+  /** the page opened for a question, kept a while so a retry after a foggy turn does not search and open it again */
+  private pages = new Map<string, { page: Awaited<ReturnType<WebGateway['readPage']>>; at: number }>();
   private laterAt = 0;
   learned = 0;
   /** called each life tick: re-queue a postponed question once the queue is empty and a few minutes have passed */
@@ -85,11 +87,17 @@ export class Learner {
     if (!query) return false;
     const r = this.r, e = r.engine, day = e.time.day;
     let hit; let page;
+    const cached = this.pages.get(query);
     try {
-      const hits = await this.web.search(query);
-      hit = pickHit(hits) ?? undefined;
-      if (!hit) { this.fail(query, 'I could not find anything useful.'); return true; }
-      page = await this.web.readPage(hit.url);
+      if (cached && Date.now() - cached.at < 45 * 60_000) page = cached.page; // a foggy retry reads the page it already opened
+      else {
+        const hits = await this.web.search(query);
+        hit = pickHit(hits) ?? undefined;
+        if (!hit) { this.fail(query, 'I could not find anything useful.'); return true; }
+        page = await this.web.readPage(hit.url);
+        this.pages.set(query, { page, at: Date.now() });
+        if (this.pages.size > 8) this.pages.delete(this.pages.keys().next().value as string);
+      }
     } catch (err) { this.fail(query, `The connection did not work (${(err as Error).message}).`); return true; }
     const host = new URL(page.url).hostname;
     const safe = safePageText(page);

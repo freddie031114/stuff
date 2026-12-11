@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { freshen } from './musings.js';
+import { freshen, inventQuestion } from './musings.js';
 import type { Learner } from './outside/learn.js';
 import { concreteQuery, dailyRead } from './outside/learn.js';
 import type { Outside } from './outside/index.js';
@@ -342,7 +342,12 @@ export class Resident {
       return;
     }
     if (e.tick - this.lastTrip < 180 || n.curiosity < 55) return;
-    const q = this.freshQuestion();
+    let q = this.freshQuestion();
+    if (!q && n.curiosity >= 55) { // the old questions are used up: wonder about something it is actually holding or seeing
+      const held = [...Object.keys(e.me.inventory).filter((k) => (e.me.inventory[k] ?? 0) > 0), ...e.state.ground.map((g) => g.item)];
+      const inv = inventQuestion(held, e.state.weather.kind, e.time.season, e.tick, this.mem.questions().map((x) => x.question));
+      if (inv) { this.mem.addQuestion(inv, e.time.day, 0.6); q = inv; }
+    }
     const taste = this.mem.presentTastes().filter((t: any) => t.affect > 0.3 && t.count >= 3 && String(t.topic).length >= 5)[0]?.topic;
     const goal = this.inner.active[0]?.text ?? (e.state.flags.goal as { text?: string } | undefined)?.text;
     const things = [...Object.keys(e.me.inventory).filter((k) => (e.me.inventory[k] ?? 0) > 0), ...e.state.ground.map((g) => g.item)];

@@ -157,6 +157,20 @@ describe('learning loop', () => {
     r.learner.releaseLater(Date.now() + 5 * 60_000);
     expect(r.learner.queue).toEqual(['what is interesting about discovery']);
   });
+  it('a foggy retry reads the page it already opened instead of searching again', async () => {
+    const web = new FakeWeb(); let searches = 0, reads = 0;
+    const s0 = web.search.bind(web), r0 = web.readPage.bind(web);
+    web.search = async (q: string) => { searches++; return s0(q); }; web.readPage = async (u: string) => { reads++; return r0(u); };
+    const r = mkR(); r.learner = new Learner(r, web);
+    (r.llm as any).provider = { name: 'fake' };
+    Object.defineProperty(r.llm, 'live', { get: () => true });
+    (r.llm as any).call = async (req: any) => ({ value: req.mock(), mocked: true });
+    r.learner.enqueue('how does sourdough work');
+    await r.learner.runOne();
+    r.learner.releaseLater(Date.now() + 5 * 60_000);
+    await r.learner.runOne();
+    expect([searches, reads]).toEqual([1, 1]);
+  });
   it('when the web is off, browse is a polite "cannot" and nothing else', () => {
     const r = mkR();
     r.perform({ type: 'browse', query: 'anything' });
