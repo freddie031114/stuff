@@ -85,6 +85,15 @@ ExecStart=$REPO/ops/resident/boot.sh
 [Install]
 WantedBy=default.target
 UNIT
+  cat > "$UD/resident-app.socket" <<SOCK
+[Unit]
+Description=The Resident's listening socket (kept open by systemd while the app restarts, so deploys do not show a 502)
+[Socket]
+ListenStream=127.0.0.1:$PORT
+Backlog=256
+[Install]
+WantedBy=sockets.target
+SOCK
   sc daemon-reload; sc enable resident-boot.service resident-app.service resident-tunnel.service >/dev/null 2>&1 || true; sc enable --now resident-backup.timer >/dev/null 2>&1 || true; echo "units written to $UD"
 }
 case "${1:-status}" in

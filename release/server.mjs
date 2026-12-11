@@ -340,6 +340,7 @@ function loadResidentConfig(env = process.env) {
     panelPassword: env.RESIDENT_PANEL_PASSWORD || "",
     webMode: ["fake", "on"].includes(env.RESIDENT_WEB ?? "") ? env.RESIDENT_WEB : "off",
     paidTierConfirmed: env.RESIDENT_PAID_TIER_CONFIRMED === "true",
+    visitorChatLlm: env.RESIDENT_VISITOR_CHAT_LLM === "true",
     allowBonus: env.RESIDENT_ALLOW_BONUS === "true",
     adminToken: env.ADMIN_TOKEN || ""
   };
@@ -9822,6 +9823,10 @@ var init_resident = __esm({
        */
       get withholdVisitors() {
         return this.llm.live && !this.cfg.paidTierConfirmed;
+      }
+      /** visitor CHAT (not Discord, not other visitor text) may reach the model if the owner accepted free-tier processing or the key is paid */
+      get withholdChat() {
+        return this.llm.live && !this.cfg.paidTierConfirmed && !this.cfg.visitorChatLlm;
       }
       tierSafe(text) {
         if (!this.withholdVisitors) return text;
@@ -81782,7 +81787,7 @@ var init_chat = __esm({
       status() {
         const r2 = this.r, me2 = r2.engine.me, n2 = me2.needs;
         const doing = me2.plan?.label || me2.status || "wandering about";
-        const model = r2.llm.resting ? "resting" : r2.withholdVisitors ? "withheld" : "live";
+        const model = r2.llm.resting ? "resting" : r2.withholdChat ? "withheld" : "live";
         let state = "free", line = `Right now: ${doing}. Feeling ${me2.mood.word}.`;
         if (/sleep/i.test(me2.status ?? "") || /sleep/i.test(me2.plan?.kind ?? "")) {
           state = "asleep";
@@ -81852,7 +81857,7 @@ var init_chat = __esm({
         } else if (st2.state === "resting" || !this.budgetOk(owner)) {
           text = this.restingReply(owner ? "" : who);
           status = "resting";
-        } else if (!owner && r2.withholdVisitors) {
+        } else if (!owner && r2.withholdChat) {
           text = this.withheldReply(who, s2.text);
           status = "withheld";
         } else text = await this.model(th, who, s2.text, s2.flags, owner, st2);
@@ -96145,7 +96150,13 @@ async function startResident(env = process.env) {
     registerPanel(a2, { r: r2, runner, desk, outside, chat });
   } });
   await outside.start();
-  await app2.listen({ port: cfg2.port, host: cfg2.host });
+  if (env.LISTEN_FDS === "1") {
+    await app2.ready();
+    await new Promise((ok, bad) => {
+      app2.server.once("error", bad);
+      app2.server.listen({ fd: 3 }, ok);
+    });
+  } else await app2.listen({ port: cfg2.port, host: cfg2.host });
   runner.start();
   console.log(`[resident] ${r2.me.name ?? "Unnamed"} is alive at ${r2.engine.time.label}. http://localhost:${cfg2.port}  (one tick every ${r2.secondsPerTick.toFixed(1)}s)`);
   let closing2 = false;

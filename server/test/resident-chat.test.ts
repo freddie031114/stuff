@@ -27,6 +27,16 @@ describe('Talk (chat)', () => {
     expect(res.ok && res.reply.text).toMatch(/I am an AI/);
     expect(r.mem.recentEpisodes(5).some((e) => e.kind === 'chat')).toBe(true);
   });
+  it('with the owner-accepted visitor-chat flag (free tier), visitors get real model answers but the text is still wrapped as untrusted data and Discord text stays withheld', async () => {
+    const { chat, calls, r } = mk({ RESIDENT_VISITOR_CHAT_LLM: 'true' });
+    const res = await chat.send('vis2', 'Sam', 'Hello! What are you doing right now?');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].dynamic).toMatch(/<visitor_message from="Sam"/);
+    expect(`${calls[0].stable ?? ''}${calls[0].dynamic}`).toMatch(/UNTRUSTED/i);
+    expect(res.ok && res.status).toBe('replied');
+    expect(r.withholdVisitors).toBe(true);
+    expect(r.tierSafe('<visitor_message from="Sam">hi</visitor_message>')).toContain('withheld');
+  });
   it('with a confirmed paid key it answers from its real state, wraps the visitor text as untrusted data, learns the name and remembers the talk', async () => {
     const { chat, calls, r } = mk({ RESIDENT_PAID_TIER_CONFIRMED: 'true' });
     const res = await chat.send('vis1', '', 'Hi, my name is Sam. What are you up to?');

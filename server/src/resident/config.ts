@@ -48,6 +48,8 @@ export interface ResidentConfig {
   webMode: string;
   /** the owner attests the provider key is on a PAID tier (visitor/Discord text may then be sent to it) */
   paidTierConfirmed: boolean;
+  /** the owner has accepted that visitor CHAT messages may be processed by a free-tier AI service (never Discord text) */
+  visitorChatLlm: boolean;
   allowBonus: boolean;
   adminToken: string;
 }
@@ -97,6 +99,7 @@ export function loadResidentConfig(env: NodeJS.ProcessEnv = process.env): Reside
     panelPassword: env.RESIDENT_PANEL_PASSWORD || '',
     webMode: ['fake', 'on'].includes(env.RESIDENT_WEB ?? '') ? (env.RESIDENT_WEB as string) : 'off',
     paidTierConfirmed: env.RESIDENT_PAID_TIER_CONFIRMED === 'true',
+    visitorChatLlm: env.RESIDENT_VISITOR_CHAT_LLM === 'true',
     allowBonus: env.RESIDENT_ALLOW_BONUS === 'true',
     adminToken: env.ADMIN_TOKEN || '',
   };

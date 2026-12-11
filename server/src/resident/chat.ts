@@ -48,7 +48,7 @@ export class ChatDesk {
   status(): ChatStatus {
     const r = this.r, me = r.engine.me, n = me.needs;
     const doing = me.plan?.label || me.status || 'wandering about';
-    const model: ChatStatus['model'] = r.llm.resting ? 'resting' : r.withholdVisitors ? 'withheld' : 'live';
+    const model: ChatStatus['model'] = r.llm.resting ? 'resting' : r.withholdChat ? 'withheld' : 'live';
     let state: ChatState = 'free', line = `Right now: ${doing}. Feeling ${me.mood.word}.`;
     if (/sleep/i.test(me.status ?? '') || /sleep/i.test(me.plan?.kind ?? '')) { state = 'asleep'; line = `Asleep (${doing}). Messages are kept and read in the morning.`; }
     else if (r.llm.resting) { state = 'resting'; line = `Resting: ${r.llm.stats.restReason ?? 'saving energy'}. It can still read what you write.`; }
@@ -107,7 +107,7 @@ export class ChatDesk {
     let text: string, status: 'replied' | 'asleep' | 'resting' | 'withheld' = 'replied';
     if (st.state === 'asleep' && !owner) { text = this.asleepReply(who); status = 'asleep'; }
     else if (st.state === 'resting' || !this.budgetOk(owner)) { text = this.restingReply(owner ? '' : who); status = 'resting'; }
-    else if (!owner && r.withholdVisitors) { text = this.withheldReply(who, s.text); status = 'withheld'; }
+    else if (!owner && r.withholdChat) { text = this.withheldReply(who, s.text); status = 'withheld'; }
     else text = await this.model(th, who, s.text, s.flags, owner, st);
     return this.finish(th, said, text, status, owner, who);
   }

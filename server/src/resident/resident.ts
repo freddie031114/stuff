@@ -227,6 +227,8 @@ export class Resident {
    * Discord forbids training on message content). Until then the model only learns that someone spoke.
    */
   get withholdVisitors() { return this.llm.live && !this.cfg.paidTierConfirmed; }
+  /** visitor CHAT (not Discord, not other visitor text) may reach the model if the owner accepted free-tier processing or the key is paid */
+  get withholdChat() { return this.llm.live && !this.cfg.paidTierConfirmed && !this.cfg.visitorChatLlm; }
   tierSafe(text: string): string {
     if (!this.withholdVisitors) return text;
     const who = text.match(/from="([^"]{0,24})"/)?.[1] ?? 'someone';

@@ -33,7 +33,10 @@ export async function startResident(env: NodeJS.ProcessEnv = process.env) {
   const outside = new Outside(r, desk, env);
   const app = await buildResidentApp({ r, runner, desk, chat, extra: (a) => { registerPanel(a, { r, runner, desk, outside, chat }); } });
   await outside.start();
-  await app.listen({ port: cfg.port, host: cfg.host });
+  // Under systemd socket activation (resident-app.socket) the listening socket belongs to systemd, so connections wait in its queue
+  // while the app restarts: a deploy no longer shows the visitor a 502. Otherwise listen on the configured port as usual.
+  if (env.LISTEN_FDS === '1') { await app.ready(); await new Promise<void>((ok, bad) => { app.server.once('error', bad); app.server.listen({ fd: 3 }, ok); }); }
+  else await app.listen({ port: cfg.port, host: cfg.host });
   runner.start();
   console.log(`[resident] ${r.me.name ?? 'Unnamed'} is alive at ${r.engine.time.label}. http://localhost:${cfg.port}  (one tick every ${r.secondsPerTick.toFixed(1)}s)`);
   let closing = false;

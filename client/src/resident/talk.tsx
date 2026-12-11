@@ -60,6 +60,7 @@ export function Talk() {
       {busy && <div class="bub kami typing" aria-label={`${nm} is thinking`}><i /><i /><i /></div>}
     </div>
     {st?.model === 'withheld' && <p class="note tnote">{nm} can only give simple answers to visitors for now: its thinking about what strangers write is switched off until its keeper allows it. Everything you write is still kept and remembered.</p>}
+    {st?.model === 'live' && <p class="note tnote small">Messages may be processed by a free-tier AI service so that {nm} can answer.</p>}
     {err && <p class="flash" role="alert">{err}</p>}
     <div class="tinput">
       <input class="tname" value={name} maxLength={24} placeholder="Your name (optional)" aria-label="Your name" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
