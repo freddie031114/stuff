@@ -127,3 +127,6 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 
 ## 2026-12-11 (engineer chat session, ~13:00 Taiwan 12:55 UTC)
 - CLAIMED by the live engineer chat session: **message 15 item 5, layer 3 (computer-to-world data bridge: `server/src/resident/bridge.ts`, folder `to-world`, JSON definitions and short notes only, no code)**. Do not build it in parallel; it will be committed shortly from a separate worktree. Everything else in messages 15 and 16 is free for the unattended run.
+
+## 2026-12-11 (inbox run, started ~13:15 UTC, unattended session for message 18)
+- CLAIMED by the unattended inbox run: **message 17 (simple creatures, `creatures.ts`) and message 18 (neighbors, wonders ladder extension, audience role, daily episode, prune)**. Working in a separate git worktree (`~/work/wt-m18`) so the interactive session's uncommitted message-16 work (sitelife) in the main folder is not disturbed. Message 16 stays with the interactive session.
