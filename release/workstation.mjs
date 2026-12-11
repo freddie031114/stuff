@@ -1080,6 +1080,34 @@ ${pageForModel(r.text).text}
       });
       return;
     }
+    if (req.method === "POST" && req.url === "/render") {
+      let b = "";
+      req.on("data", (c) => {
+        b += c;
+        if (b.length > 24e3) req.destroy();
+      });
+      req.on("end", async () => {
+        let j;
+        try {
+          j = JSON.parse(b);
+        } catch {
+          return send(400, { error: "bad json" });
+        }
+        if (stopped() || busy || !o.browser.render || typeof j.html !== "string") return send(503, { error: "not available" });
+        busy = true;
+        let png = null;
+        try {
+          png = await o.browser.render(j.html, 1200, 630);
+        } finally {
+          busy = false;
+        }
+        if (!png) return send(503, { error: "could not draw it" });
+        res.statusCode = 200;
+        res.setHeader("content-type", "image/png");
+        res.end(png);
+      });
+      return;
+    }
     if (req.method === "POST" && req.url === "/act") {
       let b = "";
       req.on("data", (c) => {
@@ -1158,7 +1186,7 @@ var PlaywrightBrowser = class {
       return route.continue();
     });
     this.ctx.on("page", (p) => {
-      if (this.page && p !== this.page) void p.close().catch(() => {
+      if (this.page && p !== this.page && !this.rendering) void p.close().catch(() => {
       });
     });
     this.page = await this.ctx.newPage();
@@ -1258,6 +1286,27 @@ var PlaywrightBrowser = class {
     await this.page.goBack({ timeout: 8e3 }).catch(() => {
     });
     return this.snapshot();
+  }
+  rendering = false;
+  /** a share card: HTML with a locked-down policy (no scripts, no network, inline styles and data: images only) drawn in its own tab */
+  async render(html, width = 1200, height = 630) {
+    if (this.rendering || !this.ctx) return null;
+    this.rendering = true;
+    let p;
+    try {
+      p = await this.ctx.newPage();
+      await p.setViewportSize({ width, height });
+      await p.setContent(`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">${html.slice(0, 2e4)}`, { waitUntil: "load", timeout: 8e3 });
+      return await p.screenshot({ type: "png", clip: { x: 0, y: 0, width, height } });
+    } catch {
+      return null;
+    } finally {
+      try {
+        await p?.close();
+      } catch {
+      }
+      this.rendering = false;
+    }
   }
   async screenshot() {
     try {

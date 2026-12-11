@@ -206,6 +206,17 @@ export function createWorkstation(o: WorkerOpts) {
       });
       return;
     }
+    if (req.method === 'POST' && req.url === '/render') {
+      let b = ''; req.on('data', (c) => { b += c; if (b.length > 24_000) req.destroy(); });
+      req.on('end', async () => {
+        let j: any; try { j = JSON.parse(b); } catch { return send(400, { error: 'bad json' }); }
+        if (stopped() || busy || !o.browser.render || typeof j.html !== 'string') return send(503, { error: 'not available' });
+        busy = true; let png: Buffer | null = null; try { png = await o.browser.render(j.html, 1200, 630); } finally { busy = false; }
+        if (!png) return send(503, { error: 'could not draw it' });
+        res.statusCode = 200; res.setHeader('content-type', 'image/png'); res.end(png);
+      });
+      return;
+    }
     if (req.method === 'POST' && req.url === '/act') {
       let b = ''; req.on('data', (c) => { b += c; if (b.length > 300_000) req.destroy(); });
       req.on('end', async () => { let j: any; try { j = JSON.parse(b); } catch { return send(400, { ok: false, error: 'bad json' }); } send(200, await act(j)); });

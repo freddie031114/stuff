@@ -146,3 +146,18 @@ describe('workstation reader (no JavaScript, no real browser)', () => {
     expect(extractLinks('<a href="javascript:alert(1)">x</a><a href="/a">A</a><a href="/a">dup</a>', 'https://e.org/').map((l) => l.href)).toEqual(['https://e.org/a']);
   });
 });
+
+describe('share-card rendering', () => {
+  it('draws a card through the browser, needs the token, and refuses when frozen', async () => {
+    const { FakeBrowser } = await import('../src/resident/workstation/browser');
+    const b = new FakeBrowser(); const w = createWorkstation({ token: 'tok-render', browser: b, workspace: fs.mkdtempSync(path.join(os.tmpdir(), 'wsr-')) } as any);
+    await new Promise<void>((ok) => w.server.listen(0, '127.0.0.1', ok)); const port = (w.server.address() as any).port;
+    try {
+      const post = (tok: string, body: unknown) => fetch(`http://127.0.0.1:${port}/render`, { method: 'POST', headers: { authorization: `Bearer ${tok}` }, body: JSON.stringify(body) });
+      expect((await post('wrong', { html: '<p>x</p>' })).status).toBe(401);
+      const ok = await post('tok-render', { html: '<p>x</p>' }); expect(ok.status).toBe(200); expect(ok.headers.get('content-type')).toBe('image/png'); expect(b.renders).toHaveLength(1);
+      expect((await post('tok-render', { nothtml: 1 })).status).toBe(503);
+      fs.writeFileSync(w.stopFile, 'x'); expect((await post('tok-render', { html: '<p>y</p>' })).status).toBe(503); expect(b.renders).toHaveLength(1);
+    } finally { await w.close(); }
+  });
+});

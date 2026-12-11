@@ -12,7 +12,7 @@ import type { WsAction, WsResult, WsState, WsView } from './types.js';
  *  - screens everything again before it reaches the model (page text is data, never instructions)
  *  - feeds what it learns into episodes, the journal and the next prompt, and exposes a public, sanitised view for the watch page
  */
-export interface WsGateway { act(a: WsAction): Promise<WsResult>; sites?(body: unknown): Promise<any>; admin?(body: unknown): Promise<any>; site?(path: string): Promise<{ type: string; body: Buffer } | null>; state(): Promise<WsState | null>; screen(): Promise<Buffer | null>; setStopped(on: boolean): Promise<boolean> }
+export interface WsGateway { act(a: WsAction): Promise<WsResult>; render?(html: string): Promise<Buffer | null>; sites?(body: unknown): Promise<any>; admin?(body: unknown): Promise<any>; site?(path: string): Promise<{ type: string; body: Buffer } | null>; state(): Promise<WsState | null>; screen(): Promise<Buffer | null>; setStopped(on: boolean): Promise<boolean> }
 
 export const MACHINE_ACTIONS = new Set(['sh', 'jobs', 'job_log', 'job_stop', 'put', 'cat', 'ls', 'edit', 'install', 'cron', 'snapshot', 'restore', 'reset']);
 
@@ -25,6 +25,7 @@ export class RemoteWorkstation implements WsGateway {
     try { const r = await this.call('/act', { method: 'POST', body: JSON.stringify(a) }); return r.ok ? ((await r.json()) as WsResult) : { ok: false, error: `the computer answered ${r.status}` }; }
     catch (e) { return { ok: false, error: `could not reach the computer (${(e as Error).message.slice(0, 80)})` }; }
   }
+  async render(html: string): Promise<Buffer | null> { try { const r = await this.call('/render', { method: 'POST', body: JSON.stringify({ html }) }, 15_000); return r.status === 200 ? Buffer.from(await r.arrayBuffer()) : null; } catch { return null; } }
   async state() { try { const r = await this.call('/state', {}, 8000); return r.ok ? ((await r.json()) as WsState) : null; } catch { return null; } }
   async screen() { try { const r = await this.call('/screen', {}, 8000); return r.status === 200 ? Buffer.from(await r.arrayBuffer()) : null; } catch { return null; } }
   async sites(body: unknown): Promise<any> { try { const r = await this.call('/machine/sites', { method: 'POST', body: JSON.stringify(body) }, 8000); return await r.json(); } catch { return { ok: false, error: 'could not reach the computer' }; } }
@@ -87,6 +88,8 @@ export class Workstation {
   }
 
   get gateway(): WsGateway { return this.gw; }
+  /** draws a share-preview card on the computer; null when it is off, frozen or busy (callers fall back to the plain icon) */
+  async renderCard(html: string): Promise<Buffer | null> { if (this.frozen || !this.gw.render) return null; return this.gw.render(html); }
   get frozen() { return this.r.killed || this.tools.mode('computer') === 'off' || !!this.last?.stopped; }
   enqueue(a: WsAction): boolean { if (this.queue.length >= MAX_QUEUE) return false; this.queue.push(a); return true; }
 

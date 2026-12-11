@@ -4,7 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
-import { renderMomentCard, renderDayCard, renderWorkCard, baseUrl } from './share.js';
+import { renderMomentCard, renderDayCard, renderWorkCard, baseUrl, momentImageHtml, dayImageHtml } from './share.js';
 import { ROOT } from '../config.js';
 import type { Resident } from './resident.js';
 import { RateLimiter } from './safety.js';
@@ -87,6 +87,20 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get('/api/blog', async () => blogPosts(r));
   app.get('/blog', async (_req, reply) => reply.type('text/html; charset=utf-8').send(renderBlog(r)));
   app.get<{ Params: { id: string } }>('/blog/:id', async (req, reply) => reply.type('text/html; charset=utf-8').send(renderBlog(r, { post: Number(req.params.id) || -1 })));
+  // share-preview pictures: drawn once on the Resident's computer, kept in memory; if it is busy or off we answer with the plain icon
+  const og = new Map<string, { png: Buffer; at: number }>();
+  const ogSend = async (key: string, html: string | null, reply: any) => {
+    if (!html) return reply.code(404).send({ error: 'unknown' });
+    let hit = og.get(key);
+    if (!hit || Date.now() - hit.at > 6 * 3600_000) {
+      const png = await r.workstation?.renderCard(html).catch(() => null);
+      if (png) { hit = { png, at: Date.now() }; og.set(key, hit); if (og.size > 80) og.delete(og.keys().next().value as string); }
+    }
+    if (!hit) return reply.code(302).header('cache-control', 'no-store').header('location', '/icon-512.png').send();
+    return reply.type('image/png').header('cache-control', 'public, max-age=3600').send(hit.png);
+  };
+  app.get<{ Params: { id: string } }>('/og/moment/:id.png', async (req, reply) => { const id = Number(req.params.id); return ogSend(`m${id}`, Number.isInteger(id) ? momentImageHtml(r, id) : null, reply); });
+  app.get<{ Params: { n: string } }>('/og/day/:n.png', async (req, reply) => { const n = Number(req.params.n); return ogSend(`d${n}`, Number.isInteger(n) ? dayImageHtml(r, n) : null, reply); });
   app.get<{ Params: { id: string } }>('/moment/:id', async (req, reply) => { const h = renderMomentCard(r, Number(req.params.id), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such moment'); });
   app.get<{ Params: { n: string } }>('/day/:n', async (req, reply) => { const h = renderDayCard(r, Number(req.params.n), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such day'); });
   app.get('/api/works', async () => r.works.list(30));

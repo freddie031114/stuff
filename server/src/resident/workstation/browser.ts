@@ -25,6 +25,8 @@ export interface Browser {
   back(): Promise<WsView>;
   read(): WsView;
   screenshot(): Promise<Buffer | null>;
+  /** draw a small, script-free HTML card to a PNG (used for share previews); never touches the page being browsed */
+  render?(html: string, width: number, height: number): Promise<Buffer | null>;
   download?(link: number, confirmed: boolean, save: (name: string, data: Buffer) => string): Promise<string>;
   current(): { url: string; title: string };
   close(): Promise<void>;
@@ -126,4 +128,6 @@ export class FakeBrowser extends Base implements Browser {
   async submit(confirmed: boolean) { if (!this.forms) throw new Refused('there is no form here'); if (!confirmed) throw new NeedsApproval('submit', `Submit the form on ${this.url} (${Object.keys(this.typed).join(', ') || 'empty'})`); this.submitted++; this.calls.push('submit'); return this.view(); }
   async back() { const u = this.history.pop(); if (!u) throw new Refused('there is nothing to go back to'); const keep = [...this.history]; const v = this.load(u); this.history = keep; return v; }
   async screenshot() { this.shots++; return this.url ? Buffer.from([0xff, 0xd8, 0xff, 0xd9]) : null; }
+  renders: string[] = [];
+  async render(html: string) { this.renders.push(html); return Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); }
 }

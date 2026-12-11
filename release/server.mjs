@@ -5438,6 +5438,14 @@ var init_client = __esm({
           return { ok: false, error: `could not reach the computer (${e2.message.slice(0, 80)})` };
         }
       }
+      async render(html) {
+        try {
+          const r2 = await this.call("/render", { method: "POST", body: JSON.stringify({ html }) }, 15e3);
+          return r2.status === 200 ? Buffer.from(await r2.arrayBuffer()) : null;
+        } catch {
+          return null;
+        }
+      }
       async state() {
         try {
           const r2 = await this.call("/state", {}, 8e3);
@@ -5574,6 +5582,11 @@ var init_client = __esm({
       machineDay = { day: -1, n: 0 };
       get gateway() {
         return this.gw;
+      }
+      /** draws a share-preview card on the computer; null when it is off, frozen or busy (callers fall back to the plain icon) */
+      async renderCard(html) {
+        if (this.frozen || !this.gw.render) return null;
+        return this.gw.render(html);
       }
       get frozen() {
         return this.r.killed || this.tools.mode("computer") === "off" || !!this.last?.stopped;
@@ -82040,11 +82053,11 @@ var require_static = __commonJS({
 
 // server/src/resident/share.ts
 function page(opts) {
-  const url = `${opts.base}${opts.path}`, img = `${opts.base}/icon-512.png`;
+  const url = `${opts.base}${opts.path}`, img = opts.image ? `${opts.base}${opts.image}` : `${opts.base}/icon-512.png`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.desc)}"><link rel="canonical" href="${esc(url)}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="The Resident"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${esc(opts.title)}"><meta name="twitter:description" content="${esc(opts.desc)}"><meta name="twitter:image" content="${esc(img)}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="The Resident"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="${opts.image ? 1200 : 512}"><meta property="og:image:height" content="${opts.image ? 630 : 512}">
+<meta name="twitter:card" content="${opts.image ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${esc(opts.title)}"><meta name="twitter:description" content="${esc(opts.desc)}"><meta name="twitter:image" content="${esc(img)}">
 <meta name="theme-color" content="#1b1826">
 <style>body{margin:0;background:#14161b;color:#eceef2;font:17px/1.55 Georgia,serif}main{max-width:34rem;margin:0 auto;padding:1.4rem 1.1rem 4rem}small{font:13px system-ui;color:#a3a9b8;text-transform:uppercase;letter-spacing:.06em}h1{font-size:1.5rem;margin:.3rem 0 .6rem}p{margin:.4rem 0 1rem}.card{background:#1c1f27;border:1px solid #2f3441;border-radius:16px;padding:1rem 1.1rem}a.go{display:inline-block;background:#25507f;border:1px solid #338ced;color:#fff;padding:.7rem 1.2rem;border-radius:10px;text-decoration:none;font:600 16px system-ui}.ai{font:13px system-ui;color:#a3a9b8;margin-top:1.4rem}li{margin:.3rem 0}</style></head>
 <body><main><small>${esc(opts.sub)}</small><div class="card"><h1>${esc(opts.heading)}</h1>${opts.body}</div><p style="margin-top:1.2rem"><a class="go" href="${esc(opts.open)}">Watch ${esc(opts.name)} live</a></p>
@@ -82063,7 +82076,8 @@ function renderMomentCard(r2, id, base) {
     heading: m2.title,
     sub: `${m2.label} \xB7 feeling ${m2.mood}`,
     body: `<p>${esc(m2.text)}</p>`,
-    open: `/?moment=${m2.id}`
+    open: `/?moment=${m2.id}`,
+    image: `/og/moment/${m2.id}.png`
   });
 }
 function renderDayCard(r2, dayNumber, base) {
@@ -82082,7 +82096,8 @@ function renderDayCard(r2, dayNumber, base) {
     heading: `Day ${dayNumber}`,
     sub: f2.mood ? `feeling ${f2.mood}` : "a day in the world",
     body: `<p>${esc(f2.text)}</p>${list2 ? `<ul>${list2}</ul>` : ""}`,
-    open: "/"
+    open: "/",
+    image: `/og/day/${dayNumber}.png`
   });
 }
 function baseUrl(headers, fallback = "http://localhost") {
@@ -82108,7 +82123,27 @@ function renderWorkCard(r2, id, base) {
     open: "/#gallery"
   });
 }
-var clip, cap2;
+function cardImage(o2) {
+  const t2 = clip(o2.title, 70), body = clip(o2.text, 230);
+  return `<body style="margin:0;width:1200px;height:630px;overflow:hidden;background:linear-gradient(135deg,hsl(${o2.hue} 40% 14%),hsl(${(o2.hue + 40) % 360} 45% 24%));color:#f4f1ea;font-family:Georgia,'DejaVu Serif',serif">
+<div style="position:absolute;left:70px;top:60px;right:70px;bottom:60px;display:flex;flex-direction:column;justify-content:space-between">
+<div style="font:600 28px/1 'DejaVu Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:hsl(${o2.hue} 70% 78%)">${esc(o2.kicker)}</div>
+<div><div style="font-size:${t2.length > 40 ? 58 : 72}px;line-height:1.1;font-weight:700">${esc(t2)}</div><div style="margin-top:26px;font-size:32px;line-height:1.4;color:#d8d3c6">${esc(body)}</div></div>
+<div style="display:flex;justify-content:space-between;font:26px 'DejaVu Sans',sans-serif;color:#b9b4a6"><span>${esc(o2.name)}</span><span>watch live</span></div></div></body>`;
+}
+function momentImageHtml(r2, id) {
+  const m2 = r2.moments.get(id);
+  if (!m2) return null;
+  return cardImage({ name: r2.me.name ?? "The Resident", kicker: `${m2.label} \xB7 ${m2.kind}`, title: m2.title, text: m2.text, hue: HUES[m2.mood] ?? 200 });
+}
+function dayImageHtml(r2, dayNumber) {
+  const d2 = dayNumber - 1, now = r2.engine.time.day;
+  if (!(d2 >= 0 && d2 <= now)) return null;
+  const f2 = storyFeed(r2, { days: now - d2 + 1 }).find((x2) => x2.day === d2);
+  if (!f2) return null;
+  return cardImage({ name: r2.me.name ?? "The Resident", kicker: f2.mood ? `feeling ${f2.mood}` : "a day in the world", title: `Day ${dayNumber}`, text: f2.text, hue: HUES[f2.mood ?? ""] ?? 200 });
+}
+var clip, cap2, HUES;
 var init_share = __esm({
   "server/src/resident/share.ts"() {
     "use strict";
@@ -82116,6 +82151,7 @@ var init_share = __esm({
     init_works();
     clip = (t2, n2) => t2.length > n2 ? t2.slice(0, n2 - 1).trimEnd() + "\u2026" : t2;
     cap2 = (s2) => s2.charAt(0).toUpperCase() + s2.slice(1);
+    HUES = { calm: 205, happy: 45, joyful: 45, content: 150, curious: 280, tired: 230, sad: 220, lonely: 240, anxious: 20, proud: 35, amused: 320 };
   }
 });
 
@@ -82224,6 +82260,29 @@ async function buildResidentApp(d2) {
   app2.get("/api/blog", async () => blogPosts(r2));
   app2.get("/blog", async (_req, reply) => reply.type("text/html; charset=utf-8").send(renderBlog(r2)));
   app2.get("/blog/:id", async (req, reply) => reply.type("text/html; charset=utf-8").send(renderBlog(r2, { post: Number(req.params.id) || -1 })));
+  const og = /* @__PURE__ */ new Map();
+  const ogSend = async (key, html, reply) => {
+    if (!html) return reply.code(404).send({ error: "unknown" });
+    let hit = og.get(key);
+    if (!hit || Date.now() - hit.at > 6 * 36e5) {
+      const png = await r2.workstation?.renderCard(html).catch(() => null);
+      if (png) {
+        hit = { png, at: Date.now() };
+        og.set(key, hit);
+        if (og.size > 80) og.delete(og.keys().next().value);
+      }
+    }
+    if (!hit) return reply.code(302).header("cache-control", "no-store").header("location", "/icon-512.png").send();
+    return reply.type("image/png").header("cache-control", "public, max-age=3600").send(hit.png);
+  };
+  app2.get("/og/moment/:id.png", async (req, reply) => {
+    const id = Number(req.params.id);
+    return ogSend(`m${id}`, Number.isInteger(id) ? momentImageHtml(r2, id) : null, reply);
+  });
+  app2.get("/og/day/:n.png", async (req, reply) => {
+    const n2 = Number(req.params.n);
+    return ogSend(`d${n2}`, Number.isInteger(n2) ? dayImageHtml(r2, n2) : null, reply);
+  });
   app2.get("/moment/:id", async (req, reply) => {
     const h2 = renderMomentCard(r2, Number(req.params.id), baseUrl(req.headers));
     return h2 ? reply.type("text/html; charset=utf-8").send(h2) : reply.code(404).type("text/plain").send("No such moment");

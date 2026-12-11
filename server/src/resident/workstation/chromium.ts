@@ -53,7 +53,7 @@ export class PlaywrightBrowser implements Browser {
       if (!checkUrl(u).ok) return route.abort();
       return route.continue();
     });
-    this.ctx.on('page', (p: any) => { if (this.page && p !== this.page) void p.close().catch(() => {}); });
+    this.ctx.on('page', (p: any) => { if (this.page && p !== this.page && !this.rendering) void p.close().catch(() => {}); });
     this.page = await this.ctx.newPage();
     this.page.on('dialog', (d: any) => d.dismiss().catch(() => {}));
   }
@@ -114,6 +114,17 @@ export class PlaywrightBrowser implements Browser {
     return this.snapshot();
   }
   async back() { await this.page.goBack({ timeout: 8000 }).catch(() => {}); return this.snapshot(); }
+  private rendering = false;
+  /** a share card: HTML with a locked-down policy (no scripts, no network, inline styles and data: images only) drawn in its own tab */
+  async render(html: string, width = 1200, height = 630): Promise<Buffer | null> {
+    if (this.rendering || !this.ctx) return null;
+    this.rendering = true; let p: any;
+    try {
+      p = await this.ctx.newPage(); await p.setViewportSize({ width, height });
+      await p.setContent(`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">${html.slice(0, 20_000)}`, { waitUntil: 'load', timeout: 8000 });
+      return (await p.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } })) as Buffer;
+    } catch { return null; } finally { try { await p?.close(); } catch { /* gone */ } this.rendering = false; }
+  }
   async screenshot() { try { return (await this.page.screenshot({ type: 'jpeg', quality: 55 })) as Buffer; } catch { return null; } }
   async download(link: number, confirmed: boolean, save: (name: string, data: Buffer) => string) {
     const l = this.links.find((x) => x.n === link); if (!l) throw new Refused('there is no such link on this page');

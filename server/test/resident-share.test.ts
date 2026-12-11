@@ -47,3 +47,29 @@ describe('shareable cards', () => {
     expect(baseUrl({ host: 'evil"><script>' }, 'http://fallback')).toBe('http://fallback');
   });
 });
+
+describe('share-preview pictures', () => {
+  it('cards point at a 1200x630 picture; it is drawn on the computer, cached, and falls back to the icon when the computer is off', async () => {
+    const m = r.moments.list({ minIntensity: 1, limit: 1 })[0];
+    const page = await app.inject({ url: `/moment/${m.id}`, headers: { host: 'example.org', 'x-forwarded-proto': 'https' } });
+    expect(page.body).toContain(`https://example.org/og/moment/${m.id}.png`); expect(page.body).toContain('summary_large_image');
+    // no computer connected: the plain icon
+    const none = await app.inject({ url: `/og/moment/${m.id}.png` }); expect(none.statusCode).toBe(302); expect(none.headers.location).toBe('/icon-512.png');
+    // a computer that can draw
+    const drawn: string[] = [];
+    (r as any).workstation = { renderCard: async (h: string) => { drawn.push(h); return Buffer.from([0x89, 0x50, 0x4e, 0x47]); } };
+    const a = await app.inject({ url: `/og/moment/${m.id}.png` }); expect(a.statusCode).toBe(200); expect(a.headers['content-type']).toBe('image/png');
+    await app.inject({ url: `/og/moment/${m.id}.png` }); expect(drawn).toHaveLength(1); // cached
+    expect(drawn[0]).toContain('watch live'); expect(drawn[0]).not.toMatch(/<script/i);
+    const d = await app.inject({ url: '/og/day/2.png' }); expect([200, 404]).toContain(d.statusCode);
+    expect((await app.inject({ url: '/og/moment/999999.png' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/og/moment/abc.png' })).statusCode).toBe(404);
+    (r as any).workstation = undefined;
+  });
+  it('the card html escapes the text it draws', async () => {
+    const m = r.moments.add({ kind: 'creation', title: 'A <i>x</i>', text: '<script>alert(1)</script>', intensity: 6 });
+    let html = ''; (r as any).workstation = { renderCard: async (h: string) => { html = h; return Buffer.from([1]); } };
+    await app.inject({ url: `/og/moment/${m.id}.png` });
+    expect(html).not.toContain('<script'); expect(html).toContain('&lt;script&gt;'); (r as any).workstation = undefined;
+  });
+});
