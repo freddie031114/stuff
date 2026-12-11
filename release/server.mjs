@@ -8386,6 +8386,39 @@ var init_inner = __esm({
         const unexplored = 1 - cells / Math.max(1, W / 7 * (H / 7));
         s2.curiosity = clamp3(0.5 * (100 - e2.me.needs.curiosity) + 40 * unexplored + 0.15 * s2.boredom + 10 * Math.min(2, this.mysteriesOpen()));
       }
+      /**
+       * A reason to get up: each day it states an intention in the morning (from the goal it chose, or the need that is most unmet),
+       * checks in at midday, and reflects in the evening. All three are written to its journal in its own words, so the owner can read them.
+       */
+      rhythm() {
+        const r2 = this.r, e2 = r2.engine, t2 = e2.time, s2 = this.s;
+        if (!s2.rhythm || s2.rhythm.day !== t2.day) s2.rhythm = { day: t2.day };
+        const R2 = s2.rhythm, me2 = e2.me;
+        if (me2.status === "sleeping" || me2.status === "collapsed") return;
+        const g2 = this.active[0];
+        const need = ["curiosity", "creativity", "social", "comfort", "purpose"].map((k2) => [k2, me2.needs[k2] ?? 100]).sort((a2, b2) => a2[1] - b2[1])[0][0];
+        const WANT = { curiosity: "find something I do not understand yet and look into it", creativity: "make something, even a small thing", social: "be around someone, or at least write to someone", comfort: "make my home a little more comfortable", purpose: "finish something that matters to me" };
+        const log = (title, text) => r2.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "note", title, text });
+        if (!R2.morning && t2.hour >= 6 && t2.hour < 12) {
+          R2.morning = g2 ? `Today I want to move \u201C${g2.text}\u201D forward${g2.why ? `, because ${g2.why.charAt(0).toLowerCase()}${g2.why.slice(1).replace(/\.$/, "")}` : ""}.` : `Today I want to ${WANT[need]}.`;
+          log("Morning intention", R2.morning);
+        }
+        if (!R2.midday && t2.hour >= 13 && t2.hour < 18 && R2.morning) {
+          R2.midday = true;
+          log("Midday check", g2 ? `Halfway through the day. \u201C${g2.text}\u201D is ${Math.round(g2.progress * 100)}% there. ${me2.needs.energy < 35 ? "I am tired, so I will go gently." : "I still have energy, so I will keep going."}` : `Halfway through the day. I said I would ${WANT[need]}. I am ${me2.mood.word}, and I will see what the afternoon allows.`);
+        }
+        if (!R2.evening && t2.hour >= 20 && R2.morning) {
+          R2.evening = true;
+          const top2 = r2.mem.episodesSince(e2.tick - 144).filter((x2) => x2.importance >= 3).sort((a2, b2) => b2.importance - a2.importance).slice(0, 2).map((x2) => x2.text.replace(/\s+/g, " ").slice(0, 110));
+          log("Evening reflection", `${top2.length ? `What stayed with me today: ${top2.join(" Also: ")}` : "A quiet day, and that is allowed."} I am ${me2.mood.word}. ${g2 ? `Tomorrow: \u201C${g2.text}\u201D again.` : "Tomorrow I will see what I want."}`);
+        }
+      }
+      /** for the watch page: today's intention and the project it is working on */
+      purpose() {
+        const g2 = this.active[0];
+        const R2 = this.s.rhythm;
+        return { intention: R2 && R2.day === this.r.engine.time.day ? R2.morning ?? null : null, project: g2 ? { text: g2.text, why: g2.why, progress: g2.progress, since: g2.born + 1, note: g2.notes[g2.notes.length - 1] ?? null } : null };
+      }
       mysteriesOpen() {
         return this.r.wonders?.openMysteries() ?? 0;
       }
@@ -9973,6 +10006,7 @@ var init_resident = __esm({
           if (e2.me.plan && e2.needsDecision(this.hbTicks)) e2.cancelPlan("urgent");
           await this.decide();
           this.curiousTrip();
+          if (e2.tick % 6 === 0) this.inner.rhythm();
           this.learner?.releaseLater(Date.now());
           if (this.learner?.queue.length && !this.killed) await this.learner.runOne();
           if (this.workstation?.queue.length && !this.killed) await this.workstation.runOne();
@@ -81185,6 +81219,7 @@ function publicState(r2, paused = false, ff = false) {
     needs: Object.fromEntries(Object.entries(me2.needs).map(([k2, v2]) => [k2, Math.round(v2)])),
     mood: me2.mood.word,
     inventory: me2.inventory,
+    ...r2.inner.purpose(),
     tone: r2.inner.moodTone(),
     sky: r2.wonders.s.sky ? { kind: r2.wonders.s.sky.kind, label: r2.wonders.s.sky.label } : null,
     thought: r2.orch.thoughts[r2.orch.thoughts.length - 1] ?? "",

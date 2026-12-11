@@ -79,3 +79,7 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - DEPLOYED (5e527e3 via `ops/resident/deploy.sh`): app active, public URL 200, no error lines.
 - NEXT: R4 (drafts for the owner, topic memory, weekly news note goal), PNG preview images for cards, downloads polish, nearest remembered object in thoughts.
 - BROKEN: nothing. Note: the emoji in the new strip show as boxes in this box's headless Chromium (no emoji font here); phones have them.
+
+## 2026-12-11 (owner's four requests, run 11:50 Taiwan)
+- DONE: bottom bar (5 slots + More sheet), Talk (public + panel, rate limits, spend slice, episodes), the machine (shell/files/jobs/cron/apt-rootless/snapshots/site, STOP, allowed-sites), movement (walker, gait, idle library, footprints/breath/shadow), purpose (daily rhythm + project card). Tests and typecheck green; deployed with `ops/resident/deploy.sh`.
+- NOT DONE / honest: no encrypted secret store (the machine holds no credentials by design), no mailbox (free providers need phone/CAPTCHA), no fake root (refused), Landlock does not filter UDP, no real token streaming.

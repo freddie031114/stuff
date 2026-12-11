@@ -86,7 +86,9 @@ export function App() {
         <div class="sep" />
         {INNER.map(([k, l]) => <Bar key={k} label={l} v={s.needs[k]} inner />)}
         <div class="inv"><b>Carrying</b>{Object.entries(s.inventory).filter(([, n]) => n > 0).map(([k, n]) => <span key={k}>{n} {k.replace(/_/g, ' ')}</span>)}{!Object.values(s.inventory).some((n) => n > 0) && <span class="none">nothing</span>}</div>
-        {s.goal && <div class="goal"><b>Goal</b> {s.goal}</div>}
+        {s.intention && <div class="goal"><b>Today</b> {s.intention}</div>}
+        {s.project && <div class="goal proj"><b>Its project (since day {s.project.since})</b> {s.project.text}{s.project.why ? <small> — {s.project.why}</small> : null}<div class="progress"><div style={{ width: `${Math.round(s.project.progress * 100)}%` }} /></div></div>}
+        {!s.project && s.goal && <div class="goal"><b>Goal</b> {s.goal}</div>}
       </aside>)}
       {s?.sky && <div class={`skyfx ${s.sky.kind}`} aria-hidden="true"><i /><i /><i /></div>}
       <ThoughtBubble onOpen={() => setTab('think')} />

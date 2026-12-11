@@ -32,4 +32,13 @@ describe('inner life and a livelier world (mock mind, 24 days)', () => {
     expect(r.engine.me.mood.valence).toBeLessThan(-0.6);
     expect(r.inner.moodTone()).toBe('low');
   });
+  it('has a daily rhythm: a morning intention, a midday check and an evening reflection, and a visible project', async () => {
+    const r = mk(11); await r.runTicks(144 * 6);
+    const titles = r.mem.journal({ kind: 'note', limit: 200 }).map((j: any) => j.title);
+    expect(titles.filter((t: string) => t === 'Morning intention').length).toBeGreaterThanOrEqual(3);
+    expect(titles).toContain('Evening reflection');
+    const p = r.inner.purpose();
+    expect(p.project === null || (p.project.text.length > 3 && p.project.progress >= 0 && p.project.progress <= 1)).toBe(true);
+    expect(JSON.stringify(p)).not.toMatch(/owner_message|password|token/i);
+  }, 120000);
 });

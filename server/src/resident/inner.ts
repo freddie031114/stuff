@@ -18,6 +18,8 @@ export interface LifeState {
   moodDays: MoodDay[]; moodBase: number;
   boredom: number; curiosity: number; novelty: number;
   recent: string[]; privateNotes: PrivateNote[];
+  /** the day's rhythm: what it meant to do this morning, and whether it has checked in at midday and reflected tonight */
+  rhythm?: { day: number; morning?: string; midday?: boolean; evening?: boolean };
 }
 const fresh = (): LifeState => ({ goals: [], nextGoal: 1, moodDays: [], moodBase: 0.1, boredom: 10, curiosity: 60, novelty: 0, recent: [], privateNotes: [] });
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
@@ -51,6 +53,37 @@ export class InnerLife {
     const cells = ((e.state.flags.cells ?? []) as number[]).length;
     const unexplored = 1 - cells / Math.max(1, (W / 7) * (H / 7));
     s.curiosity = clamp(0.5 * (100 - e.me.needs.curiosity) + 40 * unexplored + 0.15 * s.boredom + 10 * Math.min(2, this.mysteriesOpen()));
+  }
+  /**
+   * A reason to get up: each day it states an intention in the morning (from the goal it chose, or the need that is most unmet),
+   * checks in at midday, and reflects in the evening. All three are written to its journal in its own words, so the owner can read them.
+   */
+  rhythm() {
+    const r = this.r, e = r.engine, t = e.time, s = this.s;
+    if (!s.rhythm || s.rhythm.day !== t.day) s.rhythm = { day: t.day };
+    const R = s.rhythm, me = e.me; if (me.status === 'sleeping' || me.status === 'collapsed') return;
+    const g = this.active[0];
+    const need = (['curiosity', 'creativity', 'social', 'comfort', 'purpose'] as const).map((k) => [k, me.needs[k] ?? 100] as const).sort((a, b) => a[1] - b[1])[0][0];
+    const WANT: Record<string, string> = { curiosity: 'find something I do not understand yet and look into it', creativity: 'make something, even a small thing', social: 'be around someone, or at least write to someone', comfort: 'make my home a little more comfortable', purpose: 'finish something that matters to me' };
+    const log = (title: string, text: string) => r.mem.addJournal({ day: t.day, tick: e.tick, kind: 'note', title, text });
+    if (!R.morning && t.hour >= 6 && t.hour < 12) {
+      R.morning = g ? `Today I want to move “${g.text}” forward${g.why ? `, because ${g.why.charAt(0).toLowerCase()}${g.why.slice(1).replace(/\.$/, '')}` : ''}.` : `Today I want to ${WANT[need]}.`;
+      log('Morning intention', R.morning);
+    }
+    if (!R.midday && t.hour >= 13 && t.hour < 18 && R.morning) {
+      R.midday = true;
+      log('Midday check', g ? `Halfway through the day. “${g.text}” is ${Math.round(g.progress * 100)}% there. ${me.needs.energy < 35 ? 'I am tired, so I will go gently.' : 'I still have energy, so I will keep going.'}` : `Halfway through the day. I said I would ${WANT[need]}. I am ${me.mood.word}, and I will see what the afternoon allows.`);
+    }
+    if (!R.evening && t.hour >= 20 && R.morning) {
+      R.evening = true;
+      const top = r.mem.episodesSince(e.tick - 144).filter((x) => x.importance >= 3).sort((a, b) => b.importance - a.importance).slice(0, 2).map((x) => x.text.replace(/\s+/g, ' ').slice(0, 110));
+      log('Evening reflection', `${top.length ? `What stayed with me today: ${top.join(' Also: ')}` : 'A quiet day, and that is allowed.'} I am ${me.mood.word}. ${g ? `Tomorrow: “${g.text}” again.` : 'Tomorrow I will see what I want.'}`);
+    }
+  }
+  /** for the watch page: today's intention and the project it is working on */
+  purpose() {
+    const g = this.active[0]; const R = this.s.rhythm;
+    return { intention: R && R.day === this.r.engine.time.day ? R.morning ?? null : null, project: g ? { text: g.text, why: g.why, progress: g.progress, since: g.born + 1, note: g.notes[g.notes.length - 1] ?? null } : null };
   }
   mysteriesOpen(): number { return this.r.wonders?.openMysteries() ?? 0; }
   /** Hints for the scripted (mock) mind: where to go when restless or following a goal. */

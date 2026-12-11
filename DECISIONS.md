@@ -125,3 +125,6 @@ One line each: decision, why.
 - 2026-12-11: Long works use their own seeded generator (not the world's rng) so simulations stay reproducible; one chapter per game day; the model's own words win over the generator.
 - 2026-12-11: Share cards use the house icon as preview image (a real per-card PNG needs an image library); every card states that the resident is an AI.
 - 2026-12-11: Hashed /assets files are served `immutable` for a year; everything else `no-cache` so the page and service worker always revalidate.
+- 2026-12-11: Computer = Landlock sandbox + rootless apt (download .deb, extract into its own `root/`); user namespaces are blocked on this box and the proot download was refused by the safety layer, so no fake root. Shell reaches the net only through a proxy that enforces the owner's allowed-sites list.
+- 2026-12-11: Chat: visitor text is wrapped as untrusted data, never triggers tools, and only reaches a model when the paid tier is confirmed; the owner can always wake it and chat uses a separate spend slice (owner larger). Typing effect is client-side, not true streaming.
+- 2026-12-11: Daily rhythm (morning intention / midday check / evening reflection) is generated from its own goal, needs and top episodes with no extra model calls, so it costs nothing; the goal stays self-chosen.

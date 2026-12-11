@@ -35,7 +35,7 @@ export function publicState(r: Resident, paused = false, ff = false) {
     time: { label: t.label, day: t.day, hour: t.hour, minute: t.minute, season: t.season, daylight: Math.round(t.daylight * 100) / 100, dayOfYear: t.dayOfYear },
     weather: e.state.weather.kind, x: me.x, y: me.y, facing: me.facing, status: me.status, plan: me.plan ? { kind: me.plan.kind, label: me.plan.label, progress: Math.min(1, me.plan.ticks / me.plan.total) } : null,
     needs: Object.fromEntries(Object.entries(me.needs).map(([k, v]) => [k, Math.round(v)])), mood: me.mood.word, inventory: me.inventory,
-    tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
+    ...r.inner.purpose(), tone: r.inner.moodTone(), sky: r.wonders.s.sky ? { kind: r.wonders.s.sky.kind, label: r.wonders.s.sky.label } : null,
     thought: r.orch.thoughts[r.orch.thoughts.length - 1] ?? '', thoughtSeq: r.orch.thoughtSeq ?? 0, brain: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.model ?? null, intent: r.orch.thoughtLog?.[r.orch.thoughtLog.length - 1]?.action ?? null, goals: r.inner.active.map((g) => ({ text: g.text, progress: g.progress })), goal: e.state.flags.goal?.text ?? null, selfVersion: self?.version ?? 0,
     resting: r.llm.resting, restReason: r.llm.resting ? r.llm.stats.restReason : null, provider: r.llm.name, live: r.llm.live, paused, ff,
     rev: `${e.state.structures.length}.${e.state.crops.reduce((a, c) => a + c.stage, 0)}.${e.state.ground.length}.${e.state.nextId}.${t.day}`,
