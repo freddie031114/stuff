@@ -183,18 +183,28 @@ export function Visit() {
     <p class="note">Everything you write is treated as untrusted text. Messages that try to give it orders are declined.</p></div>);
 }
 
+const CHROME = /\b(Jump to content|Main menu|move to sidebar|Donate|Create account|Log in|Personal tools|Toggle [^.]{0,40}|Contents|Article|View history|Tools|From Wikipedia, the free encyclopedia|Skip to (main )?content|Search|Menu)\b/gi;
+/** the first couple of real sentences of a page, without the site's own menus */
+function pageSummary(t: string): string { let s = (t || '').replace(CHROME, ' ').replace(/\s+/g, ' ').trim(); const m = s.search(/[A-Z][^.!?]{35,}[.!?]/); if (m > 0) s = s.slice(m); return s.length > 230 ? s.slice(0, 228).replace(/\s+\S*$/, '') + '…' : s; }
+const siteOf = (u: string) => String(u || '').replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '');
 export function Computer() {
   const c = useApi<any>('/api/computer', [], 5000);
-  const [shot, setShot] = useState(0); const [noShot, setNoShot] = useState(false);
+  const [shot, setShot] = useState(0); const [noShot, setNoShot] = useState(false); const [big, setBig] = useState(false); const [hint, setHint] = useState(false);
   useEffect(() => { const t = setInterval(() => setShot((n) => n + 1), 6000); return () => clearInterval(t); }, []);
-  if (!c) return <div class="pane"><p class="empty">Loading…</p></div>;
+  if (!c) return <div class="pane"><div class="skel" /><div class="skel s2" /><div class="skel s3" /></div>;
   if (!c.enabled) return <div class="pane"><p class="empty">It does not have a computer yet. When it does, you will be able to watch its screen here.</p></div>;
   const showImg = c.mode === 'chromium' && c.showScreen && c.live && !c.stopped && !noShot && c.hasShot !== false;
+  const sum = pageSummary(c.excerpt || c.fullText || ''), site = siteOf(c.url);
   return (<div class="pane computer">
-    <p class="dim">Its own sandboxed computer. It can read the public web here. It can sign up for an account or post only after you tap approve, and anything like submitting a form waits for that tap too. {c.stopped ? 'It is paused right now.' : c.reachable ? '' : 'The computer is not answering at the moment.'}</p>
-    <div class="screen">
-      <div class="bar">{c.url || 'about:blank'}</div>
-      {showImg ? <><img src={`/api/computer/screen.jpg?n=${shot}`} alt="Its screen" onError={() => setNoShot(true)} />{c.shotNote && <small class="note">{c.shotNote}</small>}</> : (<div class="reader"><strong>{c.title || 'Nothing open'}</strong>{c.url && <small class="host"> · {String(c.url).split('/')[0]}</small>}{c.fallback && <small class="note">The page open now has nothing to read; this is the last one that did.</small>}<p>{c.excerpt || (c.fullText ? 'Nothing readable on this page yet.' : 'It is not looking at anything right now.')}</p>{c.fullText ? <details class="pagetext"><summary>Show page text</summary><pre>{c.fullText}</pre></details> : null}{!!c.links?.length && <ul>{c.links.map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>}</div>)}
+    <div class="cstat"><span class={`pill ${c.stopped ? 'warn' : c.reachable ? 'ok' : 'bad'}`}>{c.stopped ? 'Paused' : c.reachable ? 'Online' : 'Not answering'}</span>
+      <button class="info" aria-label="About this computer" aria-expanded={hint} onClick={() => setHint(!hint)}>i</button></div>
+    {hint && <p class="dim">Its own sandboxed computer. It can read the public web here. It can sign up for an account or post only after you tap approve, and anything like submitting a form waits for that tap too.</p>}
+    <div class="visit">
+      <div class="vhead"><b>{site || 'Nothing open'}</b>{c.title && <small>{c.title}</small>}</div>
+      {c.fallback && <small class="note">The page open now has nothing to read; this is the last one that did.</small>}
+      <p class="vsum">{sum || (c.url ? 'Nothing readable on this page yet.' : 'It is not looking at anything right now.')}</p>
+      {showImg && <img class={`thumb ${big ? 'big' : ''}`} src={`/api/computer/screen.jpg?n=${shot}`} alt="Its screen (tap to enlarge)" onClick={() => setBig(!big)} onError={() => setNoShot(true)} />}
+      {c.fullText ? <details class="pagetext"><summary>Show the page text</summary><pre>{c.fullText}</pre></details> : null}
     </div>
     {!!c.recent?.length && <div class="pagecards" aria-label="Pages it looked at lately">{c.recent.map((p: any, i: number) => <span key={i} class="pcard"><b>{p.title}</b><small>{p.host}</small></span>)}</div>}
     {c.latest?.items?.length > 0 && (<div class="machinecard"><b>Latest on {c.latest.topic}</b><ul class="wslog">{c.latest.items.slice(0, 3).map((i: any, k: number) => <li key={k}>{i.title}{i.source ? <small> · {i.source}</small> : null}</li>)}</ul></div>)}

@@ -45,6 +45,7 @@ const HEIGHT: Record<string, number> = { butterfly: 0.8, firefly: 0.9, bat: 2.4,
 export class CreatureLayer {
   group = new THREE.Group(); private live = new Map<number, Live>(); reduce = false;
   constructor(private ground: (x: number, z: number) => number) { this.group.name = 'creatures'; }
+  each(fn: (id: number, kind: string, pos: THREE.Vector3) => void) { for (const [id, l] of this.live) fn(id, l.kind, l.g.position); }
   setList(list: CView[]) {
     const seen = new Set<number>();
     for (const c of list) {

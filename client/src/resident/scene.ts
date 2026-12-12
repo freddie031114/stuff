@@ -110,7 +110,8 @@ export class ResidentScene {
     this.camera.position.set(34, 15, 38);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.maxPolarAngle = Math.PI * 0.47; this.controls.minDistance = 4; this.controls.maxDistance = 60; this.controls.target.copy(this.target);
-    this.controls.addEventListener('start', () => { this.focus = null; this.setMode('free'); });
+    this.controls.addEventListener('start', () => { clearTimeout(this.backT); this.focus = null; this.setMode('free'); });
+    this.controls.addEventListener('end', () => { clearTimeout(this.backT); this.backT = setTimeout(() => { if (this.mode === 'free') this.setMode('auto'); }, 7000); });
     this.scene.fog = new THREE.Fog(0xcfe3f2, 40, 120);
     this.scene.background = new THREE.Color(0xcfe3f2);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
@@ -137,7 +138,21 @@ export class ResidentScene {
     this.loop();
   }
   resize = () => { const w = this.host.clientWidth || 800, h = this.host.clientHeight || 600; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
+  private backT: any = 0;
   recenter() { this.setMode('follow'); }
+  /** one tap: bring Kami back into the middle of the screen right now, and keep following */
+  findKami() { clearTimeout(this.backT); this.setMode('auto'); const b = this.body.position, d = new THREE.Vector3(b.x, this.target.y, b.z).sub(this.controls.target); this.controls.target.add(d); this.camera.position.add(d); if (this.camera.position.distanceTo(this.controls.target) > 22) { const off = this.camera.position.clone().sub(this.controls.target).setLength(16); this.camera.position.copy(this.controls.target).add(off); } }
+  /** where is Kami on screen? (for the 'find Kami' hint) */
+  kamiOnScreen(): boolean { const v = this.body.position.clone().add(new THREE.Vector3(0, 0.8, 0)).project(this.camera); return v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92; }
+  /** a tap on the scene: which character is nearest the finger (within 46 px)? */
+  pick(cx: number, cy: number): { kind: 'kami' } | { kind: 'neighbor'; id: string } | { kind: 'creature'; id: number; k: string } | null {
+    const r = this.renderer.domElement.getBoundingClientRect(), px = (v: THREE.Vector3) => { const p = v.clone().add(new THREE.Vector3(0, 0.5, 0)).project(this.camera); return p.z < 1 ? Math.hypot(((p.x + 1) / 2) * r.width + r.left - cx, ((1 - p.y) / 2) * r.height + r.top - cy) : 1e9; };
+    let best: any = null, bd = 46; const take = (d: number, v: any) => { if (d < bd) { bd = d; best = v; } };
+    take(px(this.body.position), { kind: 'kami' });
+    this.neighbors.each((id, pos) => take(px(pos), { kind: 'neighbor', id }));
+    this.creatures.each((id, k, pos) => take(px(pos) + 6, { kind: 'creature', id, k }));
+    return best;
+  }
   setMode(m: 'auto' | 'follow' | 'free') { this.mode = m; this.follow = m !== 'free'; if (m !== 'free') this.focus = null; this.onMode(m); }
   /** Cut in close for a few seconds (something notable just happened). */
   closeUp(seconds = 7) { if (this.mode === 'auto') this.closeUntil = this.clock.elapsedTime + seconds; }
@@ -263,8 +278,9 @@ export class ResidentScene {
     for (let i = 0; i < a.count; i++) { B.vel[i * 3 + 1] -= 2.6 * dt; a.setXYZ(i, a.getX(i) + B.vel[i * 3] * dt, a.getY(i) + B.vel[i * 3 + 1] * dt, a.getZ(i) + B.vel[i * 3 + 2] * dt); }
     a.needsUpdate = true; (B.pts.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - age / 3.2);
   }
-  setNeighbors(list: NView[] | null) { this.neighbors.setList(list ?? []); }
-  setCreatures(list: CView[] | null) { this.realCreatures = list?.length ?? 0; this.creatures.setList(list ?? []); }
+  nLast: NView[] = []; cLast: CView[] = [];
+  setNeighbors(list: NView[] | null) { this.nLast = list ?? []; this.neighbors.setList(list ?? []); }
+  setCreatures(list: CView[] | null) { this.cLast = list ?? []; this.realCreatures = list?.length ?? 0; this.creatures.setList(list ?? []); }
   private tickExtras(t: number) {
     if (this.reduceMotion) return;
     for (const s of this.spinners) s.o.rotation[s.axis] = s.speed === 0.15 ? Math.sin(t * 1.3) * 0.25 : t * s.speed;
@@ -446,7 +462,12 @@ export class ResidentScene {
     this.label.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2) * this.host.clientWidth}px, ${((1 - v.y) / 2) * this.host.clientHeight}px)`; this.label.style.display = v.z < 1 ? 'block' : 'none';
     // camera follow
     if (this.focus && t > this.focus.until) this.focus = null;
-    if (this.follow || this.focus) { const d = (this.focus ? this.focus.v : this.target).clone().sub(this.controls.target).multiplyScalar(Math.min(1, dt * 2.5)); this.controls.target.add(d); this.camera.position.add(d); }
+    if (this.follow || this.focus) {
+      // follow the character you can SEE (its smoothed body), not the logical spot it is walking toward; catch up hard if it drifts toward the edge of the screen
+      const goal = this.focus ? this.focus.v : new THREE.Vector3(this.body.position.x, this.target.y, this.body.position.z);
+      const pv = goal.clone().project(this.camera), edge = Math.max(Math.abs(pv.x), Math.abs(pv.y)) > 0.55;
+      const d = goal.clone().sub(this.controls.target).multiplyScalar(Math.min(1, dt * (edge ? 7 : 3.5))); this.controls.target.add(d); this.camera.position.add(d);
+    }
     if (this.focus) { const off = this.camera.position.clone().sub(this.controls.target), L = off.length(); if (Math.abs(L - this.focus.dist) > 0.3) { off.setLength(L + (this.focus.dist - L) * Math.min(1, dt * 1.5)); this.camera.position.copy(this.controls.target).add(off); } }
     else if (this.mode === 'auto') {
       const stt = s?.status ?? 'idle', close = t < this.closeUntil, night = (s?.time.daylight ?? 1) < 0.25;

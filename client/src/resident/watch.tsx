@@ -47,13 +47,14 @@ export function NowStrip() {
 /** What is eventful today, one line at a time (rotates), with a replay of its last adventure. Tap a line to open where it lives. */
 export function TodayStrip({ onTab }: { onTab: (t: string) => void }) {
   const t = useApi<any>('/api/today', 30000);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(0); const [more, setMore] = useState(false);
   const n = t?.items?.length ?? 0;
-  useEffect(() => { if (n < 2 || reduce) return; const id = setInterval(() => setI((v) => v + 1), 7000); return () => clearInterval(id); }, [n]);
+  useEffect(() => { if (n < 2 || reduce || more) return; const id = setInterval(() => setI((v) => v + 1), 7000); return () => clearInterval(id); }, [n, more]);
   if (!n) return null;
   const it = t.items[i % n];
   return (<div class="today" role="region" aria-label="Today">
-    <button class="todayline" onClick={() => it.tab ? onTab(it.tab) : setI(i + 1)} aria-label={`${it.label}: ${it.text}`}><span aria-hidden="true">{it.icon}</span><b>{it.label}</b><span class="tt">{it.text}</span>{n > 1 && <span class="dots" aria-hidden="true">{t.items.map((_: any, k: number) => <i key={k} class={k === i % n ? 'on' : ''} />)}</span>}</button>
+    <button class={`todayline ${more ? 'open' : ''}`} onClick={() => setMore(!more)} aria-expanded={more} aria-label={`${it.label}: ${it.text}`}><span aria-hidden="true">{it.icon}</span><b>{it.label}</b><span class="tt">{it.text}</span>{n > 1 && <span class="dots" aria-hidden="true">{t.items.map((_: any, k: number) => <i key={k} class={k === i % n ? 'on' : ''} />)}</span>}</button>
+    {more && it.tab && <button class="replay open" onClick={() => { setMore(false); onTab(it.tab); }} aria-label="Open">›</button>}
     {it.momentId && <button class="replay" onClick={() => jumpTo(it.momentId)} aria-label="Replay this adventure">▶</button>}
   </div>);
 }

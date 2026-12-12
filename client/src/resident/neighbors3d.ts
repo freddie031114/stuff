@@ -39,6 +39,8 @@ export class NeighborLayer {
     const name = textSprite([n.name], { bg: 'rgba(20,24,32,0.7)', fg: '#fff', font: 26, pad: 8, maxW: 200 }); name.scale.set(0.4 * name.userData.aspect, 0.4, 1); name.position.y = 1.55 * sy; g.add(name);
     return { g, arms, tx: n.x + 0.5, tz: n.y + 0.5, name, bubble: null, said: null, phase: Math.random() * 6 };
   }
+  /** for tapping: every neighbour's world position and id */
+  each(fn: (id: string, pos: THREE.Vector3) => void) { for (const [id, l] of this.live) fn(id, l.g.position); }
   setList(list: NView[]) {
     const seen = new Set<string>();
     for (const n of list) {

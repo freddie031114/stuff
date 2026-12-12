@@ -678,6 +678,20 @@ var FetchBrowser = class extends Base {
   }
 };
 
+// server/src/resident/places.ts
+var STOP = new Set("a an the and or but of in on at to for from with by as is are was were be been it its this that these those who whom what why how when where which new now first last says say said just more most about after before over under into out up down off than then there their they them you your our we us not no yes why can could will would may might should has have had get gets got behind above beyond across between through toward towards against among around near beside beneath inside outside within without upon one two three four five six seven eight nine ten top best latest recent today tonight week year years day days reveals reveal shows show found find finds finding looks look looking help helps why uses use used using could study research researchers scientists scientist people team new big little way things thing every all some any many much very real really also still only even such own other another".split(" "));
+var NOUNS = new Set("water honeybee galaxy comet asteroid planet moon star sun sky cloud storm rain snow ice glacier fog mist wind tide wave sea ocean lake river pond stream creek spring waterfall reef coral shore beach island cave canyon mountain hill valley desert forest tree seed leaf flower moss fungus mushroom lichen seaweed kelp grass root orchid fern bee ant beetle butterfly moth spider frog toad fish whale dolphin shark octopus squid crab turtle bird owl crow raven eagle swan duck goose heron penguin bat fox wolf bear deer rabbit hare otter beaver squirrel mouse badger hedgehog horse cow sheep goat cat dog snake lizard worm insect rock stone pebble crystal mineral fossil bone amber volcano earthquake tremor lava ash dust sand clay mud salt iron copper gold silver bridge tower lighthouse windmill watermill wheel clock watch compass map atlas chart telescope microscope lens mirror lamp lantern candle fire furnace kiln oven engine motor machine robot gear spring lever pendulum kite balloon boat raft ship sail anchor tool hammer saw knife needle thread rope net basket pot jar bottle bowl cup tin box chest book story poem song tune melody bell drum flute violin piano harp whistle letter word house hut cabin barn shed castle ruin temple shrine statue wall gate road path trail garden field farm village town city harbour harbor port market aurora rainbow lightning thunder meteor eclipse orbit shadow light echo sound silence season winter summer autumn spring night dawn sunrise sunset bacteria cell gene brain nerve heart lung tooth egg nest hive cocoon web shell feather wing tail paw pyramid labyrinth maze puzzle mystery riddle map statue mosaic painting drawing sculpture rover probe satellite station spacecraft rocket crater ridge dune plateau cliff peak summit iceberg tundra marsh swamp meadow orchard vineyard honey bread cheese tea soup flour grain wheat rice corn potato apple berry nut".split(" "));
+var ADJ_OK = new Set("spiral giant tiny small little old oldest ancient frozen northern southern eastern western deep deepest bright dark hidden lost secret strange odd rare wild warm cold hot cool glowing singing floating flying sleeping buried silent loud golden silver red blue green white black grey gray orange purple pink wooden stone iron glass paper clay tidal polar arctic antarctic solar lunar stellar volcanic coastal alpine tropical desert mountain river lake sea ocean forest night winter summer spring autumn tall long short round flat sharp slow fast heavy light single wandering migrating hungry sleepy curious clever mighty great grand huge enormous baby young".split(" "));
+var WALL_TITLE = /^(just a moment|attention required|checking (your|the) browser|please wait|one moment|access denied|forbidden|too many requests|service unavailable|bad gateway|gateway time-?out|request blocked|you have been blocked|are you a (robot|human)|verify(ing)? (you are|that you are) (a )?human|security check|ddos protection|pardon our interruption|robot check|human verification|403 forbidden|429 too many requests|503 service unavailable|error 5\d\d|error 4\d\d|(40[13]|429|50[234])[ :-]+(forbidden|unauthori[sz]ed|too many|service|bad gateway|gateway|error|access|blocked)|access to this page has been denied)/i;
+var WALL_TEXT = /(enable javascript and cookies to continue|checking (if the site connection is secure|your browser before accessing)|verifying you are human|verify you are (a )?human|needs to review the security of your connection|why have i been blocked|you have been blocked|attention required! ?\|? ?cloudflare|please complete the security check|press (and hold )?the button to prove|access denied\b.{0,60}(permission|don't have)|too many requests|rate limit exceeded|error code:? ?(403|429|503)|captcha|unusual traffic from your (computer|network)|performance (&|and) security by cloudflare|ddos protection by)/i;
+function isWallPage(title, text2 = "") {
+  const t = String(title ?? "").trim();
+  if (WALL_TITLE.test(t)) return true;
+  const head = String(text2 ?? "").slice(0, 700);
+  if (WALL_TEXT.test(head) && (String(text2 ?? "").length < 1500 || WALL_TEXT.test(t))) return true;
+  return false;
+}
+
 // server/src/resident/workstation/types.ts
 var ACTIONS = ["open", "click", "type", "submit", "scroll", "back", "read", "screenshot", "save", "download", "write_file", "read_file", "list_files", "search", "feed", "wiki", "api", "sh", "jobs", "job_log", "job_stop", "put", "cat", "ls", "edit", "install", "cron", "snapshot", "restore", "reset"];
 function isAction(a) {
@@ -761,7 +775,18 @@ function createWorkstation(o) {
   fs2.mkdirSync(path.join(o.workspace, "log"), { recursive: true });
   const tokens = /* @__PURE__ */ new Map();
   const log = [];
-  let busy = false, lastShot = null, lastShotAt = 0, lastAt = 0;
+  let busy = false, lastShot = null, lastShotAt = 0, lastAt = 0, shotNote = "";
+  const keepShot = (s, view) => {
+    if (!s) return;
+    const wall = !!view && isWallPage(view.title, view.text), dirty = o.browser.lastShotClean === false;
+    if (wall || dirty) {
+      shotNote = wall ? "that page showed a wall, so this is the last clear picture" : "a banner covered the page, so this is the last clear picture";
+      return;
+    }
+    lastShot = s;
+    lastShotAt = now();
+    shotNote = "";
+  };
   const get = o.get ?? ((u, x) => safeGet(u, x?.json ? { accept: "application/json" } : {}));
   let synth = null;
   const synthView = () => ({ url: synth.s.url, title: synth.s.title, text: synth.pager.slice(), links: synth.s.links, page: synth.pager.page, pages: synth.pager.pages, forms: 0 });
@@ -947,10 +972,7 @@ ${M.cronList()}` });
         }
         case "screenshot": {
           const s = await B.screenshot();
-          if (s) {
-            lastShot = s;
-            lastShotAt = now();
-          }
+          keepShot(s);
           return { ok: !!s, text: s ? "screenshot taken" : "this browser has no screen" };
         }
         case "save": {
@@ -1012,17 +1034,14 @@ ${pageForModel(r.text).text}
       record(raw, res.ok || !!res.needsApproval, res.error ?? (res.needsApproval ? "waiting for approval" : void 0));
       if (res.ok && ["open", "click", "back", "scroll", "type"].includes(raw.do)) {
         const s = await o.browser.screenshot().catch(() => null);
-        if (s) {
-          lastShot = s;
-          lastShotAt = now();
-        }
+        keepShot(s, res.view);
       }
       return res;
     } finally {
       busy = false;
     }
   }
-  const state = () => ({ ...o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? "none", sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}, mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), fileInfo: fileInfo(), preflight: o.preflight ?? [], ...o.proxyStats ? { proxy: o.proxyStats() } : {} });
+  const state = () => ({ ...o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? "none", sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}, mode: o.browser.name, shotNote, hasShot: !!lastShot, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), fileInfo: fileInfo(), preflight: o.preflight ?? [], ...o.proxyStats ? { proxy: o.proxyStats() } : {} });
   const server = http2.createServer((req, res) => {
     const send = (code, body) => {
       res.statusCode = code;
@@ -1162,6 +1181,45 @@ import fs3 from "node:fs";
 import os3 from "node:os";
 import path2 from "node:path";
 import { createRequire } from "node:module";
+
+// server/src/resident/workstation/overlay.ts
+var OVERLAY_TEXT = "(cookie|consent|privacy (choices|settings|preferences|policy)|your privacy|we value your privacy|gdpr|accept all|reject all|manage (preferences|cookies|settings)|subscribe|newsletter|sign ?in|sign ?up|log ?in|create (an |your )?(free )?account|continue with (google|apple|facebook)|turn off (your )?ad ?block|i agree|allow all)";
+var HIDE_SCRIPT = `(() => {
+  const re = new RegExp(${JSON.stringify(OVERLAY_TEXT)}, 'i');
+  const KNOWN = '#onetrust-consent-sdk,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,.truste_overlay,.truste_box_overlay,[id^=sp_message_container],#didomi-host,.qc-cmp2-container,#usercentrics-root,#cookie-banner,#cookie-notice,#cookieNotice,.cookie-banner,.cookie-consent,.cc-window,.cc-banner,[id*=cookie i][class*=banner i],[class*=consent i][class*=banner i],[aria-label*=cookie i],[aria-label*=consent i]';
+  window.__hid = window.__hid || [];
+  const vw = innerWidth, vh = innerHeight;
+  const hide = (el) => { window.__hid.push([el, el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]); el.style.setProperty('display', 'none', 'important'); };
+  const covered = (el) => { if (el.style.display === 'none') return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return false; const r = el.getBoundingClientRect(); return r.width * r.height > 0 ? r : false; };
+  const candidates = () => {
+    const out = [];
+    const all = document.body ? document.body.querySelectorAll('*') : [];
+    let n = 0;
+    for (const el of all) {
+      if (++n > 6000) break;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none') continue;
+      const known = el.matches && el.matches(KNOWN);
+      const role = el.getAttribute && (el.getAttribute('role') === 'dialog' || el.getAttribute('role') === 'alertdialog' || el.getAttribute('aria-modal') === 'true' || el.tagName === 'DIALOG');
+      const fixed = cs.position === 'fixed' || cs.position === 'sticky';
+      if (!known && !role && !fixed) continue;
+      const r = covered(el); if (!r) continue;
+      const text = (el.innerText || '').slice(0, 2500);
+      const big = r.width * r.height >= 0.08 * vw * vh || (r.bottom >= vh - 6 && r.width >= 0.6 * vw && r.height >= 40) || (r.top <= 6 && r.width >= 0.6 * vw && r.height >= 60 && /cookie|consent|privacy/i.test(text));
+      if (el.tagName === 'IFRAME' && fixed && r.width * r.height >= 0.2 * vw * vh) { out.push(el); continue; }
+      if (known) { out.push(el); continue; }
+      if ((role || (fixed && big)) && re.test(text) && text.length < 2500) out.push(el);
+    }
+    return out.filter((el) => !out.some((o) => o !== el && o.contains(el)));
+  };
+  let hidden = 0;
+  for (let pass = 0; pass < 3; pass++) { const c = candidates(); if (!c.length) break; for (const el of c) { hide(el); hidden++; } }
+  const left = candidates().length;
+  return { hidden, left };
+})()`;
+var RESTORE_SCRIPT = `(() => { for (const [el, v, p] of (window.__hid || []).reverse()) { if (v) el.style.setProperty('display', v, p); else el.style.removeProperty('display'); } window.__hid = []; return true; })()`;
+
+// server/src/resident/workstation/chromium.ts
 var PLAYWRIGHT = "playwright";
 async function loadPlaywright() {
   try {
@@ -1330,11 +1388,24 @@ var PlaywrightBrowser = class {
       this.rendering = false;
     }
   }
+  /** false when a consent or sign-up overlay could not be hidden for the last picture (it is then not used as the card) */
+  lastShotClean = true;
   async screenshot() {
+    let ok2 = false;
+    try {
+      const r = await this.page.evaluate(HIDE_SCRIPT);
+      this.lastShotClean = r.left === 0;
+      ok2 = true;
+    } catch {
+      this.lastShotClean = true;
+    }
     try {
       return await this.page.screenshot({ type: "jpeg", quality: 55 });
     } catch {
       return null;
+    } finally {
+      if (ok2) await this.page.evaluate(RESTORE_SCRIPT).catch(() => {
+      });
     }
   }
   async download(link, confirmed, save) {

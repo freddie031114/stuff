@@ -27,7 +27,7 @@ const PATHS: Record<string, string> = {
 const Icon = ({ k }: { k: string }) => <svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={PATHS[k]} /></svg>;
 export const slotOf = (tab: string | null) => SLOTS.find((s) => s.direct === tab || s.groups?.some((g) => g.items.includes(tab ?? '')))?.id ?? null;
 
-export function BottomBar({ tab, setTab, dots, available, extra }: { tab: string | null; setTab: (t: string | null) => void; dots: Record<string, boolean>; available: (id: string) => boolean; extra?: ComponentChildren }) {
+export function BottomBar({ tab, setTab, dots, available, extra }: { tab: string | null; setTab: (t: string | null) => void; dots: Record<string, boolean | number>; available: (id: string) => boolean; extra?: ComponentChildren }) {
   const [menu, setMenu] = useState<string | null>(null);
   const [last, setLast] = useState(() => { try { return localStorage.getItem('lastTab') ?? ''; } catch { return ''; } });
   useEffect(() => { if (tab) { setLast(tab); try { localStorage.setItem('lastTab', tab); } catch { /* private mode */ } } }, [tab]);
@@ -35,15 +35,17 @@ export function BottomBar({ tab, setTab, dots, available, extra }: { tab: string
   const slots = SLOTS.filter((s) => s.direct ? available(s.direct) : true);
   const open = slots.find((s) => s.id === menu);
   const pick = (id: string) => { setMenu(null); setTab(tab === id ? null : id); };
+  const openMenu = (id: string) => { if (menu === id) { setMenu(null); return; } if (tab) setTab(null); setMenu(id); }; // one thing open at a time
   return (<>
     {open?.groups && (<><div class="scrim" onClick={() => setMenu(null)} /><div class="more" role="menu" aria-label={open.label}>
       {open.groups.map((g) => <div class="mg" key={g.title}><h4>{g.title}</h4><div class="mgrid">{g.items.filter(available).map((k) => <button key={k} role="menuitem" class={(tab === k ? 'on ' : '') + (last === k && tab !== k ? 'last' : '')} onClick={() => pick(k)}>{SECTIONS[k]}</button>)}</div></div>)}
       {open.id === 'more' && extra}
+      <div class="legend"><span><i />new since you last looked</span>{open.id === 'more' && <span><i class="r" />needs the owner</span>}</div>
     </div></>)}
     <nav class="tabs" aria-label="Sections">
-      {slots.map((s) => { const here = slotOf(tab) === s.id; return (<button key={s.id} class={`slot ${here ? 'on' : ''}`} aria-current={here ? 'page' : undefined} aria-haspopup={s.groups ? 'menu' : undefined} aria-expanded={s.groups ? menu === s.id : undefined}
-        onClick={() => (s.direct ? pick(s.direct) : setMenu(menu === s.id ? null : s.id))}>
-        <Icon k={s.icon} /><span class="lb">{s.label}</span>{dots[s.id] && !here && <i class="dot" aria-label="something new" />}</button>); })}
+      {slots.map((s) => { const here = slotOf(tab) === s.id || menu === s.id; return (<button key={s.id} class={`slot ${here ? 'on' : ''}`} aria-current={here ? 'page' : undefined} aria-haspopup={s.groups ? 'menu' : undefined} aria-expanded={s.groups ? menu === s.id : undefined}
+        onClick={() => (s.direct ? pick(s.direct) : openMenu(s.id))}>
+        <Icon k={s.icon} /><span class="lb">{s.label}</span>{!!dots[s.id] && (typeof dots[s.id] === 'number' ? <i class="dot num" aria-label={`${dots[s.id]} waiting for you`}>{dots[s.id]}</i> : !here && <i class="dot" aria-label="something new since you last looked" />)}</button>); })}
     </nav>
   </>);
 }

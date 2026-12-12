@@ -31,12 +31,39 @@ function Tour({ name, onDone }: { name: string; onDone: () => void }) {
   return (<div class="intro compact slim" role="dialog" aria-label="Quick tour"><p>{st.line(name)}</p><div class="tourbtns"><button class="linkish" onClick={onDone}>Skip</button><button class="primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button></div></div>);
 }
 
+const TIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>;
+/** a small handle at the top of a sheet: drag it down (or tap) to close */
+function Grab({ onClose }: { onClose: () => void }) {
+  const y0 = useRef<number | null>(null); const [dy, setDy] = useState(0);
+  return <div class="grab" style={{ touchAction: 'none' }} onPointerDown={(e) => { y0.current = e.clientY; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+    onPointerMove={(e) => { if (y0.current != null) setDy(Math.max(0, e.clientY - y0.current)); }}
+    onPointerUp={() => { const d = dy; y0.current = null; setDy(0); if (d > 60 || d === 0) onClose(); }} onPointerCancel={() => { y0.current = null; setDy(0); }} role="button" aria-label="Close panel"><i /></div>;
+}
+
+const CREATURE_WORDS: Record<string, string> = { sleep: 'asleep', wander: 'wandering about', graze: 'grazing', flee: 'running from something', follow: 'following something', flock: 'with its flock', perch: 'perched', forage: 'foraging', idle: 'resting' };
+function InfoCard({ card, s, sc, onClose }: { card: { kind: string; id?: string | number }; s: RState | null; sc: ResidentScene | null; onClose: () => void }) {
+  let title = '', lines: string[] = [];
+  if (card.kind === 'kami' && s) { title = s.name ?? 'Kami'; lines = [`${s.mood}${s.plan ? ` · ${s.plan.label}` : s.status ? ` · ${s.status}` : ''}`, s.thought ? `“${s.thought}”` : '', s.intention ? `Today: ${s.intention}` : ''].filter(Boolean); }
+  else if (card.kind === 'neighbor') { const n = sc?.nLast.find((x) => x.id === card.id); if (!n) return null; title = n.name; lines = [n.mode ? `Right now: ${n.mode}` : '', n.say ? `“${n.say}”` : ''].filter(Boolean); }
+  else if (card.kind === 'creature') { const c = sc?.cLast.find((x) => x.id === card.id); if (!c) return null; title = (c.n ? `${c.n}, a ` : 'A ') + c.k.replace(/_/g, ' '); lines = [CREATURE_WORDS[c.s] ? `It is ${CREATURE_WORDS[c.s]}.` : `It is ${c.s}.`, 'It cannot talk, but it notices you.']; }
+  else return null;
+  return <div class="ccard" role="dialog" aria-label={title}><button class="x" onClick={onClose} aria-label="Close">×</button><b>{title}</b>{lines.map((l, i) => <p key={i}>{l}</p>)}</div>;
+}
+
 export function App() {
   const s = useStore(state); const on = useStore(connected);
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ResidentScene | null>(null);
   const ambient = useRef<Ambient | null>(null); const [sound, setSound] = useState(false);
-  const [tab, setTab] = useState<string | null>(TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : null);
+  const [tab, setTabRaw] = useState<string | null>(TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : null);
+  // one sheet at a time; opening one adds a history entry, so the phone's Back gesture closes it (not the whole app)
+  const pushed = useRef(false);
+  const setTab = (t: string | null) => {
+    if (t && !tab && !pushed.current) { try { history.pushState({ sheet: 1 }, '', '#' + t); pushed.current = true; } catch { /* ignore */ } }
+    if (!t && pushed.current) { pushed.current = false; try { history.back(); } catch { /* ignore */ } }
+    setTabRaw(t);
+  };
+  useEffect(() => { const pop = () => { pushed.current = false; setTabRaw(null); }; addEventListener('popstate', pop); return () => removeEventListener('popstate', pop); }, []);
   const [hud, setHud] = useState(() => typeof window === 'undefined' || window.innerWidth > 700); const lastRev = useRef(''); const [mode, setMode] = useState<'auto' | 'follow' | 'free'>('auto'); const [toast, setToast] = useState(''); const [replayCard, setReplayCard] = useState<{ id?: number; title: string; text: string } | null>(null);
   const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false); const [intro, setIntro] = useState(() => typeof localStorage !== 'undefined' && !localStorage.getItem('introSeen'));
 
@@ -60,17 +87,27 @@ export function App() {
     const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : ev.event === 'milestone' ? `Wonder ${d.n} of ${d.total}: ${d.title}` : '';
     if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
+  const [card, setCard] = useState<null | { kind: string; id?: string | number }>(null);
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    const el = host.current; if (!el) return; let d: { x: number; y: number; t: number } | null = null;
+    const down = (e: PointerEvent) => { d = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+    const up = (e: PointerEvent) => { if (!d) return; const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y), quick = Date.now() - d.t < 450; d = null; if (moved > 8 || !quick) return; if ((e.target as HTMLElement).closest('button, a, .hud, .banner, .ownerbar, .toast, .rcard, .ccard')) return; const pk = sceneRef.current?.pick(e.clientX, e.clientY); setCard(pk ? { kind: pk.kind, id: (pk as any).id } : null); };
+    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up);
+    const lostT = setInterval(() => setLost(!!sceneRef.current && !sceneRef.current.kamiOnScreen()), 1500);
+    return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointerup', up); clearInterval(lostT); };
+  }, []);
   const chatTimer = useRef<any>(0);
   useEffect(() => { if (ev?.event !== 'chat') return; sceneRef.current?.setChatting(true); clearTimeout(chatTimer.current); chatTimer.current = setTimeout(() => sceneRef.current?.setChatting(false), 60000); }, [ev?.at]);
-  const [dots, setDots] = useState<Record<string, boolean>>({});
+  const [dots, setDots] = useState<Record<string, boolean | number>>({});
   useEffect(() => { if (!ev) return; const g = ev.event === 'moment' || ev.event === 'found' || ev.event === 'announce' || ev.event === 'poll' || ev.event === 'adventure' || ev.event === 'venture' || ev.event === 'invention' ? 'watch' : ev.event === 'journal' ? 'mind' : ''; if (g) setDots((d) => ({ ...d, [g]: true })); }, [ev?.at]);
-  useEffect(() => { const g = slotOf(tab); if (g) setDots((d) => (d[g] ? { ...d, [g]: false } : d)); }, [tab]);
+  useEffect(() => { const g = slotOf(tab); if (g) setDots((d) => (d[g] && typeof d[g] !== 'number' ? { ...d, [g]: false } : d)); }, [tab]);
   const ver = useRef<number | null>(null);
   useEffect(() => { if (!s) return; if (ver.current !== null && s.selfVersion !== ver.current) setDots((d) => ({ ...d, mind: true })); ver.current = s.selfVersion; }, [s?.selfVersion]);
   useEffect(() => { if (tab && intro) { try { localStorage.setItem('introSeen', '1'); } catch { /* private mode */ } setIntro(false); } }, [tab]);
   useEffect(() => { const id = Number(new URLSearchParams(location.search).get('moment')); if (id > 0) { setTimeout(() => jumpTo(id), 1500); history.replaceState(null, '', location.pathname + location.hash); } }, []);
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
-  useEffect(() => { if (tab) history.replaceState(null, '', '#' + tab); else history.replaceState(null, '', location.pathname); }, [tab]);
+  useEffect(() => { if (tab) history.replaceState(history.state, '', '#' + tab); else if (!pushed.current) history.replaceState(null, '', location.pathname); }, [tab]);
 
   const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, looking: Looking, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
   return (<div class="rapp">
@@ -96,15 +133,21 @@ export function App() {
       </aside>)}
       {s?.sky && <div class={`skyfx ${s.sky.kind}`} aria-hidden="true"><i /><i /><i /></div>}
       <ThoughtBubble onOpen={() => setTab('think')} />
-      <OwnerBar onCount={(n) => setDots((d) => (!!d.more === (n > 0) ? d : { ...d, more: n > 0 }))} />
+      <OwnerBar hidden={!!tab} onCount={(n) => setDots((d) => (d.more === (n || false) ? d : { ...d, more: n || false }))} />
       {toast && <div class="toast" role="status">{toast}</div>}
       {replayCard && <div class="rcard"><b>{replayCard.title}</b><p>{replayCard.text}</p><button onClick={() => { sceneRef.current?.stopReplay(); setReplayCard(null); sceneRef.current?.setMode('auto'); }}>Done</button>{replayCard.id != null && <button class="linkish share" onClick={async () => { const m = await shareLink(`/moment/${replayCard.id}`, replayCard.title); if (m) setToast(m); }}>↗ Share this moment</button>}</div>}
       <Recap />
       {intro && !tab && <Tour name={s?.name ?? 'The Resident'} onDone={() => { try { localStorage.setItem('introSeen', '1'); } catch { /* private mode */ } setIntro(false); }} />}
-      <div class="tools"><button onClick={() => setHud(!hud)} aria-pressed={hud}>HUD</button><button onClick={() => sceneRef.current?.setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'free' : 'auto')} aria-label={`Camera: ${mode}`}>🎥 {mode === 'auto' ? 'Auto' : mode === 'follow' ? 'Follow' : 'Free'}</button>{pollOpen && <button class="primary" onClick={() => setTab('cheer')}>🗳 Vote</button>}<button aria-pressed={sound} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}>{sound ? 'Sound on' : 'Sound'}</button></div>
+      {card && <InfoCard card={card} s={s} sc={sceneRef.current} onClose={() => setCard(null)} />}
+      <div class="tools" role="toolbar" aria-label="View controls">
+        <button class={lost ? 'find lost' : 'find'} onClick={() => { sceneRef.current?.findKami(); setCard(null); }} aria-label="Find Kami" title="Find Kami"><TIcon d="M12 3v4m0 10v4M3 12h4m10 0h4M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z" /><span>{lost ? 'Find Kami' : ''}</span></button>
+        {pollOpen && <button class="primary" onClick={() => setTab('cheer')} aria-label="Vote"><TIcon d="M5 13l4 4L19 7M4 20h16" /></button>}
+        <button onClick={() => setHud(!hud)} aria-pressed={hud} aria-label="Show or hide status bars"><TIcon d="M5 20V11m7 9V4m7 16v-6" /></button>
+        <button aria-pressed={sound} aria-label={sound ? 'Sound on' : 'Sound off'} onClick={() => { ambient.current ??= new Ambient(); const on = !sound; ambient.current.setMuted(!on); setSound(on); }}><TIcon d={sound ? 'M4 9v6h4l5 4V5L8 9H4zm12 0a4 4 0 010 6m2-9a8 8 0 010 12' : 'M4 9v6h4l5 4V5L8 9H4zm13 1l5 5m0-5l-5 5'} /></button>
+      </div>
       <footer class="mode">{s?.live ? `live · ${s.provider}` : 'mock mind (no cost)'} · {s?.counts.structures ?? 0} pieces built · {s?.counts.recipes ?? 0} recipes · it is an AI · <a href="/blog" target="_blank" rel="noopener">its blog</a><AppLinks /></footer>
     </div>
     <BottomBar tab={tab} setTab={setTab} dots={dots} available={(k) => k !== 'talk' || HAS_TALK} extra={<div class="mg"><h4>Elsewhere</h4><div class="mgrid"><a class="b" href="/blog" target="_blank" rel="noopener">Its blog</a><a class="b" href="/panel" target="_blank" rel="noopener">Owner panel</a></div></div>} />
-    {Panel && <section class="sheet" aria-label={tab!}><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section>}
+    {Panel && <><div class="sheetscrim" onClick={() => setTab(null)} /><section class="sheet" aria-label={tab!}><Grab onClose={() => setTab(null)} /><button class="close" onClick={() => setTab(null)} aria-label="Close">×</button><Panel /></section></>}
   </div>);
 }
