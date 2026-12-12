@@ -145,7 +145,8 @@ var init_router = __esm({
     FREE_PLAN = {
       chains: {
         // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
-        routine: ["gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.5-flash-lite@0.5"],
+        routine: ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite@0.7", "gemma-4-31b-it"],
+        // 31B answers in ~45 s, far past a turn's 18 s deadline, so it is the last resort; flash-lite (about 0.5 s) is the second
         // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
         plan: ["gemini-3.5-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"],
         reflect: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
@@ -161,7 +162,7 @@ var init_router = __esm({
       },
       headroom: 0.8,
       breakerFailures: 3,
-      breakerMs: 5 * 6e4,
+      breakerMs: 2 * 6e4,
       timeouts: { "gemma-4-26b-a4b-it": 15e3, "gemma-4-31b-it": 2e4 }
     };
     PACIFIC = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -12991,7 +12992,7 @@ function decide(e2, ctx = {}) {
   const edible = (f2) => !avoid.has(f2) || COOKED.includes(f2);
   const starving = n2.hunger < 18;
   const food = [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0 && edible(f2)) ?? (starving ? [...COOKED, ...RAW_FOOD].find((f2) => have(f2) > 0) : void 0);
-  if (n2.thirst < 55 || n2.thirst < 75 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2(wit("I am thirsty.", "My mouth is a desert with opinions.", "Water. Now. Please.", "Even a pond looks like a feast right now."), { type: "drink" });
+  if (n2.thirst < 55 || n2.thirst < 66 && e2.world.isWaterAdjacent(Math.round(me2.x), Math.round(me2.y))) return say2(wit("I am thirsty.", "My mouth is a desert with opinions.", "Water. Now. Please.", "Even a pond looks like a feast right now."), { type: "drink" });
   if (n2.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) {
     const f2 = food.replace(/_/g, " ");
     return say2(wit(`Hungry. I will eat the ${f2}.`, `My stomach is making an argument. The ${f2} will settle it.`, `Time for the ${f2}. Thinking is hungry work.`, `The ${f2} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f2}, then.`, `${withArticle(f2)[0].toUpperCase()}${withArticle(f2).slice(1)} and a small rest from wondering.`), { type: "eat", item: food });
@@ -13055,7 +13056,7 @@ function decide(e2, ctx = {}) {
   if (n2.health < 45 && n2.energy < 60 && !night2) return say2("I am hurt and tired; I will rest.", { type: "rest" });
   if (e2.world.fireNear(me2.x, me2.y, 3)) {
     const rec = foodRecipeHeld(true);
-    if (rec && foodCount < 8) return cookStep(rec, `I can cook ${rec.id.replace(/_/g, " ")} here.`);
+    if (rec && foodCount < 8) return cookStep(rec, `I can cook ${rec.id.replace(/^cooked_/, "").replace(/_/g, " ")} here.`);
   }
   if (foodCount < 3 && n2.hunger < 80) {
     const d2 = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ["My food is running low, but the chest has {x}.", "I stored {x} for days like this. I will fetch it.", "Why forage? There is {x} in the chest."]);
@@ -20060,7 +20061,7 @@ The "appraisal" is how you feel about what just happened (the "Since your last t
       plan: external_exports.array(external_exports.string().trim().max(160)).max(3).default([]),
       mood: external_exports.string().trim().max(30).default("settled"),
       goal: external_exports.object({ text: external_exports.string().trim().min(3).max(140), why: external_exports.string().trim().max(240).default(""), kind: external_exports.enum(["explore", "build", "garden", "create", "learn", "friend", "write", "mystery", "custom"]).default("custom") }).optional(),
-      goal_updates: external_exports.array(external_exports.object({ id: external_exports.number().int(), progress: external_exports.number().min(0).max(1).optional(), status: external_exports.enum(["achieved", "dropped"]).optional(), note: external_exports.string().trim().max(160).optional() })).max(4).default([]),
+      goal_updates: external_exports.array(external_exports.object({ id: external_exports.number().int(), progress: external_exports.number().min(0).max(1).optional(), status: external_exports.enum(["achieved", "dropped"]).optional().catch(void 0), note: external_exports.string().trim().max(160).optional() })).max(4).default([]),
       private_note: external_exports.string().trim().max(600).optional(),
       belief_checks: external_exports.array(external_exports.object({ statement: external_exports.string().trim().min(3).max(240), confidence: external_exports.number().min(0).max(1), reason: external_exports.string().trim().max(200).default("") })).max(3).default([])
     });
