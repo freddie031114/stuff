@@ -27,7 +27,7 @@ export interface RouterPlan {
 export const FREE_PLAN: RouterPlan = {
   chains: {
     // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
-    routine: ['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite@0.5'],
+    routine: ['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.7', 'gemma-4-31b-it'], // 31B answers in ~45 s, far past a turn's 18 s deadline, so it is the last resort; flash-lite (about 0.5 s) is the second
     // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
     plan: ['gemini-3.5-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'],
     reflect: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'],
@@ -43,7 +43,7 @@ export const FREE_PLAN: RouterPlan = {
   },
   headroom: 0.8,
   breakerFailures: 3,
-  breakerMs: 5 * 60_000,
+  breakerMs: 2 * 60_000,
   timeouts: { 'gemma-4-26b-a4b-it': 15_000, 'gemma-4-31b-it': 20_000 },
 };
 

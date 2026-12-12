@@ -40,7 +40,7 @@ export const ReflectionSchema = z.object({
   plan: z.array(z.string().trim().max(160)).max(3).default([]),
   mood: z.string().trim().max(30).default('settled'),
   goal: z.object({ text: z.string().trim().min(3).max(140), why: z.string().trim().max(240).default(''), kind: z.enum(['explore', 'build', 'garden', 'create', 'learn', 'friend', 'write', 'mystery', 'custom']).default('custom') }).optional(),
-  goal_updates: z.array(z.object({ id: z.number().int(), progress: z.number().min(0).max(1).optional(), status: z.enum(['achieved', 'dropped']).optional(), note: z.string().trim().max(160).optional() })).max(4).default([]),
+  goal_updates: z.array(z.object({ id: z.number().int(), progress: z.number().min(0).max(1).optional(), status: z.enum(['achieved', 'dropped']).optional().catch(undefined), note: z.string().trim().max(160).optional() })).max(4).default([]),
   private_note: z.string().trim().max(600).optional(),
   belief_checks: z.array(z.object({ statement: z.string().trim().min(3).max(240), confidence: z.number().min(0).max(1), reason: z.string().trim().max(200).default('') })).max(3).default([]),
 });

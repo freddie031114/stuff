@@ -129,7 +129,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   /** truly starving: even a food it distrusts is better than none */
   const starving = n.hunger < 18;
   const food = [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0 && edible(f)) ?? (starving ? [...COOKED, ...RAW_FOOD].find((f) => have(f) > 0) : undefined);
-  if (n.thirst < 55 || (n.thirst < 75 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
+  if (n.thirst < 55 || (n.thirst < 66 && e.world.isWaterAdjacent(Math.round(me.x), Math.round(me.y)))) return say(wit('I am thirsty.', 'My mouth is a desert with opinions.', 'Water. Now. Please.', 'Even a pond looks like a feast right now.'), { type: 'drink' });
   if (n.hunger < (food && COOKED.includes(food) ? 55 : 45) && food) { const f = food.replace(/_/g, ' '); return say(wit(`Hungry. I will eat the ${f}.`, `My stomach is making an argument. The ${f} will settle it.`, `Time for the ${f}. Thinking is hungry work.`, `The ${f} looks better every minute I ignore it. I will eat it.`, `I have been too busy being curious. The ${f}, then.`, `${withArticle(f)[0].toUpperCase()}${withArticle(f).slice(1)} and a small rest from wondering.`), { type: 'eat', item: food }); }
   /** the chest's contents (all chests pooled), so a stocked chest is used before going out to forage */
   const chestStore: Record<string, number> = {};
@@ -188,7 +188,7 @@ export function decide(e: ResidentEngine, ctx: PolicyCtx = {}): Decision {
   // ---- cooking at the fire
   if (e.world.fireNear(me.x, me.y, 3)) {
     const rec = foodRecipeHeld(true);
-    if (rec && foodCount < 8) return cookStep(rec, `I can cook ${rec.id.replace(/_/g, ' ')} here.`);
+    if (rec && foodCount < 8) return cookStep(rec, `I can cook ${rec.id.replace(/^cooked_/, "").replace(/_/g, ' ')} here.`);
   }
   if (foodCount < 3 && n.hunger < 80) { const d = fromChest([...COOKED, ...RAW_FOOD].filter(edible), ['My food is running low, but the chest has {x}.', 'I stored {x} for days like this. I will fetch it.', 'Why forage? There is {x} in the chest.']); if (d) return d; }
   if (foodCount < 3 && n.hunger < 80 && !night) return gatherFood(wit('My food is running low.', 'The food basket looks thin. Time to forage.', 'I should find something to eat before I need it.', 'Not much left to eat. I will go and look.'));

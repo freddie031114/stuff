@@ -162,3 +162,4 @@ One line each: decision, why.
 - 2026-12-12: adventure place agrees with shape (`fixCtx` in tellings.ts): a water fear is walked to the water, a climb to high ground; "nagging" only for plants, "made for" only for water.
 - 2026-12-12: the Computer card skips consent, sign-up and dashboard text, starts at the page title when it repeats it, and falls back to the last readable page; every headline and title is cut at a word boundary with an ellipsis.
 - 2026-12-12: the first-visit tour is one slim row (sentence, Skip, Next) at the bottom, gone for good after Skip or the third step; the camera snaps onto Kami on the first state.
+- 2026-12-12: routine chain now gemma-26b, flash-lite@0.7, gemma-31b (31B takes ~45 s, past a turn's 18 s deadline), breaker 2 min, because most turns were falling through to instinct; reflection goal status no longer fails the whole reply.

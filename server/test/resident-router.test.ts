@@ -124,7 +124,7 @@ describe('router: shares, pacing and timeouts', () => {
     expect(t.seen[0].timeoutMs).toBe(1234);
   });
   it('the built-in plan lets the world loop spill onto tier 2 only in a limited, paced way', () => {
-    expect(FREE_PLAN.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite@0.5']);
+    expect(FREE_PLAN.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.7', 'gemma-4-31b-it']);
     expect(FREE_PLAN.timeouts['gemma-4-31b-it']).toBeLessThan(60_000);
   });
 });
@@ -242,7 +242,7 @@ describe('router: config and helpers', () => {
   it('is off by default and on with RESIDENT_ROUTER=free or a tiers JSON (gemini only)', () => {
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'gemini' } as any).router).toBeNull();
     const on = loadResidentConfig({ RESIDENT_PROVIDER: 'gemini', RESIDENT_ROUTER: 'free' } as any).router!;
-    expect(on.chains.routine.slice(0, 2)).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
+    expect(on.chains.routine[0]).toBe('gemma-4-26b-a4b-it');
     expect(on.headroom).toBe(0.8);
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'anthropic', RESIDENT_ROUTER: 'free' } as any).router).toBeNull();
   });
