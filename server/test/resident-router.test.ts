@@ -124,7 +124,7 @@ describe('router: shares, pacing and timeouts', () => {
     expect(t.seen[0].timeoutMs).toBe(1234);
   });
   it('the built-in plan lets the world loop spill onto tier 2 only in a limited, paced way', () => {
-    expect(FREE_PLAN.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.95', 'gemma-4-31b-it']);
+    expect(FREE_PLAN.chains.routine).toEqual(['gemini-3.5-flash-lite@0.95', 'gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
     expect(FREE_PLAN.timeouts['gemma-4-31b-it']).toBeLessThan(60_000);
   });
 });
@@ -242,7 +242,7 @@ describe('router: config and helpers', () => {
   it('is off by default and on with RESIDENT_ROUTER=free or a tiers JSON (gemini only)', () => {
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'gemini' } as any).router).toBeNull();
     const on = loadResidentConfig({ RESIDENT_PROVIDER: 'gemini', RESIDENT_ROUTER: 'free' } as any).router!;
-    expect(on.chains.routine[0]).toBe('gemma-4-26b-a4b-it');
+    expect(on.chains.routine[1]).toBe('gemma-4-26b-a4b-it');
     expect(on.headroom).toBe(0.95);
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'anthropic', RESIDENT_ROUTER: 'free' } as any).router).toBeNull();
   });
@@ -333,7 +333,7 @@ describe('privacy with the router on', () => {
     const cfg = loadResidentConfig({ RESIDENT_PROVIDER: 'gemini', GEMINI_API_KEY: 'k', RESIDENT_ROUTER: 'free', RESIDENT_PAID_TIER_CONFIRMED: 'true', RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:' } as any);
     const r = new Resident(cfg, { llm: new MindLLM(cfg, { provider: p }) });
     await r.decide();
-    expect(models[0]).toBe('gemma-4-26b-a4b-it');
+    expect(models[0]).toBe('gemini-3.5-flash-lite');
     const w = new VisitorDesk(r).whisper('v1', 'Sam', 'hello there');
     expect(w.status).toBe('accepted');
     expect(r.inbox.length).toBe(1);
@@ -354,15 +354,15 @@ describe('brains view', () => {
     const app = await buildResidentApp({ r, runner: new ResidentRunner(r), desk: new VisitorDesk(r) });
     const stats = JSON.parse((await app.inject({ url: '/api/stats' })).body);
     expect(stats.brains.router).toBe(true);
-    const g = stats.brains.models.find((m: any) => m.model === 'gemma-4-26b-a4b-it');
+    const g = stats.brains.models.find((m: any) => m.model === 'gemini-3.5-flash-lite');
     expect(g.callsToday).toBe(1);
-    expect(g.quotaLeft).toBe(Math.floor(14_400 * 0.95) - 1);
+    expect(g.quotaLeft).toBe(Math.floor(500 * 0.95) - 1);
     const big = stats.brains.models.find((m: any) => m.model === 'gemini-3.8-flash');
     expect(big.state).toBe('cooldown');
     expect(big.recentErrors[0].status).toBe(429);
     expect(JSON.stringify(stats)).not.toContain('"k"');
     const st = JSON.parse((await app.inject({ url: '/api/resident' })).body);
-    expect(st.brain).toBe('gemma-4-26b-a4b-it');
+    expect(st.brain).toBe('gemini-3.5-flash-lite');
     await app.close();
   });
 });
