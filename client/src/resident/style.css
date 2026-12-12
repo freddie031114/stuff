@@ -219,4 +219,11 @@ blockquote { margin:0; padding:8px 12px; border-left:3px solid var(--line); colo
 .intro.compact p{font-size:13px;line-height:1.35;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .intro.compact .tourbtns{gap:6px}
 .intro.compact .tourbtns button{min-height:44px;min-width:56px}
-@media (max-width:600px){.intro.compact{inset:auto 10px calc(76px + env(safe-area-inset-bottom)) 10px;max-width:none}}
+@media (max-width:600px){.intro.compact{inset:auto 10px calc(76px + env(safe-area-inset-bottom)) 10px;max-width:none}.intro.compact.slim{inset:auto 10px 4px 10px}}
+
+/* the first-visit tour: one slim row (a sentence, Skip, Next), never more than a quarter of the screen */
+.intro.compact.slim,.intro.slim{inset:auto 10px 4px 10px;max-width:none}
+.intro.compact.slim{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;border-radius:12px}
+.intro.compact.slim p{flex:1;min-width:0;font-size:13px;line-height:1.3;-webkit-line-clamp:2}
+.intro.compact.slim .tourbtns{flex:none;gap:2px}
+.intro.compact.slim .tourbtns button{min-height:44px;min-width:52px;padding:0 10px}

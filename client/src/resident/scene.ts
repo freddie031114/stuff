@@ -89,6 +89,7 @@ export class ResidentScene {
   private label: HTMLElement; private fireLights: Array<{ light: THREE.PointLight; base: number }> = [];
   private stars: THREE.Points;
   // --- the director, moods, sky events, finds and replays
+  private framed = false;
   mode: 'auto' | 'follow' | 'free' = 'auto'; onMode: (m: 'auto' | 'follow' | 'free') => void = () => {};
   private camAngle = 0.9; private camDist = 15; private closeUntil = 0; private focus: { v: THREE.Vector3; until: number; dist: number } | null = null;
   private tone: 'low' | 'tense' | 'calm' | 'bright' = 'calm'; private toneK = { warm: 0, cool: 0, red: 0 }; private halo: THREE.Mesh; private haloLight: THREE.PointLight;
@@ -413,6 +414,8 @@ export class ResidentScene {
     this.lastState = s; this.setTone(((s as any).tone ?? 'calm')); this.setSky((s as any).sky?.kind ?? null);
     this.rebuildBody(s.form);
     this.target.set(s.x + 0.5, this.h(Math.round(s.x), Math.round(s.y)), s.y + 0.5);
+    // the very first state: frame the body at once (the camera would otherwise glide in from the middle of the map and the first frame shows only ground)
+    if (!this.framed) { this.framed = true; const d = this.target.clone().sub(this.controls.target); this.controls.target.add(d); this.camera.position.add(d); this.body.position.set(this.target.x, this.target.y, this.target.z); }
     if (s.time.season !== this.season && this.terrainMesh) { this.buildTerrain(); this.buildObjects(); }
     this.nameText = s.name ?? 'Unnamed'; this.paintLabel();
   }

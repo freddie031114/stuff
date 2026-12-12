@@ -3698,7 +3698,8 @@ var variant = { type: "sync", importFFI: () => Promise.resolve().then(() => (ini
 var src_default = variant;
 
 // server/src/resident/sandbox.ts
-var LIMITS = { ms: 50, memory: 2 * 1024 * 1024, stack: 256 * 1024, source: 2e3, effects: 12, text: 140 };
+var SENSES = ["weather", "season", "daylength", "moon", "timeofday", "headline", "regions", "beacons", "neighbor"];
+var LIMITS = { ms: 50, memory: 2 * 1024 * 1024, stack: 256 * 1024, source: 2e3, effects: 12, text: 140, senses: 6 };
 var DENY = /\b(constructor|prototype|__proto__|Function|eval|Reflect|Proxy|import|export|globalThis|self|window|Array|ArrayBuffer|Uint8Array|Float64Array|SharedArrayBuffer|Atomics|WebAssembly|fill|repeat|slice|splice|concat|padStart|padEnd|fromCharCode|join|flat|flatMap|copyWithin|sort|reverse)\b|\[\s*['"`]|\[[^\]]*\+|\bthis\b/;
 function precheck(source2) {
   if (typeof source2 !== "string" || source2.length < 5 || source2.length > LIMITS.source) return "script is empty or too long";
@@ -3723,7 +3724,7 @@ async function runInProcess(source2, facts2) {
     return false;
   });
   const ctx = rt.newContext();
-  const effects = [];
+  const effects = [], sensed = [];
   const str = (h) => {
     try {
       return String(ctx.dump(h) ?? "");
@@ -3772,6 +3773,14 @@ async function runInProcess(source2, facts2) {
     fn("combine", (a, b) => {
       push({ t: "combine", a: str(a).slice(0, 40), b: str(b).slice(0, 40) });
     });
+    fn("sense", (n) => {
+      const k = str(n).toLowerCase().trim().slice(0, 16);
+      if (!SENSES.includes(k)) throw new Error(`unknown sense: ${k.replace(/[^a-z]/g, "").slice(0, 12)}`);
+      if (sensed.length >= LIMITS.senses) throw new Error("asked the world too many questions");
+      sensed.push(k);
+      const v = facts2.senses?.[k];
+      return v === void 0 ? "" : typeof v === "number" ? v : String(v).slice(0, 120);
+    });
     fn("get", (u) => {
       const url = str(u).slice(0, 300);
       const hit = facts2.web?.[url];
@@ -3805,12 +3814,12 @@ ${source2}
     if (res.error) {
       const err = ctx.dump(res.error);
       res.error.dispose();
-      return { ok: false, effects: [], error: String(err?.message ?? err).slice(0, 160), ms: Date.now() - t0, timedOut };
+      return { ok: false, effects: [], senses: sensed, error: String(err?.message ?? err).slice(0, 160), ms: Date.now() - t0, timedOut };
     }
     res.value.dispose();
-    return { ok: true, effects, ms: Date.now() - t0 };
+    return { ok: true, effects, senses: sensed, ms: Date.now() - t0 };
   } catch (e) {
-    return { ok: false, effects: [], error: String(e?.message ?? e).slice(0, 160), ms: Date.now() - t0, timedOut };
+    return { ok: false, effects: [], senses: sensed, error: String(e?.message ?? e).slice(0, 160), ms: Date.now() - t0, timedOut };
   } finally {
     try {
       ctx.dispose();

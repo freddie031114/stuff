@@ -20,14 +20,15 @@ function Bar({ label, v, inner }: { label: string; v: number; inner?: boolean })
   return <div class={`need ${cls} ${inner ? 'inner' : ''}`}><span>{label}</span><div class="track"><div style={{ width: `${v}%` }} /></div><em>{v}</em></div>;
 }
 
-const STEPS: Array<{ h: string; body: (n: string) => ComponentChildren }> = [
-  { h: 'You are watching a small world live', body: (n) => <><b>{n}</b> lives in this little world with a few neighbors who come and go, and decides for itself what to do, what to build and where to wander. Nobody tells it what to do.</> },
-  { h: 'Tap the speech bubble', body: () => <>The bubble at the bottom is what it is thinking right now, with what it plans to do next. Tap it to watch it think.</> },
-  { h: 'Catch up and join in', body: () => <>Open <b>Story feed</b> for what it has been up to, or <b>Cheer &amp; vote</b> to nudge it with buttons. It is always free to ignore you.</> },
+const STEPS: Array<{ line: (n: string) => ComponentChildren }> = [
+  { line: (n) => <><b>{n}</b> lives here and decides for itself what to do.</> },
+  { line: () => <>Tap the speech bubble to see what it is thinking and what it plans next.</> },
+  { line: () => <>Everything else is under <b>More</b>: the story feed, cheering and voting.</> },
 ];
+/** a single slim row: one sentence, Next and Skip. Gone for good after Skip or the third Next. */
 function Tour({ name, onDone }: { name: string; onDone: () => void }) {
   const [i, setI] = useState(0); const st = STEPS[i]; const last = i === STEPS.length - 1;
-  return (<div class="intro compact" role="dialog" aria-label="Quick tour"><div class="introtop"><small class="step">{i + 1} / {STEPS.length}</small><div class="tourbtns">{!last && <button class="linkish" onClick={onDone}>Skip</button>}<button class="primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button></div></div><h3>{st.h}</h3><p>{st.body(name)}</p></div>);
+  return (<div class="intro compact slim" role="dialog" aria-label="Quick tour"><p>{st.line(name)}</p><div class="tourbtns"><button class="linkish" onClick={onDone}>Skip</button><button class="primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button></div></div>);
 }
 
 export function App() {
