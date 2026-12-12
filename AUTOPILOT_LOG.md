@@ -169,3 +169,10 @@ Dated entries, newest last. One block per milestone: done / next / broken.
 - COMMITTED, NOT LIVE: Today goal line short, film pages skipped, support/account hosts meta, old invention reasons backfilled. (The adult-site block is already live.)
 - NEXT: deploy those; watch the live world for a lamp glow, bowl level, kite flight, beacon, bridge and a new-shape adventure; replace the first-visit tour card by something smaller; creature tracks and neighbors remembering what Kami said.
 - BROKEN: nothing known.
+
+## 2026-12-12 (inbox run for message 23, ~00:00 to 00:45 UTC, day 104)
+- DONE and live (one deploy, a2d0f1a): all six parts of message 23. Tellings fit their place (`fixCtx`, outings walk to water for a water fear), reader skips consent/sign-up text and falls back to the last readable page, headlines cut at a word, `sense()` for invented scripts with caps plus trial verdicts, act two of the ladder (`act2.ts`, 12 rungs, `/map`), one-row tour, camera snaps onto Kami, `npm run test:first-screen`. 650 tests pass, typecheck clean.
+- Found: the repeat check for tellings missed two-sentence endings; the neighbors never overlap all three at once (lantern night needs an invitation); old follow items were cut mid-word at 80 characters ("Ossie’ back i").
+- COMMITTED, NOT LIVE: adventure-log place agrees with shape, "The a sparrow", old-title repair, feed excerpt cleanup, stock-taking verb wording.
+- NEXT: deploy those; check live for the first sense verb, the first act-two scene, a lantern night; once-a-day limit for repeated jokes in thoughts ("nag the plants" and "the garden has been plotting" are still both in the last twelve); a model line for the bottle reply.
+- BROKEN: nothing known. Note for me: never use `pgrep -f`/`pkill -f` with a pattern that also matches my own shell command (it killed my shell twice; the live app was not touched).
