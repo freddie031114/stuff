@@ -1,3 +1,5 @@
+READY FOR REVIEW (UI pass round 2: Settings, owner heads-up alerts)
+
 READY FOR REVIEW (message 25, UI pass round 1): live, 2026-12-12 Taiwan midday. Report is the last section below.
 
 READY FOR REVIEW (messages 10, 11, 12, 13, 14): live build 771d445 plus the commit after it, 2026-12-11 17:25 Taiwan time. Report is the last section below. Two things are honestly incomplete: the live evidence samples (see "What I could not show yet") and the computer-to-world bridge (13 layer 3).
@@ -339,3 +341,9 @@ Live (release rebuilt from commit after b9ef17d). I looked at every screen at 39
 ### Update (2026-12-12 13:00 Taiwan time): damudkipspot can now push
 The owner added a **deploy key** (write access, that one repo only) instead of a token. Private half: `~/.ssh/damud_deploy` on the ops box (user `ops` only); the repo uses it through a repo-local `core.sshCommand`, pushes go over SSH, and the `stuff` token is still never used there. Tested: GitHub authenticates it as `freddie031114/damudkipspot`, and `git push --dry-run` succeeds. To revoke: delete the key under that repo's Settings, Deploy keys. The `damud` tmux session (Remote Control, name `damudkipspot`) is still running.
 
+
+
+## UI pass round 2 (Taiwan time, 2026-12-12)
+Done and deployed: a Settings panel (More > You): text size S/M/L, reduce motion, pop-up toggles (moments, discoveries, announcements/wonders, polls), buzz on milestones, quiet hours (silences pop-ups, chimes, buzz). Stored on the phone only. The Needs-you sheet now also lists owner heads-ups from the new `/panel/api/needs` (spend at 90% of cap, resting, world not ticking for 5 min, runner error, bad health/backup line), each dismissable with "Got it". Focus outlines and 44 px touch targets added. Screenshot: docs/screenshots/ux-after-settings.png. Typecheck clean; 649 tests pass.
+Not done: lazy-loading the 3D scene (needs the scene setup effect restructured; risky), pull-to-refresh, install-once card, sound-on-by-default (browsers block audio before a tap).
+Usage/cost of this run: not known.
