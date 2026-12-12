@@ -68,7 +68,7 @@ describe('tellings fit their title, shape and place (message 23)', () => {
     const rows: { kind: string; place: string; text: string; title: string }[] = [];
     let n = 0;
     for (const kind of SHAPES()) for (const place of PLACES) for (const o of OUT) {
-      const rng = new Rng(100 + n++), c = { place, weather: n % 3 ? 'clear' : 'rain', part: 'afternoon', season: 'spring', interest, fear: kind === 'fear' ? (n % 2 ? 'deep water' : 'the high ledge') : undefined, lamp: 'moss lamp' };
+      const rng = new Rng(100 + n++), c = { place, weather: n % 3 ? 'clear' : 'rain', part: 'afternoon', season: 'spring', interest, creature: 'a sparrow', fear: kind === 'fear' ? (n % 2 ? 'deep water' : 'the high ledge') : undefined, lamp: 'moss lamp' };
       rows.push({ kind, place, text: compose(kind, o, c, rng, []), title: titleFor(kind, c, rng, []) });
     }
     return rows;
@@ -80,6 +80,7 @@ describe('tellings fit their title, shape and place (message 23)', () => {
       expect(r.text).not.toMatch(/nagging/);
       expect(r.text).not.toMatch(/water was made for/);
       expect(r.text).not.toMatch(/forbidden dirt/);
+      expect(r.text).not.toMatch(/\b(the|The) (a|an) /); // "The a sparrow"
     }
     for (const r of sample('moss garden')) if (/nagging/.test(r.text)) expect(r.text).toMatch(/moss garden/i);
   });

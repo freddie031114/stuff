@@ -40,6 +40,14 @@ describe('headlines and titles are cut at a word, with an ellipsis (message 23)'
     const cut = cutWords(SEA[1], 60); expect(cut.endsWith('…')).toBe(true); expect(SEA[1].startsWith(cut.slice(0, -1))).toBe(true);
     expect(SEA[1].charAt(cut.length - 1)).toBe(' '); // the cut falls on a space, so the last word is whole
   });
+  it('an item cut in the middle of its last word ("... Ossie’ back i") is repaired, and a feed dump reads as sentences', () => {
+    const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '24', RESIDENT_DIFFICULTY: 'gentle' } as any));
+    r.follow.s.items.push({ title: 'Tybee Island Marine Science Center releases loggerhead sea turtle ‘Ossie’ back i', source: 'X' } as any, { title: 'Scientists find that sea otters hold hands in a way that is going up', source: 'Y' } as any);
+    r.follow.repairTitles();
+    const ts = r.follow.s.items.map((i) => i.title); expect(ts[ts.length - 2]).toBe('Tybee Island Marine Science Center releases loggerhead sea turtle ‘Ossie’ back…'); expect(ts[ts.length - 1]).toBe('Scientists find that sea otters hold hands in a way that is going up');
+    const feed = 'But is human-caused climate change making El Niño stronger? [10] Elephant grave offers rare glimpse into life of early humans — Wed, 09 Dec 2026 16:15:16 GMT · The remains of a giant elephant have provided researchers with a window into how early humans lived and hunted.';
+    const ex = readableExcerpt(feed); expect(ex).not.toMatch(/\[\d+\]|GMT/);
+  });
   it('the newest follow items and feed titles of a lived world never end mid-word', async () => {
     const r = new Resident(loadResidentConfig({ RESIDENT_DB_PATH: ':memory:', RESIDENT_SELF_DIR: ':memory:', RESIDENT_WORLD_SEED: '23', RESIDENT_DIFFICULTY: 'gentle' } as any));
     r.follow.s.items.push({ title: 'x'.repeat(0) + 'Loggerhead sea turtle ‘Ossie’ back in the water after a year of care at the rescue centre on the coast, where staff have watched her every day since the storm of last winter and her i', source: 'BBC' } as any);

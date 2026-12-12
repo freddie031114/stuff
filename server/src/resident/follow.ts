@@ -104,7 +104,14 @@ export class Follower {
     this.s.items = this.s.items.filter((i) => cleanHeadline(`${i.title}${i.source ? ` - ${i.source}` : ''}`, this.s.topic, { anyTopic: true }));
   }
   /** an older item cut at 140 characters in the middle of a word loses its last word and says so with an ellipsis */
-  repairTitles() { for (const i of this.s.items) if (i.title.length >= 138 && !/[.…!?'’”"]$/.test(i.title)) i.title = `${i.title.slice(0, i.title.lastIndexOf(' ')).replace(/[\s,;:.!?-]+$/, '')}…`; }
+  repairTitles() {
+    const SMALL = new Set(['a', 'in', 'on', 'of', 'to', 'at', 'by', 'is', 'it', 'as', 'or', 'an', 'us', 'no', 'so', 'up', 'my', 'we', 'he', 'me', 'do', 'go', 'be', 'if', 'am', 'ai', 'tv', 'uk', 'us']);
+    for (const i of this.s.items) {
+      const t = i.title.replace(/…$/, ''), last = t.split(' ').pop() ?? '';
+      const cutMid = (i.title.length >= 138 && !/[.…!?'’”\"]$/.test(i.title)) || (!/…$/.test(i.title) && last.length <= 2 && last !== 'I' && !SMALL.has(last.toLowerCase()) && /[a-z]\s\S{1,2}$/i.test(t) && !/[.!?'’”"]$/.test(i.title));
+      if (cutMid) i.title = `${t.slice(0, t.lastIndexOf(' ')).replace(/[\s,;:.!?-]+$/, '')}…`;
+    }
+  }
   save() { this.r.mem.saveState('follow', this.s, this.r.engine.tick); }
 
   /** a topic from what it is into right now (strongest interest first, one not followed lately); the pool of ordinary wonders only if nothing it is into fits */

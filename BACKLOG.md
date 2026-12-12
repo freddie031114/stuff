@@ -107,3 +107,10 @@ Standing work order status (see AUTOPILOT_LOG.md for history). Tick = done and l
 - [ ] The kite should also be flown by Odo and Pim in the 3D scene (today only drawn); a second project after the bridge (a lantern for Pim is already done in the story).
 - [ ] Verify live after a few game days: a lamp glow at night, a bowl level, a kite flight, the beacon, the bridge, a new-shape adventure; add the real examples to OUTBOX.
 
+
+## Message 23 (2026-12-12)
+- [x] Tellings fit title, shape, place; computer reader skips banners and sign-up walls; headline cuts at word boundary; `sense()` for invented scripts; trials decided at 3 clean uses or 7 days; act two of the ladder (12 rungs) with a `/map` page; one-row tour and camera framing (deploy a2d0f1a).
+- [ ] Committed after that deploy, not live yet: place in the adventure log agrees with the shape, "The a sparrow" fixed, mid-word title repair for old items ("Ossie’ back i"), feed excerpt without "[10]" and GMT dates, stock-taking verb handles zero places.
+- [ ] Watch live over the next game days: a sense verb invented and used (thought + story line), the first act-two rung (bottle, bridge, look-back), a lantern night (invites all three), the verdicts on "mark it on my map" and "join two things".
+- [ ] Act two has no model polish yet (bottle replies and the lantern night are templates); a model line for the bottle reply when quota allows.
+- [ ] The kite flies with Odo or Pim in the 3D scene (still only drawn), and the lantern night is not drawn as four lights in 3D.

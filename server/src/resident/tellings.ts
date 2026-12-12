@@ -24,7 +24,9 @@ export function fixCtx(kind: string, c: TellCtx): TellCtx {
   if (isWaterShape(kind, c) && !WET_PLACES.has(place)) place = 'shore';
   else if (kind === 'climb' && (WET_PLACES.has(place) || place === 'clay flats')) place = 'hills';
   if (place === 'home') place = 'home clearing';
-  return place === c.place ? c : { ...c, place };
+  // a creature is named as a noun here ("the sparrow"), whatever article its label carried ("a sparrow")
+  const creature = c.creature ? c.creature.replace(/^(a|an|the)\s+/i, '') : c.creature;
+  return place === c.place && creature === c.creature ? c : { ...c, place, creature };
 }
 const sky = (c: TellCtx) => (c.weather === 'clear' ? `the clear ${c.part}` : `the ${c.weather} ${c.part}`);
 
@@ -264,7 +266,7 @@ export function titleFor(kind: string, c0: TellCtx, rng: Rng, recentTitles: stri
 export function companyLine(kind: string, c: TellCtx, rng: Rng): string {
   const opts: string[] = [];
   if (c.company) opts.push(`${c.company} came along and complained about the ${c.weather === 'clear' ? 'light' : c.weather}, mostly to be heard.`, `${c.company} followed me for a while, muttering that this was a terrible idea, and did not leave.`, `${c.company} watched from a safe distance and gave advice I did not take.`);
-  if (c.creature) opts.push(`${c.creature[0].toUpperCase()}${c.creature.slice(1)} followed at a distance, in case it was interesting.`, `${c.creature[0].toUpperCase()}${c.creature.slice(1)} stopped to watch and then pretended it had not.`);
+  if (c.creature) { const cr = c.creature.replace(/^(a|an|the)\s+/i, ''); opts.push(`The ${cr} followed at a distance, in case it was interesting.`, `The ${cr} stopped to watch and then pretended it had not.`); }
   return opts.length ? rng.pick(opts) : '';
 }
 

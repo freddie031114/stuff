@@ -27,3 +27,14 @@ Added for INBOX messages 17 and 18. All of it is plain code on top of the world;
 
 ## Pruned in the same round (all reversible: git history, and the old links still work)
 - Five slow "looking back" pages (life story, how it has changed, growth, day one and now, things it got wrong) are one "Looking back" page with folded parts. Empty sections on the Mind page no longer show "nothing yet" filler. The owner-only "wishes" line is off the public page (still on the panel). Kept: everything safety-related, the owner panel essentials, backups, ops scripts.
+
+## Act two of the wonders ladder (`act2.ts`, message 23)
+- Twelve more rungs, shown as "Wonders n of 58 · Act two, n of 12": its own light seen from the water (a `lookback` outing), a night at the beacon (`vigil`), the rope bridge crossed (`bridgewalk`), the kite flown with Odo or Pim, teaching a neighbor an invention (the neighbor says it back once in their talk), a lantern night with all three neighbors, a message in a bottle (written at the shore, answered two or more days later by a neighbor or a traveller), a map of its island (the `/map` page draws marks, shores, beacons and bridges), a creature named by the watchers, a night on another shore (`shorenight`), a third shore, and a storm night at home with the rain catcher full.
+- The walking scenes are adventure kinds that are never picked at random: `Act2.launches()` starts one at the right moment (awake, well, idle, one a game day). Their tellings come from `tellings.ts` like any adventure.
+- The lantern night: the three neighbors are never all here at once under their usual stay/away cycles, so when the ingredients exist (a returned lantern or a kept light) all three are invited for one day (`invite` in `neighbors.ts`).
+- The hook line (`Ladder.next()`) prefers an act-two rung whose ingredients exist now.
+
+## Senses for invented scripts (`sandbox.ts`, `inventions.ts`)
+- `world.sense(name)` answers from a fixed list prepared by the host before the run: weather, season, daylength, moon (a 14-day cycle), timeofday, the latest followed headline (cut at a word, plain characters), how many regions and beacons it has, the nearest neighbor's name. Counted: at most 6 questions in one run, 12 per script a day, 40 a day in all. An unknown name throws and the script is stopped (a strike). The owner can still switch any script off; the worker is still killed on a wall clock.
+- Three ideas use it: "tell me what the sky is doing", "what is the moon up to", "take stock of my world". Their output returns as a thought and as one story line a day.
+- Trials: kept after three clean uses, or decided after seven days (kept if it worked at least once and never bit back, otherwise dropped with a reason). The Inventions list shows the verdict and the number of times it looked at the world.

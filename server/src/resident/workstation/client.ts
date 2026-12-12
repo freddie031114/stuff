@@ -65,7 +65,7 @@ export function boilerplate(p: string): boolean { return BOILER.test(p); }
 /** a page that is a sign-up, log-in or account wall: never the headline card */
 export const WALL = /\b(dashboard|sign ?up|log ?in|sign ?in|create (a |your )?account|manage your account|register|checkout|captcha|access denied|verify you are human)\b/i;
 export function readableExcerpt(text: string, max = 420, title = ''): string {
-  let flat = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!flat) return '';
+  let flat = String(text ?? '').replace(/\[\d{1,3}\]/g, ' ').replace(/\s[—–-]\s(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{1,2} \w{3} \d{4} [\d:]{8} \w{2,4}/g, '').replace(/\s+/g, ' ').trim(); if (!flat) return '';
   // begin at the title line when the page repeats it (the banner and the menu sit before it)
   const t = String(title ?? '').replace(/\s+/g, ' ').replace(/\s*[|–—-]\s*[^|–—-]{2,40}$/, '').trim();
   let lead = '';

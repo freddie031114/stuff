@@ -4,7 +4,7 @@ import { W, H, T } from './state.js';
 import { screenText } from './safety.js';
 import { z } from 'zod';
 import { DEFS } from './creatures.js';
-import { compose, titleFor, type TellCtx } from './tellings.js';
+import { compose, titleFor, fixCtx, type TellCtx } from './tellings.js';
 const OUTSIDE = /\b(AI|A\.I\.|simulation|simulated|artificial|language model|the model|the server|the owner|tokens?|programme?d?|chatbot|algorithm|computers?|software|internet|google|gemini|openai)\b/i;
 
 /**
@@ -167,7 +167,7 @@ export class Adventures {
   private resolve(p: Pending, arrived: boolean) {
     const r = this.r, e = r.engine, me = e.me, s = this.s, t = e.time;
     const rng = new Rng(hashString(`adv-out:${p.start}:${p.kind}:${s.nextId}`));
-    const place = e.placeLabel(me.x, me.y), w = e.state.weather.kind;
+    const place = fixCtx(p.kind, { ...this.ctx(e.placeLabel(me.x, me.y)), ...(p.extra ?? {}) }).place, w = e.state.weather.kind; // the place agrees with the shape (a water fear is at the shore)
     const roll = rng.next() - (arrived ? 0 : 0.25) + (s.boldness - 0.5) * 0.1;
     const outcome: Adventure['outcome'] = !arrived ? 'lost' : roll > 0.62 ? 'triumph' : roll > 0.45 ? 'strange' : roll > 0.25 ? 'scrape' : 'oops';
     const n = me.needs;
