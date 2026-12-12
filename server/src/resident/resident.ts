@@ -3,6 +3,7 @@ import { Adventures } from './adventures.js';
 import { SiteLife } from './sitelife.js';
 import { Voyage } from './voyage.js';
 import { Projects } from './projects.js';
+import { Act2 } from './act2.js';
 import { Creatures } from './creatures.js';
 import { Neighbors } from './neighbors.js';
 import { Ladder } from './ladder.js';
@@ -131,6 +132,7 @@ export class Resident {
   urges!: Urges;
   voyage!: Voyage;
   projects!: Projects;
+  act2!: Act2;
   wonders!: Wonders;
   works!: Works;
   topics!: TopicMemory;
@@ -199,6 +201,7 @@ export class Resident {
     this.urges = new Urges(this);
     this.voyage = new Voyage(this);
     this.projects = new Projects(this);
+    this.act2 = new Act2(this);
     this.interact = new Interact(this);
     this.mem.journalHook = (j) => { if (j.kind !== 'private') this.emit('journal', j); };
     const pend = this.mem.loadState<Outcome[]>('pending');

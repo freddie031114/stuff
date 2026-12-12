@@ -24,7 +24,7 @@ const TAGS: Tag[] = ['friendship', 'rivalry', 'crush', 'debt', 'project', 'gossi
 interface Rel { score: number; tag: Tag }
 export interface NState { id: string; here: boolean; x: number; y: number; mode: 'arriving' | 'sleep' | 'work' | 'wander' | 'gather' | 'visit' | 'leaving'; mood: string; relKami: number; rel: Record<string, Rel>; mem: string[]; arrived: number; say: { text: string; until: number } | null; /* until = a tick number */ talks: number; gifts: number }
 export interface Convo { id: number; tick: number; day: number; a: string; b: string; lines: Array<{ who: string; text: string }>; tag: Tag; via: 'model' | 'script' }
-interface NbState { n: NState[]; log: Convo[]; nextId: number; llm: { key: string; n: number }; lastTalk: number; pairLast: Record<string, number>; day: number; momentsToday: number; kite: number; lanternBack: boolean; seeded: boolean; kamiSaid?: string[] }
+interface NbState { n: NState[]; log: Convo[]; nextId: number; llm: { key: string; n: number }; lastTalk: number; pairLast: Record<string, number>; day: number; momentsToday: number; kite: number; lanternBack: boolean; seeded: boolean; kamiSaid?: string[]; /** a day on which all three were asked to come (the lantern night) */ invite?: number }
 const NONE = (): NbState => ({ n: [], log: [], nextId: 1, llm: { key: '', n: 0 }, lastTalk: -99, pairLast: {}, day: -1, momentsToday: 0, kite: 0, lanternBack: false, seeded: false });
 
 const BANNED = /\b(AI|A\.I\.|simulation|simulated|artificial|language model|the model|the server|the owner|tokens?|programme?d?|chatbot|algorithm|computers?|software|internet)\b/i;
@@ -137,7 +137,7 @@ export class Neighbors {
   private rollover() {
     const day = this.e.time.day;
     for (const c of CAST) {
-      const n = this.nb(c.id), want = this.presentOn(c, day);
+      const n = this.nb(c.id), want = this.presentOn(c, day) || this.s.invite === day;
       if (want && !n.here) {
         const edge = this.edgeFor(c); n.here = true; n.x = edge.x; n.y = edge.y; n.mode = 'arriving'; n.arrived = day; n.say = null;
         const first = n.talks === 0 && n.mem.length === 0;
@@ -253,6 +253,7 @@ export class Neighbors {
         }
       }
     } catch { /* scripted talk stands */ }
+    try { lines = this.r.act2.talkHook(a.id, A.name, lines); } catch { /* a ladder rung never stops a conversation */ }
     this.commit(a, b, tag, lines, via, shift, memory);
     this.busy = false;
   }

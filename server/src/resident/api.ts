@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
+import { renderMap } from './act2.js';
 import { renderMomentCard, renderDayCard, renderWorkCard, baseUrl, momentImageHtml, dayImageHtml } from './share.js';
 import { ROOT } from '../config.js';
 import type { Resident } from './resident.js';
@@ -103,6 +104,7 @@ export async function buildResidentApp(d: ApiDeps): Promise<FastifyInstance> {
   app.get<{ Params: { id: string } }>('/og/moment/:id.png', async (req, reply) => { const id = Number(req.params.id); return ogSend(`m${id}`, Number.isInteger(id) ? momentImageHtml(r, id) : null, reply); });
   app.get<{ Params: { n: string } }>('/og/day/:n.png', async (req, reply) => { const n = Number(req.params.n); return ogSend(`d${n}`, Number.isInteger(n) ? dayImageHtml(r, n) : null, reply); });
   app.get<{ Params: { id: string } }>('/moment/:id', async (req, reply) => { const h = renderMomentCard(r, Number(req.params.id), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such moment'); });
+  app.get('/map', async (_req, reply) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderMap(r)));
   app.get<{ Params: { n: string } }>('/day/:n', async (req, reply) => { const h = renderDayCard(r, Number(req.params.n), baseUrl(req.headers as any)); return h ? reply.type('text/html; charset=utf-8').send(h) : reply.code(404).type('text/plain').send('No such day'); });
   app.get('/api/works', async () => r.works.list(30));
   app.get('/api/follow', async () => r.follow.publicView());

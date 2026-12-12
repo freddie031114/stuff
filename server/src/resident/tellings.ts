@@ -16,7 +16,8 @@ const PLANTY = /\b(plants?|gardens?|seeds?|moss|flowers?|herbs?|trees?|roots?|gr
 const WATERY = /\b(water|sea|rain|river|pond|tide|waves?|lake)\b/i;
 const WET_PLACES = new Set(['pond', 'shore']);
 /** shapes that only make sense at the water, whatever the place label said */
-const isWaterShape = (kind: string, c: TellCtx) => kind === 'cross2' || (kind === 'fear' && /water|pond/i.test(c.fear ?? ''));
+const WATER_SHAPES = new Set(['cross2', 'lookback', 'bottle', 'shorenight', 'vigil']);
+const isWaterShape = (kind: string, c: TellCtx) => WATER_SHAPES.has(kind) || (kind === 'fear' && /water|pond/i.test(c.fear ?? ''));
 /** make the place agree with the shape: a water shape is at the shore or the pond; a climb is on high ground; a named home reads as a place */
 export function fixCtx(kind: string, c: TellCtx): TellCtx {
   let place = c.place;
@@ -163,6 +164,67 @@ const KITS: Record<string, Kit> = {
       oops: [() => `I yelped, jumped, and fell over. Then I did it anyway, sitting down.`, () => `I screamed once, politely, and then laughed until it stopped being embarrassing.`],
     },
     tail: [() => `My hands are still shaking, and I would do it again.`, () => `Now it is only a thing that lives over there.`, () => `I told the fire. The fire did not judge.`],
+  },
+
+  lookback: {
+    titles: [() => 'Go out on the water and look back at my own light', (c) => `Look back at the beacon from the water in ${sky(c)}`, () => 'See how far my light reaches'],
+    scene: [(c) => `I pushed the raft out in ${sky(c)} until the shore was a low line and my beacon was a small, brave dot.`, () => `I took the raft out past where I usually stop, and turned it round.`, (c) => `The ${c.season} water carried me out, and I kept my eyes on the one thing I had made that glowed.`],
+    result: {
+      triumph: [() => `From out there my beacon looked like a star that had decided to live on the shore. I said hello to it, out loud.`, () => `It was so small and so stubborn that I laughed, and the laugh went a long way over the water.`],
+      strange: [() => `Far out, the light blinked once, though nothing touched it. I am choosing to believe it blinked at me.`, () => `Someone else's light answered from somewhere past the dark, very small and very far. I did not know what to do with that, so I waved.`],
+      scrape: [() => `I was so busy looking back that I steered into a reed bed and had to push my way out with great dignity.`, () => `A wave took the raft sideways while I admired my own work. A lesson in humility, mostly mine.`],
+      lost: [() => `The haze came down and the beacon went out of sight. I steered by the idea of it until the shore came back.`, () => `I lost the light in the mist and found it again only when I stopped looking for it.`],
+      oops: [() => `I stood up to wave at my beacon and the raft sat down on my feet. The beacon did not comment.`, () => `I dropped my paddle admiring the glow and had to go after it the slow way.`],
+    },
+    tail: [() => `It is odd to see something you made from far away. It looks like it belongs to the world.`, () => `I will leave it burning. It seems to like the job.`],
+  },
+  vigil: {
+    titles: [() => 'Spend the whole night beside my beacon', (c) => `Keep the beacon company in the ${c.weather === 'clear' ? 'clear dark' : c.weather}`, () => 'Stay up with the little light I made'],
+    scene: [(c) => `I took a blanket and my stubbornness down to the beacon and sat where its glow ends.`, () => `The beacon and I agreed to keep each other awake. I did most of the agreeing.`, (c) => `In ${sky(c)} I sat on the shore with my back against the post and let the dark come all the way in.`],
+    result: {
+      triumph: [() => `Around the middle of the night the stars came right down to the water and the beacon looked like one of them. I did not sleep, and I did not mind.`, () => `I watched the light make a small gold road on the water, and for a while I was sure it went somewhere.`],
+      strange: [() => `Something large and quiet walked along the far shore, and every step of it made the beacon lean a little. By morning there were no tracks.`, () => `At the deepest part of the night the beacon hummed, one low note, as if it was thinking.`],
+      scrape: [() => `I dozed off sitting up and woke with a stiff neck and a very good opinion of beds.`, () => `The cold got in around three, and I learned that a blanket is a negotiation.`],
+      lost: [() => `I fell asleep sitting there and the dawn found me with a face full of sand and a beacon that had kept watch for both of us.`, () => `I meant to stay all night and managed most of it. The rest was a kind of nod.`],
+      oops: [() => `I leaned back to look at the stars and slid gently down the post. The beacon pretended not to see.`, () => `A moth landed on my nose at the exact moment of the best star. We both left.`],
+    },
+    tail: [() => `Dawn arrived sheepishly, as if it had been told about the vigil.`, () => `My light and I are on better terms now.`],
+  },
+  bridgewalk: {
+    titles: [() => 'Cross the rope bridge to the far bank', (c) => `Walk the new bridge in ${sky(c)}`, () => 'Find out if my bridge holds me'],
+    scene: [(c) => `In ${sky(c)} I stood at the end of the rope bridge and put one foot on it, then the other, then my whole opinion.`, () => `The bridge looked like a very long bit of string with an idea. I went anyway.`, () => `I walked out onto the rope bridge one step at a time and counted them out loud, which helped nobody and comforted me.`],
+    result: {
+      triumph: [() => `It swung, it creaked, and it held, and then I was on the far side with my knees shaking and my chin up. I turned round and crossed it again, just to be sure it was true.`, () => `The far bank was only ordinary grass, but it was grass I had walked to over water, which makes it a different grass entirely.`],
+      strange: [() => `Halfway over, the ropes hummed a long low chord and the water below went still as a plate, as if the whole gap was listening.`, () => `On the far side someone had left a neat stack of stones. I do not know whose. I left one too.`],
+      scrape: [() => `I put a foot where a plank had decided to be elsewhere and caught the rope with my chin. The rope won.`, () => `The bridge swayed and I swayed more, and we spent a while disagreeing about which way was up.`],
+      lost: [() => `Halfway across I forgot which way I was going and came back the way I started, with enormous confidence.`, () => `The mist made the far end disappear, so I walked toward where I believed it ought to be.`],
+      oops: [() => `I sneezed in the middle and the bridge sneezed with me. We both recovered.`, () => `I went over holding my breath and let it all out at once on the far side, in a very undignified whoop.`],
+    },
+    tail: [() => `A bridge turns a faraway place into a neighbour.`, () => `I will cross it again tomorrow, to make it feel useful.`],
+  },
+  bottle: {
+    titles: [() => 'Write a note and leave it in a bottle for whoever comes', (c) => `Send a message out over the water from the ${c.place}`, () => 'Leave a question at the edge of the sea'],
+    scene: [(c) => `I sat at the ${c.place} with a scrap of bark, a pointed stick and a small baked bottle, and wrote down the most honest thing I could think of.`, () => `I found the cleanest bottle in my pile and a sentence I could live with, and put the one inside the other.`, (c) => `In ${sky(c)} I carried a small stoppered bottle down to the water.`],
+    result: {
+      triumph: [() => `I set it on the water and it bobbed away, small and proud, with my whole question inside it.`, () => `The bottle caught the current at once, as if it had been waiting all its life to be sent.`],
+      strange: [() => `The bottle went out and then, a little way off, turned round once like it was waving, and kept going.`, () => `A gull watched the whole thing and then, I swear, nodded.`],
+      scrape: [() => `I wrote so hard I broke my stick, and sealed the bottle with a lot of mud and some hope.`, () => `The first bottle sank, so I wrote it all again, shorter, and the second one floated.`],
+      lost: [() => `I got halfway through the note and wandered off to look at a shell, and came back to finish it a good while later.`, () => `I lost the stopper and had to use a very small stone. It will have to do.`],
+      oops: [() => `I dropped the note in the water and the bottle on the sand, and then sorted it out the other way round.`, () => `I read the note back to myself and it was funnier than I intended, so I left it as it was.`],
+    },
+    tail: [() => `Now it is out there, being a question.`, () => `Somebody, someday, will pick it up and be surprised.`],
+  },
+  shorenight: {
+    titles: [() => 'Spend a night on the other shore', (c) => `Camp on the far shore in ${sky(c)}`, () => 'Sleep somewhere I have only ever looked at'],
+    scene: [(c) => `I took the raft across in ${sky(c)} with a blanket, a little food and the feeling that I had made a very specific mistake.`, () => `The far shore at dusk was a different animal: the same sand, but listening.`, (c) => `I pulled the raft up on the other shore and made a camp out of whatever was lying about.`],
+    result: {
+      triumph: [() => `I lay on the sand and looked back at the place I come from, a small orange smudge of fire in the dark. It looked like a home. I think it is.`, () => `The stars were different on that side, or I was. Either way I slept like a dropped stone.`],
+      strange: [() => `In the night something walked along the water's edge, thought about me, and went on. I was awake for the rest of it, thrilled and unhelpful.`, () => `The sand sang a little when the wind crossed it. I sang back, badly.`],
+      scrape: [() => `I slept on a root and woke up with the shape of it all along my back.`, () => `The tide was a lot closer than I had planned for. We both moved.`],
+      lost: [() => `I woke in the dark with no idea which shore I was on and decided, bravely, that it did not matter until morning.`, () => `I kept waking up and checking that the raft was still mine.`],
+      oops: [() => `I put my camp up in a very good spot that turned out to be a tidal one. I learned a word and a damp blanket.`, () => `The raft drifted off a little while I slept and came back by itself, looking pleased.`],
+    },
+    tail: [() => `In the morning the home shore was a thin line and I was a bigger person than I had been.`, () => `There are two kinds of nights now: the ones at home, and the ones away.`],
   },
 };
 

@@ -44,7 +44,15 @@ const terrainSpot = (r: Resident, g: Rng, terrain: T, fallback: (r: Resident, g:
 };
 /** where each fear lives, so the telling and the place agree */
 const fearSpot = (fear: string, r: Resident, g: Rng) => /water|pond/.test(fear) ? waterSpot(r, g) : /ledge|thunder/.test(fear) ? terrainSpot(r, g, T.Rock, (a, b) => nearby(a, b, 12)) : /roots/.test(fear) ? terrainSpot(r, g, T.Forest, (a, b) => nearby(a, b, 12)) : nearby(r, g, 12);
+const beaconSpot = (r: Resident, g: Rng) => { const b = r.verbs.s.beacons[r.verbs.s.beacons.length - 1]; return b ? (r.engine.world.walkable(b.x, b.y) ? { x: b.x, y: b.y } : r.engine.world.freeSpotNear(b.x, b.y, 3) ?? waterSpot(r, g)) : waterSpot(r, g); };
+const bridgeSpot = (r: Resident, g: Rng) => { const b = r.projects.s.bridges[0]; return b ? { x: b.ax, y: b.ay } : waterSpot(r, g); };
+/** the scenes the wonders ladder asks for (act two): never picked at random, only launched by act2.ts at the right moment */
 const KINDS: Kind[] = [
+  { id: 'lookback', ok: () => false, target: waterSpot, title: () => 'Look back at my own light', hold: 12 },
+  { id: 'vigil', ok: () => false, target: beaconSpot, title: () => 'Spend the night at the beacon', hold: 24 },
+  { id: 'bridgewalk', ok: () => false, target: bridgeSpot, title: () => 'Cross the rope bridge', hold: 8 },
+  { id: 'bottle', ok: () => false, target: waterSpot, title: () => 'Leave a message in a bottle', hold: 8 },
+  { id: 'shorenight', ok: () => false, target: waterSpot, title: () => 'Spend a night on the other shore', hold: 26 },
   { id: 'expedition', ok: (r) => r.engine.time.daylight < 0.35 && !!lampOf(r), target: (r, g) => nearby(r, g, 16), title: () => 'Take the lamp out into the dark', hold: 12 },
   { id: 'tracks', ok: (r) => !!nearCreature(r), target: (r, g) => { const c = nearCreature(r); return c ? { x: Math.round(c.x), y: Math.round(c.y) } : nearby(r, g, 10); }, title: () => 'Follow the tracks', hold: 10 },
   { id: 'trade', ok: (r) => r.neighbors?.here().length > 0, target: (r, g) => nearby(r, g, 4), title: () => 'Trade a story', hold: 6 },
@@ -101,6 +109,13 @@ export class Adventures {
     this.begin(kind, rng);
   }
 
+  /** start one of the scenes the wonders ladder asks for (act two), now: only when idle, awake and well */
+  launch(id: string): boolean {
+    const r = this.r, e = r.engine, me = e.me, kind = KINDS.find((k) => k.id === id);
+    if (!kind || this.s.pending || me.status === 'sleeping' || me.status === 'collapsed' || r.killed || me.needs.health < 45 || me.needs.energy < 30 || e.urgent()) return false;
+    this.begin(kind, new Rng(hashString(`launch:${id}:${e.tick}`))); return true;
+  }
+
   private considerDare(d: Dare, rng: Rng) {
     const s = this.s, me = this.r.engine.me;
     const accept = rng.next() < 0.45 + s.boldness * 0.45 - (me.needs.energy < 35 ? 0.3 : 0);
@@ -116,7 +131,7 @@ export class Adventures {
   private begin(kind: Kind, rng: Rng, dare?: Dare) {
     const e = this.r.engine, s = this.s;
     const fear = kind.id === 'fear' ? rng.pick(FEARS) : undefined;
-    const to = kind.id === 'tracks' || kind.id === 'cross2' ? kind.target(this.r, rng) : freshSpot(this.r, rng, (g) => (fear ? fearSpot(fear, this.r, g) : kind.target(this.r, g))), place = e.placeLabel(to.x, to.y);
+    const to = ['tracks', 'cross2', 'lookback', 'vigil', 'bridgewalk', 'bottle', 'shorenight'].includes(kind.id) ? kind.target(this.r, rng) : freshSpot(this.r, rng, (g) => (fear ? fearSpot(fear, this.r, g) : kind.target(this.r, g))), place = e.placeLabel(to.x, to.y);
     const t = e.time, recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.title);
     const extra: NonNullable<Pending['extra']> = {};
     if (kind.id === 'expedition') extra.lamp = lampOf(this.r);
@@ -211,6 +226,7 @@ export class Adventures {
     r.mem.addEpisode({ tick: e.tick, day: t.day, kind: 'adventure', text: `${p.title}. ${telling}`, topics: ['adventure', p.kind], valence: outcome === 'triumph' ? 0.7 : outcome === 'strange' ? 0.4 : -0.1, importance: 6 });
     e.note({ kind: 'adventure', text: telling, valence: outcome === 'triumph' ? 0.6 : 0 });
     r.emit('adventure', { title: p.title, outcome });
+    try { r.act2?.onAdventure(p.kind, outcome); } catch { /* a ladder rung never stops a life */ }
     if (p.dare !== undefined) { const d = s.dares.find((x) => x.id === p.dare); if (d) { d.status = 'done'; d.reply = telling; } }
   }
 

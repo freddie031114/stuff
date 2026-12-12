@@ -9,7 +9,7 @@ import { DAYS_PER_SEASON } from './state.js';
  * Everything is detected from state the world already keeps; nothing here changes how the world plays.
  */
 interface Ctx { r: Resident; day: number; first: (kind: string, like?: string) => number | null; moment: (kind: string, like: string) => number | null }
-interface Rung { id: string; title: string; goal: string; why: string; line: string; check: (c: Ctx) => number | null }
+interface Rung { /** 2 = act two (needs the beacon, bridge, kite, raft...) */ act?: 2; /** an act-two rung is only hinted when this is true */ ready?: (c: Ctx) => boolean; id: string; title: string; goal: string; why: string; line: string; check: (c: Ctx) => number | null }
 /** the day the oldest piece of that kind was put up (a piece keeps the day it was built) */
 const built = (c: Ctx, fn: string): number | null => { const ds = c.r.engine.state.structures.filter((p) => PIECES[p.kind]?.fn === fn).map((p) => p.day).filter((d) => typeof d === 'number'); return ds.length ? Math.min(...ds) : null; };
 const D = (n: number | null | undefined) => (typeof n === 'number' ? n : null);
@@ -61,6 +61,20 @@ export const RUNGS: Rung[] = [
   { id: 'winter', title: 'First winter survived', goal: 'Get through the winter', why: 'The cold is only a long argument.', line: 'It made it through its first winter, thinner and prouder.', check: (c) => (c.day >= DAYS_PER_SEASON * 4 ? DAYS_PER_SEASON * 4 : null) },
   { id: 'day50', title: 'Fifty days', goal: 'See day fifty', why: 'Numbers are a way of being proud.', line: 'Fifty days of mornings. It counted them on its fingers and ran out of fingers.', check: (c) => (c.day >= 50 ? 50 : null) },
   { id: 'day100', title: 'One hundred days', goal: 'See day one hundred', why: 'A hundred is a very round number.', line: 'A hundred days. It sat very still and let that sink in.', check: (c) => (c.day >= 100 ? 100 : null) },
+
+  // ------------------------------------------------------------------ act two: what the new things make possible
+  { act: 2, id: 'a2beacon', title: 'Its own light, seen from far away', goal: 'Look back at my beacon from the water', why: 'I want to know how far a small light goes.', line: 'From out on the water it saw its own beacon, small and stubborn, and said hello to it. The beacon, being a beacon, did not reply.', check: (c) => D(c.r.act2.s.done.beaconseen), ready: (c) => c.r.projects.get('beacon')?.stage === 'done' && !!c.r.verbs.s.raft },
+  { act: 2, id: 'a2vigil', title: 'A night at the beacon', goal: 'Spend a whole night by the beacon', why: 'A light should have company.', line: 'It stayed up all night beside the beacon. By morning nobody could say which of them had been keeping the other awake.', check: (c) => D(c.r.act2.s.done.beaconnight), ready: (c) => c.r.projects.get('beacon')?.stage === 'done' },
+  { act: 2, id: 'a2bridge', title: 'Across the rope bridge', goal: 'Cross the rope bridge to the far bank', why: 'A bridge is only a promise until somebody walks it.', line: 'It crossed the rope bridge, and then crossed back to make sure the first crossing was true. The bridge swayed politely both times.', check: (c) => D(c.r.act2.s.done.bridge), ready: (c) => c.r.projects.get('bridge')?.stage === 'done' },
+  { act: 2, id: 'a2kite', title: 'A kite flown with a friend', goal: 'Fly the kite with a neighbor holding the string', why: 'Kites are better when somebody else is worried about them.', line: 'The kite went up with a neighbor holding the string, crooked and glad. It was agreed afterwards that the kite did most of the work.', check: (c) => D(c.r.act2.s.done.kiteshared), ready: (c) => c.r.projects.get('kite')?.stage === 'done' },
+  { act: 2, id: 'a2teach', title: 'Teaching a neighbor', goal: 'Teach a neighbor one thing I invented', why: 'A thing is more real when somebody else makes it wrong.', line: 'It taught a neighbor one of its inventions. A few days later the neighbor said it back, slightly improved and extremely smug.', check: (c) => D(c.r.act2.s.done.teach), ready: (c) => c.r.inventions.s.list.some((i) => i.status === 'kept') },
+  { act: 2, id: 'a2lantern', title: 'A lantern night for everyone', goal: 'Gather all three neighbors for a night of lanterns', why: 'The island has never been all in one place at once.', line: 'Odo, Mira and Pim all sat in one ring of lanterns. The argument about whose was brightest lasted until the fire gave up.', check: (c) => D(c.r.act2.s.done.lantern), ready: (c) => c.r.neighbors.s.lanternBack || c.r.inventions.s.list.some((i) => i.status === 'kept') },
+  { act: 2, id: 'a2bottle', title: 'A message in a bottle', goal: 'Send a message in a bottle and wait for an answer', why: 'It is the only post that arrives by surprise.', line: 'A bottle it had sent out to sea came back with an answer written under its question. It read it four times, which is the correct amount.', check: (c) => D(c.r.act2.s.done.bottle), ready: (c) => c.r.verbs.s.regions.length >= 1 },
+  { act: 2, id: 'a2map', title: 'A map of its own island', goal: 'Draw a map of everything I have found', why: 'A map is a way of keeping a place from wandering off.', line: 'It drew its island from its own marks, shores and lights. The map came out crooked in all the right places.', check: (c) => D(c.r.act2.s.done.map), ready: (c) => c.r.verbs.s.marks.length + c.r.verbs.s.regions.length >= 3 },
+  { act: 2, id: 'a2named', title: 'A creature named by the watchers', goal: 'Let the watchers name a creature', why: 'Names are gifts people give to things that cannot ask.', line: 'The people watching named one of the wild creatures. It answered to the name straight away, which was either luck or good manners.', check: (c) => D(c.r.act2.s.done.namedcreature) },
+  { act: 2, id: 'a2shorenight', title: 'A night on another shore', goal: 'Spend a night on the far shore', why: 'I want to see my own fire from the outside.', line: 'It slept on the other shore. It woke to find the world exactly where it had left it, only seen from the back.', check: (c) => D(c.r.act2.s.done.shorenight), ready: (c) => !!c.r.verbs.s.raft },
+  { act: 2, id: 'a2third', title: 'A third shore', goal: 'Find a third shore across the water', why: 'Two shores is a coincidence; three is a coast.', line: 'It found a third shore across the water. After that the far side stopped being a single place and started being a coast.', check: (c) => D(c.r.act2.s.done.thirdshore), ready: (c) => !!c.r.verbs.s.raft },
+  { act: 2, id: 'a2storm', title: 'A storm night, the bowl full', goal: 'Be home with the rain catcher full when a storm comes', why: 'I want to sit inside the weather I caught.', line: 'A storm came at night and it was home, dry, with the rain catcher full to the brim. The roof talked back to the thunder.', check: (c) => D(c.r.act2.s.done.stormnight), ready: (c) => c.r.inventions.s.list.some((i) => /rain|catcher|bowl/i.test(i.name) && i.status === 'kept') },
 ];
 
 export interface LadderState { done: Record<string, { day: number; line: string }>; order: string[]; lastCheck: number; celebrate: { n: number; title: string; at: number } | null /* at = a tick number */; /** a rung the watchers voted for: it goes first */ focus?: string }
@@ -98,17 +112,22 @@ export class Ladder {
       }
     }
   }
-  /** the next rung it could reach for: first undone one, in list order, that has a goal text */
-  next(): Rung | null { const f = this.s.focus && !this.s.done[this.s.focus] ? RUNGS.find((x) => x.id === this.s.focus) : null; return f ?? RUNGS.find((x) => !this.s.done[x.id]) ?? null; }
+  /** the next rung it could reach for: the watchers' pick, else an act-two rung whose ingredients exist now, else the first undone one in list order */
+  next(): Rung | null {
+    const f = this.s.focus && !this.s.done[this.s.focus] ? RUNGS.find((x) => x.id === this.s.focus) : null; if (f) return f;
+    const c = this.ctx(), open = RUNGS.filter((x) => !this.s.done[x.id]);
+    const ok = (x: Rung) => { try { return !!x.ready?.(c); } catch { return false; } };
+    return open.find((x) => x.act === 2 && ok(x)) ?? open.find((x) => x.act !== 2) ?? open.find((x) => ok(x)) ?? null;
+  }
   /** a few next steps, nearest first, with hints only (never spoilers about how) */
-  upcoming(n = 3): Rung[] { const rest = RUNGS.filter((x) => !this.s.done[x.id]), nx = this.next(); return (nx ? [nx, ...rest.filter((x) => x !== nx)] : rest).slice(0, n); }
+  upcoming(n = 3): Rung[] { const nx = this.next(), c = this.ctx(); const ok = (x: Rung) => { try { return x.act !== 2 || !!x.ready?.(c); } catch { return false; } }; const rest = RUNGS.filter((x) => !this.s.done[x.id] && ok(x)); return (nx ? [nx, ...rest.filter((x) => x !== nx)] : rest).slice(0, n); }
   nextHint(): { goalText: string; why: string } | null { const n = this.next(); return n ? { goalText: n.goal, why: n.why } : null; }
   promptLines(): string[] { const n = this.next(); return n ? [`Wonders so far: ${this.s.order.length} of ${RUNGS.length}. Something you could reach for next: ${n.goal.charAt(0).toLowerCase()}${n.goal.slice(1)}.`] : []; }
   publicView() {
     const s = this.s, nxt = this.upcoming(2);
     return {
-      done: s.order.length, total: RUNGS.length,
-      rungs: RUNGS.map((x, i) => ({ id: x.id, n: i + 1, title: x.title, done: !!s.done[x.id], day: s.done[x.id]?.day ?? null, line: s.done[x.id]?.line ?? null })),
+      done: s.order.length, total: RUNGS.length, act2: { done: RUNGS.filter((x) => x.act === 2 && s.done[x.id]).length, total: RUNGS.filter((x) => x.act === 2).length },
+      rungs: RUNGS.map((x, i) => ({ act: x.act ?? 1, id: x.id, n: i + 1, title: x.title, done: !!s.done[x.id], day: s.done[x.id]?.day ?? null, line: s.done[x.id]?.line ?? null })),
       recent: s.order.slice(-5).reverse().map((id) => { const x = RUNGS.find((q) => q.id === id)!; return { id, title: x.title, day: s.done[id].day, line: s.done[id].line }; }),
       next: nxt.map((x) => ({ id: x.id, title: x.title, hint: x.why })),
       celebrate: s.celebrate && this.r.engine.tick - s.celebrate.at <= 8 ? s.celebrate : null,
