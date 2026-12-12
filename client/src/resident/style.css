@@ -290,3 +290,5 @@ html.rm *{animation-duration:.01ms!important;animation-iteration-count:1!importa
 .seg button.on{background:#3a6ea5}
 .hrs select{min-height:44px}
 .close,.mgrid button,.chips button{min-height:44px;min-width:44px}
+
+.mgrid button{position:relative}.sdot{position:absolute;top:6px;right:8px;width:9px;height:9px;border-radius:50%;background:#3b82f6;box-shadow:0 0 6px #3b82f6aa}

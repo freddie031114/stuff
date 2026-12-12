@@ -2,6 +2,7 @@ import { Interests } from './interests.js';
 import { Adventures } from './adventures.js';
 import { SiteLife } from './sitelife.js';
 import { Voyage } from './voyage.js';
+import { Islands } from './islands.js';
 import { Projects } from './projects.js';
 import { Act2 } from './act2.js';
 import { Creatures } from './creatures.js';
@@ -132,6 +133,7 @@ export class Resident {
   bridge!: Bridge;
   urges!: Urges;
   voyage!: Voyage;
+  islands!: Islands;
   projects!: Projects;
   act2!: Act2;
   wonders!: Wonders;
@@ -201,6 +203,7 @@ export class Resident {
     this.bridge = new Bridge(this);
     this.urges = new Urges(this);
     this.voyage = new Voyage(this);
+    this.islands = new Islands(this);
     this.projects = new Projects(this);
     this.act2 = new Act2(this);
     this.interact = new Interact(this);
@@ -258,7 +261,7 @@ export class Resident {
     const stable = this.stableText();
     const heard = this.inbox.splice(0, 4);
     const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.voyage.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
+    const dynamic = dynamicTurn(e, this.mem, pending.map((p) => p.text), retrieved, { visitors: heard.map((v) => this.tierSafe(v)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.voyage.promptLines(), ...this.islands.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...(this.works.inProgress() ? [this.works.inProgress()!] : []), ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...(this.workstation && !this.killed ? this.workstation.promptLines() : [])], questions: qs, plan: this.orch.planDay === e.time.day || this.orch.planDay === e.time.day - 1 ? this.orch.plan : [] });
     this.lastPrompt = { stable, dynamic };
     const vq = this.visitorQueue[0];
     if (vq) { vq.tries = (vq.tries ?? 0) + 1; if (vq.tries > 4) this.visitorQueue.shift(); }
@@ -328,7 +331,7 @@ export class Resident {
       }
       case 'think': e.me.lastTurnTick = e.tick; return;
       case 'invent': case 'use_invention': case 'wish': { const res = a.type === 'invent' ? this.inventions.invent(a) : a.type === 'wish' ? this.inventions.wish(a.text) : this.inventions.use(a.name); e.me.lastTurnTick = e.tick; if (!res.ok) e.note({ kind: 'cannot', text: res.msg, valence: -0.05, importance: 1, topics: ['inventing'] }); return; }
-      case 'venture': { const res = this.verbs.do(a.verb, a.text); if (!res.ok) e.note({ kind: 'cannot', text: res.msg, valence: -0.05, importance: 1, topics: [a.verb] }); return; }
+      case 'venture': { this.verbs.start(a.verb, a.text); return; }
       case 'request_account': case 'list_for_sale': case 'request_spend': {
         e.me.lastTurnTick = e.tick;
         const res = this.outside ? this.outside.act(a) : { ok: false, why: 'I have no connection to the world outside.' };
@@ -457,7 +460,7 @@ export class Resident {
     try { this.ladder.tick(); } catch { /* the ladder never stops a life */ }
     try { this.episodes.tick(); } catch { /* an episode never stops a life */ }
     try { if (e.tick % 3 === 0) this.audience.tick(); } catch { /* names never stop a life */ }
-    this.moments.sample(); this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 90 === 17) void this.bridge.pass(); if (e.tick % 6 === 5) this.urges.tick();
+    this.moments.sample(); try { this.verbs.tickStage(); } catch { /* a stage that stumbles is just a missed pose */ } this.wonders.tick(); this.inner.tick(); this.interact.tick(); if (e.tick % 6 === 3) this.adventures.tick(); if (e.tick % 90 === 17) void this.bridge.pass(); if (e.tick % 6 === 5) this.urges.tick();
     this.pending.push(...e.drainOutcomes());
     if (this.pending.length > 40) this.pending = this.pending.slice(-40);
     for (const ev of e.drainEvents()) await this.onEvent(ev);

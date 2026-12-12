@@ -74,7 +74,7 @@ export function App() {
     connect();
     const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc; sc.onMode = setMode;
     const pollWorld = () => { api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); }; pollWorld(); const wid = setInterval(pollWorld, 20000);
-    const pollCreatures = () => { if (document.hidden) return; api('/api/creatures').then((c) => sc.setCreatures(c.scene)).catch(() => {}); api('/api/neighbors').then((n) => sc.setNeighbors(n.here)).catch(() => {}); }; pollCreatures(); const cid = setInterval(pollCreatures, 4000);
+    const pollCreatures = () => { if (document.hidden) return; api('/api/creatures').then((c) => sc.setCreatures(c.scene)).catch(() => {}); api('/api/neighbors').then((n) => sc.setNeighbors(n.here)).catch(() => {}); api('/api/islands').then((d) => sc.setIslands(d)).catch(() => {}); }; pollCreatures(); const cid = setInterval(pollCreatures, 4000);
     const pollPoll = () => api('/api/poll').then((p) => setPollOpen(!!p.poll)).catch(() => {}); pollPoll(); const pid = setInterval(pollPoll, 20000);
     const refresh = async () => { try { sc.setWorld(await api('/api/world')); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); } catch { /* retry on next state */ } };
     const off = onState((st: RState) => { sc.update(st); if (st.rev !== lastRev.current) { lastRev.current = st.rev; refresh(); } });
@@ -105,11 +105,14 @@ export function App() {
   }, []);
   const chatTimer = useRef<any>(0);
   useEffect(() => { if (ev?.event !== 'chat') return; sceneRef.current?.setChatting(true); clearTimeout(chatTimer.current); chatTimer.current = setTimeout(() => sceneRef.current?.setChatting(false), 60000); }, [ev?.at]);
+  const tabRef = useRef<string | null>(null);
   const [dots, setDots] = useState<Record<string, boolean | number>>({});
-  useEffect(() => { if (!ev) return; const g = ev.event === 'moment' || ev.event === 'found' || ev.event === 'announce' || ev.event === 'poll' || ev.event === 'adventure' || ev.event === 'venture' || ev.event === 'invention' ? 'watch' : ev.event === 'journal' ? 'mind' : ''; if (g) setDots((d) => ({ ...d, [g]: true })); }, [ev?.at]);
-  useEffect(() => { const g = slotOf(tab); if (g) setDots((d) => (d[g] && typeof d[g] !== 'number' ? { ...d, [g]: false } : d)); }, [tab]);
+  // a blue dot sits on the exact section that has something new (and the slot that holds it); opening that section clears it
+  const SECT: Record<string, string[]> = { moment: ['feed', 'highlights'], adventure: ['feed'], venture: ['feed'], invention: ['feed'], found: ['feed'], announce: ['feed'], episode: ['feed'], milestone: ['world', 'feed'], poll: ['cheer'], journal: ['journal'], browse: ['computer'], work_done: ['computer'] };
+  useEffect(() => { if (!ev) return; const g = (SECT[ev.event] ?? []).filter((k) => k !== tabRef.current); if (g.length) setDots((d) => { const n = { ...d }; for (const k of g) n[k] = true; return n; }); }, [ev?.at]);
+  useEffect(() => { tabRef.current = tab; if (tab) setDots((d) => (d[tab] && typeof d[tab] !== 'number' ? { ...d, [tab]: false } : d)); }, [tab]);
   const ver = useRef<number | null>(null);
-  useEffect(() => { if (!s) return; if (ver.current !== null && s.selfVersion !== ver.current) setDots((d) => ({ ...d, mind: true })); ver.current = s.selfVersion; }, [s?.selfVersion]);
+  useEffect(() => { if (!s) return; if (ver.current !== null && s.selfVersion !== ver.current) setDots((d) => (tabRef.current === 'inner' ? d : { ...d, inner: true })); ver.current = s.selfVersion; }, [s?.selfVersion]);
   useEffect(() => { if (tab && intro) { try { localStorage.setItem('introSeen', '1'); } catch { /* private mode */ } setIntro(false); } }, [tab]);
   useEffect(() => { const id = Number(new URLSearchParams(location.search).get('moment')); if (id > 0) { setTimeout(() => jumpTo(id), 1500); history.replaceState(null, '', location.pathname + location.hash); } }, []);
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);

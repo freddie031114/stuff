@@ -93,8 +93,9 @@ export class Urges {
       if (rng.next() > itch) return this.no('no itch this time');
       const verb = this.pickVerb(rng, weak ? Urges.GENTLE : undefined); if (!verb) return this.no('nothing to try');
       s.lastTick = e.tick;
-      const res = r.verbs.do(verb, this.textFor(verb, rng));
-      if (res.ok) { s.today++; s.fired = (s.fired ?? 0) + 1; } else this.no(`${verb} did not work`);
+      if (r.verbs.s.walking || r.verbs.s.doing) return; // one venture at a time: it finishes the one it is on
+      if (e.busy) e.cancelPlan('an itch to try something'); // an ordinary errand yields to an itch (sleep never does)
+      r.verbs.start(verb, this.textFor(verb, rng)); s.today++; s.fired = (s.fired ?? 0) + 1;
     } catch { /* an itch that fails is just an itch */ }
   }
 
@@ -106,7 +107,7 @@ export class Urges {
     const add = (v: Verb, n: number) => { w[v] = (w[v] ?? 0) + n; };
     const water = e.world.nearestWater(me.x, me.y), nearWater = !!water && Math.hypot(water.x - me.x, water.y - me.y) <= 6;
     for (const v of ['explore', 'dig', 'climb', 'capsule', 'name', 'specimen', 'tame'] as Verb[]) add(v, 1);
-    if (nearWater) add('fish', 2); if (water && have('log', 4)) add('boat', 1.5);
+    if (nearWater) add('fish', 2); if (water && r.verbs.s.raft) add('boat', 2.5 + (r.islands.s.list.some((i) => i.state === 'seen') ? 2.5 : 0));
     if (have('stick', 2) || have('rope') || have('fibre')) add('trap', 1);
     if (have('pigment') || have('ink') || have('charcoal') || have('clay')) add('paint', 1.5);
     add('carve', 1);

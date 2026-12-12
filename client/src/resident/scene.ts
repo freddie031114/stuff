@@ -1,6 +1,7 @@
 import { CreatureLayer, type CView } from './creatures3d';
 import { NeighborLayer, type NView } from './neighbors3d';
 import * as THREE from 'three';
+import { IsleLayer, type IsleView } from './islands3d';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RState } from './net';
 import { Rig } from './rig';
@@ -133,7 +134,7 @@ export class ResidentScene {
     this.resize(); window.addEventListener('resize', this.resize);
     this.halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.halo.rotation.x = -Math.PI / 2; this.scene.add(this.halo);
     this.haloLight = new THREE.PointLight(0xffffff, 0, 6, 1.5); this.scene.add(this.haloLight);
-    this.scene.add(this.skyGroup, this.foundGroup, this.extras, this.critter, this.creatures.group, this.neighbors.group); this.critter.visible = false; this.buildCritter(); this.buildSky();
+    this.scene.add(this.isles.group, this.skyGroup, this.foundGroup, this.extras, this.critter, this.creatures.group, this.neighbors.group); this.critter.visible = false; this.buildCritter(); this.buildSky();
     this.bodyKey = ''; this.rebuildBody(null);
     this.loop();
   }
@@ -216,7 +217,9 @@ export class ResidentScene {
    * (a windmill and a water wheel turn, a kite hangs on a pole, a music box sits on a stone), shrines (a cairn), traps (a ring of sticks),
    * time capsules (a mound), and the specimen cabinet near the home. All small, instanced-free meshes (a few dozen at most).
    */
-  private lastExtras: any = null; private raft: { g: THREE.Group; shore: THREE.Vector3; ride: THREE.Vector3 } | null = null; private boating = false;
+  private rod: THREE.Group | null = null; private isles = new IsleLayer(); private trip: { to: number | null; label: string } | null = null;
+  setIslands(d: { islands: IsleView[]; trip: { to: number | null; label: string } | null } | null) { if (!d) return; this.isles.set(d.islands); this.trip = d.trip; }
+  private lastExtras: any = null; private raft: { g: THREE.Group; shore: THREE.Vector3; ride: THREE.Vector3 } | null = null; private boating = false; private raftGoal: THREE.Vector3 | null = null;
   /** a failed build is retried on the next poll: the key used to be remembered even when drawing threw, so everything after the failure (the raft) never appeared */
   setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean; bridges?: any[]; glow?: { x: number; y: number; r: number } | null; kite?: { x: number; y: number } | null; bowl?: number } | null) { if (!x) return; this.lastExtras = x; if (!this.terrain || !this.world) return; const key = JSON.stringify(x); if (key === this.extrasKey) return; try { this.buildExtras(x); } catch (e) { this.extrasKey = ''; console.error('extras', e); } }
   private buildExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean; bridges?: any[]; glow?: { x: number; y: number; r: number } | null; kite?: { x: number; y: number } | null; bowl?: number }) {
@@ -438,8 +441,9 @@ export class ResidentScene {
     this.rebuildBody(s.form);
     this.target.set(s.x + 0.5, this.h(Math.round(s.x), Math.round(s.y)), s.y + 0.5);
     // what it is doing is what you see: on a boat turn it is out on the raft, on the water
-    this.boating = !!this.raft && /^boat\b/i.test(String(s.intent ?? '')) && this.raft.ride.distanceTo(this.raft.shore) > 0.5;
-    if (this.boating && this.raft) this.target.set(this.raft.ride.x, -0.12, this.raft.ride.z);
+    // out on the raft: the body (and the raft) are at the island it sails to, or out on open water, for exactly as long as the server says it is doing that
+    this.boating = !!this.raft && !!this.trip && s.status === 'working' && /raft|sailing/.test(s.plan?.label ?? '');
+    if (this.boating && this.raft) { const sh = this.trip?.to ? this.isles.shore.get(this.trip.to) : null; this.raftGoal = sh ?? this.raft.ride; this.target.set(this.raftGoal.x, -0.12, this.raftGoal.z); }
     // the very first state: frame the body at once (the camera would otherwise glide in from the middle of the map and the first frame shows only ground)
     if (!this.framed) { this.framed = true; const d = this.target.clone().sub(this.controls.target); this.controls.target.add(d); this.camera.position.add(d); this.body.position.set(this.target.x, this.target.y, this.target.z); }
     if (s.time.season !== this.season && this.terrainMesh) { this.buildTerrain(); this.buildObjects(); }
@@ -449,7 +453,18 @@ export class ResidentScene {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     const s = this.lastState;
-    if (this.raft) { const to = this.boating ? this.raft.ride : this.raft.shore; this.raft.g.position.x += (to.x - this.raft.g.position.x) * Math.min(1, dt * 0.8); this.raft.g.position.z += (to.z - this.raft.g.position.z) * Math.min(1, dt * 0.8); this.raft.g.position.y = -0.18 + (this.reduceMotion ? 0 : Math.sin(t * 1.3) * 0.03); this.raft.g.rotation.z = this.reduceMotion ? 0 : Math.sin(t * 1.1) * 0.04; }
+    if (this.raft) { const to = this.boating && this.raftGoal ? this.raftGoal : this.raft.shore; this.raft.g.position.x += (to.x - this.raft.g.position.x) * Math.min(1, dt * 0.8); this.raft.g.position.z += (to.z - this.raft.g.position.z) * Math.min(1, dt * 0.8); this.raft.g.position.y = -0.18 + (this.reduceMotion ? 0 : Math.sin(t * 1.3) * 0.03); this.raft.g.rotation.z = this.reduceMotion ? 0 : Math.sin(t * 1.1) * 0.04; }
+    // fishing: a rod held out and a line to the water, with a bobber that bobs (only while the server says it is fishing)
+    { const fishing = s?.status === 'working' && s.plan?.label === 'fishing' && !!this.terrain;
+      if (fishing && !this.rod) { const line = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 3), new THREE.MeshBasicMaterial({ color: 0xf2efe6 })); const bob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4b3a })); const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 1.3, 4), new THREE.MeshStandardMaterial({ color: 0x6b4a2b })); this.rod = new THREE.Group(); this.rod.add(line, bob, stick); (this.rod as any).parts = { line, bob, stick }; this.scene.add(this.rod); }
+      if (this.rod) { this.rod.visible = fishing; if (fishing) {
+        const b = this.body.position; let best: THREE.Vector3 | null = null, bd = 1e9;
+        for (let yy = Math.max(0, Math.floor(b.z) - 4); yy <= Math.min(this.H - 1, Math.floor(b.z) + 4); yy++) for (let xx = Math.max(0, Math.floor(b.x) - 4); xx <= Math.min(this.W - 1, Math.floor(b.x) + 4); xx++) if (this.terrain[yy * this.W + xx] === T.Water) { const d = Math.hypot(xx + 0.5 - b.x, yy + 0.5 - b.z); if (d < bd) { bd = d; best = new THREE.Vector3(xx + 0.5, -0.3, yy + 0.5); } }
+        const P = (this.rod as any).parts, hand = new THREE.Vector3(b.x, b.y + 1.25, b.z);
+        if (best) { best.y = -0.3 + Math.sin(t * 2.2) * 0.03; const tip = hand.clone().add(best.clone().sub(hand).setLength(0.8)); tip.y += 0.5; const dir = best.clone().sub(tip), len = dir.length();
+          P.line.position.copy(tip).add(best).multiplyScalar(0.5); P.line.scale.set(1, len, 1); P.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          P.bob.position.copy(best); const sd = tip.clone().sub(hand); P.stick.position.copy(hand).add(tip).multiplyScalar(0.5); P.stick.scale.set(1, Math.max(0.1, sd.length() / 1.3), 1); P.stick.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), sd.normalize()); } else this.rod.visible = false; } }
+    }
     // body
     const near = (v: THREE.Vector3) => ({ x: v.x, z: v.z });
     this.rig.tick(dt, t, {

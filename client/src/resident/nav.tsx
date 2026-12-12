@@ -38,14 +38,14 @@ export function BottomBar({ tab, setTab, dots, available, extra }: { tab: string
   const openMenu = (id: string) => { if (menu === id) { setMenu(null); return; } if (tab) setTab(null); setMenu(id); }; // one thing open at a time
   return (<>
     {open?.groups && (<><div class="scrim" onClick={() => setMenu(null)} /><div class="more" role="menu" aria-label={open.label}>
-      {open.groups.map((g) => <div class="mg" key={g.title}><h4>{g.title}</h4><div class="mgrid">{g.items.filter(available).map((k) => <button key={k} role="menuitem" class={(tab === k ? 'on ' : '') + (last === k && tab !== k ? 'last' : '')} onClick={() => pick(k)}>{SECTIONS[k]}</button>)}</div></div>)}
+      {open.groups.map((g) => <div class="mg" key={g.title}><h4>{g.title}</h4><div class="mgrid">{g.items.filter(available).map((k) => <button key={k} role="menuitem" class={(tab === k ? 'on ' : '') + (last === k && tab !== k ? 'last' : '')} onClick={() => pick(k)}>{SECTIONS[k]}{dots[k] === true && <i class="sdot" aria-label="new" />}</button>)}</div></div>)}
       {open.id === 'more' && extra}
       <div class="legend"><span><i />new since you last looked</span>{open.id === 'more' && <span><i class="r" />needs the owner</span>}</div>
     </div></>)}
     <nav class="tabs" aria-label="Sections">
       {slots.map((s) => { const here = slotOf(tab) === s.id || menu === s.id; return (<button key={s.id} class={`slot ${here ? 'on' : ''}`} aria-current={here ? 'page' : undefined} aria-haspopup={s.groups ? 'menu' : undefined} aria-expanded={s.groups ? menu === s.id : undefined}
         onClick={() => (s.direct ? pick(s.direct) : openMenu(s.id))}>
-        <Icon k={s.icon} /><span class="lb">{s.label}</span>{!!dots[s.id] && (typeof dots[s.id] === 'number' ? <i class="dot num" aria-label={`${dots[s.id]} waiting for you`}>{dots[s.id]}</i> : !here && <i class="dot" aria-label="something new since you last looked" />)}</button>); })}
+        <Icon k={s.icon} /><span class="lb">{s.label}</span>{typeof dots[s.id] === 'number' && dots[s.id] ? <i class="dot num" aria-label={`${dots[s.id]} waiting for you`}>{dots[s.id]}</i> : !here && [...(s.direct ? [s.direct] : []), ...(s.groups?.flatMap((g) => g.items) ?? [])].some((k) => dots[k] === true) && <i class="dot" aria-label="something new since you last looked" />}</button>); })}
     </nav>
   </>);
 }

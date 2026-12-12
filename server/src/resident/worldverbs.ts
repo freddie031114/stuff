@@ -1,7 +1,7 @@
 import type { Resident } from './resident.js';
 import { nounPhrase } from './phrases.js';
 import { Rng, hashString } from '../util/rng.js';
-import { W, H } from './state.js';
+import { W, H, T } from './state.js';
 
 /**
  * The wider world: one cheap action, `venture`, with a verb. Each verb resolves in a single turn (the model only names the verb and, at
@@ -34,6 +34,8 @@ export interface VerbsState {
   beacons: { x: number; y: number; day: number }[]; traps: { x: number; y: number; set: number }[]; machines: { kind: string; x: number; y: number; day: number }[];
   shrines: { x: number; y: number; gifts: number }[]; capsules: Capsule[]; raft: boolean; visitors: { name: string; from: string; day: number; line: string }[];
   nextId: number; uses: Record<string, number>; day: number; today: number; lastTick: number;
+  /** a venture it is walking to a fitting place for, or doing right now: the result lands when the doing ends */
+  walking?: { verb: Verb; text?: string; tick: number } | null; doing?: { verb: Verb; text?: string; tick: number } | null;
 }
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
@@ -135,9 +137,7 @@ export class WorldVerbs {
           use('log', 4); use(bind, 2); s.raft = true; spend(10);
           return this.record('A raft', 'I lashed four logs into something that floats if I do not look at it too hard. It is ugly. It is mine.', 'boat', 7, 0.8);
         }
-        spend(8); me.needs.curiosity = clamp(me.needs.curiosity + 10);
-        const f = rng.pick(['a heron that stood on the water as if it owed rent', 'a small island with one good tree', 'a current that wanted to take me somewhere else', 'my own reflection waving first']);
-        return this.record('On the water', `I pushed out on my raft and drifted. I saw ${f}. The raft held.`, 'boat', 4, 0.6);
+        return this.r.islands.arrive();
       }
       case 'carve': case 'paint': {
         if (!clean || clean.length < 3) return { ok: false, msg: 'I need to know what to put there: a few words or a picture in words.' };
@@ -233,6 +233,60 @@ export class WorldVerbs {
     r.emit('venture', { verb: kind, title });
     if (importance >= 6) r.moments.add({ kind: 'venture', title, text: text.slice(0, 200), intensity: Math.min(5, importance - 2) });
     return { ok: true, msg: text };
+  }
+
+  // ------------------------------------------------------------------ doing it where it belongs, in view
+  /** what the body shows while it happens, and for how many ticks */
+  static readonly POSE: Partial<Record<Verb, [string, number]>> = { dig: ['digging', 3], fish: ['fishing', 3], carve: ['carving', 3], paint: ['painting', 3], trap: ['setting a trap', 2], specimen: ['looking closely at something', 2], shrine: ['building a shrine', 3], beacon: ['laying a beacon', 3], machine: ['tinkering', 3], tame: ['coaxing a creature close', 3], climb: ['climbing', 3], capsule: ['burying a capsule', 3], name: ['naming a place', 1] };
+  /** a walkable tile next to (or on) the first tile where `pred` holds, nearest to `from` */
+  private nearTile(pred: (x: number, y: number) => boolean, from: { x: number; y: number }, adjacent = false): { x: number; y: number } | null {
+    const w = this.r.engine.world; let best: { x: number; y: number } | null = null, bd = 1e9;
+    for (let yy = 0; yy < 56; yy++) for (let xx = 0; xx < 56; xx++) {
+      if (!pred(xx, yy)) continue;
+      const spots = adjacent ? [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: xx + dx, y: yy + dy })) : [{ x: xx, y: yy }];
+      for (const p of spots) { if (p.x < 0 || p.y < 0 || p.x >= 56 || p.y >= 56 || !w.walkable(p.x, p.y)) continue; const d = Math.hypot(p.x - from.x, p.y - from.y); if (d < bd) { bd = d; best = p; } }
+    }
+    return best;
+  }
+  /** the place a venture belongs: the water's edge for fishing and the raft, the rock for climbing; elsewhere it is done where it stands */
+  siteFor(verb: Verb): { x: number; y: number } | null {
+    const e = this.r.engine, me = e.me;
+    if (verb === 'fish') return this.nearTile((x, y) => e.world.terrainAt(x, y) === T.Water, me, true);
+    if (verb === 'boat' && this.s.raft) { const home = me.places.home ?? { x: 28, y: 28 }; const w = e.world.nearestWater(home.x, home.y); return w ? this.nearTile((x, y) => x === w.x && y === w.y, me, true) : null; }
+    if (verb === 'climb') return this.nearTile((x, y) => e.world.terrainAt(x, y) === T.Rock, me, false);
+    return null;
+  }
+  /** a venture decision: go to the right place first, then do it with the body showing it, and only then get the result */
+  start(verb: Verb, text?: string) {
+    const r = this.r, e = r.engine, me = e.me, s = this.s;
+    if (s.walking || s.doing) return; // already busy with one
+    const fail = (msg: string) => { e.note({ kind: 'cannot', text: msg, valence: -0.05, importance: 1, topics: [verb] }); me.lastTurnTick = e.tick; };
+    if (verb === 'boat' && s.raft) { const b = r.islands.begin(); if (!b.ok) return fail(b.msg ?? 'I cannot take the raft out now.'); }
+    const site = this.siteFor(verb);
+    if (site && Math.hypot(site.x - me.x, site.y - me.y) > 1.6) {
+      const mv = e.act({ type: 'move_to', x: site.x, y: site.y });
+      if (!mv.ok && !/already/i.test(mv.msg)) { r.islands.s.trip = null; return fail(verb === 'fish' ? 'I could not find a way down to the water.' : verb === 'climb' ? 'There is nothing high enough here to climb.' : 'I could not reach the water.'); }
+      s.walking = { verb, text, tick: e.tick }; me.lastTurnTick = e.tick; return;
+    }
+    this.begin(verb, text);
+  }
+  private begin(verb: Verb, text?: string) {
+    const e = this.r.engine, me = e.me, s = this.s;
+    const pose = verb === 'boat' && s.raft ? ([this.r.islands.s.trip?.label ?? 'out on the raft', this.r.islands.s.trip?.to ? 8 : 5] as [string, number]) : WorldVerbs.POSE[verb];
+    s.walking = null; me.lastTurnTick = e.tick;
+    if (!pose) { this.finish(verb, text); return; }
+    s.doing = { verb, text, tick: e.tick }; e.pose(pose[0], pose[1]);
+  }
+  private finish(verb: Verb, text?: string) {
+    const e = this.r.engine, res = this.do(verb, text);
+    if (!res.ok) e.note({ kind: 'cannot', text: res.msg, valence: -0.05, importance: 1, topics: [verb] });
+    this.r.islands.s.trip = null;
+  }
+  /** every few ticks: arrive and begin, or finish when the doing is over */
+  tickStage() {
+    const e = this.r.engine, s = this.s;
+    if (s.walking) { if (e.tick - s.walking.tick > 80) { s.walking = null; this.r.islands.s.trip = null; } else if (!e.busy) { const w = s.walking; this.begin(w.verb, w.text); } return; }
+    if (s.doing && !e.busy) { const d = s.doing; s.doing = null; this.finish(d.verb, d.text); }
   }
 
   publicView() {

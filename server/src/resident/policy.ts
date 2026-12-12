@@ -48,7 +48,7 @@ export function fetchCandidate(store: Record<string, number> | undefined, wanted
   return null;
 }
 
-const COOKED = ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts', 'dried_fruit'];
+const COOKED = ['stew', 'cooked_fish', 'flatbread', 'roasted_nuts', 'dried_fruit', 'salted_fish', 'honey_cake'];
 const RAW_FOOD = ['nuts', 'fruit', 'berries', 'grain'];
 const FOOD_NODES = ['fruit_tree', 'nut_tree', 'berry_bush', 'grain', 'fish_spot'] as const;
 

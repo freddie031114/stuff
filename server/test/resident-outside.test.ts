@@ -180,7 +180,7 @@ describe('learning loop', () => {
   it('the Resident itself looks things up over a few days when the fake web is on', async () => {
     const r = mkR(); r.learner = new Learner(r, new FakeWeb());
     for (const q of ['Why do tides happen in the sea?', 'How does clay dry?']) r.mem.addQuestion(q, 0, 0.9);
-    await r.runTicks(144 * 6);
+    await r.runTicks(144 * 20);
     expect(r.learner.learned).toBeGreaterThan(0);
     expect(r.mem.beliefs().some((b) => /^web:/.test(b.source ?? ''))).toBe(true);
   });

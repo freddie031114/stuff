@@ -164,3 +164,4 @@ One line each: decision, why.
 - 2026-12-12: the first-visit tour is one slim row (sentence, Skip, Next) at the bottom, gone for good after Skip or the third step; the camera snaps onto Kami on the first state.
 - 2026-12-12: routine chain now gemma-26b, flash-lite@0.7, gemma-31b (31B takes ~45 s, past a turn's 18 s deadline), breaker 2 min, because most turns were falling through to instinct; reflection goal status no longer fails the whole reply.
 - 2026-12-12: routine chain leads with flash-lite@0.95; measured Gemma 26B at ~16 s per real turn prompt plus its 15k tokens/min limit (429), so it is overflow only. Router headroom 95%.
+- 2026-12-12: islands beyond the map (hidden until sailed to, tiered), ventures staged (walk, pose, then result), per-section blue dots.

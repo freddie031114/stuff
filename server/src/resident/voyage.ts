@@ -118,7 +118,7 @@ export class Voyage {
     const id = v.nextId++;
     v.regions.push({ id, name, biome: 'small island', day: t.day, features: [find, `${kind}s`], visited: 1, named: true } as any);
     if (v.creatures.length < 20 && !v.creatures.some((c) => c.name === kind)) v.creatures.push({ name: kind, trust: 0, fed: 0, first: t.day, note: 'only seen on the island' });
-    s.stage = 'done'; s.doneDay = t.day; s.island = name;
+    s.stage = 'done'; s.doneDay = t.day; s.island = name; r.islands?.markKettle(name);
     const title = `Crossed the water to ${name}`;
     const text = `I pushed the raft out at dawn and let the water decide the details.${mishap ? ' It tipped me in once, politely, and I climbed back on.' : ''} The far side was a small island, and I have named it ${name}. There was ${find}, and ${kindLine}. I have not stopped grinning.`;
     s.log.push({ day: t.day, text: `I crossed the water and found ${name}.` });

@@ -52,7 +52,7 @@ export function jaccard(a: string, b: string): number {
 
 const DOMAIN: Array<[string, RegExp]> = [
   ['place', /^(pond|forest|hills?|clearing|shore|meadow|home|garden|stream|hut|lookout|dock|workshop|gallery|stars?|woods)$/],
-  ['food', /^(berries|fruit|nuts|fish|mushrooms|herbs|grain|flatbread|stew|dried_fruit|roasted_nuts|cooked_fish|bread|porridge)$/],
+  ['food', /^(berries|fruit|nuts|fish|mushrooms|herbs|grain|flatbread|stew|dried_fruit|roasted_nuts|cooked_fish|salted_fish|honey_cake|bread|porridge)$/],
   ['activity', /^(foraging|fishing|crafting|building|cooking|farming|resting|exploring|writing|drawing|music|practising|gardening|reading|designing|planting|wandering|thinking)$/],
   ['aesthetic', /^(sunset|dawn|rain|snow|fog|mist|storm|firelight|fire|moonlight|colour|colours|light|quiet|birdsong|wind|blossom|autumn|winter|summer|spring)$/],
   ['music', /^(song|songs|melody|humming|rhythm|drumming|singing|tune)$/],

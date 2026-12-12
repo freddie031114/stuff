@@ -255,6 +255,8 @@ export class ResidentEngine {
     this.me.plan = { kind, ticks: 0, total: Math.max(1, total), label, data: { q: queue, interruptible, ...extra } };
     this.me.status = kind === 'sleep' ? 'sleeping' : kind === 'rest' ? 'resting' : 'working';
   }
+  /** stand and do something for a few ticks (fishing, digging, out on the raft): the body shows the work, and needs can still call it back */
+  pose(label: string, ticks: number) { this.setPlan('observe', label, [{ t: 'work', n: Math.max(1, ticks), fx: 'pose' }], {}, true); }
   cancelPlan(why = 'changed my mind') { if (this.me.plan && this.me.status !== 'sleeping') { this.recent.push(`stopped ${this.me.plan.label} (${why})`); this.me.plan = null; this.me.status = 'idle'; } }
 
   private runPlan() {

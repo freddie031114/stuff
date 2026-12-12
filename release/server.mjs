@@ -4942,7 +4942,9 @@ var init_data = __esm({
       roasted_nuts: { hunger: 28, keeps: true },
       flatbread: { hunger: 34, keeps: true },
       stew: { hunger: 46, health: 6 },
-      dried_fruit: { hunger: 22, keeps: true }
+      dried_fruit: { hunger: 22, keeps: true },
+      salted_fish: { hunger: 34, keeps: true },
+      honey_cake: { hunger: 40, health: 4, keeps: true }
     };
     BASE_ITEMS = ["berries", "fruit", "nuts", "mushrooms", "herbs", "grain", "fish", "branch", "log", "stone", "flint", "clay", "sand", "reeds"];
   }
@@ -7445,6 +7447,7 @@ var init_voyage = __esm({
         s2.stage = "done";
         s2.doneDay = t2.day;
         s2.island = name;
+        r2.islands?.markKettle(name);
         const title = `Crossed the water to ${name}`;
         const text = `I pushed the raft out at dawn and let the water decide the details.${mishap ? " It tipped me in once, politely, and I climbed back on." : ""} The far side was a small island, and I have named it ${name}. There was ${find}, and ${kindLine}. I have not stopped grinning.`;
         s2.log.push({ day: t2.day, text: `I crossed the water and found ${name}.` });
@@ -7464,6 +7467,182 @@ var init_voyage = __esm({
         if (s2.stage === "gather") return ["YOUR RAFT: you are building a raft to cross the water. You need 4 logs (cut with the stone axe) and 2 lengths of cordage (made from 3 reeds each)."];
         if (s2.stage === "sail") return ["YOUR RAFT is floating. When the light is good, you will cross the water to see what is on the other side."];
         return [];
+      }
+    };
+  }
+});
+
+// server/src/resident/islands.ts
+var CENTER, ARCH, DIRS, angOf, angDiff, upper, dirName, Islands;
+var init_islands = __esm({
+  "server/src/resident/islands.ts"() {
+    "use strict";
+    init_rng();
+    init_data();
+    CENTER = 28;
+    ARCH = [
+      { name: "Kettle Isle", r: 3.2, tier: 1, look: "green", biome: "small island", features: ["one good tree", "a ring of standing stones no taller than a chair"], gives: [["log", 1, 2], ["reeds", 1, 3], ["fish", 1, 2]], creature: ["tide hare", "a hare that runs down to the water and back up again in time with the waves"], secret: { title: "The sun stone", text: "under the roots of the one good tree, a flat stone with a sun scratched on it, very old", reward: "" } },
+      { name: "Glassmarsh", r: 4, tier: 2, look: "marsh", biome: "salt marsh", features: ["pale salt pans", "herons standing in the shallows like punctuation"], gives: [["clay", 2, 3], ["reeds", 2, 3], ["sea_salt", 1, 2]], creature: ["lantern heron", "a heron that glows faintly at the edges, as if lit from inside"], secret: { title: "The old salt pan", text: "a salt pan lined with stones, older than any wall of mine, with a heap of dried fish still sleeping in the crust", reward: "salted_fish" } },
+      { name: "Tallow Hill", r: 3.6, tier: 2, look: "black", biome: "warm black rock", features: ["a spring that comes out of the rock warm", "a beach of black glass pebbles"], gives: [["obsidian", 1, 2], ["stone", 2, 3], ["flint", 1, 2]], creature: ["glass crab", "a crab with a shell like a bottle, which clicked at me politely"], secret: { title: "A knapper\u2019s workshop", text: "a cave mouth with a smooth floor, old soot on the roof, and a pile of flakes left by someone who knew exactly what they were doing", reward: "obsidian_blade" } },
+      { name: "Far Orchard", r: 4.4, tier: 3, look: "orchard", biome: "wild orchard", features: ["trees hung with hundreds of tiny shells on strings", "a hum that turned out to be bees"], gives: [["fruit", 2, 4], ["nuts", 2, 3], ["honey", 1, 2]], creature: ["bell frog", "a frog whose call is one clear note, like a small bell"], secret: { title: "The hollow tree", text: "a hollow tree with a hive in it so old the comb has gone dark, and a clay jar set neatly beside it", reward: "honey_cake" } },
+      { name: "Bellwether Rock", r: 2.8, tier: 3, look: "ruin", biome: "bare rock with a tower", features: ["a broken lighthouse", "a seal lying on the rocks with moss on its back"], gives: [["old_iron", 1, 1], ["sea_glass", 1, 2], ["stone", 1, 2]], creature: ["moss seal", "a seal lying on the rocks with moss on its back, entirely at peace"], secret: { title: "The lamp room", text: "at the top of the broken tower, a lamp room with a chart pinned to the wall, the sea drawn on it far wider than I have ever seen it", reward: "sea_chart" } }
+    ];
+    DIRS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+    angOf = (i2) => Math.atan2(i2.y - CENTER, i2.x - CENTER);
+    angDiff = (a2, b2) => Math.abs(Math.atan2(Math.sin(a2 - b2), Math.cos(a2 - b2)));
+    upper = (s2) => s2.charAt(0).toUpperCase() + s2.slice(1);
+    dirName = (ang) => DIRS[(Math.round((ang + Math.PI / 2) / (Math.PI / 4)) + 8) % 8];
+    Islands = class {
+      constructor(r2) {
+        this.r = r2;
+        r2.engine.state.flags.isles ??= this.seed();
+      }
+      r;
+      get s() {
+        return this.r.engine.state.flags.isles;
+      }
+      seed() {
+        const rng = new Rng(hashString(`isles:${this.r.cfg.worldSeed}`)), start = rng.next() * Math.PI * 2;
+        const list2 = ARCH.map((a2, i2) => {
+          const ang = start + i2 * Math.PI * 2 / ARCH.length + (rng.next() - 0.5) * 0.4, dist2 = a2.tier === 1 ? 40 + rng.next() * 4 : a2.tier === 2 ? 48 + rng.next() * 6 : 56 + rng.next() * 6;
+          return { ...a2, id: i2 + 1, x: Math.round((CENTER + Math.cos(ang) * dist2) * 10) / 10, y: Math.round((CENTER + Math.sin(ang) * dist2) * 10) / 10, state: "hidden", visits: 0, lastDay: -1 };
+        });
+        return { list: list2, trip: null, tried: [], chart: false, lastLoot: {} };
+      }
+      /** the island the older voyage project found (by name) counts as landed, so that first crossing is not forgotten */
+      markKettle(name) {
+        const k2 = this.s.list[0];
+        if (k2.state === "landed") return;
+        k2.name = name;
+        k2.state = "landed";
+        k2.visits = Math.max(1, k2.visits);
+        k2.firstDay = this.r.engine.time.day;
+        k2.lastDay = k2.firstDay;
+      }
+      adopt() {
+        try {
+          const n2 = this.r.voyage?.s?.island;
+          if (n2 && this.s.list[0].state !== "landed") this.markKettle(n2);
+        } catch {
+        }
+      }
+      /** the page and the 3D scene only ever get what it knows about */
+      view() {
+        const s2 = this.s;
+        this.adopt();
+        return {
+          islands: s2.list.filter((i2) => i2.state !== "hidden").map((i2) => ({ id: i2.id, name: i2.name, x: i2.x, y: i2.y, r: i2.r, look: i2.look, state: i2.state, features: i2.state === "landed" ? i2.features : [], visits: i2.visits })),
+          trip: s2.trip ? { to: s2.trip.to, label: s2.trip.label } : null,
+          chart: s2.chart
+        };
+      }
+      promptLines() {
+        const s2 = this.s, known = s2.list.filter((i2) => i2.state !== "hidden");
+        if (!this.r.verbs.s.raft) return [];
+        const L2 = [];
+        for (const i2 of known) L2.push(i2.state === "landed" ? `ISLAND YOU KNOW: ${i2.name} (${i2.biome}), across the water: ${i2.features.join("; ")}. You can sail back on the raft.` : `On the horizon, a smudge you have not landed on yet: something out past the water to the ${dirName(angOf(i2))}.`);
+        if (!known.length) L2.push("YOUR RAFT floats. The water goes on past anything you have seen; you could sail out and see if there is anything out there.");
+        return L2.slice(0, 4);
+      }
+      /** which islands it is ready to find */
+      eligible(i2) {
+        const s2 = this.s;
+        if (i2.state !== "hidden") return false;
+        if (i2.tier === 1) return true;
+        if (i2.tier === 2) return s2.list.some((x2) => x2.tier === 1 && x2.state === "landed");
+        return s2.chart || s2.list.some((x2) => x2.tier === 2 && x2.state === "landed");
+      }
+      /** a boat trip starts: where it goes and how long it takes (the scene shows the raft and the body out there for that long) */
+      begin() {
+        const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s;
+        this.adopt();
+        if (!r2.verbs.s.raft) return { ok: false, msg: "I have no raft yet." };
+        if (me2.needs.energy < 25 || me2.needs.health < 40 || me2.needs.hunger < 25 || me2.needs.thirst < 25) return { ok: false, msg: "I am not in a state to take the raft out; I need food, water and rest first." };
+        if (e2.time.daylight < 0.3) return { ok: false, msg: "It is too dark to take the raft out." };
+        const rng = new Rng(hashString(`sail:${e2.tick}:${s2.tried.length}`));
+        const seen = s2.list.filter((i2) => i2.state === "seen"), landed = s2.list.filter((i2) => i2.state === "landed");
+        let to2 = null;
+        if (seen.length && rng.next() < 0.75) to2 = seen[0];
+        else if (landed.length && !s2.list.some((i2) => this.eligible(i2)) && rng.next() < 0.6) to2 = rng.pick(landed);
+        else if (landed.length && rng.next() < 0.25) to2 = rng.pick(landed);
+        s2.trip = to2 ? { to: to2.id, label: to2.state === "landed" ? `sailing back to ${to2.name}` : "sailing toward something on the horizon", until: e2.tick + 8 } : { to: null, label: "out on the raft", until: e2.tick + 5 };
+        return { ok: true, label: s2.trip.label, ticks: to2 ? 8 : 5 };
+      }
+      /** the trip ends: what happened out there */
+      arrive() {
+        const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s, t2 = e2.time;
+        this.adopt();
+        if (!r2.verbs.s.raft) return { ok: false, msg: "I have no raft yet." };
+        const rng = new Rng(hashString(`arrive:${e2.tick}:${s2.tried.length}`));
+        const trip = s2.trip;
+        s2.trip = null;
+        me2.needs.energy = Math.max(0, me2.needs.energy - 12);
+        me2.needs.hunger = Math.max(0, me2.needs.hunger - 6);
+        me2.needs.curiosity = Math.min(100, me2.needs.curiosity + 10);
+        const to2 = trip?.to ? s2.list.find((i2) => i2.id === trip.to) : null;
+        if (to2) return this.land(to2, rng);
+        const heading = rng.next() * Math.PI * 2, hd = dirName(heading);
+        s2.tried.push(Math.round(heading * 100) / 100);
+        if (s2.tried.length > 40) s2.tried.shift();
+        const target = s2.list.filter((i2) => this.eligible(i2)).sort((a2, b2) => angDiff(angOf(a2), heading) - angDiff(angOf(b2), heading))[0];
+        const aligned = target && angDiff(angOf(target), heading) < 0.6;
+        const chance = (s2.chart ? 0.85 : 0.5) + Math.min(0.2, s2.tried.length * 0.02);
+        if (target && aligned && rng.next() < chance) {
+          target.state = "seen";
+          target.seenDay = t2.day;
+          return this.record("Something on the horizon", `I pushed out to the ${hd} and let the current take me. The haze thinned, and there was something: a low dark shape on the water, and the smell of land that was not mine. I cannot say what it is yet. I will have to go back and find out.`, 5, 0.7, target.biome);
+        }
+        const nothing = rng.pick(["a long grey nothing, with one gull for company", "water, water, and a cloud that looked like a fox", "a current that carried me in a slow circle and set me down where I began", "a bank of fog I did not dare push into"]);
+        return this.record("Out on the water", `I took the raft out to the ${hd} and found ${nothing}. I did not find anything, and I came home glad of it. The water is bigger than I thought.`, 3, 0.2);
+      }
+      land(i2, rng) {
+        const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s, t2 = e2.time, v2 = r2.verbs.s;
+        const first2 = i2.state !== "landed";
+        i2.state = "landed";
+        i2.visits++;
+        i2.lastDay = t2.day;
+        if (first2) i2.firstDay = t2.day;
+        const got = [], key = `${i2.id}:${t2.day}`;
+        if (!s2.lastLoot[key]) {
+          s2.lastLoot[key] = 1;
+          for (const [item, lo, hi] of i2.gives) {
+            const n2 = rng.int(lo, hi);
+            me2.inventory[item] = (me2.inventory[item] ?? 0) + n2;
+            got.push(`${n2} ${item.replace(/_/g, " ")}`);
+          }
+        }
+        for (const k2 of Object.keys(s2.lastLoot)) if (Number(k2.split(":")[1]) < t2.day - 3) delete s2.lastLoot[k2];
+        if (!v2.creatures.some((c2) => c2.name === i2.creature[0])) v2.creatures.push({ name: i2.creature[0], trust: 0, fed: 0, first: t2.day, note: `only seen on ${i2.name}` });
+        r2.interests.notice(`${i2.name} ${i2.features[0]}`, t2.day, "find");
+        me2.needs.purpose = Math.min(100, me2.needs.purpose + 8);
+        if (first2) return this.record(`Landed on ${i2.name}`, `The raft scraped onto the sand of a place I had never stood: ${i2.biome}. I am calling it ${i2.name}. There was ${i2.features[0]}, and ${i2.features[1] ?? "a quiet I could hear"}. ${upper(i2.creature[1])}. I came back with ${got.join(", ") || "my pockets full of sand"}.`, 7, 0.9, i2.biome);
+        let extra = "";
+        if (i2.visits >= 2 && !i2.secretFound) {
+          i2.secretFound = true;
+          extra = ` ${this.secret(i2)}`;
+        }
+        return this.record(`Back on ${i2.name}`, `I sailed back to ${i2.name}. ${upper(i2.creature[1])}. I gathered ${got.join(", ") || "what the shore would give"}.${extra}`.slice(0, 420), extra ? 7 : 4, 0.5, i2.biome);
+      }
+      secret(i2) {
+        const me2 = this.r.engine.me, t2 = this.r.engine.time, reward2 = i2.secret.reward;
+        if (reward2 === "sea_chart") {
+          this.s.chart = true;
+          me2.inventory.sea_chart = 1;
+        } else if (reward2) {
+          if (RECIPE_BY_ID.get(reward2)) me2.known[reward2] = { day: t2.day, how: `found on ${i2.name}`, story: i2.secret.text };
+          if (reward2 === "obsidian_blade") me2.inventory.obsidian_blade = (me2.inventory.obsidian_blade ?? 0) + 1;
+        }
+        const gift = { salted_fish: "I now know how salt keeps fish, and I brought some salt home to try it.", obsidian_blade: "I took one of the blades, and I now see how the flakes were struck.", honey_cake: "I learned that honey and grain make something that keeps, and tastes like a celebration.", sea_chart: "I copied the chart into my head. The sea has a shape now, and I know where to point the raft." };
+        return `This time I looked harder and found ${i2.secret.title.toLowerCase()}: ${i2.secret.text}. ${gift[reward2] ?? ""}`.trim();
+      }
+      record(titleText, text, intensity, valence, topic) {
+        const r2 = this.r, e2 = r2.engine, t2 = e2.time;
+        r2.mem.addJournal({ day: t2.day, tick: e2.tick, kind: "note", title: titleText, text });
+        r2.mem.addEpisode({ tick: e2.tick, day: t2.day, place: "the sea", kind: "venture", text: `${titleText}. ${text}`.slice(0, 400), topics: ["venture", "boat", "island", ...topic ? [topic] : []], valence, importance: intensity });
+        e2.note({ kind: "venture", text: text.slice(0, 200), valence });
+        r2.emit("venture", { verb: "boat", title: titleText });
+        r2.moments.add({ kind: "venture", title: titleText, text: text.slice(0, 220), intensity });
+        return { ok: true, msg: text };
       }
     };
   }
@@ -10827,7 +11006,7 @@ CREATE TABLE IF NOT EXISTS snapshots (day INTEGER PRIMARY KEY, json TEXT NOT NUL
     tokens = (s2) => s2.toLowerCase().replace(/[^a-z0-9\s_]/g, " ").split(/\s+/).filter((w2) => w2.length > 2 && !STOP4.has(w2));
     DOMAIN = [
       ["place", /^(pond|forest|hills?|clearing|shore|meadow|home|garden|stream|hut|lookout|dock|workshop|gallery|stars?|woods)$/],
-      ["food", /^(berries|fruit|nuts|fish|mushrooms|herbs|grain|flatbread|stew|dried_fruit|roasted_nuts|cooked_fish|bread|porridge)$/],
+      ["food", /^(berries|fruit|nuts|fish|mushrooms|herbs|grain|flatbread|stew|dried_fruit|roasted_nuts|cooked_fish|salted_fish|honey_cake|bread|porridge)$/],
       ["activity", /^(foraging|fishing|crafting|building|cooking|farming|resting|exploring|writing|drawing|music|practising|gardening|reading|designing|planting|wandering|thinking)$/],
       ["aesthetic", /^(sunset|dawn|rain|snow|fog|mist|storm|firelight|fire|moonlight|colour|colours|light|quiet|birdsong|wind|blossom|autumn|winter|summer|spring)$/],
       ["music", /^(song|songs|melody|humming|rhythm|drumming|singing|tune)$/]
@@ -11617,7 +11796,7 @@ var init_world = __esm({
 // server/src/resident/engine.ts
 function dirText(dx, dy) {
   const a2 = Math.atan2(dy, dx);
-  return DIRS[(Math.round(a2 / (Math.PI / 4)) % 8 + 8) % 8];
+  return DIRS2[(Math.round(a2 / (Math.PI / 4)) % 8 + 8) % 8];
 }
 function moodWord(v2, n2) {
   if (n2.health < 35) return "unwell";
@@ -11631,7 +11810,7 @@ function moodWord(v2, n2) {
   if (v2 > -0.3) return "uneasy";
   return "low";
 }
-var ITEM_TO_KIND, SEE, BASE_CARRY, DIRS, BULKY, carryCount, ResidentEngine, BASE_ITEMS_SET;
+var ITEM_TO_KIND, SEE, BASE_CARRY, DIRS2, BULKY, carryCount, ResidentEngine, BASE_ITEMS_SET;
 var init_engine = __esm({
   "server/src/resident/engine.ts"() {
     "use strict";
@@ -11642,7 +11821,7 @@ var init_engine = __esm({
     ITEM_TO_KIND.log = "tree";
     SEE = 10;
     BASE_CARRY = 12;
-    DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+    DIRS2 = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
     BULKY = /* @__PURE__ */ new Set([...BASE_ITEMS, ...Object.keys(FOODS)]);
     carryCount = (inv) => Object.entries(inv).reduce((a2, [k2, n2]) => a2 + (BULKY.has(k2) ? n2 : 0), 0);
     ResidentEngine = class {
@@ -11911,6 +12090,10 @@ var init_engine = __esm({
         const total = queue.reduce((a2, s2) => a2 + (s2.t === "walk" ? Math.ceil(s2.path.length / 3) : s2.n), 0);
         this.me.plan = { kind: kind2, ticks: 0, total: Math.max(1, total), label, data: { q: queue, interruptible, ...extra } };
         this.me.status = kind2 === "sleep" ? "sleeping" : kind2 === "rest" ? "resting" : "working";
+      }
+      /** stand and do something for a few ticks (fishing, digging, out on the raft): the body shows the work, and needs can still call it back */
+      pose(label, ticks) {
+        this.setPlan("observe", label, [{ t: "work", n: Math.max(1, ticks), fx: "pose" }], {}, true);
       }
       cancelPlan(why = "changed my mind") {
         if (this.me.plan && this.me.status !== "sleeping") {
@@ -13301,7 +13484,7 @@ var init_policy2 = __esm({
     init_data();
     init_musings();
     ITEM_KIND = { ...Object.fromEntries(Object.entries(NODE_ITEM).map(([k2, v2]) => [v2, k2])), log: "tree" };
-    COOKED = ["stew", "cooked_fish", "flatbread", "roasted_nuts", "dried_fruit"];
+    COOKED = ["stew", "cooked_fish", "flatbread", "roasted_nuts", "dried_fruit", "salted_fish", "honey_cake"];
     RAW_FOOD = ["nuts", "fruit", "berries", "grain"];
     FOOD_NODES = ["fruit_tree", "nut_tree", "berry_bush", "grain", "fish_spot"];
     HUT = (cx, cy) => [
@@ -14233,7 +14416,7 @@ var init_worldverbs = __esm({
       { name: "a slow giant tortoise with a bookshelf", from: "the far hills", line: "I have been walking to the sea for sixty years. Is it this way?" }
     ];
     SPECIMEN_FALLBACK = ["a curious stone", "a smooth pebble", "a twist of root", "a small grey feather", "a snail shell", "a curl of bark", "a bit of green glass"];
-    WorldVerbs = class {
+    WorldVerbs = class _WorldVerbs {
       constructor(r2) {
         this.r = r2;
         r2.engine.state.flags.verbs ??= { regions: [], marks: [], creatures: [], specimens: [], beacons: [], traps: [], machines: [], shrines: [], capsules: [], raft: false, visitors: [], nextId: 1, uses: {}, day: -1, today: 0, lastTick: -99 };
@@ -14365,10 +14548,7 @@ var init_worldverbs = __esm({
               spend(10);
               return this.record("A raft", "I lashed four logs into something that floats if I do not look at it too hard. It is ugly. It is mine.", "boat", 7, 0.8);
             }
-            spend(8);
-            me2.needs.curiosity = clamp8(me2.needs.curiosity + 10);
-            const f2 = rng.pick(["a heron that stood on the water as if it owed rent", "a small island with one good tree", "a current that wanted to take me somewhere else", "my own reflection waving first"]);
-            return this.record("On the water", `I pushed out on my raft and drifted. I saw ${f2}. The raft held.`, "boat", 4, 0.6);
+            return this.r.islands.arrive();
           }
           case "carve":
           case "paint": {
@@ -14505,6 +14685,100 @@ var init_worldverbs = __esm({
         r2.emit("venture", { verb: kind2, title });
         if (importance >= 6) r2.moments.add({ kind: "venture", title, text: text.slice(0, 200), intensity: Math.min(5, importance - 2) });
         return { ok: true, msg: text };
+      }
+      // ------------------------------------------------------------------ doing it where it belongs, in view
+      /** what the body shows while it happens, and for how many ticks */
+      static POSE = { dig: ["digging", 3], fish: ["fishing", 3], carve: ["carving", 3], paint: ["painting", 3], trap: ["setting a trap", 2], specimen: ["looking closely at something", 2], shrine: ["building a shrine", 3], beacon: ["laying a beacon", 3], machine: ["tinkering", 3], tame: ["coaxing a creature close", 3], climb: ["climbing", 3], capsule: ["burying a capsule", 3], name: ["naming a place", 1] };
+      /** a walkable tile next to (or on) the first tile where `pred` holds, nearest to `from` */
+      nearTile(pred, from, adjacent = false) {
+        const w2 = this.r.engine.world;
+        let best = null, bd = 1e9;
+        for (let yy = 0; yy < 56; yy++) for (let xx = 0; xx < 56; xx++) {
+          if (!pred(xx, yy)) continue;
+          const spots = adjacent ? [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: xx + dx, y: yy + dy })) : [{ x: xx, y: yy }];
+          for (const p2 of spots) {
+            if (p2.x < 0 || p2.y < 0 || p2.x >= 56 || p2.y >= 56 || !w2.walkable(p2.x, p2.y)) continue;
+            const d2 = Math.hypot(p2.x - from.x, p2.y - from.y);
+            if (d2 < bd) {
+              bd = d2;
+              best = p2;
+            }
+          }
+        }
+        return best;
+      }
+      /** the place a venture belongs: the water's edge for fishing and the raft, the rock for climbing; elsewhere it is done where it stands */
+      siteFor(verb2) {
+        const e2 = this.r.engine, me2 = e2.me;
+        if (verb2 === "fish") return this.nearTile((x2, y2) => e2.world.terrainAt(x2, y2) === 2 /* Water */, me2, true);
+        if (verb2 === "boat" && this.s.raft) {
+          const home = me2.places.home ?? { x: 28, y: 28 };
+          const w2 = e2.world.nearestWater(home.x, home.y);
+          return w2 ? this.nearTile((x2, y2) => x2 === w2.x && y2 === w2.y, me2, true) : null;
+        }
+        if (verb2 === "climb") return this.nearTile((x2, y2) => e2.world.terrainAt(x2, y2) === 4 /* Rock */, me2, false);
+        return null;
+      }
+      /** a venture decision: go to the right place first, then do it with the body showing it, and only then get the result */
+      start(verb2, text) {
+        const r2 = this.r, e2 = r2.engine, me2 = e2.me, s2 = this.s;
+        if (s2.walking || s2.doing) return;
+        const fail = (msg) => {
+          e2.note({ kind: "cannot", text: msg, valence: -0.05, importance: 1, topics: [verb2] });
+          me2.lastTurnTick = e2.tick;
+        };
+        if (verb2 === "boat" && s2.raft) {
+          const b2 = r2.islands.begin();
+          if (!b2.ok) return fail(b2.msg ?? "I cannot take the raft out now.");
+        }
+        const site = this.siteFor(verb2);
+        if (site && Math.hypot(site.x - me2.x, site.y - me2.y) > 1.6) {
+          const mv = e2.act({ type: "move_to", x: site.x, y: site.y });
+          if (!mv.ok && !/already/i.test(mv.msg)) {
+            r2.islands.s.trip = null;
+            return fail(verb2 === "fish" ? "I could not find a way down to the water." : verb2 === "climb" ? "There is nothing high enough here to climb." : "I could not reach the water.");
+          }
+          s2.walking = { verb: verb2, text, tick: e2.tick };
+          me2.lastTurnTick = e2.tick;
+          return;
+        }
+        this.begin(verb2, text);
+      }
+      begin(verb2, text) {
+        const e2 = this.r.engine, me2 = e2.me, s2 = this.s;
+        const pose = verb2 === "boat" && s2.raft ? [this.r.islands.s.trip?.label ?? "out on the raft", this.r.islands.s.trip?.to ? 8 : 5] : _WorldVerbs.POSE[verb2];
+        s2.walking = null;
+        me2.lastTurnTick = e2.tick;
+        if (!pose) {
+          this.finish(verb2, text);
+          return;
+        }
+        s2.doing = { verb: verb2, text, tick: e2.tick };
+        e2.pose(pose[0], pose[1]);
+      }
+      finish(verb2, text) {
+        const e2 = this.r.engine, res = this.do(verb2, text);
+        if (!res.ok) e2.note({ kind: "cannot", text: res.msg, valence: -0.05, importance: 1, topics: [verb2] });
+        this.r.islands.s.trip = null;
+      }
+      /** every few ticks: arrive and begin, or finish when the doing is over */
+      tickStage() {
+        const e2 = this.r.engine, s2 = this.s;
+        if (s2.walking) {
+          if (e2.tick - s2.walking.tick > 80) {
+            s2.walking = null;
+            this.r.islands.s.trip = null;
+          } else if (!e2.busy) {
+            const w2 = s2.walking;
+            this.begin(w2.verb, w2.text);
+          }
+          return;
+        }
+        if (s2.doing && !e2.busy) {
+          const d2 = s2.doing;
+          s2.doing = null;
+          this.finish(d2.verb, d2.text);
+        }
       }
       publicView() {
         const s2 = this.s;
@@ -14664,11 +14938,11 @@ var init_urges = __esm({
           const verb2 = this.pickVerb(rng, weak ? _Urges.GENTLE : void 0);
           if (!verb2) return this.no("nothing to try");
           s2.lastTick = e2.tick;
-          const res = r2.verbs.do(verb2, this.textFor(verb2, rng));
-          if (res.ok) {
-            s2.today++;
-            s2.fired = (s2.fired ?? 0) + 1;
-          } else this.no(`${verb2} did not work`);
+          if (r2.verbs.s.walking || r2.verbs.s.doing) return;
+          if (e2.busy) e2.cancelPlan("an itch to try something");
+          r2.verbs.start(verb2, this.textFor(verb2, rng));
+          s2.today++;
+          s2.fired = (s2.fired ?? 0) + 1;
         } catch {
         }
       }
@@ -14683,7 +14957,7 @@ var init_urges = __esm({
         const water = e2.world.nearestWater(me2.x, me2.y), nearWater = !!water && Math.hypot(water.x - me2.x, water.y - me2.y) <= 6;
         for (const v2 of ["explore", "dig", "climb", "capsule", "name", "specimen", "tame"]) add2(v2, 1);
         if (nearWater) add2("fish", 2);
-        if (water && have("log", 4)) add2("boat", 1.5);
+        if (water && r2.verbs.s.raft) add2("boat", 2.5 + (r2.islands.s.list.some((i2) => i2.state === "seen") ? 2.5 : 0));
         if (have("stick", 2) || have("rope") || have("fibre")) add2("trap", 1);
         if (have("pigment") || have("ink") || have("charcoal") || have("clay")) add2("paint", 1.5);
         add2("carve", 1);
@@ -20208,6 +20482,7 @@ var init_resident = __esm({
     init_adventures();
     init_sitelife();
     init_voyage();
+    init_islands();
     init_projects();
     init_act2();
     init_creatures();
@@ -20286,6 +20561,7 @@ var init_resident = __esm({
         this.bridge = new Bridge(this);
         this.urges = new Urges(this);
         this.voyage = new Voyage(this);
+        this.islands = new Islands(this);
         this.projects = new Projects(this);
         this.act2 = new Act2(this);
         this.interact = new Interact(this);
@@ -20314,6 +20590,7 @@ var init_resident = __esm({
       bridge;
       urges;
       voyage;
+      islands;
       projects;
       act2;
       wonders;
@@ -20406,7 +20683,7 @@ var init_resident = __esm({
         const stable = this.stableText();
         const heard = this.inbox.splice(0, 4);
         const heardVisitor = heard.length > 0 && !this.withholdVisitors;
-        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.voyage.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
+        const dynamic = dynamicTurn(e2, this.mem, pending.map((p2) => p2.text), retrieved, { visitors: heard.map((v2) => this.tierSafe(v2)), web: this.webNotes.splice(0, 3), withhold: this.withholdVisitors, lines: [...this.interests.promptLines(), ...this.adventures.promptLines(), ...this.sitelife.promptLines(), ...this.creatures.promptLines(), ...this.neighbors.promptLines(), ...this.ladder.promptLines(), ...this.audience.promptLines(), ...this.verbs.promptLines(), ...this.voyage.promptLines(), ...this.islands.promptLines(), ...this.inventions.promptLines(), ...this.inner.promptLines(this.withholdVisitors), ...this.interact.promptLines(), ...this.works.inProgress() ? [this.works.inProgress()] : [], ...this.topics.promptLines(), ...this.follow.promptLines(), ...this.workshop.promptLines(), ...this.workstation && !this.killed ? this.workstation.promptLines() : []], questions: qs, plan: this.orch.planDay === e2.time.day || this.orch.planDay === e2.time.day - 1 ? this.orch.plan : [] });
         this.lastPrompt = { stable, dynamic };
         const vq = this.visitorQueue[0];
         if (vq) {
@@ -20503,8 +20780,7 @@ var init_resident = __esm({
             return;
           }
           case "venture": {
-            const res = this.verbs.do(a2.verb, a2.text);
-            if (!res.ok) e2.note({ kind: "cannot", text: res.msg, valence: -0.05, importance: 1, topics: [a2.verb] });
+            this.verbs.start(a2.verb, a2.text);
             return;
           }
           case "request_account":
@@ -20688,6 +20964,10 @@ var init_resident = __esm({
         } catch {
         }
         this.moments.sample();
+        try {
+          this.verbs.tickStage();
+        } catch {
+        }
         this.wonders.tick();
         this.inner.tick();
         this.interact.tick();
@@ -92247,6 +92527,7 @@ async function buildResidentApp(d2) {
   app2.get("/api/outing", async () => r2.sitelife.outingView());
   app2.get("/api/sites", async () => ({ sites: r2.sitelife.favourites() }));
   app2.get("/api/inventions", async () => r2.inventions.publicView());
+  app2.get("/api/islands", async () => r2.islands.view());
   app2.get("/api/wider", async () => {
     const v2 = r2.verbs.publicView();
     return { ...v2, scene: { ...v2.scene, bridges: r2.projects.bridges(), glow: r2.inventions.fx.glow(), kite: r2.projects.kiteView(), bowl: r2.inventions.fx.fx().bowl }, voyage: r2.voyage.view(), projects: r2.projects.view(), urges: r2.urges.report() };
@@ -119802,7 +120083,7 @@ function findPath(map, from, to2, blocked) {
     closed[cur] = 1;
     const cx = cur % W3;
     const cy = (cur - cx) / W3;
-    for (const [dx, dy, c2] of DIRS2) {
+    for (const [dx, dy, c2] of DIRS3) {
       const nx = cx + dx;
       const ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= W3 || ny >= MAP_H) continue;
@@ -119825,7 +120106,7 @@ function findPath(map, from, to2, blocked) {
   for (let c2 = goal; c2 !== start; c2 = prev[c2]) path11.push({ x: c2 % W3, y: Math.floor(c2 / W3) });
   return path11.reverse();
 }
-var MinHeap, DIRS2;
+var MinHeap, DIRS3;
 var init_pathfinding = __esm({
   "server/src/world/pathfinding.ts"() {
     "use strict";
@@ -119867,7 +120148,7 @@ var init_pathfinding = __esm({
         return top2[1];
       }
     };
-    DIRS2 = [
+    DIRS3 = [
       [1, 0, 1],
       [-1, 0, 1],
       [0, 1, 1],
