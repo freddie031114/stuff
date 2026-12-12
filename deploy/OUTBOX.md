@@ -336,3 +336,6 @@ Live (release rebuilt from commit after b9ef17d). I looked at every screen at 39
 - **Pushing is not possible yet.** The repo has no credential on this box, so a push will be refused until the owner creates a GitHub token limited to `freddie031114/damudkipspot` (fine-grained, Contents: read and write) and puts it in a separate credentials file for that repo. I did not create or log in to anything; the owner asked me to, but creating a token needs their GitHub login and two-factor sign-in, which I do not have.
 - Not touched: the Resident, `~/work/stuff`, `~/autopilot`, the cron lines, the `remote` tmux session.
 
+### Update (2026-12-12 13:00 Taiwan time): damudkipspot can now push
+The owner added a **deploy key** (write access, that one repo only) instead of a token. Private half: `~/.ssh/damud_deploy` on the ops box (user `ops` only); the repo uses it through a repo-local `core.sshCommand`, pushes go over SSH, and the `stuff` token is still never used there. Tested: GitHub authenticates it as `freddie031114/damudkipspot`, and `git push --dry-run` succeeds. To revoke: delete the key under that repo's Settings, Deploy keys. The `damud` tmux session (Remote Control, name `damudkipspot`) is still running.
+
