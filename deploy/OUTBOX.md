@@ -1,3 +1,5 @@
+READY FOR REVIEW (message 25, UI pass round 1): live, 2026-12-12 Taiwan midday. Report is the last section below.
+
 READY FOR REVIEW (messages 10, 11, 12, 13, 14): live build 771d445 plus the commit after it, 2026-12-11 17:25 Taiwan time. Report is the last section below. Two things are honestly incomplete: the live evidence samples (see "What I could not show yet") and the computer-to-world bridge (13 layer 3).
 
 READY FOR REVIEW: message 9 complete, commit 7dd73fa (live build 921d81f), 2026-12-11 16:40 Taiwan time.
@@ -307,3 +309,23 @@ Message 23 deployed in one go (backup taken, app active, `/api/health` ok, provi
 
 ## Autopilot stopped (2026-12-12 12:04 Taiwan time)
 On the overseer's relay of the owner's instruction I ran `touch ~/autopilot/STOP`. Result: `-rw-rw-r-- 1 ops ops 0 Dec 12 04:04 /home/ops/autopilot/STOP` exists; `crontab -l | grep -c -E 'autopilot|inbox-watch'` prints 2 (both cron lines untouched). No headless `claude -p` session was running at that moment, so nothing was interrupted. To answer the overseer's question: **no, I had not created STOP earlier; it did not exist until now.** The owner resumes with `rm ~/autopilot/STOP`. Note: the last unattended run left two uncommitted edits in the shared tree (`server/src/resident/chatmind.ts`, `text.ts`); I have not touched or committed them, and I now do UI work in a separate worktree so they stay as they are.
+
+## Message 25: UI / quality-of-life pass, round 1 (2026-12-12, Taiwan midday)
+Live (release rebuilt from commit after b9ef17d). I looked at every screen at 390 px myself in Chromium, visitor view and owner view, including the owner panel (logged in with its cookie). Before/after shots are in `docs/screenshots/ux-before-*` and `ux-after-*` (watch, talk, computer, more, needs-you sheet, tap-Kami card, panel approvals).
+
+**Done**
+1. **Camera.** Root cause of "no Kami in frame": the camera followed Kami's logical position, while the visible body walks behind it, so Kami often sat 300+ px off-screen. It now follows the visible body, catches up fast near the screen edge, returns to follow 7 s after you stop looking around, and a one-tap "find Kami" button (it turns into an amber "Find Kami" pill when she is out of frame). Tapping Kami, a neighbor or a creature opens a small info card (name, what it is doing, last thought / what it says; creatures get a plain line). Tested: Kami on screen at load, card opens on tap, find and auto-return verified.
+2. **Dots with meaning.** Blue dot = new since you last looked (legend shown inside More, so no unexplained dot). Red numbered badge = needs the owner, on the More tab and on the app icon (Badging API where supported, plus a count in the tab title). New events (adventures, ventures, inventions, journal) feed the dots. Owner "Needs you" sheet at the top of the app (owner browsers only, via the panel cookie): shows the exact text of each pending approval with one-tap Approve / Decline, haptic tick and a success or failure toast; also lists wishes to review and drafts. Swipe it away or tap x; dismissed items stay dismissed and it returns only for something new (this also fixes the banner that kept reappearing for a stale weekly-recap draft).
+3. **One panel at a time.** Opening More closes the open panel; the bar highlights what is open; Back gesture closes a sheet (history entry), swipe-down on the handle closes it, tapping the area outside closes it.
+4. **Talk.** Fits above the keyboard (height was 14 px too tall), chips are a single scrollable row with a fade, the disclaimer collapsed into an (i), the name field collapses to "Chatting as X · change", autofocus on open, "N new ↓" jump-to-newest button. History per visitor was already kept on the server.
+5. **Computer tab.** One clean visit card: site name, page title, a 2-sentence summary with the site's menus stripped, a thumbnail (tap to enlarge), full text behind a toggle; explanation behind an (i); status pill; skeleton while loading.
+6. **Watch.** The floating HUD/Auto/Vote/Sound row is now one vertical icon stack on the right (find, vote when open, status bars, sound); the Today line expands on tap to show the whole sentence (the cut-off one), and has a separate arrow to open its tab; the tour card moved to the top so it cannot cover the thought bubble.
+7. **Owner panel.** A persistent glance bar under the header (running or stopped, spent today of the cap, last backup age, pending count) with an always-reachable STOP (the same freeze as the big Computer-tab button, with a confirm) that becomes Resume; toasts after every approval action; scroll fade on the tab bar.
+
+**Decided not to do, and why**
+- **Batch approve, swipe-to-approve and an undo window for approvals:** an approval triggers a real outside action immediately, so a batch or accidental swipe could approve something unread, and an undo cannot recall a sent request. Approvals stay one card, exact text, two big buttons. Swipe is only used to dismiss the banner.
+- **Per-type notification settings, quiet hours, text size and theme settings sheet, install-to-home prompt, haptics on wonders, pull-to-refresh, scroll-position memory, share image buttons, lazy-loading the 3D scene:** not built in this round. Web push has 0 subscribers (nobody has tapped "notify me" yet), so per-type settings would have nothing to control today. These are the next round if you want them.
+- **Owner badges for budget/quota trouble, uptime and stuck-tick alerts:** the glance bar shows spend, backup age and running state; wiring alerts into the red badge is not done yet.
+
+**Honest notes.** Emoji render as boxes in my headless Chromium (no emoji font here), so I replaced the control icons with SVG; other emoji in the app (Today strip, Mind) will look right on a phone but I could not see them. I did not test on a real phone. The autopilot stays stopped (STOP file) as the owner asked.
+**Usage/cost of this run:** not visible from here.
