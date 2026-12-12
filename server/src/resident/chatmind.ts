@@ -1,3 +1,4 @@
+import { cutWords, repeatsPhrase, tidyLine } from './text';
 import type { Resident } from './resident.js';
 
 /**
@@ -53,15 +54,23 @@ export function gatherFacts(r: Resident): ChatFacts {
 export function workingOn(f: ChatFacts): { line: string; parts: string[] } {
   const parts: string[] = [];
   const low = (x: string) => x.replace(/[.\s]+$/, '').replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
-  if (f.project) parts.push(`My biggest aim right now is to ${low(f.project.text).replace(/^to /, '')}${f.project.why ? ` (${low(f.project.why)})` : ''}; ${f.project.line ? (/^I\b/.test(f.project.line) ? f.project.line.replace(/[.]+$/, '') : low(f.project.line)) : 'it is early days'}${f.project.step ? `, and the next thing is to ${f.project.step}` : ''}`);
-  if (f.smallGoal) parts.push(`The small job in front of me is to ${low(f.smallGoal).replace(/^to /, '')}`);
+  const share = (a: string, b: string) => repeatsPhrase(`${a} | ${b}`, 4) && words(a).some((_, i, w) => i + 4 <= w.length && words(b).join(' ').includes(w.slice(i, i + 4).join(' ')));
+  if (f.project) {
+    const goal = low(f.project.text).replace(/^to /, '');
+    // the next step names the goal again in the data; here it is said once, and the step keeps only what is new
+    const step = f.project.step && !share(goal, f.project.step) ? `, and the next thing is to ${f.project.step}` : f.project.step ? ', and the next thing is a small step toward it' : '';
+    const why = f.project.why && !share(goal, f.project.why) ? ` (${low(f.project.why)})` : '';
+    parts.push(`My biggest aim right now is to ${goal}${why}; ${f.project.line ? (/^I\b/.test(f.project.line) ? f.project.line.replace(/[.]+$/, '') : low(f.project.line)) : 'it is early days'}${step}`);
+  }
+  if (f.smallGoal && !(f.project && share(low(f.project.text), f.smallGoal))) parts.push(`The small job in front of me is to ${low(f.smallGoal).replace(/^to /, '')}`);
   if (f.workshop) parts.push(`On my computer I am building ${f.workshop}`);
   if (f.longWork) parts.push(f.longWork.split(/(?<=\))\.\s+/)[0].replace(/^I am writing/, 'I am also writing').replace(/[.\s]+$/, ''));
   if (f.topic) parts.push(`This week I am following ${f.topic} in the news`);
   if (!parts.length) parts.push(f.intention ? low(f.intention).replace(/^today /, 'Today ') : `Nothing big at the moment: I am ${f.doing}, waiting to see what I get curious about`);
-  const line = parts.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('. ').replace(/[.\s]*$/, '.');
+  const line = tidyLine(parts.map((x) => x.charAt(0).toUpperCase() + x.slice(1).replace(/…$/, '')).join('. ').replace(/[.\s]*$/, '.'));
   return { line, parts };
 }
+const words = (x: string) => x.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
 
 const pick = <T,>(xs: T[], seed: number): T => xs[Math.abs(Math.floor(seed)) % xs.length];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -141,8 +150,33 @@ export function polishReply(reply: string, who: string, recent: string[] = []): 
   }
   const last = recent.length ? recent[recent.length - 1] : '';
   if (last && opener(out) === opener(last) && INTERJ.test(out)) out = out.replace(INTERJ, '');
-  out = out.replace(/^[,.!\s]+/, '');
+  out = varyReply(out, recent).replace(/^[,.!\s]+/, '');
   return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+const STOPW = new Set('the a an and or of to in on at for with my your you i it is was are that this there here but so as be been just very too not no do did me we our its from by about like what how why who when where which then than into out up down over under again'.split(' '));
+/** 3-word runs (no filler-only runs) that a line holds: its "images" */
+export function grams3(t: string): string[] {
+  const w = String(t).toLowerCase().replace(/[^a-z'\s]/g, ' ').split(/\s+/).filter(Boolean), g: string[] = [];
+  for (let i = 0; i + 3 <= w.length; i++) { const r = w.slice(i, i + 3); if (r.filter((x) => !STOPW.has(x)).length >= 2) g.push(r.join(' ')); }
+  return g;
+}
+/** the images used in at least `min` of the recent lines */
+export function overused(recent: string[], min = 2): Set<string> {
+  const c = new Map<string, number>(); for (const r of recent) for (const g of new Set(grams3(r))) c.set(g, (c.get(g) ?? 0) + 1);
+  return new Set([...c].filter(([, n]) => n >= min).map(([g]) => g));
+}
+/**
+ * Replies must not all have one shape: a question back ends at most about half of them, and an image (3-word run) already used in two
+ * of the recent replies is cut by dropping its sentence when something else remains to say.
+ */
+export function varyReply(reply: string, recent: string[] = []): string {
+  let sents = reply.trim().split(/(?<=[.!?…])\s+/).filter(Boolean);
+  const bad = overused(recent.slice(-12), 2);
+  if (bad.size && sents.length > 1) { const keep = sents.filter((x) => !grams3(x).some((g) => bad.has(g))); if (keep.length) sents = keep; }
+  const qEnds = recent.slice(-6).filter((x) => /\?["”')]*$/.test(x.trim())).length;
+  if (sents.length > 1 && /\?["”')]*$/.test(sents[sents.length - 1]) && qEnds * 2 >= Math.min(6, Math.max(recent.length, 2))) sents = sents.slice(0, -1);
+  return sents.join(' ');
 }
 
 /** jokes, offers and tiny true stories that call back to its real world (only things that exist right now) */
@@ -211,7 +245,7 @@ export function noteFrom(m: { title?: string; text?: string; kind?: string }): s
   if (/collaps|exhaust|passed out|gave out/i.test(`${title} ${text}`)) return 'I pushed myself too far today and my legs gave out. I am being sensible now, I promise.';
   if (INVENTORY_DUMP.test(text) || INVENTORY_DUMP.test(title)) return null;
   const sents = text.split(/(?<=[.!?])\s+/).filter((x) => !/^(discovered|learned how|unlocked|reached|wonder \d)/i.test(x.trim()) && !INVENTORY_DUMP.test(x));
-  const body = sents.slice(0, 2).join(' ').slice(0, 220).trim(); if (body.length < 12) return null;
+  const body = cutWords(sents.slice(0, 2).join(' '), 220); if (body.length < 12) return null;
   const lead = m.kind === 'adventure' ? 'I went out and did something a little reckless, and I have to tell someone.' : m.kind === 'invention' ? 'I made something up today.' : m.kind === 'creature' ? 'Something small turned up today.' : m.kind === 'learned' ? 'I went to the window today and came back with something.' : m.kind === 'venture' ? 'I went somewhere new and I want to tell someone.' : 'I keep wanting to tell someone this.';
   return `${lead} ${body}`;
 }

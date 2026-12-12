@@ -41,6 +41,7 @@ import { Bridge } from './bridge.js';
 import { Moments } from './moments.js';
 import { Interact } from './interact.js';
 import { stablePrefix, VISITOR_KINDS, dynamicTurn, ReflectionSchema, WeeklySchema, RevisionSchema, NamingSchema, mockReflection, mockWeekly, mockRevision, mockNaming, type Reflection } from './mind.js';
+import { wholeLine } from './text.js';
 
 const MOMENT_SKIP = new Set(['found', 'wonder', 'mystery', 'mystery_solved', 'goal', 'journal', 'holiday', 'identity', 'asked', 'cannot']);
 const MOMENT_TITLE: Record<string, string> = { discovery: 'A discovery', build: 'Built something', collapse: 'A hard moment', sick: 'Fell ill', harvest: 'A harvest', visit: 'A visitor', gift: 'A gift', chat: 'Someone to talk to', sale: 'A sale', learned: 'Learned something online', design: 'A new design', make: 'Made something', sleep: 'A night', gather: 'A good haul' };
@@ -272,7 +273,7 @@ export class Resident {
     const turn = res.value;
     this.recordOutcomes(pending, turn.appraisal);
     this.pending = [];
-    this.orch.thoughts.push(turn.thought); noteTold(e.state.flags, e.time.day, turn.thought);
+    turn.thought = wholeLine(turn.thought); this.orch.thoughts.push(turn.thought); noteTold(e.state.flags, e.time.day, turn.thought);
     if (this.orch.thoughts.length > 30) this.orch.thoughts.shift();
     const log = (this.orch.thoughtLog ??= []); log.push({ tick: e.tick, day: e.time.day, label: e.time.label, thought: turn.thought, action: describeAction(turn.action), feeling: turn.appraisal?.feeling, model: res.model ?? 'instinct' }); if (log.length > 40) log.shift();
     this.orch.thoughtSeq = (this.orch.thoughtSeq ?? 0) + 1;

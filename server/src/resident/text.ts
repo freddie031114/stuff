@@ -67,3 +67,38 @@ export function beatClause(kind: string, title: string, text = ''): string {
   if (/^(first|the|a|an|one|two|three|\d)\b/i.test(t)) return `came across ${lo}`.replace(/^came across a (harvest|night|day)$/i, 'had a $1 worth remembering');
   return `had a moment: ${lo}`;
 }
+
+// ------------------------------------------------------------------------------------------------ last-mile guards for anything it says
+const words5 = (s: string) => s.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
+/** true when one sentence holds the same run of `n` words twice ("... build a little beacon shelter right ... build a little beacon shelter right") */
+export function repeatsPhrase(sentence: string, n = 5): boolean {
+  const w = words5(sentence), seen = new Set<string>();
+  for (let i = 0; i + n <= w.length; i++) { const k = w.slice(i, i + n).join(' '); if (seen.has(k)) return true; seen.add(k); }
+  return false;
+}
+/** false when a line stops in the middle of a word: it must end in punctuation, a closing quote or bracket, an ellipsis, or a plain word that is not a cut */
+export function endsCleanly(s: string): boolean {
+  const t = String(s ?? '').trim(); if (!t) return true;
+  if (/[.!?…”"')\]]$/.test(t)) return true;
+  return false;
+}
+/** one sentence at a time: a repeated 5-word phrase cuts the sentence before its second use, and a line that stops short is closed with a full stop */
+export function tidyLine(s: string): string {
+  const parts = String(s ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?…])\s+/).map((sent) => {
+    if (!repeatsPhrase(sent)) return sent;
+    const w = sent.split(' '), seen = new Set<string>();
+    for (let i = 0; i + 5 <= w.length; i++) { const k = words5(w.slice(i, i + 5).join(' ')).join(' '); if (seen.has(k)) return cutWords(w.slice(0, i).join(' '), 400).replace(/[,;:\s]+$/, '') + '.'; seen.add(k); }
+    return sent;
+  });
+  return parts.join(' ').replace(/…\.+/g, '…').replace(/\.{2,}/g, '.');
+}
+
+/** the last guard before a line is shown: one that stops without punctuation may have been cut mid-word, so the last word is dropped and an ellipsis says so; repeated phrases are trimmed */
+export function wholeLine(s: string): string {
+  let t = tidyLine(s);
+  if (!t || endsCleanly(t)) return t;
+  t = t.replace(/\s+\S+$/, '');
+  for (let i = 0; i < 4 && TAIL_STOP.test(t); i++) t = t.replace(TAIL_STOP, '');
+  t = t.replace(/[\s,;:.!?-]+$/, '');
+  return t ? `${t}…` : String(s).trim();
+}

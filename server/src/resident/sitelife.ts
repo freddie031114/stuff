@@ -103,6 +103,8 @@ export class SiteLife {
   private seedTopic(rng: Rng): { q: string; why: string; place?: Place; cat?: Cat } {
     const r = this.r, ints = r.interests.active.slice(0, 3), top = r.interests.top(), f = r.follow?.s?.topic;
     const recent = this.s.done.slice(-8).map((d) => d.place ?? '');
+    // every third outing is an "odd one out" window it has not seen in the last 10 outings (and any host over 35% of the last 20 outings sits out)
+    const odd = this.oddWindow(rng); if (odd) return { q: odd.cat, why: 'I felt like looking somewhere I had not looked in a while', place: odd, cat: odd.cat };
     // a goal whose next step is a trip to a window steers the trip toward what the goal is about
     try { const g = r.inner.active[0]; if (g && r.inner.status(g).step.kind === 'window' && rng.next() < 0.6) { const topic = g.text.toLowerCase().replace(/^(to |go deeper into |learn about |find out about |understand )/, '').replace(/[.!]+$/, '').slice(0, 40); const cats = catsFor(topic), place = pickPlace(cats, rng, recent); return { q: topic, why: `I want to get on with my goal about ${topic}`, place, cat: place.cat }; } } catch { /* the goal is only a nudge */ }
     if (top && rng.next() < 0.75) {
@@ -115,6 +117,18 @@ export class SiteLife {
     if (f) return { q: f, why: `I am following ${f} this week` };
     const place = pickPlace(['odd', 'life', 'sky'], rng, recent);
     return { q: place.cat, why: 'I just want to see what is out there', place, cat: place.cat };
+  }
+  /** the host an outing mostly read from */
+  private mainHost(d: Done): string { const p = d.place ? PLACES.find((x) => x.id === d.place) : undefined; return p?.host ?? d.stops[0]?.host ?? ''; }
+  /** the odd-one-out window for this outing, or null when it is not the odd turn: two of three follow the weekly topic, the third goes somewhere new, read-only */
+  oddWindow(rng: Rng): Place | null {
+    const done = this.s.done, last20 = done.slice(-20).map((d) => this.mainHost(d)).filter(Boolean);
+    const share = (h: string) => last20.length ? last20.filter((x) => x === h).length / last20.length : 0;
+    const wikiHeavy = share('en.wikipedia.org') > 0.35;
+    if (done.length % 3 !== 2 && !wikiHeavy) return null;
+    const seen = done.slice(-10).map((d) => d.place).filter(Boolean);
+    const pool = PLACES.filter((p) => !/wikipedia\.org$/.test(p.host) && !seen.includes(p.id) && share(p.host) <= 0.35);
+    return pool.length ? rng.pick(pool) : null;
   }
   private slotKey(): string | null { const t = this.r.engine.time; const i = SLOTS.findIndex(([a, b]) => t.hour >= a && t.hour < b); return i < 0 ? null : `${t.day}:${i}`; }
   private skip(why: string) { this.s.lastSkip = { tick: this.r.engine.tick, why }; }
