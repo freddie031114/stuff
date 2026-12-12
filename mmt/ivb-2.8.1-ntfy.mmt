@@ -1,7 +1,7 @@
 script "IVB 2.8.1 | Asia, London and New York"
 
 // 2.8.1: 15 drawing pools, two calendar dates, optional weekend sessions.
-// 2.8.1-ntfy: the lifecycle alert payload also carries ntfy-ready title / message / priority fields.
+// 2.8.1-ntfy: the lifecycle alert payload also carries ntfy-ready title / message fields.
 // Notification-only addition: no entry, risk, target, adaptive, drawing or delivery-schedule rule changed.
 
 // Built from the supplied Doc D 2.7.1 WATCH/HIT source. Independent session keys, regional flow and absorption review.
@@ -327,7 +327,7 @@ input (
   ivbAlertEntryCautions = input.bool(true, title: "Entry cautions and skipped entries (?)", description: "Includes the current entry-risk review in qualified setup messages. Important review changes and real flow/profile-qualified attempts skipped for excessive distance, visited TP1 or inadequate R use the existing Doc D IVB lifecycle alert. One skipped notice per side per observed cross, including replay seeding; historical skips are never announced as new entries. Fixed-range TP values on a rejected setup are labelled projections and no SL is invented. Discord retains the existing chart-close delivery schedule.")
   ivbAlertSnapshots = input.bool(true, title: "Send active current-session IVB snapshot (?)", description: "Only while the configured current IVB has actually completed and its trading session remains open. Startup/restart snapshots select active, unexpired, unfinished current-session guides or visible watch maps. Yesterday, expired/stopped/completed setups, skipped historical attempts and carryover drawings cannot cause a startup alert. Real TP/invalidation/expiry events still deliver in their current eligible session, including the exact configured close boundary. Snapshots remain clearly separate from a new entry trigger. Send test is a delivery test and may bypass market eligibility.")
   ivbAlertWatchMaps = input.bool(false, title: "Also notify projection-only maps (?)", description: "Off: alerts describe qualified entries and their later TP/SL states. On: additionally sends clearly marked WATCH MAP updates for the first breakout's fixed projections, including map invalidation. A WATCH MAP is not an entry. Its opposite direction still needs its own qualified breakout/retest. All events share the same one-per-chart-bar alert.")
-  ivbNtfyFields = input.bool(true, title: "Add ntfy-ready fields to the alert (?)", description: "Notification-only. Adds title, message and priority fields to the same combined IVB alert so it can be delivered to ntfy. Point the MMT alert webhook at https://ntfy.sh/YOUR-TOPIC (or your own ntfy server). Priority: 5 entry triggered, 4 TP hit / invalidation / expiry, 3 everything else. It does not change which events are alerted, when they are delivered, or any strategy rule. Existing alert fields are unchanged.", when: ivbAlertsEnabled)
+  ivbNtfyFields = input.bool(true, title: "Add ntfy-ready fields to the alert (?)", description: "Notification-only. Adds title and message fields to the same combined IVB alert so it can be delivered to ntfy. Point the MMT alert webhook at https://ntfy.sh/YOUR-TOPIC (or your own ntfy server). It does not change which events are alerted, when they are delivered, or any strategy rule. Existing alert fields are unchanged.", when: ivbAlertsEnabled)
   input.tab(title: "Advanced")
   ivbMomZ = input.float(2.0, title: "Positioning deviation threshold (?)", min: 1.0, max: 4.0, description: "Uses an online sample deviation from earlier observed candles in this day. It measures relative rarity, not the probability of a profitable trade. Funding is tested against its own venue baseline. All thresholds are evaluated before adding the current candle.", when: advancedSettings && ivbMomentumEnabled)
   ivbMomOiFloor = input.float(0.01, title: "Momentum OI activity floor (%) (?)", min: 0.001, max: 1.0, description: "Percent of the fixed matched basket's base-normalized OI. Default 0.01 means 0.01 percent. A smaller sequence can contribute if four candles accumulate at least twice this floor. It is net participation per venue, not true gross position turnover. OI remains neutral when only USD valuation changed and BTC participation did not.", when: advancedSettings && ivbMomentumEnabled)
@@ -1180,7 +1180,6 @@ type IvbNoticePayload {
   omitted: int
   title: string
   message: string
-  priority: int
 }
 
 alert ivbLifecycle = alert(
@@ -3330,13 +3329,11 @@ fn deliverIvbNotices(chartEnd: int, price: float) {
   // ntfy-ready presentation of the batch already built above. Read-only: nothing here feeds back into the strategy.
   let ntfyTitle = ""
   let ntfyMessage = ""
-  let ntfyPriority = 0
   if ivbNtfyFields {
     let entryNow = str.contains(events, "ENTRY TRIGGERED")
     let endedNow = str.contains(events, "INVALIDATED") || str.contains(events, "EXPIRED")
     let targetNow = str.contains(events, "TP1 HIT") || str.contains(events, "TP2 HIT") || str.contains(events, "TP3 HIT")
     ntfyTitle = str.concat(ivbModelName, " | ", entryNow ? "ENTRY TRIGGERED" : (targetNow ? "TARGET HIT" : (endedNow ? "INVALIDATED / EXPIRED" : "UPDATE")))
-    ntfyPriority = entryNow ? 5 : ((targetNow || endedNow) ? 4 : 3)
     ntfyMessage = str.concat(events, "\n\nPrice ", str.format("{0:.2}", price))
   }
   ivbLifecycle.trigger(IvbNoticePayload {
@@ -3356,7 +3353,6 @@ fn deliverIvbNotices(chartEnd: int, price: float) {
     omitted: ivbNoticeOmitted,
     title: ntfyTitle,
     message: ntfyMessage,
-    priority: ntfyPriority,
   })
   if !current.isEmpty { ivbNoticeSnapshotDay = currentDay }
   ivbNoticeOmitted = 0
