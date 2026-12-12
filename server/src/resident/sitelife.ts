@@ -4,7 +4,7 @@ import type { WsView } from './workstation/types.js';
 import { Rng, hashString } from '../util/rng.js';
 import { pickHit } from './outside/learn.js';
 import { checkUrl } from './outside/hardno.js';
-import { isMeta, catsFor, pickPlace, placeAction, syntheticHost, postcard, thingFrom, windowThing, PLACES, type Cat, type Place } from './places.js';
+import { isMeta, isWallPage, catsFor, pickPlace, placeAction, syntheticHost, postcard, thingFrom, windowThing, PLACES, type Cat, type Place } from './places.js';
 
 /**
  * Its life on the internet. The internet is a set of windows onto far-off places. Several times a day it goes "out" for a stretch
@@ -20,7 +20,7 @@ interface Outing { id: number; day: number; startTick: number; endTick: number; 
 interface Done { day: number; label: string; seed: string; stops: { host: string; title: string }[]; summary: string; liked?: string; disliked?: string; place?: string; cat?: Cat; postcard?: string }
 export interface Card { day: number; label: string; text: string; host: string; cat: Cat }
 export interface Act { day: number; label: string; site: string; what: string; url?: string }
-interface State { sites: Record<string, Site>; trust: Record<string, Trust>; outing: Outing | null; done: Done[]; slots: Record<string, number>; day: number; nextId: number; acts: Act[]; posts: Record<string, { day: number; n: number }>; cards?: Card[]; lastSkip?: { tick: number; why: string } }
+interface State { backoff?: Record<string, number>; sites: Record<string, Site>; trust: Record<string, Trust>; outing: Outing | null; done: Done[]; slots: Record<string, number>; day: number; nextId: number; acts: Act[]; posts: Record<string, { day: number; n: number }>; cards?: Card[]; lastSkip?: { tick: number; why: string } }
 
 const SLOTS: Array<[number, number]> = [[8, 11], [13, 16], [19, 21]];
 const MAX_HOPS = 7, OUTING_TICKS = 20, HOP_EVERY = 2, POST_PER_DAY = 3;
@@ -35,6 +35,11 @@ export class SiteLife {
     r.engine.state.flags.sitelife ??= { sites: {}, trust: {}, outing: null, done: [], slots: {}, day: -1, nextId: 1, acts: [], posts: {} } satisfies State;
     const st = r.engine.state.flags.sitelife as State; st.cards ??= [];
     for (const h of Object.keys(st.sites)) if (isMeta(`https://${h}/`) || /^(auth|login|foundation)\./.test(h) || h === 'wikimediafoundation.org') delete st.sites[h]; // not places: login, auth and donation hosts
+    // walls were once counted as places (Cloudflare's "Just a moment..." became a liked, daily habit): forget them, idempotently
+    for (const h of Object.keys(st.sites)) if (st.sites[h].titles.length && st.sites[h].titles.every((t) => isWallPage(t))) delete st.sites[h];
+    for (const d of st.done) d.stops = d.stops.filter((x) => !isWallPage(x.title) && !isMeta(`https://${x.host}/`));
+    for (const c of st.cards ?? []) void c;
+    st.backoff ??= {};
   }
   get s(): State { return this.r.engine.state.flags.sitelife as State; }
 
@@ -42,6 +47,7 @@ export class SiteLife {
   /** called for every page it reads (the text is already screened; it is only counted, never obeyed) */
   observe(v: Pick<WsView, 'url' | 'title' | 'text'>) {
     const synth = !/^https?:/i.test(v.url); const host = synth ? syntheticHost(v.url) : hostOf(v.url); if (!host || (!synth && !checkUrl(v.url).ok)) return;
+    if (!synth && isWallPage(v.title, v.text)) { this.wall(host); return; } // a challenge or block page is a failure to read, not a visit
     if (!synth && isMeta(v.url, v.title)) return; // a revision history, talk page, login or donation page is not a place
     const e = this.r.engine, day = e.time.day, s = this.s;
     const st = (s.sites[host] ??= { host, visits: 0, firstDay: day, lastDay: day, days: [], feeling: 0, titles: [], loginWall: 0 });
@@ -53,6 +59,9 @@ export class SiteLife {
     const keys = Object.keys(s.sites); if (keys.length > 60) { const drop = keys.sort((a, b) => s.sites[a].lastDay - s.sites[b].lastDay)[0]; delete s.sites[drop]; }
     const o = s.outing; if (o) o.trail.push({ host, title: t || host, url: v.url, len: v.text.length });
   }
+  /** a site showed a wall: it is left alone for a day (no visit, no feeling, no habit) */
+  wall(host: string) { const s = this.s; (s.backoff ??= {})[host] = this.r.engine.time.day + 1; this.act(host, 'the window showed a wall, so I will leave it alone for a day'); }
+  backedOff(host: string): boolean { const b = this.s.backoff?.[host.replace(/^www\./, '')]; return b !== undefined && this.r.engine.time.day < b; }
   tag(st: Site): 'like' | 'dislike' | 'avoid' | 'fine' { return st.visits >= 3 && st.feeling < -0.45 ? 'avoid' : st.visits >= 2 && st.feeling < -0.15 ? 'dislike' : st.visits >= 3 && st.feeling > 0.3 ? 'like' : 'fine'; }
   habit(st: Site, day: number): 'daily' | 'weekly' | 'now and then' { const w = st.days.filter((d) => day - d < 7).length; return w >= 4 ? 'daily' : st.days.filter((d) => day - d < 14).length >= 2 ? 'weekly' : 'now and then'; }
   avoided(): string[] { return Object.values(this.s.sites).filter((x) => this.tag(x) === 'avoid').map((x) => x.host); }
@@ -145,6 +154,7 @@ export class SiteLife {
 
   private hop(o: Outing) {
     const r = this.r, ws = r.workstation!, v = ws.view; if (!v) return;
+    if (isWallPage(v.title, v.text)) { this.finish('the window showed a wall'); return; }
     const rng = new Rng(hashString(`hop:${o.id}:${o.trail.length}:${r.engine.tick}`)), avoid = new Set(this.avoided());
     const seen = new Set(o.trail.map((x) => x.url)), here = hostOf(v.url) || syntheticHost(v.url), sameCount = o.trail.filter((x) => x.host === here).length;
     // after a first stop, a second window of the same kind (a different host) makes the trip wider than one site
@@ -153,7 +163,7 @@ export class SiteLife {
       if (p.host !== here) { ws.enqueue(placeAction(p, r.engine.time.day)); return; }
     }
     const cands = v.links.filter((l) => {
-      const h = hostOf(l.href); if (!h || avoid.has(h) || seen.has(l.href) || NAV.test(l.text.trim()) || l.text.trim().length < 4 || l.text.length > 70) return false;
+      const h = hostOf(l.href); if (!h || avoid.has(h) || this.backedOff(h) || seen.has(l.href) || NAV.test(l.text.trim()) || l.text.trim().length < 4 || l.text.length > 70) return false;
       if (isMeta(l.href, l.text)) return false;
       if (h === here && sameCount >= 3) return false; // do not stay on one site forever
       return !!pickHit([{ url: l.href, title: l.text }]);

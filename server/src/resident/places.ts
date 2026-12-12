@@ -90,7 +90,7 @@ export function syntheticHost(url: string): string {
 }
 
 // ------------------------------------------------------------------------------------------------ what is not a place
-const META_HOST = /^(auth|login|accounts?|sso|id|signin|secure|donate|giving|shop|store|meta|foundation|policy|stats|status|support|help|care|manage|my|customer|subscribe|advertise|jobs|careers)\.|(^|\.)(wikimediafoundation\.org|donate\.wikimedia\.org|foundation\.wikimedia\.org|meta\.wikimedia\.org|auth\.wikimedia\.org|login\.wikimedia\.org)$/i;
+const META_HOST = /(^|\.)cloudflare\.com$|^(auth|login|accounts?|sso|id|signin|secure|donate|giving|shop|store|meta|foundation|policy|stats|status|support|help|care|manage|my|customer|subscribe|advertise|jobs|careers)\.|(^|\.)(wikimediafoundation\.org|donate\.wikimedia\.org|foundation\.wikimedia\.org|meta\.wikimedia\.org|auth\.wikimedia\.org|login\.wikimedia\.org)$/i;
 const META_PATH = /\/(special:|talk:|user:|user_talk:|help:|wikipedia:|wikipedia_talk:|template:|template_talk:|category_talk:|file_talk:|portal:|draft:|login|signin|sign-in|signup|register|donate|donation|privacy|terms|cookie|about-us|contact)\b/i;
 const META_QUERY = /[?&](action=|oldid=|diff=|printable=|veaction=|returnto=|title=special)/i;
 const META_TITLE = /(manage your account|for librarians|support\s*:|help cent(er|re)|contact us|subscribe to|advertise with|signin|sign-in|identifier|revision history|talk page|edit history|log in|sign in|create account|page information|permanent link|what links here|related changes|special:|donate to|privacy policy|terms of use|cookie)/i;
@@ -236,3 +236,14 @@ export function postcard(cat: Cat, titles: string[], rng: Rng, recent: string[] 
   return null;
 }
 export const HOST_LOOK = (host: string) => PLACES.find((p) => p.host === host)?.look;
+
+// ------------------------------------------------------------------------------------------------ walls are not places
+const WALL_TITLE = /^(just a moment|attention required|checking (your|the) browser|please wait|one moment|access denied|forbidden|too many requests|service unavailable|bad gateway|gateway time-?out|request blocked|you have been blocked|are you a (robot|human)|verify(ing)? (you are|that you are) (a )?human|security check|ddos protection|pardon our interruption|robot check|human verification|403 forbidden|429 too many requests|503 service unavailable|error 5\d\d|error 4\d\d|(40[13]|429|50[234])[ :-]+(forbidden|unauthori[sz]ed|too many|service|bad gateway|gateway|error|access|blocked)|access to this page has been denied)/i;
+const WALL_TEXT = /(enable javascript and cookies to continue|checking (if the site connection is secure|your browser before accessing)|verifying you are human|verify you are (a )?human|needs to review the security of your connection|why have i been blocked|you have been blocked|attention required! ?\|? ?cloudflare|please complete the security check|press (and hold )?the button to prove|access denied\b.{0,60}(permission|don't have)|too many requests|rate limit exceeded|error code:? ?(403|429|503)|captcha|unusual traffic from your (computer|network)|performance (&|and) security by cloudflare|ddos protection by)/i;
+/** a challenge, block or error page (Cloudflare "Just a moment...", a captcha, a 403/429/503): a failure to read, never a visit, a like or a card */
+export function isWallPage(title: string, text = ''): boolean {
+  const t = String(title ?? '').trim(); if (WALL_TITLE.test(t)) return true;
+  const head = String(text ?? '').slice(0, 700);
+  if (WALL_TEXT.test(head) && (String(text ?? '').length < 1500 || WALL_TEXT.test(t))) return true;
+  return false;
+}

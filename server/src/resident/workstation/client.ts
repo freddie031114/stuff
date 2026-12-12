@@ -1,6 +1,7 @@
 import type { Resident } from '../resident.js';
 import type { ApprovalGate, Approval } from '../outside/approvals.js';
 import type { Tools } from '../outside/tools.js';
+import { isWallPage } from '../places.js';
 import { checkUrl } from '../outside/hardno.js';
 import { pageForModel } from './policy.js';
 import { cutWords } from '../text.js';
@@ -106,6 +107,7 @@ export class Workstation {
   private lastReadable: { title: string; url: string; excerpt: string } | null = null;
   /** the card it shows: the page now open when it has something readable (and is not a sign-up or dashboard wall), else the last readable page */
   private card(v: WsView | null): { title: string; url: string; excerpt: string; fallback?: boolean } {
+    if (v && isWallPage(v.title, v.text)) v = null; // a challenge page is never the card
     if (v) {
       const ex = readableExcerpt(v.text, 420, v.title);
       if (ex && !WALL.test(v.title) && !WALL.test(hostPath(v.url).split('/')[0])) { this.lastReadable = { title: v.title, url: hostPath(v.url), excerpt: ex }; return this.lastReadable; }
@@ -114,7 +116,7 @@ export class Workstation {
     }
     return this.lastReadable ? { ...this.lastReadable, fallback: true } : { title: '', url: '', excerpt: '' };
   }
-  private remember(v: WsView) { const host = hostPath(v.url).split('/')[0]; if (!v.title || WALL.test(v.title) || WALL.test(host) || this.recentPages.some((x) => x.title === v.title.slice(0, 80))) return; this.recentPages.push({ title: v.title.slice(0, 80), host }); if (this.recentPages.length > 12) this.recentPages.shift(); }
+  private remember(v: WsView) { const host = hostPath(v.url).split('/')[0]; if (!v.title || isWallPage(v.title, v.text) || WALL.test(v.title) || WALL.test(host) || this.recentPages.some((x) => x.title === v.title.slice(0, 80))) return; this.recentPages.push({ title: v.title.slice(0, 80), host }); if (this.recentPages.length > 12) this.recentPages.shift(); }
   viewAt = 0;
   last: WsState | null = null;
   notes: Array<{ day: number; text: string }> = [];
@@ -174,6 +176,11 @@ export class Workstation {
       const clean = this.screen(res.view);
       this.view = clean.view; this.viewAt = this.now(); this.remember(clean.view);
       try { r.sitelife?.observe(clean.view); } catch { /* counting a visit never breaks reading */ }
+      if (isWallPage(clean.view.title, clean.view.text)) {
+        // a challenge or block page: not a read, not a memory of learning; it never solves or clicks through it
+        this.tools.log('computer', `wall ${hostPath(clean.view.url)}`.slice(0, 100), 'failed');
+        return { ok: false, text: 'that window stayed shut (a wall)', view: clean.view };
+      }
       if (!opts.quiet && ['open', 'click', 'back', 'search', 'feed', 'wiki', 'api'].includes(a.do)) {
         const host = hostPath(clean.view.url);
         const verb = a.do === 'search' ? 'searched and read' : 'read';
