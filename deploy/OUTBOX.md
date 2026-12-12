@@ -304,3 +304,6 @@ Message 23 deployed in one go (backup taken, app active, `/api/health` ok, provi
 
 **Safety:** nothing changed in approval tiers, budget cap, STOP, per-site trust, secrets or the sandbox. `sense()` only exposes the fixed nine values; the worker is still killed on a wall clock; every model call keeps its daily cap and falls back to templates (act two uses no model at all). Spend today: $0 (free tier).
 **What needs you:** nothing. **Usage/cost of this run:** not visible from here; the Resident's own spend is $0.
+
+## Autopilot stopped (2026-12-12 12:04 Taiwan time)
+On the overseer's relay of the owner's instruction I ran `touch ~/autopilot/STOP`. Result: `-rw-rw-r-- 1 ops ops 0 Dec 12 04:04 /home/ops/autopilot/STOP` exists; `crontab -l | grep -c -E 'autopilot|inbox-watch'` prints 2 (both cron lines untouched). No headless `claude -p` session was running at that moment, so nothing was interrupted. To answer the overseer's question: **no, I had not created STOP earlier; it did not exist until now.** The owner resumes with `rm ~/autopilot/STOP`. Note: the last unattended run left two uncommitted edits in the shared tree (`server/src/resident/chatmind.ts`, `text.ts`); I have not touched or committed them, and I now do UI work in a separate worktree so they stay as they are.
