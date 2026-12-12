@@ -8,7 +8,7 @@ import { Rng, hashString } from '../util/rng.js';
  * remind, combine) and nothing reaches the real world.
  */
 export interface Problem { tag: string; why: string; urgent: boolean }
-export interface Idea { kind: 'item' | 'machine' | 'creature' | 'verb'; name: string; text: string; props?: Record<string, number>; script?: string; answers: string[]; /** why this one, in its own words, when it is not simply the pressing problem */ why?: string }
+export interface Idea { kind: 'item' | 'machine' | 'creature' | 'verb'; name: string; text: string; props?: Record<string, number>; script?: string; answers: string[]; /** a script that looks at the world with sense() */ sense?: boolean; /** why this one, in its own words, when it is not simply the pressing problem */ why?: string }
 
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
 const q = (s: string) => clean(s);
@@ -32,6 +32,9 @@ export function problems(r: Resident): Problem[] {
 }
 
 const V = {
+  sky: () => `function run(world){ var w = world.sense('weather'); var p = world.sense('timeofday'); var s = world.sense('season'); world.say('The sky in the ' + p + ' is doing ' + w + ', the way it does in ' + s + '.'); world.mood('curiosity', 2); }`,
+  moon: () => `function run(world){ var m = world.sense('moon'); var p = world.sense('timeofday'); world.say('The moon is a ' + m + ' and, in the ' + p + ', it is busy being that.'); world.mood('creativity', 2); world.mood('curiosity', 1); }`,
+  stock: () => `function run(world){ var r = world.sense('regions'); var b = world.sense('beacons'); var n = world.sense('neighbor'); var h = world.sense('headline'); world.say('I know ' + r + ' places and keep ' + b + ' lights.' + (n ? ' ' + n + ' is close.' : '') + (h ? ' Far off they were saying: ' + h : '')); world.mood('purpose', 2); }`,
   mark: (n: string) => `function run(world){ world.mark('${q(n)}, found on day ' + world.day); world.say('I marked the ${q(n)} on my map so that it stays found.'); world.mood('curiosity', 2); }`,
   ask: (n: string) => `function run(world){ if (world.near.length > 0) { world.ask(world.near[Math.floor(world.rand() * world.near.length)], 'what do you make of the ${q(n)}'); } else { world.say('Nobody was near, so I asked the air about the ${q(n)}. It said nothing, politely.'); } world.mood('social', 2); }`,
   count: () => `function run(world){ var n = 0; for (var k in world.inv) { n = n + world.inv[k]; } world.say(n > 0 ? 'I counted what I carry: ' + n + ' things, more than I thought.' : 'I counted my pockets. Empty. Very light.'); world.mood('purpose', 2); }`,
@@ -46,6 +49,9 @@ const V = {
 
 /** ideas that answer a particular problem */
 export const IDEAS: Idea[] = [
+  { kind: 'verb', name: 'tell me what the sky is doing', text: 'ask the sky what it is up to and write down the answer', script: V.sky(), sense: true, answers: ['forget', 'bored', 'wish'], why: 'I kept looking up and not knowing what the sky was doing' },
+  { kind: 'verb', name: 'what is the moon up to', text: 'ask after the moon and how much of it is there tonight', script: V.moon(), sense: true, answers: ['forget', 'dark', 'bored'], why: 'the moon kept changing and nobody told me' },
+  { kind: 'verb', name: 'take stock of my world', text: 'count the places and lights I know, and who is near', script: V.stock(), sense: true, answers: ['forget', 'lonely'], why: 'I wanted to know how big my world had got' },
   { kind: 'machine', name: 'reed float', text: 'bundled reeds that hold a small load on the water; a start on the raft', props: { sturdy: 1 }, answers: ['water'] },
   { kind: 'verb', name: 'float a leaf test', text: 'try what floats before trusting my weight to it', script: V.float(), answers: ['water'] },
   { kind: 'item', name: 'flat digging stone', text: 'a flat stone with a good edge, so my hands can stop doing all the work', props: { sturdy: 3 }, answers: ['dig'] },
@@ -72,6 +78,7 @@ export const IDEAS: Idea[] = [
 
 /** why each known invention exists, in its own words (also used to repair reasons recorded under older rules, when one reason was given to everything) */
 export const REASONS: Record<string, string> = {
+  'tell me what the sky is doing': 'I kept looking up and not knowing what the sky was doing', 'what is the moon up to': 'the moon kept changing and nobody told me', 'take stock of my world': 'I wanted to know how big my world had got',
   'moss lamp': 'the nights were too dark for my liking', 'lantern moth': 'I wanted something small to glow beside me', 'puddle sprite': 'the puddles seemed to have somebody in them', 'seed necklace': 'I wanted a very small garden I could wear',
   'sky mirror': 'my neck was tired of craning at clouds', 'ask the ground': 'I kept wondering what the ground was hiding', 'rain catcher': 'I wanted to keep a little of the weather', 'wind chime': 'the wind had a lot to say and nothing to say it with',
   'count what I hold': 'my pockets kept surprising me', 'mark it on my map': 'I kept finding good places and losing them again', 'join two things': 'I was holding two things I had made and wondered what they would be as one',
@@ -94,7 +101,7 @@ export function chooseIdea(r: Resident, rng: Rng, probs: Problem[], have: Set<st
   const pool = IDEAS.filter(fits);
   const first = (kindOk: (i: Idea) => boolean) => {
     // more pressing problems first
-    for (const p of probs) { const c = pool.filter((i) => i.answers.includes(p.tag) && kindOk(i)); if (c.length) { const idea = rng.pick(c); return { idea, because: idea.why && ['forget', 'bored', 'lonely', 'wish'].includes(p.tag) ? idea.why : p.why }; } }
+    for (const p of probs) { const c = pool.filter((i) => i.answers.includes(p.tag) && kindOk(i)); const sv = c.filter((i) => i.sense); if (c.length) { const idea = rng.pick(sv.length && rng.chance(0.7) ? sv : c); return { idea, because: idea.why && ['forget', 'bored', 'lonely', 'wish'].includes(p.tag) ? idea.why : p.why }; } }
     return null;
   };
   const verbOk = (i: Idea) => i.kind === 'verb';

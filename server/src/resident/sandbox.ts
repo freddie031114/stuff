@@ -21,10 +21,12 @@ export type Effect =
   | { t: 'ask'; who: string; text: string }
   | { t: 'remind'; text: string; hours: number }
   | { t: 'combine'; a: string; b: string };
-export interface Facts { tick: number; day: number; energy: number; hour: number; weather: string; inv: Record<string, number>; seed: number; web?: Record<string, string>; near?: string[]; kept?: string[] }
-export interface RunResult { ok: boolean; effects: Effect[]; error?: string; ms: number; timedOut?: boolean }
+/** the only things a script may ask the world about (read-only, cheap, no owner data, no visitor text, no files, no network): weather now, season and day length, the moon, the time of day, the latest followed headline, how many regions and beacons it has, the nearest neighbor */
+export const SENSES = ['weather', 'season', 'daylength', 'moon', 'timeofday', 'headline', 'regions', 'beacons', 'neighbor'] as const;
+export interface Facts { senses?: Record<string, string | number>; tick: number; day: number; energy: number; hour: number; weather: string; inv: Record<string, number>; seed: number; web?: Record<string, string>; near?: string[]; kept?: string[] }
+export interface RunResult { senses?: string[]; ok: boolean; effects: Effect[]; error?: string; ms: number; timedOut?: boolean }
 
-export const LIMITS = { ms: 50, memory: 2 * 1024 * 1024, stack: 256 * 1024, source: 2000, effects: 12, text: 140 };
+export const LIMITS = { ms: 50, memory: 2 * 1024 * 1024, stack: 256 * 1024, source: 2000, effects: 12, text: 140, senses: 6 };
 
 /**
  * A first, cheap screen on the source text. The engine itself is the real wall (no host access exists inside it), but a few built-ins do their
@@ -80,7 +82,7 @@ export async function runInProcess(source: string, facts: Facts): Promise<RunRes
   const deadline = Date.now() + LIMITS.ms; let timedOut = false;
   rt.setInterruptHandler(() => { if (Date.now() > deadline) { timedOut = true; return true; } return false; });
   const ctx: QuickJSContext = rt.newContext();
-  const effects: Effect[] = [];
+  const effects: Effect[] = [], sensed: string[] = [];
   const str = (h: any) => { try { return String(ctx.dump(h) ?? ''); } catch { return ''; } };
   const num = (h: any) => { const v = Number(ctx.dump(h)); return Number.isFinite(v) ? v : 0; };
   const push = (e: Effect) => { if (effects.length < LIMITS.effects) effects.push(e); };
@@ -96,6 +98,8 @@ export async function runInProcess(source: string, facts: Facts): Promise<RunRes
     fn('ask', (w, t) => { push({ t: 'ask', who: str(w).slice(0, 24), text: str(t).slice(0, 80) }); });
     fn('remind', (t, h) => { push({ t: 'remind', text: str(t).slice(0, 100), hours: Math.max(1, Math.min(48, Math.round(num(h)) || 6)) }); });
     fn('combine', (a, b) => { push({ t: 'combine', a: str(a).slice(0, 40), b: str(b).slice(0, 40) }); });
+    // sense(name): a read-only look at a fixed short list of facts the host prepared before the run; an unknown name or too many questions stops the script
+    fn('sense', (n) => { const k = str(n).toLowerCase().trim().slice(0, 16); if (!(SENSES as readonly string[]).includes(k)) throw new Error(`unknown sense: ${k.replace(/[^a-z]/g, '').slice(0, 12)}`); if (sensed.length >= LIMITS.senses) throw new Error('asked the world too many questions'); sensed.push(k); const v = facts.senses?.[k]; return v === undefined ? '' : typeof v === 'number' ? v : String(v).slice(0, 120); });
     // a connection of sorts: world.get(url) returns the text of a page the host already fetched, or null and asks the host to fetch it for next time
     fn('get', (u) => { const url = str(u).slice(0, 300); const hit = facts.web?.[url]; if (hit === undefined) { push({ t: 'fetch', url }); return null as any; } return hit; });
     // read-only facts as plain data, and a deterministic random number (so a dry run and a real run agree)
@@ -104,10 +108,10 @@ export async function runInProcess(source: string, facts: Facts): Promise<RunRes
     if (data.error) { data.error.dispose(); } else { for (const k of ['tick', 'day', 'energy', 'hour', 'weather', 'inv', 'near', 'kept']) { const v = ctx.getProp(data.value, k); ctx.setProp(world, k, v); v.dispose(); } data.value.dispose(); }
     ctx.setProp(ctx.global, 'world', world); world.dispose();
     const res = ctx.evalCode(`"use strict";\n${source}\n;(typeof run === 'function') ? run(world) : (function(){ throw new Error('no run function'); })();`, 'invention.js');
-    if (res.error) { const err = ctx.dump(res.error); res.error.dispose(); return { ok: false, effects: [], error: String(err?.message ?? err).slice(0, 160), ms: Date.now() - t0, timedOut }; }
+    if (res.error) { const err = ctx.dump(res.error); res.error.dispose(); return { ok: false, effects: [], senses: sensed, error: String(err?.message ?? err).slice(0, 160), ms: Date.now() - t0, timedOut }; }
     res.value.dispose();
-    return { ok: true, effects, ms: Date.now() - t0 };
+    return { ok: true, effects, senses: sensed, ms: Date.now() - t0 };
   } catch (e: any) {
-    return { ok: false, effects: [], error: String(e?.message ?? e).slice(0, 160), ms: Date.now() - t0, timedOut };
+    return { ok: false, effects: [], senses: sensed, error: String(e?.message ?? e).slice(0, 160), ms: Date.now() - t0, timedOut };
   } finally { try { ctx.dispose(); } catch { /* ignore */ } try { rt.dispose(); } catch { /* ignore */ } }
 }

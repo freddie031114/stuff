@@ -3,6 +3,7 @@ import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
 import { screenText } from './safety.js';
 import { runScript, loadSandbox, type Effect } from './sandbox.js';
+import { cutWords } from './text.js';
 import { problems, chooseIdea, combinedName, REASONS } from './tinker.js';
 import { CAST } from './neighbors.js';
 import { InvUse } from './invuse.js';
@@ -29,17 +30,19 @@ export type InventInput = z.infer<typeof InventSchema>;
 type Status = 'trial' | 'kept' | 'disabled' | 'discarded';
 export interface Invention {
   id: number; kind: (typeof KINDS)[number]; name: string; text: string; day: number; status: Status; props: Record<string, number>; found: Record<string, number> | null;
-  needs: Record<string, number>; because?: string; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
+  needs: Record<string, number>; because?: string; /** why it was kept or let go after its trial */ verdict?: string; senses?: { day: number; n: number; total: number }; script?: string; web?: Record<string, string>; uses: number; clean: number; strikes: number; lastError?: string; log: string[];
 }
 export interface Wish { id: number; text: string; day: number; from: 'it' | 'a watcher'; status: 'open' | 'seen' | 'done' | 'declined'; /** 'have': "I wish I had <text>" (a thing it ran into a wall without); default: "I wish the world could <text>" */ kind?: 'have' | 'could' }
 export interface LifeUse { day: number; name: string; text: string; thought: string }
-interface IState { lastInventDay?: number; reminders?: { text: string; due: number }[]; marksToday?: number; asksToday?: number; combosToday?: number; lastUse?: LifeUse; life?: { day: number; used: string[]; trialDay: number }; importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
+interface IState { senseDay?: number; senseAll?: number; lastInventDay?: number; reminders?: { text: string; due: number }[]; marksToday?: number; asksToday?: number; combosToday?: number; lastUse?: LifeUse; life?: { day: number; used: string[]; trialDay: number }; importedToday?: number; fetchesToday?: number; list: Invention[]; snaps: string[]; wishes: Wish[]; nextId: number; day: number; today: number; runsToday: number; wishId: number }
 
 const GIVE_OK = new Set(['stone', 'clay', 'flint', 'sand', 'seeds', 'berries', 'nuts', 'stick', 'reeds', 'herbs']);
 const NEEDS = new Set(['comfort', 'curiosity', 'creativity', 'purpose', 'social']);
 /** kept and trial things at once: the list stays tidy, the least-used kept one is retired when a new one needs room */
 export const ACTIVE_CAP = 12;
-const MAX_INVENTIONS = 40, MAX_PER_DAY = 3, RUNS_PER_DAY = 20, TRIAL_USES = 3;
+const MAX_INVENTIONS = 40, MAX_PER_DAY = 3, RUNS_PER_DAY = 20, TRIAL_USES = 3, TRIAL_DAYS = 7;
+/** a script may look at the world this often: per script per day, and all scripts together */
+export const SENSE_PER_SCRIPT = 12, SENSE_PER_DAY = 40;
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const FORBIDDEN_MATERIALS = new Set(['money', 'aud', 'cash', 'password', 'key']);
 
@@ -54,7 +57,7 @@ export class Inventions {
     for (const i of this.s.list) { const w = REASONS[i.name.toLowerCase()]; if (w && (!i.because || /kept forgetting what I meant|water had been on my mind|wanted someone to ask/.test(i.because)) && i.because !== w) i.because = w; }
   }
   get s(): IState { return this.r.engine.state.flags.inventions as IState; }
-  onNewDay(day: number) { this.r.engine.nightSight = 5; this.s.marksToday = 0; this.s.asksToday = 0; this.s.combosToday = 0; this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
+  onNewDay(day: number) { this.settleTrials(day); this.r.engine.nightSight = 5; this.s.marksToday = 0; this.s.asksToday = 0; this.s.combosToday = 0; this.s.fetchesToday = 0; this.s.importedToday = 0; this.s.day = day; this.s.today = 0; this.s.runsToday = 0; }
   private snap() { const s = this.s; s.snaps.push(JSON.stringify(s.list)); if (s.snaps.length > 6) s.snaps.shift(); }
   private find(name: string) { const n = name.toLowerCase().trim(); return this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase() === n) ?? this.s.list.find((i) => i.status !== 'discarded' && i.name.toLowerCase().includes(n)); }
 
@@ -111,6 +114,7 @@ export class Inventions {
     if (inv.status === 'disabled') return { ok: false, msg: `${inv.name} has gone quiet; it would not work.` };
     if (inv.kind === 'verb') {
       if (s.runsToday >= RUNS_PER_DAY) return { ok: false, msg: 'I have tried enough clever things for one day.' };
+      if (inv.script && /\bsense\(/.test(inv.script) && this.senseLeft(inv) <= 0) return { ok: false, msg: 'The sky has answered enough questions for today.' };
       s.runsToday++; inv.uses++; me.lastTurnTick = e.tick;
       void this.runVerb(inv);
       return { ok: true, msg: `trying ${inv.name}` };
@@ -125,7 +129,18 @@ export class Inventions {
     return { ok: true, msg: `used ${inv.name}` };
   }
 
-  private facts(inv: Invention, salt: number) { const e = this.r.engine; return { tick: e.tick, day: e.time.day, energy: e.me.needs.energy, hour: Math.floor(e.time.hour ?? 0), weather: e.state.weather.kind, inv: { ...e.me.inventory }, seed: hashString(`${inv.id}:${e.tick}:${salt}`), web: inv.web, near: this.nearNames(), kept: this.keptNames() }; }
+  private facts(inv: Invention, salt: number) { const e = this.r.engine; return { senses: this.sensesNow(), tick: e.tick, day: e.time.day, energy: e.me.needs.energy, hour: Math.floor(e.time.hour ?? 0), weather: e.state.weather.kind, inv: { ...e.me.inventory }, seed: hashString(`${inv.id}:${e.tick}:${salt}`), web: inv.web, near: this.nearNames(), kept: this.keptNames() }; }
+  /** the fixed list of read-only facts a script may ask for with sense(name); nothing here is a file, a secret, owner data or visitor text */
+  sensesNow(): Record<string, string | number> {
+    const r = this.r, e = r.engine, t = e.time;
+    const dayHours = Array.from({ length: 24 }, (_, h) => (Math.sin(((h - 6) / 24) * Math.PI * 2) + 0.35) / 1.1 > 0.25).filter(Boolean).length;
+    const PHASES = ['new moon', 'thin waxing crescent', 'first quarter', 'waxing gibbous', 'full moon', 'waning gibbous', 'last quarter', 'thin waning crescent'];
+    const phase = PHASES[Math.floor(((t.day % 14) / 14) * 8) % 8];
+    const h = t.hour, part = h < 5 ? 'night' : h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+    let head = ''; try { const it = r.follow.s.items[r.follow.s.items.length - 1]; if (it) head = cutWords(it.title, 90).replace(/[^\w ,.'’‘“”…-]/g, ''); } catch { /* none */ }
+    let nb = ''; try { const n = r.neighbors.here()[0]; if (n) nb = CAST.find((x) => x.id === n.id)?.name ?? ''; } catch { /* none */ }
+    return { weather: e.state.weather.kind, season: t.season, daylength: `${dayHours} hours of light`, moon: phase, timeofday: part, headline: head, regions: r.verbs.s.regions.length, beacons: r.verbs.s.beacons.length, neighbor: nb };
+  }
   /** neighbors who are here and creatures within a few steps: the only ones a script may ask */
   private nearNames(): string[] {
     const r = this.r, me = r.engine.me, out: string[] = [];
@@ -138,16 +153,43 @@ export class Inventions {
   private async runVerb(inv: Invention) {
     try {
       const res = await runScript(inv.script!, this.facts(inv, inv.uses));
+      this.countSenses(inv, res.senses?.length ?? 0);
       if (!res.ok) { this.fail(inv, res.timedOut ? 'it ran too long' : res.error ?? 'it broke', false); return; }
       for (const ef of res.effects) if (ef.t === 'fetch') void this.fetchFor(inv, ef.url);
       const trial = inv.status === 'trial';
       const applied = this.apply(res.effects, trial ? 3 : 8, trial ? 1 : 3);
       inv.clean++;
-      if (trial && inv.clean >= TRIAL_USES) { inv.status = 'kept'; inv.log.push('kept'); this.say(`Kept: ${inv.name}`, `“${inv.name}” has behaved ${TRIAL_USES} times in a row. I am keeping it.`, 6, 0.7); }
+      // what a sense verb saw comes back as a thought now, and as one line in the story feed at most once a day
+      if (applied && (res.senses?.length ?? 0) > 0) { const d = this.r.engine.time.day, thought = applied.split(/(?<=[.!?])\s+/)[0]; this.s.lastUse = { day: d, name: inv.name, text: applied, thought }; if (inv.log[inv.log.length - 1] !== `saw:${d}`) { inv.log.push(`saw:${d}`); try { this.r.moments.add({ kind: 'invention', title: cutWords(inv.name, 60), text: applied.slice(0, 200), intensity: 2 }); } catch { /* a missing highlight never stops a life */ } } }
+      if (trial && inv.clean >= TRIAL_USES) this.decide(inv, true, `it behaved ${TRIAL_USES} times in a row`);
       else if (applied) this.say(inv.name, applied, 3, 0.4);
     } catch (err: any) { this.fail(inv, String(err?.message ?? err), false); }
   }
 
+  private senseLeft(inv: Invention): number {
+    const d = this.r.engine.time.day, mine = inv.senses?.day === d ? inv.senses.n : 0, all = this.s.senseDay === d ? (this.s.senseAll ?? 0) : 0;
+    return Math.min(SENSE_PER_SCRIPT - mine, SENSE_PER_DAY - all);
+  }
+  private countSenses(inv: Invention, n: number) {
+    if (!n) return; const d = this.r.engine.time.day;
+    if (inv.senses?.day !== d) inv.senses = { day: d, n: 0, total: inv.senses?.total ?? 0 };
+    inv.senses.n += n; inv.senses.total += n;
+    if (this.s.senseDay !== d) { this.s.senseDay = d; this.s.senseAll = 0; }
+    this.s.senseAll = (this.s.senseAll ?? 0) + n;
+  }
+  /** the end of a trial: kept with its reason, or let go with why */
+  private decide(inv: Invention, keep: boolean, why: string) {
+    inv.verdict = `${keep ? 'kept' : 'dropped'}: ${why}`; inv.log.push(inv.verdict);
+    if (keep) { inv.status = 'kept'; this.say(`Kept: ${inv.name}`, `I am keeping “${inv.name}”: ${why}.`, 6, 0.7); }
+    else { inv.status = 'discarded'; this.say(`Let go: ${inv.name}`, `I am letting “${inv.name}” go: ${why}.`, 3, -0.1); }
+  }
+  /** each new day, a verb that has been on trial for a week is decided: kept if it behaved at least once, dropped if it never got going */
+  private settleTrials(day: number) {
+    for (const i of this.s.list) if (i.status === 'trial' && i.kind === 'verb' && day - i.day >= TRIAL_DAYS) {
+      if (i.clean >= 1 && i.strikes === 0) this.decide(i, true, `it worked ${i.clean} time${i.clean === 1 ? '' : 's'} in a week and never bit back`);
+      else this.decide(i, false, i.clean === 0 ? 'I never found a good moment for it in a week' : 'it kept hiccuping');
+    }
+  }
   /** The script's connection: the host fetches a public page (https only, never a private address, small, slow-limited) and keeps the text for its next run. */
   private async fetchFor(inv: Invention, url: string) {
     const s = this.s; if ((s.fetchesToday ?? 0) >= 30) return; s.fetchesToday = (s.fetchesToday ?? 0) + 1;
@@ -304,7 +346,7 @@ export class Inventions {
     if (importance >= 6) r.moments.add({ kind: 'invention', title, text: text.slice(0, 200), intensity: Math.min(5, importance - 2) });
   }
 
-  publicView() { return { list: this.s.list.filter((i) => i.status !== 'discarded').slice(-30).reverse().map((i) => ({ id: i.id, kind: i.kind, name: i.name, text: i.text, day: i.day, status: i.status, found: i.found, uses: i.uses, because: i.because ?? null, log: i.log.slice(-3) })), wishes: this.s.wishes.slice(-12).reverse() }; }
+  publicView() { return { list: this.s.list.filter((i) => i.status !== 'discarded').slice(-30).reverse().map((i) => ({ id: i.id, kind: i.kind, name: i.name, text: i.text, day: i.day, status: i.status, found: i.found, uses: i.uses, because: i.because ?? null, verdict: i.verdict ?? null, senseCalls: i.senses?.total ?? 0, log: i.log.slice(-3) })), wishes: this.s.wishes.slice(-12).reverse() }; }
   ownerView() { return { list: this.s.list.slice(-40).reverse(), snapshots: this.s.snaps.length, wishes: this.s.wishes.slice().reverse(), runsToday: this.s.runsToday }; }
   promptLines(): string[] {
     const s = this.s, mine = s.list.filter((i) => i.status === 'kept' || i.status === 'trial').slice(-6).map((i) => `${i.name} (${i.kind})`);
