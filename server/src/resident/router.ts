@@ -4,7 +4,7 @@ import type Database from 'better-sqlite3';
  * Multi-model router with free-tier quota rotation.
  *
  *  chains:   a named job (routine / reflect / hard / visitor) maps to an ordered list of models; the first one that is allowed right now is used
- *  quotas:   per model requests/day, requests/minute and tokens/minute; we only ever use `headroom` (default 80%) of each
+ *  quotas:   per model requests/day, requests/minute and tokens/minute; we only ever use `headroom` (default 95%) of each
  *  state:    day/minute counters, cooldowns and breaker state live in SQLite so a restart never forgets how much quota is left
  *  errors:   429 -> cooldown (Retry-After / retryDelay, or until the Pacific midnight reset for daily limits); other failures trip a circuit breaker
  *  nothing here ever loops: one call tries each allowed model at most once, then the caller falls back to its mock behaviour
@@ -27,7 +27,7 @@ export interface RouterPlan {
 export const FREE_PLAN: RouterPlan = {
   chains: {
     // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
-    routine: ['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.7', 'gemma-4-31b-it'], // 31B answers in ~45 s, far past a turn's 18 s deadline, so it is the last resort; flash-lite (about 0.5 s) is the second
+    routine: ['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.95', 'gemma-4-31b-it'], // 31B answers in ~45 s, far past a turn's 18 s deadline, so it is the last resort; flash-lite (about 0.5 s) is the second
     // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
     plan: ['gemini-3.5-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'],
     reflect: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'],
@@ -41,10 +41,10 @@ export const FREE_PLAN: RouterPlan = {
     'gemini-3.8-flash': { rpd: 20, rpm: 5, tpm: 250_000 },
     'gemini-4-hydrogen': { rpd: 20, rpm: 5, tpm: 250_000 },
   },
-  headroom: 0.8,
+  headroom: 0.95,
   breakerFailures: 3,
   breakerMs: 2 * 60_000,
-  timeouts: { 'gemma-4-26b-a4b-it': 15_000, 'gemma-4-31b-it': 20_000 },
+  timeouts: { 'gemma-4-26b-a4b-it': 17_000, 'gemma-4-31b-it': 20_000 },
 };
 
 export function parsePlan(raw: string | undefined, base: RouterPlan = FREE_PLAN): RouterPlan {

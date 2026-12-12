@@ -124,7 +124,7 @@ describe('router: shares, pacing and timeouts', () => {
     expect(t.seen[0].timeoutMs).toBe(1234);
   });
   it('the built-in plan lets the world loop spill onto tier 2 only in a limited, paced way', () => {
-    expect(FREE_PLAN.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.7', 'gemma-4-31b-it']);
+    expect(FREE_PLAN.chains.routine).toEqual(['gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite@0.95', 'gemma-4-31b-it']);
     expect(FREE_PLAN.timeouts['gemma-4-31b-it']).toBeLessThan(60_000);
   });
 });
@@ -243,7 +243,7 @@ describe('router: config and helpers', () => {
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'gemini' } as any).router).toBeNull();
     const on = loadResidentConfig({ RESIDENT_PROVIDER: 'gemini', RESIDENT_ROUTER: 'free' } as any).router!;
     expect(on.chains.routine[0]).toBe('gemma-4-26b-a4b-it');
-    expect(on.headroom).toBe(0.8);
+    expect(on.headroom).toBe(0.95);
     expect(loadResidentConfig({ RESIDENT_PROVIDER: 'anthropic', RESIDENT_ROUTER: 'free' } as any).router).toBeNull();
   });
   it('lets env JSON override chains and quotas, ignoring junk', () => {
@@ -356,7 +356,7 @@ describe('brains view', () => {
     expect(stats.brains.router).toBe(true);
     const g = stats.brains.models.find((m: any) => m.model === 'gemma-4-26b-a4b-it');
     expect(g.callsToday).toBe(1);
-    expect(g.quotaLeft).toBe(Math.floor(14_400 * 0.8) - 1);
+    expect(g.quotaLeft).toBe(Math.floor(14_400 * 0.95) - 1);
     const big = stats.brains.models.find((m: any) => m.model === 'gemini-3.8-flash');
     expect(big.state).toBe('cooldown');
     expect(big.recentErrors[0].status).toBe(429);
