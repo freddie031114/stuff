@@ -24,6 +24,7 @@ async function loadPlaywright(): Promise<any> {
   }
 }
 export interface ChromiumOpts { proxy: string; /** keep cookies and logins here between runs (omit for a throw-away profile) */ profileDir?: string; noSandbox?: boolean; launch?: () => Promise<any>; width?: number; height?: number }
+import { HIDE_SCRIPT, RESTORE_SCRIPT } from './overlay.js';
 const SAFE_DOWNLOAD = /\.(txt|md|csv|json|pdf|png|jpe?g|gif|webp|svg)$/i;
 const SECRET_FIELD = /(pass(word)?|pwd|card|cvv|cvc|ccnum|expir|ssn|tax ?file|secret|token|2fa|otp)/i;
 const NEVER_TYPED = /(card|cvv|cvc|ccnum|expir|ssn|tax ?file|2fa|otp|one.?time|verification code|security code)/i; // even for the vault bridge
@@ -125,7 +126,14 @@ export class PlaywrightBrowser implements Browser {
       return (await p.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } })) as Buffer;
     } catch { return null; } finally { try { await p?.close(); } catch { /* gone */ } this.rendering = false; }
   }
-  async screenshot() { try { return (await this.page.screenshot({ type: 'jpeg', quality: 55 })) as Buffer; } catch { return null; } }
+  /** false when a consent or sign-up overlay could not be hidden for the last picture (it is then not used as the card) */
+  lastShotClean = true;
+  async screenshot() {
+    let ok = false;
+    try { const r: { left: number } = await this.page.evaluate(HIDE_SCRIPT); this.lastShotClean = r.left === 0; ok = true; } catch { this.lastShotClean = true; }
+    try { return (await this.page.screenshot({ type: 'jpeg', quality: 55 })) as Buffer; } catch { return null; }
+    finally { if (ok) await this.page.evaluate(RESTORE_SCRIPT).catch(() => {}); }
+  }
   async download(link: number, confirmed: boolean, save: (name: string, data: Buffer) => string) {
     const l = this.links.find((x) => x.n === link); if (!l) throw new Refused('there is no such link on this page');
     const name = decodeURIComponent(new URL(l.href).pathname.split('/').pop() || 'file');

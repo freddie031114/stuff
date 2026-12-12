@@ -87,7 +87,7 @@ export function readableExcerpt(text: string, max = 420, title = ''): string {
   return `${lead ? lead + ' ' : ''}${good.join(' ')}`.slice(0, max + 160);
 }
 
-export interface PublicWs { siteFiles: number; machine: boolean; enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; fallback?: boolean; fullText: string; recent: Array<{ title: string; host: string }>; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
+export interface PublicWs { shotNote: string; hasShot: boolean; siteFiles: number; machine: boolean; enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; fallback?: boolean; fullText: string; recent: Array<{ title: string; host: string }>; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
 
 const hostPath = (u: string) => { try { const x = new URL(u); if (!/^https?:$/.test(x.protocol)) return u.slice(0, 60); return x.hostname + (x.pathname.length > 1 ? x.pathname.slice(0, 40) : ''); } catch { return u.slice(0, 60); } };
 const MAX_QUEUE = 4;
@@ -291,6 +291,7 @@ export class Workstation {
     const s = this.last;
     const v = this.view;
     return {
+      shotNote: s?.shotNote ?? '', hasShot: s?.hasShot !== false,
       siteFiles: s?.machine?.site.length ?? 0, machine: !!s?.machine, enabled: true, mode: s?.mode ?? 'unknown', live: !!v && this.now() - this.viewAt < 120_000, stopped: this.frozen, reachable: this.reachable, ...this.card(v), fullText: (v?.text ?? '').slice(0, 2500), recent: this.recentPages.slice(-6).reverse(), page: v ? `${v.page}/${v.pages}` : '', links: (v?.links ?? []).slice(0, 8).map((l) => l.text),
       log: (s?.log ?? []).slice(-20).map((l) => ({ ts: l.ts, do: l.do, target: l.do === 'type' ? 'a text field' : /^https?:/.test(l.target) ? hostPath(l.target) : l.do === 'write_file' || l.do === 'save' ? l.target : l.target.slice(0, 30), ok: l.ok })).reverse(), notes: this.notes.slice(-5).reverse(), showScreen: this.showScreen, actionsToday: s?.actionsToday ?? 0,
     };

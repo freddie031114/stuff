@@ -7,6 +7,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { checkUrl } from '../outside/hardno.js';
 import { Refused, NeedsApproval, FetchBrowser, Pager, type Browser } from './browser.js';
 import { safeGet } from './net.js';
+import { isWallPage } from '../places.js';
 import { ActionLimiter, pageForModel, type SitePolicy } from './policy.js';
 import type { Machine } from './machine.js';
 import { isAction, type WsAction, type WsResult, type WsState, type WsView } from './types.js';
@@ -46,7 +47,14 @@ export function createWorkstation(o: WorkerOpts) {
   fs.mkdirSync(path.join(o.workspace, 'files'), { recursive: true }); fs.mkdirSync(path.join(o.workspace, 'log'), { recursive: true });
   const tokens = new Map<string, { action: string; url: string; exp: number }>();
   const log: WsState['log'] = [];
-  let busy = false, lastShot: Buffer | null = null, lastShotAt = 0, lastAt = 0;
+  let busy = false, lastShot: Buffer | null = null, lastShotAt = 0, lastAt = 0, shotNote = '';
+  /** keep a picture as the public screen only when it is clean (no consent or sign-up overlay left) and is not a challenge page; otherwise keep the last good one */
+  const keepShot = (s: Buffer | null, view?: { title: string; text: string }) => {
+    if (!s) return;
+    const wall = !!view && isWallPage(view.title, view.text), dirty = o.browser.lastShotClean === false;
+    if (wall || dirty) { shotNote = wall ? 'that page showed a wall, so this is the last clear picture' : 'a banner covered the page, so this is the last clear picture'; return; }
+    lastShot = s; lastShotAt = now(); shotNote = '';
+  };
 
   const get: Get = o.get ?? ((u, x) => safeGet(u, x?.json ? { accept: 'application/json' } : {}));
   /** an information page (search results, a feed...) shown instead of a web page until the next open/click/back */
@@ -142,7 +150,7 @@ export function createWorkstation(o: WorkerOpts) {
           try { const f = await B.download(a.link, redeem((a as any).confirm, key), (n, d) => saveFile(n, d)); return { ok: true, text: `saved ${f}`, files: listFiles() }; }
           catch (e) { if (e instanceof NeedsApproval) return issue(key, e.description, e.kind); throw e; }
         }
-        case 'screenshot': { const s = await B.screenshot(); if (s) { lastShot = s; lastShotAt = now(); } return { ok: !!s, text: s ? 'screenshot taken' : 'this browser has no screen' }; }
+        case 'screenshot': { const s = await B.screenshot(); keepShot(s); return { ok: !!s, text: s ? 'screenshot taken' : 'this browser has no screen' }; }
         case 'save': { const r = B.read(); const f = saveFile(a.name.endsWith('.txt') || a.name.endsWith('.md') ? a.name : `${a.name}.txt`, `${r.title}\n${r.url}\n\n${pageForModel(r.text).text}\n`); return { ok: true, text: `saved ${f}`, files: listFiles() }; }
         case 'write_file': { const f = saveFile(a.path, pageForModel(a.text).text, false); return { ok: true, text: `saved ${f}`, files: listFiles() }; }
         case 'read_file': { const t = fs.readFileSync(safeName(a.path), 'utf8').slice(0, 4000); return { ok: true, text: pageForModel(t).text }; }
@@ -166,12 +174,12 @@ export function createWorkstation(o: WorkerOpts) {
       const res = await Promise.race([perform(raw), new Promise<WsResult>((ok) => setTimeout(() => ok({ ok: false, error: 'that took too long and was stopped' }), (['sh', 'install', 'snapshot', 'restore', 'reset'].includes(raw.do) ? 310_000 : (o.actionTimeoutMs ?? 25_000))))]);
       record(raw, res.ok || !!res.needsApproval, res.error ?? (res.needsApproval ? 'waiting for approval' : undefined));
       // keep a fresh screen for anyone watching
-      if (res.ok && ['open', 'click', 'back', 'scroll', 'type'].includes(raw.do)) { const s = await o.browser.screenshot().catch(() => null); if (s) { lastShot = s; lastShotAt = now(); } }
+      if (res.ok && ['open', 'click', 'back', 'scroll', 'type'].includes(raw.do)) { const s = await o.browser.screenshot().catch(() => null); keepShot(s, res.view); }
       return res;
     } finally { busy = false; }
   }
 
-  const state = (): WsState => ({ ...(o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? 'none', sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}), mode: o.browser.name, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), fileInfo: fileInfo(), preflight: o.preflight ?? [], ...(o.proxyStats ? { proxy: o.proxyStats() } : {}) });
+  const state = (): WsState => ({ ...(o.machine ? { machine: { ...o.machine.status(), sandbox: o.sandbox ?? 'none', sites: o.sites?.view() ?? { allowed: [], any: false, defaults: [] }, shellNet: o.shellNet?.() ?? { allowed: 0, denied: 0 } } } : {}), mode: o.browser.name, shotNote, hasShot: !!lastShot, stopped: stopped(), ...o.browser.current(), actionsToday: limiter.used, busy, lastActionAt: lastAt, log: log.slice(-60), files: listFiles(), fileInfo: fileInfo(), preflight: o.preflight ?? [], ...(o.proxyStats ? { proxy: o.proxyStats() } : {}) });
 
   const server = http.createServer((req, res) => {
     const send = (code: number, body: unknown) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };

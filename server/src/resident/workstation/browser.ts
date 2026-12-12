@@ -25,6 +25,8 @@ export interface Browser {
   back(): Promise<WsView>;
   read(): WsView;
   screenshot(): Promise<Buffer | null>;
+  /** false when the last picture still had a consent or sign-up overlay on it (undefined: this browser does not check) */
+  lastShotClean?: boolean;
   /** draw a small, script-free HTML card to a PNG (used for share previews); never touches the page being browsed */
   render?(html: string, width: number, height: number): Promise<Buffer | null>;
   download?(link: number, confirmed: boolean, save: (name: string, data: Buffer) => string): Promise<string>;
