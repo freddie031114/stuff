@@ -1,3 +1,5 @@
+READY FOR REVIEW (message 24: walls, consent overlays, whole-word lines, voices, odd-one-out outings)
+
 READY FOR REVIEW (UI pass round 2: Settings, owner heads-up alerts)
 
 READY FOR REVIEW (message 25, UI pass round 1): live, 2026-12-12 Taiwan midday. Report is the last section below.
@@ -346,4 +348,11 @@ The owner added a **deploy key** (write access, that one repo only) instead of a
 ## UI pass round 2 (Taiwan time, 2026-12-12)
 Done and deployed: a Settings panel (More > You): text size S/M/L, reduce motion, pop-up toggles (moments, discoveries, announcements/wonders, polls), buzz on milestones, quiet hours (silences pop-ups, chimes, buzz). Stored on the phone only. The Needs-you sheet now also lists owner heads-ups from the new `/panel/api/needs` (spend at 90% of cap, resting, world not ticking for 5 min, runner error, bad health/backup line), each dismissable with "Got it". Focus outlines and 44 px touch targets added. Screenshot: docs/screenshots/ux-after-settings.png. Typecheck clean; 649 tests pass.
 Not done: lazy-loading the 3D scene (needs the scene setup effect restructured; risky), pull-to-refresh, install-once card, sound-on-by-default (browsers block audio before a tap).
+Usage/cost of this run: not known.
+
+
+## Message 24 (Taiwan time, 2026-12-12 afternoon; live as 9767c63)
+Done and deployed: (1) walls are failures, not places (autopilot, earlier): live /api/sites no longer lists cloudflare.com; (2) consent overlays are hidden before the computer screenshot, never clicked (autopilot); (3) `wholeLine` guard on every thought/bubble (a line that stops without punctuation loses its cut word and gets an ellipsis, repeated 5-word phrases are trimmed), the goal line in Talk says each thing once, old Talk notes cut mid-word or opening "nagging at me all day" are dropped at boot so the next telling leads; (4) `varyReply`: an image (3-word run) used in two of the last 12 replies is dropped when other sentences remain, a question ends at most about half of the replies, the model prompt gets the used-images list and an "answer first" rule; (5) `oddWindow`: every third outing (or any time Wikipedia is over 35% of the last 20) goes to a window not used in the last 10 outings and not over 35% itself, read-only. 658 tests pass, typecheck clean (new: wholeline, voices, oddwindow tests).
+Live check just after deploy: sites list has 14 hosts, no Cloudflare. Latest 12 thoughts are varied but one is wrong: "I can cook cooked fish here" (cooking logic offers an already-cooked item): not fixed yet.
+Not done / not proven live: the 390 px screenshots of the four tabs for this round, three live replies to different questions, sense() verbs, the Act-two count and the last 8 outings with postcards (the odd windows only start with the next outings; check in a day). The reply-shape test uses unit tests on the guard, not ten full mock conversations.
 Usage/cost of this run: not known.
