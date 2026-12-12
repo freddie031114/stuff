@@ -145,7 +145,7 @@ var init_router = __esm({
     FREE_PLAN = {
       chains: {
         // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
-        routine: ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite@0.7", "gemma-4-31b-it"],
+        routine: ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite@0.95", "gemma-4-31b-it"],
         // 31B answers in ~45 s, far past a turn's 18 s deadline, so it is the last resort; flash-lite (about 0.5 s) is the second
         // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
         plan: ["gemini-3.5-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"],
@@ -160,10 +160,10 @@ var init_router = __esm({
         "gemini-3.8-flash": { rpd: 20, rpm: 5, tpm: 25e4 },
         "gemini-4-hydrogen": { rpd: 20, rpm: 5, tpm: 25e4 }
       },
-      headroom: 0.8,
+      headroom: 0.95,
       breakerFailures: 3,
       breakerMs: 2 * 6e4,
-      timeouts: { "gemma-4-26b-a4b-it": 15e3, "gemma-4-31b-it": 2e4 }
+      timeouts: { "gemma-4-26b-a4b-it": 17e3, "gemma-4-31b-it": 2e4 }
     };
     PACIFIC = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
     ModelRouter = class {
