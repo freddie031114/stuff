@@ -15,7 +15,7 @@ export function todayView(r: Resident) {
   try { const pl = r.projects.line(); if (pl) items.push({ kind: 'voyage', icon: '🔨', label: 'Building', text: pl, tab: 'world' }); } catch { /* a nicety */ }
   const adv = r.adventures.s, last = adv.log[adv.log.length - 1];
   if (adv.pending) items.push({ kind: 'adventure', icon: '🧭', label: 'Right now', text: adv.pending.title, tab: 'world' });
-  else if (last && day - last.day <= 2) items.push({ kind: 'adventure', icon: '🧭', label: day === last.day ? 'Today' : 'Yesterday', text: `${last.title}: ${last.telling}`.slice(0, 160), tab: 'world', momentId: last.momentId });
+  else if (last && day - last.day <= 2) items.push({ kind: 'adventure', icon: '🧭', label: day === last.day ? 'Today' : 'Yesterday', text: cutWords(`${last.title}: ${last.telling}`, 160), tab: 'world', momentId: last.momentId });
   const lu = r.inventions.s.lastUse; if (lu && lu.day === day) items.push({ kind: 'invention', icon: '💡', label: 'Used today', text: lu.text.slice(0, 140), tab: 'world' });
   const nb = r.neighbors.here(); const talk = r.neighbors.s.log[r.neighbors.s.log.length - 1];
   if (nb.length) items.push({ kind: 'neighbors', icon: '👥', label: 'Neighbors', text: `${nb.map((n) => n.id[0].toUpperCase() + n.id.slice(1)).join(' and ')} ${nb.length > 1 ? 'are' : 'is'} here${talk && day - talk.day <= 1 ? `. ${talk.lines[0].who}: “${talk.lines[0].text}”`.slice(0, 120) : ''}`, tab: 'inner' });

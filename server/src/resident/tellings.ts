@@ -10,11 +10,27 @@ export interface TellCtx { place: string; weather: string; part: string; season:
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 const at = (c: TellCtx) => (c.place === 'home' ? 'at home' : `at the ${c.place}`);
+/** "went out to the forest", never "went out at the forest" */
+const to = (c: TellCtx) => (c.place === 'home' ? 'from home' : c.place === 'shore' || c.place === 'pond' ? `down to the ${c.place}` : `out to the ${c.place}`);
+const PLANTY = /\b(plants?|gardens?|seeds?|moss|flowers?|herbs?|trees?|roots?|growing)\b/i;
+const WATERY = /\b(water|sea|rain|river|pond|tide|waves?|lake)\b/i;
+const WET_PLACES = new Set(['pond', 'shore']);
+/** shapes that only make sense at the water, whatever the place label said */
+const isWaterShape = (kind: string, c: TellCtx) => kind === 'cross2' || (kind === 'fear' && /water|pond/i.test(c.fear ?? ''));
+/** make the place agree with the shape: a water shape is at the shore or the pond; a climb is on high ground; a named home reads as a place */
+export function fixCtx(kind: string, c: TellCtx): TellCtx {
+  let place = c.place;
+  if (isWaterShape(kind, c) && !WET_PLACES.has(place)) place = 'shore';
+  else if (kind === 'climb' && (WET_PLACES.has(place) || place === 'clay flats')) place = 'hills';
+  if (place === 'home') place = 'home clearing';
+  return place === c.place ? c : { ...c, place };
+}
 const sky = (c: TellCtx) => (c.weather === 'clear' ? `the clear ${c.part}` : `the ${c.weather} ${c.part}`);
 
 type Fn = (c: TellCtx) => string;
 interface Kit { scene: Fn[]; result: Record<Outcome, Fn[]>; tail: Fn[]; titles: Fn[] }
 
+export const SHAPES = () => Object.keys(KITS);
 const KITS: Record<string, Kit> = {
   edge: {
     titles: [() => 'Follow the rumour to the edge of the map', (c) => `Walk until the ${c.place} runs out`, () => 'Find out what is past the last place I know', (c) => `Head for the edge in ${sky(c)}`, () => 'Go as far out as my legs allow'],
@@ -62,7 +78,7 @@ const KITS: Record<string, Kit> = {
       lost: [() => `I dug a very good hole in the wrong place. A true classic.`, (c) => `Nothing at all under the ${c.place}. The ground keeps its secrets, and its manners.`],
       oops: [() => `I fell into my own hole. It is deeper from the inside. A lesson, dug by hand.`, () => `The side of the hole came down on my boots. I left it as a monument.`],
     },
-    tail: [(c) => (c.interest ? `This is exactly the kind of thing ${c.interest} was made for.` : `I filled it in so nobody falls in. Mostly me.`), () => `I will dig again somewhere else, just to be fair.`, (c) => (c.carrying ? `I put my ${c.carrying} down to dig and nearly forgot it.` : `My hands smell of ${c.season} dirt.`)],
+    tail: [(c) => (c.interest && WATERY.test(c.interest) && WET_PLACES.has(c.place) ? `This is exactly the kind of thing ${c.interest} was made for.` : c.interest ? `I wonder what ${c.interest} would make of a hole like that.` : `I filled it in so nobody falls in. Mostly me.`), () => `I will dig again somewhere else, just to be fair.`, (c) => (c.carrying ? `I put my ${c.carrying} down to dig and nearly forgot it.` : `My hands smell of ${c.season} dirt.`)],
   },
   climb: {
     titles: [() => 'Climb the highest thing I can find', (c) => `Climb above the ${c.place}`, () => 'Get up high and look at everything at once', (c) => `Go up the steepest thing near the ${c.place}`],
@@ -154,8 +170,8 @@ const KITS: Record<string, Kit> = {
 const OPENERS: Fn[] = [
   (c) => `${c.part[0].toUpperCase()}${c.part.slice(1)} found me ${at(c)} with ${c.carrying ? `my ${c.carrying}` : 'nothing but an idea'} and no good reason to stay put.`,
   (c) => `The ${c.weather} ${c.season} ${c.part} had a way of making a bad idea look like a good one ${at(c)}.`,
-  (c) => (c.mood ? `I was feeling ${c.mood}, which is a fine thing to take on an outing, ${at(c)}.` : `I went out ${at(c)} on a hunch.`),
-  (c) => (c.interest ? `${c.interest[0].toUpperCase()}${c.interest.slice(1)} had been nagging at me all day, so I went out ${at(c)}.` : `A small itch of curiosity got me out of my seat ${at(c)}.`),
+  (c) => (c.mood ? `I was feeling ${c.mood}, which is a fine thing to take on an outing ${to(c)}.` : `I went ${to(c)} on a hunch.`),
+  (c) => (c.interest ? (PLANTY.test(c.interest) ? `${c.interest[0].toUpperCase()}${c.interest.slice(1)} had been nagging at me all day, so I went ${to(c)}.` : `${c.interest[0].toUpperCase()}${c.interest.slice(1)} had been on my mind all day, so I went ${to(c)} to see for myself.`) : `A small itch of curiosity sent me ${to(c)}.`),
   () => `Something in me said now, and for once I listened.`,
   (c) => `I told nobody where I was going, because I was not sure myself, only that it was ${at(c)}.`,
 ];
@@ -166,7 +182,8 @@ const ENDINGS: Fn[] = [
 ];
 const lastSentence = (t: string) => (t.split(/(?<=[.!?])\s+/).filter(Boolean).pop() ?? t);
 const first8 = (t: string) => norm(t).split(' ').slice(0, 8).join(' ');
-export function titleFor(kind: string, c: TellCtx, rng: Rng, recentTitles: string[]): string {
+export function titleFor(kind: string, c0: TellCtx, rng: Rng, recentTitles: string[]): string {
+  const c = fixCtx(kind, c0);
   const kit = KITS[kind] ?? KITS.dare;
   const seen = new Set(recentTitles.map(norm)), seen8 = new Set(recentTitles.map(first8));
   const opts = kit.titles.map((f) => f(c));
@@ -190,11 +207,14 @@ export function companyLine(kind: string, c: TellCtx, rng: Rng): string {
 }
 
 /** write a telling that is not word-for-word, nor sentence-for-sentence, one of the recent ones. `recent` = tellings from the last ~14 days. */
-export function compose(kind: string, outcome: Outcome, c: TellCtx, rng: Rng, recent: string[]): string {
+export function compose(kind: string, outcome: Outcome, c0: TellCtx, rng: Rng, recent: string[]): string {
+  const c = fixCtx(kind, c0);
   const kit = KITS[kind] ?? KITS.dare;
   const seenFull = new Set(recent.map(norm)), seen8 = new Set(recent.map(first8));
   const seenSentences = new Set(recent.flatMap((t) => t.split(/(?<=[.!?])\s+/).map(norm)));
-  const ends10 = new Set(recent.slice(-10).map((t) => norm(lastSentence(t))));
+  const sent = (t: string) => t.split(/(?<=[.!?])\s+/).map(norm);
+  const last10 = new Set(recent.slice(-10).flatMap(sent)); // every sentence of the last ten tellings
+  const ends10 = { has: (t: string) => sent(t).some((x) => last10.has(x)) };
   const opens10 = new Set(recent.slice(-10).map((t) => first8(t)));
   const tails = [...kit.tail, ...ENDINGS], scenes = [...kit.scene, ...OPENERS];
   let fallback = '';
@@ -206,8 +226,15 @@ export function compose(kind: string, outcome: Outcome, c: TellCtx, rng: Rng, re
     const text = [scene, company, result, tail].filter(Boolean).join(' ');
     if (!fallback) fallback = text;
     if (seenFull.has(norm(text)) || seen8.has(first8(text))) continue;
-    if (recent.length && (seenSentences.has(norm(result)) || seenSentences.has(norm(tail)) || ends10.has(norm(tail)) || (scene && seenSentences.has(norm(scene))))) continue; // the key sentences are fresh too
+    if (recent.length && (seenSentences.has(norm(result)) || seenSentences.has(norm(tail)) || ends10.has(tail) || (scene && seenSentences.has(norm(scene))))) continue; // the key sentences are fresh too
     if (opens10.has(first8(text))) continue;
+    return text;
+  }
+  // the result lines ran out (only a couple per outcome): keep the ending and the opening fresh, which is what a reader notices
+  for (let i = 0; i < 80; i++) {
+    const scene = rng.chance(0.85) ? rng.pick(scenes)(c) : '', result = rng.pick(kit.result[outcome])(c), tail = rng.pick(tails)(c);
+    const text = [scene, result, tail].filter(Boolean).join(' ');
+    if (seenFull.has(norm(text)) || ends10.has(tail) || seenSentences.has(norm(tail)) || (scene && seenSentences.has(norm(scene)))) continue;
     return text;
   }
   // every combination used lately: lead with the actual moment so it is still its own telling

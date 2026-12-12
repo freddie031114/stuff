@@ -1,4 +1,5 @@
 import type { Resident } from './resident.js';
+import { cutWords } from './text.js';
 import type { WsView } from './workstation/types.js';
 import { Rng, hashString } from '../util/rng.js';
 import { pickHit } from './outside/learn.js';
@@ -45,7 +46,7 @@ export class SiteLife {
     const e = this.r.engine, day = e.time.day, s = this.s;
     const st = (s.sites[host] ??= { host, visits: 0, firstDay: day, lastDay: day, days: [], feeling: 0, titles: [], loginWall: 0 });
     st.visits++; st.lastDay = day; if (!st.days.includes(day)) { st.days.push(day); if (st.days.length > 20) st.days.shift(); }
-    const t = (v.title || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (t && !st.titles.includes(t)) { st.titles.push(t); if (st.titles.length > 4) st.titles.shift(); }
+    const t = cutWords(v.title || '', 80); if (t && !st.titles.includes(t)) { st.titles.push(t); if (st.titles.length > 4) st.titles.shift(); }
     const neg = (v.text.match(NEG) ?? []).length;
     if (/sign in to|log in to/i.test(v.text.slice(0, 800)) && v.text.length < 900) st.loginWall++;
     st.feeling = clamp(st.feeling * 0.88 + (v.text.length > 1200 ? 0.16 : -0.04) - 0.12 * Math.min(3, neg) - (st.loginWall > 1 ? 0.05 : 0), -1, 1);
@@ -203,7 +204,7 @@ export class SiteLife {
   outingView() {
     const s = this.s, o = s.outing, ws = this.r.workstation, v = ws?.view, day = this.r.engine.time.day;
     const last = s.done[s.done.length - 1];
-    const here = v && ws && Date.now() - (ws as any).viewAt < 10 * 60_000 ? { host: hostOf(v.url) || v.url.split(':')[0].slice(0, 20), title: v.title.slice(0, 90), url: v.url } : null;
+    const here = v && ws && Date.now() - (ws as any).viewAt < 10 * 60_000 ? { host: hostOf(v.url) || v.url.split(':')[0].slice(0, 20), title: cutWords(v.title, 90), url: v.url } : null;
     const live = !!o;
     const comment = !live ? null : here ? this.commentary(here.host, here.title) : 'Opening a window...';
     return {
@@ -217,7 +218,7 @@ export class SiteLife {
     const st = this.s.sites[host], rng = new Rng(hashString(host + title));
     if (st && this.tag(st) === 'like') return rng.pick([`Back at ${host}. This is one of my places.`, `${host} again. I always find something here.`]);
     if (st && st.loginWall > 0) return `${host} wants me to sign in. I would rather read than be asked for things.`;
-    return rng.pick([`Reading “${title.slice(0, 50)}”. I do not know much about this yet.`, `A far-off place: “${title.slice(0, 50)}”. I wonder who wrote it, and why.`, `This one is about “${title.slice(0, 50)}”. I am following the thread.`]);
+    return rng.pick([`Reading “${cutWords(title, 50)}”. I do not know much about this yet.`, `A far-off place: “${cutWords(title, 50)}”. I wonder who wrote it, and why.`, `This one is about “${cutWords(title, 50)}”. I am following the thread.`]);
   }
   ownerView(accounts: Array<{ site: string; handle: string; status: string }> = []) {
     const s = this.s;

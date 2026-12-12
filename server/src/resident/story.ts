@@ -1,4 +1,5 @@
 import { beatClause } from './text.js';
+import { cutWords } from './text.js';
 import type { Resident } from './resident.js';
 import type { Moment } from './moments.js';
 import { DAYS_PER_SEASON, SEASONS } from './state.js';
@@ -60,7 +61,7 @@ export function learnedLine(j: { title: string; text: string }): string | null {
   const body = j.text.split(/\n\n\(Source/)[0].replace(/^On [\w.-]+: /, '').replace(/\s+/g, ' ').trim();
   if (body.length < 12 || looksRaw(j.text.split(/\n\n\(Source/)[0])) return null;
   const sentence = body.match(/^.{12,}?[.!?](?=\s|$)/)?.[0] ?? body;
-  return sentence.length > 160 ? sentence.slice(0, 157).trimEnd() + '…' : sentence;
+  return cutWords(sentence, 160);
 }
 /** What the Resident said it learned on a given day (max 2 lines, junk filtered out). */
 export function learnedOnDay(r: Resident, day: number): string[] {

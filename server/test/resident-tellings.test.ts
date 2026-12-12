@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Rng } from '../src/util/rng';
-import { compose, titleFor } from '../src/resident/tellings';
+import { compose, titleFor, SHAPES } from '../src/resident/tellings';
 import { Resident } from '../src/resident/resident';
 import { loadResidentConfig } from '../src/resident/config';
 
@@ -58,5 +58,44 @@ describe('interests compete for attention', () => {
     const open = r.interests.publicView().filter((i: any) => !i.from).map((i: any) => i.origin.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 12).join(' '));
     expect(open.length).toBeGreaterThanOrEqual(3);
     expect(new Set(open).size).toBe(open.length);
+  });
+});
+
+describe('tellings fit their title, shape and place (message 23)', () => {
+  const PLACES = ['pond', 'shore', 'forest', 'hills', 'meadow', 'clay flats', 'clearing', 'home'];
+  const OUT = ['triumph', 'strange', 'scrape', 'lost', 'oops'] as const;
+  const sample = (interest?: string) => {
+    const rows: { kind: string; place: string; text: string; title: string }[] = [];
+    let n = 0;
+    for (const kind of SHAPES()) for (const place of PLACES) for (const o of OUT) {
+      const rng = new Rng(100 + n++), c = { place, weather: n % 3 ? 'clear' : 'rain', part: 'afternoon', season: 'spring', interest, fear: kind === 'fear' ? (n % 2 ? 'deep water' : 'the high ledge') : undefined, lamp: 'moss lamp' };
+      rows.push({ kind, place, text: compose(kind, o, c, rng, []), title: titleFor(kind, c, rng, []) });
+    }
+    return rows;
+  };
+  it('over every shape x place x outcome: no "went out at", no nagging unless a plant, no "made for" off the water', () => {
+    const rows = sample('stars'); expect(rows.length).toBeGreaterThan(60);
+    for (const r of rows) {
+      expect(r.text).not.toMatch(/went out at\b/);
+      expect(r.text).not.toMatch(/nagging/);
+      expect(r.text).not.toMatch(/water was made for/);
+      expect(r.text).not.toMatch(/forbidden dirt/);
+    }
+    for (const r of sample('moss garden')) if (/nagging/.test(r.text)) expect(r.text).toMatch(/moss garden/i);
+  });
+  it('a water shape never names forest, hills, meadow or the clearing as its place', () => {
+    for (const r of sample('water').filter((x) => x.kind === 'cross2' || (x.kind === 'fear' && /water/.test(x.title)))) {
+      expect(r.text + ' ' + r.title).not.toMatch(/\bthe (forest|hills|meadow|clearing|clay flats)\b/);
+    }
+  });
+  it('a climb is never at the water, and no sentence repeats across ten tellings in a row', () => {
+    for (const r of sample('light').filter((x) => x.kind === 'climb')) expect(r.text + r.title).not.toMatch(/\bthe (pond|shore|clay flats)\b/);
+    const rng = new Rng(9); const told: string[] = [];
+    for (let i = 0; i < 40; i++) told.push(compose('climb', OUT[i % 5], { place: 'hills', weather: 'clear', part: 'morning', season: 'autumn' }, rng, told.slice(-10)));
+    for (let i = 10; i < told.length; i++) {
+      const prev = new Set(told.slice(i - 10, i).flatMap((t) => t.split(/(?<=[.!?])\s+/).map((x) => x.toLowerCase())));
+      const last = told[i].split(/(?<=[.!?])\s+/).pop()!.toLowerCase();
+      expect(prev.has(last)).toBe(false);
+    }
   });
 });

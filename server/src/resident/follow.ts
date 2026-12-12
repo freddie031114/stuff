@@ -1,4 +1,5 @@
 import { offTopicHeadline, topicAsVerb, PLACES, type Cat } from './places.js';
+import { cutWords } from './text.js';
 import type { Resident } from './resident.js';
 import { storyFeed } from './story.js';
 import { topicsOf } from './workstation/client.js';
@@ -83,7 +84,7 @@ export const isFollowable = (k: string) => k.length >= 5 && !BAD.test(k) && !OWN
 export function cleanHeadline(raw: string, topic: string, opts: { anyTopic?: boolean } = {}): { title: string; source: string } | null {
   const s = raw.replace(/\s+/g, ' ').replace(/https?:\/\/\S+/g, '').trim();
   const m = /^(.*\S)\s+[-–—|]\s+([^-–—|]{2,40})$/.exec(s);
-  const title = (m ? m[1] : s).slice(0, 140), source = m ? m[2].trim() : '';
+  const title = cutWords(m ? m[1] : s, 140), source = m ? m[2].trim() : '';
   if (title.length < 20 || BAD.test(title) || /[<>{}\\]/.test(title)) return null;
   // sport, politics, celebrity and shopping are not wonders; unless the topic is one of its own wonders, the headline must also be about nature, science, space or a curiosity
   if (offTopicHeadline(`${title} ${source}`, opts.anyTopic ? true : !FOLLOW_POOL.includes(topic.toLowerCase()))) return null;
@@ -99,8 +100,11 @@ export class Follower {
     this.s = r.mem.loadState<FollowState>('follow') ?? { topic: '', since: -1, lastDay: -1, triesToday: { day: -1, n: 0 }, items: [], notes: [], outq: [], used: [] };
     this.s.outq ??= []; this.s.used ??= []; this.s.notes ??= []; this.s.items ??= [];
     // headlines kept under older, looser rules are checked again (a film, a fraud story or a health scare is not what it follows)
+    this.repairTitles();
     this.s.items = this.s.items.filter((i) => cleanHeadline(`${i.title}${i.source ? ` - ${i.source}` : ''}`, this.s.topic, { anyTopic: true }));
   }
+  /** an older item cut at 140 characters in the middle of a word loses its last word and says so with an ellipsis */
+  repairTitles() { for (const i of this.s.items) if (i.title.length >= 138 && !/[.…!?'’”"]$/.test(i.title)) i.title = `${i.title.slice(0, i.title.lastIndexOf(' ')).replace(/[\s,;:.!?-]+$/, '')}…`; }
   save() { this.r.mem.saveState('follow', this.s, this.r.engine.tick); }
 
   /** a topic from what it is into right now (strongest interest first, one not followed lately); the pool of ordinary wonders only if nothing it is into fits */

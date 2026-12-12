@@ -1,4 +1,5 @@
 import type { Resident } from './resident.js';
+import { cutWords } from './text.js';
 
 /**
  * Highlights: the notable moments of the Resident's life, each with where it happened, how intense it was and a short trail of
@@ -17,7 +18,7 @@ export class Moments {
   sample() { const me = this.r.engine.me; const p: [number, number] = [Math.round(me.x * 10) / 10, Math.round(me.y * 10) / 10]; const last = this.trailBuf[this.trailBuf.length - 1]; if (!last || last[0] !== p[0] || last[1] !== p[1]) { this.trailBuf.push(p); if (this.trailBuf.length > 14) this.trailBuf.shift(); } }
   add(m: { kind: string; title: string; text: string; intensity?: number; x?: number; y?: number }): Moment {
     const e = this.r.engine, t = e.time;
-    const row = { tick: e.tick, day: t.day, label: t.label, kind: m.kind, title: m.title.slice(0, 80), text: m.text.slice(0, 400), x: m.x ?? e.me.x, y: m.y ?? e.me.y, intensity: Math.max(1, Math.min(10, Math.round(m.intensity ?? 4))), mood: e.me.mood.word, trail: this.trailBuf.slice() };
+    const row = { tick: e.tick, day: t.day, label: t.label, kind: m.kind, title: cutWords(m.title, 80), text: cutWords(m.text, 400), x: m.x ?? e.me.x, y: m.y ?? e.me.y, intensity: Math.max(1, Math.min(10, Math.round(m.intensity ?? 4))), mood: e.me.mood.word, trail: this.trailBuf.slice() };
     const id = Number(this.r.mem.db.prepare('INSERT INTO moments(tick,day,label,kind,title,text,x,y,intensity,mood,trail) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(row.tick, row.day, row.label, row.kind, row.title, row.text, row.x, row.y, row.intensity, row.mood, JSON.stringify(row.trail)).lastInsertRowid);
     const full = { id, ...row };
     for (const f of this.onAdd) { try { f(full); } catch { /* alerts never stop a life */ } }

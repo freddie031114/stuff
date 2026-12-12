@@ -1,6 +1,6 @@
 import type { Resident } from './resident.js';
 import { Rng, hashString } from '../util/rng.js';
-import { W, H } from './state.js';
+import { W, H, T } from './state.js';
 import { screenText } from './safety.js';
 import { z } from 'zod';
 import { DEFS } from './creatures.js';
@@ -35,6 +35,15 @@ export function freshSpot(r: Resident, rng: Rng, pick: (g: Rng) => { x: number; 
 const lampOf = (r: Resident) => r.inventions.s.list.find((i) => i.status === 'kept' && ((i.found ?? i.props).light ?? 0) >= 1 && i.kind !== 'verb')?.name;
 const nearCreature = (r: Resident) => { const me = r.engine.me; return r.creatures.s.list.map((c) => ({ c, d: Math.hypot(c.x - me.x, c.y - me.y) })).filter((x) => x.d < 30).sort((a, b) => a.d - b.d)[0]?.c; };
 const waterSpot = (r: Resident, g: Rng) => { const me = r.engine.me; return r.engine.world.nearestWater(me.x + g.int(-8, 8), me.y + g.int(-8, 8)) ?? { x: me.x, y: me.y }; };
+/** a walkable spot beside the nearest tile of a terrain (high ground for a climb, trees for the dark under the roots) */
+const terrainSpot = (r: Resident, g: Rng, terrain: T, fallback: (r: Resident, g: Rng) => { x: number; y: number }) => {
+  const me = r.engine.me, w = r.engine.world; const cands: { x: number; y: number; d: number }[] = [];
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (w.terrainAt(x, y) === terrain) { const d = Math.hypot(x - me.x, y - me.y); if (d < 26) cands.push({ x, y, d }); }
+  if (!cands.length) return fallback(r, g);
+  const c = cands[g.int(0, cands.length - 1)]; return w.walkable(c.x, c.y) ? { x: c.x, y: c.y } : w.freeSpotNear(c.x, c.y, 4) ?? fallback(r, g);
+};
+/** where each fear lives, so the telling and the place agree */
+const fearSpot = (fear: string, r: Resident, g: Rng) => /water|pond/.test(fear) ? waterSpot(r, g) : /ledge|thunder/.test(fear) ? terrainSpot(r, g, T.Rock, (a, b) => nearby(a, b, 12)) : /roots/.test(fear) ? terrainSpot(r, g, T.Forest, (a, b) => nearby(a, b, 12)) : nearby(r, g, 12);
 const KINDS: Kind[] = [
   { id: 'expedition', ok: (r) => r.engine.time.daylight < 0.35 && !!lampOf(r), target: (r, g) => nearby(r, g, 16), title: () => 'Take the lamp out into the dark', hold: 12 },
   { id: 'tracks', ok: (r) => !!nearCreature(r), target: (r, g) => { const c = nearCreature(r); return c ? { x: Math.round(c.x), y: Math.round(c.y) } : nearby(r, g, 10); }, title: () => 'Follow the tracks', hold: 10 },
@@ -45,7 +54,7 @@ const KINDS: Kind[] = [
   { id: 'storm', ok: (r) => ['rain', 'storm'].includes(r.engine.state.weather.kind), target: (r, g) => nearby(r, g, 3), title: () => 'Stay out in the storm to see what happens', hold: 18 },
   { id: 'night', ok: (r) => r.engine.time.daylight < 0.3, target: (r, g) => nearby(r, g, 14), title: () => 'Walk out alone in the dark and listen', hold: 10 },
   { id: 'dig', ok: () => true, target: (r, g) => nearby(r, g, 9), title: () => 'Dig where I probably should not', hold: 10 },
-  { id: 'climb', ok: () => true, target: (r, g) => nearby(r, g, 18), title: () => 'Climb the highest thing I can find', hold: 8 },
+  { id: 'climb', ok: () => true, target: (r, g) => terrainSpot(r, g, T.Rock, (a, b) => nearby(a, b, 18)), title: () => 'Climb the highest thing I can find', hold: 8 },
   { id: 'dare', ok: () => true, target: (r, g) => nearby(r, g, 12), title: () => 'Do the thing I dared myself to do', hold: 6 },
 ];
 const SELF_DARES = ['say good morning to the fox, out loud, like a neighbour', 'jump the widest gap I can find', 'sing at the top of my voice until something answers', 'balance on the oldest log and not fall', 'carry something heavy to the highest spot, for no reason', 'follow the first animal tracks I see until they stop', 'shout my own name at the hills and wait for the echo'];
@@ -106,13 +115,14 @@ export class Adventures {
 
   private begin(kind: Kind, rng: Rng, dare?: Dare) {
     const e = this.r.engine, s = this.s;
-    const to = kind.id === 'tracks' || kind.id === 'cross2' ? kind.target(this.r, rng) : freshSpot(this.r, rng, (g) => kind.target(this.r, g)), place = e.placeLabel(to.x, to.y);
+    const fear = kind.id === 'fear' ? rng.pick(FEARS) : undefined;
+    const to = kind.id === 'tracks' || kind.id === 'cross2' ? kind.target(this.r, rng) : freshSpot(this.r, rng, (g) => (fear ? fearSpot(fear, this.r, g) : kind.target(this.r, g))), place = e.placeLabel(to.x, to.y);
     const t = e.time, recent = s.log.filter((a) => a.day >= t.day - 14).map((a) => a.title);
     const extra: NonNullable<Pending['extra']> = {};
     if (kind.id === 'expedition') extra.lamp = lampOf(this.r);
     if (kind.id === 'tracks') { const c = nearCreature(this.r); if (c) extra.creature = DEFS.find((d) => d.kind === c.kind)?.label ?? c.kind; }
     if (kind.id === 'trade') { const n = this.r.neighbors.here()[0]; if (n) extra.who = n.id[0].toUpperCase() + n.id.slice(1); }
-    if (kind.id === 'fear') extra.fear = rng.pick(FEARS);
+    if (fear) extra.fear = fear;
     const ctx0 = { ...this.ctx(place), ...extra };
     const title = dare ? `Dare from ${dare.from}: ${dare.text}` : kind.id === 'dare' ? `Dare to myself: ${rng.pick(SELF_DARES)}` : titleFor(kind.id, ctx0, rng, recent);
     s.pending = { kind: kind.id, title, x: to.x, y: to.y, start: e.tick, until: e.tick + 36 + kind.hold, dare: dare?.id, extra };

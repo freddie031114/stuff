@@ -1,4 +1,5 @@
 import { beatClause } from './text.js';
+import { cutWords } from './text.js';
 import type { Resident } from './resident.js';
 import type { Moment } from './moments.js';
 import { phrases } from './story.js';
@@ -50,7 +51,7 @@ export class Episodes {
     const fights = r.neighbors.s.log.filter((c) => c.day === day && c.tag === 'rivalry').length; j.fights += fights;
     const wonders = ms.filter((m) => m.kind === 'wonder').length; j.rungs += wonders;
     // title
-    const clean = (t: string) => cap(t.replace(/[.!]+$/, '').replace(/^Wonder \d+ of \d+: /, 'A wonder: ')).slice(0, 70);
+    const clean = (t: string) => cutWords(cap(t.replace(/[.!]+$/, '').replace(/^Wonder \d+ of \d+: /, 'A wonder: ')), 70);
     const title = `Day ${day + 1}: ${lead && !/^goal reached$/i.test(lead.title.trim()) ? clean(lead.title) : ['A quiet one', 'Not much, carefully', 'The day the fire did all the talking'][day % 3]}`;
     // beats
     const beats: string[] = [];

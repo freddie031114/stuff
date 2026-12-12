@@ -3,6 +3,7 @@ import type { ApprovalGate, Approval } from '../outside/approvals.js';
 import type { Tools } from '../outside/tools.js';
 import { checkUrl } from '../outside/hardno.js';
 import { pageForModel } from './policy.js';
+import { cutWords } from '../text.js';
 import type { WsAction, WsResult, WsState, WsView } from './types.js';
 
 /**
@@ -58,23 +59,34 @@ export class WorkstationWeb {
  * left is the first three or four real sentences. Never the raw dump; the full text stays behind one fold in the Computer tab.
  */
 const NAV = /\b(jump to content|skip to (main )?content|main menu|move to sidebar|hide|toggle( the)? (table of contents|navigation|menu|sidebar|subsection)|table of contents|contents|navigation|search|donate|create account|log in|sign in|sign up|subscribe|newsletter|cookies?|accept all|privacy policy|terms of (use|service)|personal tools|appearance|tools|languages?|edit|view history|talk|read|download as pdf|printable version|what links here|related changes|upload file|special pages|permanent link|page information|cite this page|wikidata item|menu|home|about|contact|share|follow us|advertisement)\b/gi;
-export function readableExcerpt(text: string, max = 420): string {
-  const flat = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!flat) return '';
+/** consent banners, sign-up nags, dashboards and "skip to content": never the first thing a visitor reads about a page */
+const BOILER = /\b(we use (essential |optional |some |necessary |non-essential )?cookies|cookie (policy|settings|preferences|notice)|(accept|reject|manage) (all |optional )?(cookies|preferences)|your privacy|privacy (choices|settings|preferences)|with your consent|consent to|sign up (for|to|now)|subscribe (to|now|for)|newsletters?|create (a |your )?(free )?account|log ?in to|sign in to|already have an account|this (site|website) (uses|requires)|enable javascript|skip to (the )?(main )?content|manage your account|for librarians|advertisement|all rights reserved|thank you for visiting|(optional|essential|non-?essential|necessary) cookies|personal data|data protection|privacy policy|third parties|best experience|up to date browser|compatibility mode|without styles|turn off |our (use|terms)|you are using a browser|limited support for css|dashboard|your (cart|basket)|get started|try for free|free trial|sponsored|©)/i;
+export function boilerplate(p: string): boolean { return BOILER.test(p); }
+/** a page that is a sign-up, log-in or account wall: never the headline card */
+export const WALL = /\b(dashboard|sign ?up|log ?in|sign ?in|create (a |your )?account|manage your account|register|checkout|captcha|access denied|verify you are human)\b/i;
+export function readableExcerpt(text: string, max = 420, title = ''): string {
+  let flat = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!flat) return '';
+  // begin at the title line when the page repeats it (the banner and the menu sit before it)
+  const t = String(title ?? '').replace(/\s+/g, ' ').replace(/\s*[|–—-]\s*[^|–—-]{2,40}$/, '').trim();
+  let lead = '';
+  if (t.length >= 12) { const k = flat.toLowerCase().indexOf(t.toLowerCase().slice(0, 40)); if (k >= 0 && k < flat.length - t.length) { flat = flat.slice(k + t.length).replace(/^[\s.:–—-]+/, ''); lead = t.replace(/[.!?]+$/, '') + '.'; } }
   const parts = flat.split(/(?<=[.!?])\s+(?=[A-Z“"'(])/);
   const good: string[] = [];
   for (const p of parts) {
     const navHits = (p.match(NAV) ?? []).length, words = p.split(' ').length;
     if (p.length < 45 || words < 7) continue;                 // a menu item or a heading
+    if (boilerplate(p)) continue;                             // a cookie banner, a sign-up nag, a dashboard
     if (navHits >= 3 || navHits / words > 0.12) continue;     // a run of navigation words
     if (!/[a-z]{3,} [a-z]{3,}/.test(p)) continue;             // not sentence-like
     if ((p.match(/[A-Z][a-z]+/g) ?? []).length / words > 0.6) continue; // a list of Capitalised Menu Words
-    good.push(p.length > 260 ? p.slice(0, 257).replace(/\s\S*$/, '') + '…' : p);
+    good.push(cutWords(p, 260));
     if (good.length >= 4 || good.join(' ').length > max) break;
   }
-  return good.join(' ').slice(0, max + 120);
+  if (!good.length) return '';
+  return `${lead ? lead + ' ' : ''}${good.join(' ')}`.slice(0, max + 160);
 }
 
-export interface PublicWs { siteFiles: number; machine: boolean; enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; fullText: string; recent: Array<{ title: string; host: string }>; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
+export interface PublicWs { siteFiles: number; machine: boolean; enabled: boolean; mode: string; live: boolean; stopped: boolean; reachable: boolean; url: string; title: string; excerpt: string; fallback?: boolean; fullText: string; recent: Array<{ title: string; host: string }>; page: string; links: string[]; log: Array<{ ts: number; do: string; target: string; ok: boolean }>; notes: Array<{ day: number; text: string }>; showScreen: boolean; actionsToday: number }
 
 const hostPath = (u: string) => { try { const x = new URL(u); if (!/^https?:$/.test(x.protocol)) return u.slice(0, 60); return x.hostname + (x.pathname.length > 1 ? x.pathname.slice(0, 40) : ''); } catch { return u.slice(0, 60); } };
 const MAX_QUEUE = 4;
@@ -91,7 +103,18 @@ export class Workstation {
   queue: WsAction[] = [];
   view: WsView | null = null;
   recentPages: Array<{ title: string; host: string }> = [];
-  private remember(v: WsView) { const host = hostPath(v.url).split('/')[0]; if (!v.title || this.recentPages.some((x) => x.title === v.title.slice(0, 80))) return; this.recentPages.push({ title: v.title.slice(0, 80), host }); if (this.recentPages.length > 12) this.recentPages.shift(); }
+  private lastReadable: { title: string; url: string; excerpt: string } | null = null;
+  /** the card it shows: the page now open when it has something readable (and is not a sign-up or dashboard wall), else the last readable page */
+  private card(v: WsView | null): { title: string; url: string; excerpt: string; fallback?: boolean } {
+    if (v) {
+      const ex = readableExcerpt(v.text, 420, v.title);
+      if (ex && !WALL.test(v.title) && !WALL.test(hostPath(v.url).split('/')[0])) { this.lastReadable = { title: v.title, url: hostPath(v.url), excerpt: ex }; return this.lastReadable; }
+      if (this.lastReadable) return { ...this.lastReadable, fallback: true };
+      return { title: v.title, url: hostPath(v.url), excerpt: ex };
+    }
+    return this.lastReadable ? { ...this.lastReadable, fallback: true } : { title: '', url: '', excerpt: '' };
+  }
+  private remember(v: WsView) { const host = hostPath(v.url).split('/')[0]; if (!v.title || WALL.test(v.title) || WALL.test(host) || this.recentPages.some((x) => x.title === v.title.slice(0, 80))) return; this.recentPages.push({ title: v.title.slice(0, 80), host }); if (this.recentPages.length > 12) this.recentPages.shift(); }
   viewAt = 0;
   last: WsState | null = null;
   notes: Array<{ day: number; text: string }> = [];
@@ -261,7 +284,7 @@ export class Workstation {
     const s = this.last;
     const v = this.view;
     return {
-      siteFiles: s?.machine?.site.length ?? 0, machine: !!s?.machine, enabled: true, mode: s?.mode ?? 'unknown', live: !!v && this.now() - this.viewAt < 120_000, stopped: this.frozen, reachable: this.reachable, url: v ? hostPath(v.url) : '', title: v?.title ?? '', excerpt: readableExcerpt(v?.text ?? ''), fullText: (v?.text ?? '').slice(0, 2500), recent: this.recentPages.slice(-6).reverse(), page: v ? `${v.page}/${v.pages}` : '', links: (v?.links ?? []).slice(0, 8).map((l) => l.text),
+      siteFiles: s?.machine?.site.length ?? 0, machine: !!s?.machine, enabled: true, mode: s?.mode ?? 'unknown', live: !!v && this.now() - this.viewAt < 120_000, stopped: this.frozen, reachable: this.reachable, ...this.card(v), fullText: (v?.text ?? '').slice(0, 2500), recent: this.recentPages.slice(-6).reverse(), page: v ? `${v.page}/${v.pages}` : '', links: (v?.links ?? []).slice(0, 8).map((l) => l.text),
       log: (s?.log ?? []).slice(-20).map((l) => ({ ts: l.ts, do: l.do, target: l.do === 'type' ? 'a text field' : /^https?:/.test(l.target) ? hostPath(l.target) : l.do === 'write_file' || l.do === 'save' ? l.target : l.target.slice(0, 30), ok: l.ok })).reverse(), notes: this.notes.slice(-5).reverse(), showScreen: this.showScreen, actionsToday: s?.actionsToday ?? 0,
     };
   }
