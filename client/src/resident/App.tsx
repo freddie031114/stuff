@@ -5,6 +5,8 @@ import { Feed, Highlights, Think, Inner, WorldTab, Cheer, Recap, ThoughtBubble, 
 import { AppLinks } from './pwa';
 import { Talk } from './talk';
 import { ResidentScene } from './scene';
+import { Settings } from './settings';
+import { applyPrefs, prefs, quietNow, buzz } from './prefs';
 import { Computer, Journal, Changes, Growth, DayOne, Settlement, KnowHow, Gallery, Visit, Wrong, Story, Looking } from './tabs';
 import { Ambient } from '../audio/ambient';
 import { BottomBar, SECTIONS, slotOf } from './nav';
@@ -68,6 +70,7 @@ export function App() {
   const ev = useStore(lastEvent); const jr = useStore(jumpReq); const [pollOpen, setPollOpen] = useState(false); const [intro, setIntro] = useState(() => typeof localStorage !== 'undefined' && !localStorage.getItem('introSeen'));
 
   useEffect(() => {
+    applyPrefs();
     connect();
     const sc = new ResidentScene(host.current!, label.current!); sceneRef.current = sc; (window as any).__scene = sc; sc.onMode = setMode;
     const pollWorld = () => { api('/api/world2').then((w) => sc.setFound(w.found)).catch(() => {}); api('/api/wider').then((w) => sc.setExtras(w.scene)).catch(() => {}); }; pollWorld(); const wid = setInterval(pollWorld, 20000);
@@ -81,11 +84,14 @@ export function App() {
   useEffect(() => { if (s && ambient.current && sound) ambient.current.update({ daylight: s.time.daylight, weather: s.weather === 'cloudy' ? 'clear' : s.weather }); }, [s?.time.daylight, s?.weather, sound]);
   useEffect(() => {
     if (!ev) return; const d = ev.data ?? {};
-    if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) { sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime((d.intensity ?? 0) >= 8 ? 'bell' : 'sparkle'); }
+    if (ev.event === 'moment' && (d.intensity ?? 0) >= 6) { sceneRef.current?.closeUp(8); if (sound && !quietNow()) ambient.current?.chime((d.intensity ?? 0) >= 8 ? 'bell' : 'sparkle'); }
     if (ev.event === 'announce' && sound) ambient.current?.chime('bell');
-    if (ev.event === 'milestone') { sceneRef.current?.celebrate(); sceneRef.current?.closeUp(8); if (sound) ambient.current?.chime('bell'); }
+    if (ev.event === 'milestone') { sceneRef.current?.celebrate(); sceneRef.current?.closeUp(8); if (sound && !quietNow()) ambient.current?.chime('bell'); }
     const msg = ev.event === 'announce' ? d.text : ev.event === 'found' ? `Found: ${d.title}` : ev.event === 'moment' && (d.intensity ?? 0) >= 7 ? `${d.title}` : ev.event === 'poll' ? `New poll: ${d.question}` : ev.event === 'milestone' ? `Wonder ${d.n} of ${d.total}: ${d.title}` : '';
-    if (msg) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
+    const pp = prefs.value.pop, kind = ev.event;
+    const allowed = kind === 'found' ? pp.finds : kind === 'moment' ? pp.moments : kind === 'poll' ? pp.polls : pp.news;
+    if (kind === 'milestone') buzz([60, 40, 90]);
+    if (msg && allowed && !quietNow()) { setToast(msg); const id = setTimeout(() => setToast(''), 6000); return () => clearTimeout(id); }
   }, [ev?.at]);
   const [card, setCard] = useState<null | { kind: string; id?: string | number }>(null);
   const [lost, setLost] = useState(false);
@@ -109,7 +115,7 @@ export function App() {
   useEffect(() => { if (!jr) return; sceneRef.current?.replay({ x: jr.x, y: jr.y, trail: jr.trail }); setReplayCard({ id: jr.id, title: jr.title, text: jr.text }); if (window.innerWidth <= 900) setTab(null); }, [jr?.at]);
   useEffect(() => { if (tab) history.replaceState(history.state, '', '#' + tab); else if (!pushed.current) history.replaceState(null, '', location.pathname); }, [tab]);
 
-  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, looking: Looking, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, talk: Talk }[tab ?? ''];
+  const Panel = { feed: Feed, highlights: Highlights, think: Think, inner: Inner, cheer: Cheer, world: WorldTab, journal: Journal, changes: Changes, growth: Growth, dayone: DayOne, story: Story, wrong: Wrong, looking: Looking, settlement: Settlement, knowhow: KnowHow, gallery: Gallery, computer: Computer, visit: Visit, settings: Settings, talk: Talk }[tab ?? ''];
   return (<div class="rapp">
     <div class="stage" ref={host}><div class="namelabel" ref={label} />
       <header class="top">

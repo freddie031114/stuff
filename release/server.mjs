@@ -99246,6 +99246,23 @@ function registerPanel(app2, d2) {
     return { ok: true, frozen: w2.frozen, showScreen: w2.showScreen };
   });
   app2.get("/panel/api/brains", A3, async () => brainsView(r2));
+  let tickSeen = { tick: -1, at: Date.now() };
+  app2.get("/panel/api/needs", A3, async () => {
+    const day2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), alerts = [];
+    const st2 = r2.llm.stats, cap5 = r2.cfg.dailyBudgetUsd;
+    if (cap5 > 0 && st2.costTodayUsd >= cap5 * 0.9) alerts.push({ id: `budget:${day2}`, level: st2.costTodayUsd >= cap5 ? "bad" : "warn", text: `Spend today is $${st2.costTodayUsd.toFixed(2)} of the $${cap5.toFixed(2)} cap.` });
+    if (r2.llm.resting) alerts.push({ id: `rest:${day2}`, level: "warn", text: `It is resting: ${st2.restReason ?? "to save energy"}.` });
+    const tk = r2.engine.tick;
+    if (tk !== tickSeen.tick) tickSeen = { tick: tk, at: Date.now() };
+    const stuck = Math.round((Date.now() - tickSeen.at) / 6e4);
+    if (stuck >= 5 && !runner.paused) alerts.push({ id: `stuck:${day2}`, level: "bad", text: `The world has not moved for ${stuck} minutes.` });
+    if (runner.lastError) alerts.push({ id: `err:${String(runner.lastError).slice(0, 30)}`, level: "warn", text: `Last error: ${String(runner.lastError).slice(0, 120)}` });
+    try {
+      for (const l2 of healthView(r2, runner).lines) if (l2.level === "bad" || l2.level === "warn" && /backup/i.test(l2.label)) alerts.push({ id: `h:${l2.label}:${day2}`, level: l2.level, text: `${l2.label}: ${l2.value}` });
+    } catch {
+    }
+    return { alerts: alerts.slice(0, 6) };
+  });
   app2.get("/panel/api/health", A3, async () => healthView(r2, runner));
   app2.get("/panel/api/notify", A3, async () => {
     const a2 = r2.alerts, p2 = r2.push;

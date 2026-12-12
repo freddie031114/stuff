@@ -7,7 +7,7 @@ export const SECTIONS: Record<string, string> = {
   talk: 'Talk',
   think: 'Watch it think', inner: 'Inner life', journal: 'Journal', changes: 'How I’ve changed', growth: 'Growth', dayone: 'Day one vs now', story: 'Life story', wrong: 'Things I got wrong',
   computer: 'Its computer',
-  settlement: 'Settlement', knowhow: 'Know-how', gallery: 'Gallery', visit: 'Visit',
+  settlement: 'Settlement', knowhow: 'Know-how', gallery: 'Gallery', visit: 'Visit', settings: 'Settings',
 };
 export interface Slot { id: string; icon: string; label: string; direct?: string; groups?: Array<{ title: string; items: string[] }> }
 export const SLOTS: Slot[] = [
@@ -15,7 +15,7 @@ export const SLOTS: Slot[] = [
   { id: 'talk', icon: 'chat', label: 'Talk', direct: 'talk' },
   { id: 'mind', icon: 'mind', label: 'Mind', groups: [{ title: 'Right now', items: ['think', 'inner'] }, { title: 'Looking back', items: ['journal', 'looking'] }] },
   { id: 'computer', icon: 'screen', label: 'Computer', direct: 'computer' },
-  { id: 'more', icon: 'more', label: 'More', groups: [{ title: 'Its world', items: ['settlement', 'knowhow', 'gallery'] }, { title: 'You', items: ['visit'] }] },
+  { id: 'more', icon: 'more', label: 'More', groups: [{ title: 'Its world', items: ['settlement', 'knowhow', 'gallery'] }, { title: 'You', items: ['visit', 'settings'] }] },
 ];
 const PATHS: Record<string, string> = {
   eye: 'M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12zm11-3.2a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z',

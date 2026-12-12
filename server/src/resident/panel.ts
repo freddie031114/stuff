@@ -104,6 +104,19 @@ export function registerPanel(app: FastifyInstance, d: { r: Resident; runner: Re
   });
   app.post<{ Body: { frozen?: boolean; showScreen?: boolean } }>('/panel/api/computer', A, async (req, reply) => { const w = outside.workstation; if (!w) return reply.code(400).send({ error: 'no computer is connected' }); if (typeof req.body?.showScreen === 'boolean') w.setShowScreen(req.body.showScreen); if (typeof req.body?.frozen === 'boolean') { w.queue.length = 0; const ok = await w.freeze(req.body.frozen); if (!ok) return reply.code(502).send({ error: 'the computer did not answer' }); } return { ok: true, frozen: w.frozen, showScreen: w.showScreen }; });
   app.get('/panel/api/brains', A, async () => brainsView(r));
+  // things that need the owner's eyes but are not approvals: budget, rest, backups, services, a stalled world
+  let tickSeen = { tick: -1, at: Date.now() };
+  app.get('/panel/api/needs', A, async () => {
+    const day = new Date().toISOString().slice(0, 10), alerts: { id: string; level: 'warn' | 'bad'; text: string }[] = [];
+    const st = r.llm.stats, cap = r.cfg.dailyBudgetUsd;
+    if (cap > 0 && st.costTodayUsd >= cap * 0.9) alerts.push({ id: `budget:${day}`, level: st.costTodayUsd >= cap ? 'bad' : 'warn', text: `Spend today is $${st.costTodayUsd.toFixed(2)} of the $${cap.toFixed(2)} cap.` });
+    if (r.llm.resting) alerts.push({ id: `rest:${day}`, level: 'warn', text: `It is resting: ${st.restReason ?? 'to save energy'}.` });
+    const tk = r.engine.tick; if (tk !== tickSeen.tick) tickSeen = { tick: tk, at: Date.now() };
+    const stuck = Math.round((Date.now() - tickSeen.at) / 60000); if (stuck >= 5 && !runner.paused) alerts.push({ id: `stuck:${day}`, level: 'bad', text: `The world has not moved for ${stuck} minutes.` });
+    if (runner.lastError) alerts.push({ id: `err:${String(runner.lastError).slice(0, 30)}`, level: 'warn', text: `Last error: ${String(runner.lastError).slice(0, 120)}` });
+    try { for (const l of healthView(r, runner).lines) if (l.level === 'bad' || (l.level === 'warn' && /backup/i.test(l.label))) alerts.push({ id: `h:${l.label}:${day}`, level: l.level as any, text: `${l.label}: ${l.value}` }); } catch { /* health snapshot not available */ }
+    return { alerts: alerts.slice(0, 6) };
+  });
   app.get('/panel/api/health', A, async () => healthView(r, runner));
   // ---- notifications card
   app.get('/panel/api/notify', A, async () => {
