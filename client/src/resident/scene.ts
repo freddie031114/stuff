@@ -216,11 +216,13 @@ export class ResidentScene {
    * (a windmill and a water wheel turn, a kite hangs on a pole, a music box sits on a stone), shrines (a cairn), traps (a ring of sticks),
    * time capsules (a mound), and the specimen cabinet near the home. All small, instanced-free meshes (a few dozen at most).
    */
-  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean; bridges?: any[]; glow?: { x: number; y: number; r: number } | null; kite?: { x: number; y: number } | null; bowl?: number } | null) {
-    if (!x || !this.terrain) return;
-    const key = JSON.stringify(x); if (key === this.extrasKey) return; this.extrasKey = key;
+  private lastExtras: any = null; private raft: { g: THREE.Group; shore: THREE.Vector3; ride: THREE.Vector3 } | null = null; private boating = false;
+  /** a failed build is retried on the next poll: the key used to be remembered even when drawing threw, so everything after the failure (the raft) never appeared */
+  setExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean; bridges?: any[]; glow?: { x: number; y: number; r: number } | null; kite?: { x: number; y: number } | null; bowl?: number } | null) { if (!x) return; this.lastExtras = x; if (!this.terrain || !this.world) return; const key = JSON.stringify(x); if (key === this.extrasKey) return; try { this.buildExtras(x); } catch (e) { this.extrasKey = ''; console.error('extras', e); } }
+  private buildExtras(x: { marks: any[]; beacons: any[]; machines: any[]; shrines: any[]; traps: any[]; capsules: any[]; specimens: number; raft?: boolean; bridges?: any[]; glow?: { x: number; y: number; r: number } | null; kite?: { x: number; y: number } | null; bowl?: number }) {
+    this.extrasKey = JSON.stringify(x);
     this.extras.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
-    this.extras.clear(); this.spinners = []; this.beaconLights = [];
+    this.extras.clear(); this.raft = null; this.spinners = []; this.beaconLights = [];
     const inside = (a: number, b: number) => a >= 0 && b >= 0 && a < this.W && b < this.H;
     const std = (c: THREE.ColorRepresentation, o: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
     const add = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number, parent: THREE.Object3D = this.extras) => { const me = new THREE.Mesh(g, m); me.position.set(px, py, pz); me.castShadow = true; parent.add(me); return me; };
@@ -241,7 +243,12 @@ export class ResidentScene {
     if (x.raft) {
       const hm = this.world?.places?.home ?? { x: this.W / 2, y: this.H / 2 }; let best: { x: number; y: number; d: number } | null = null;
       for (let yy = 0; yy < this.H; yy++) for (let xx = 0; xx < this.W; xx++) if (this.terrain[yy * this.W + xx] === T.Water) { const d = Math.hypot(xx - hm.x, yy - hm.y); if (!best || d < best.d) best = { x: xx, y: yy, d }; }
-      if (best) { const g = new THREE.Group(); g.position.set(best.x + 0.5, -0.3, best.y + 0.5); g.rotation.y = 0.5; this.extras.add(g);
+      if (best) { const g = new THREE.Group(); g.position.set(best.x + 0.5, -0.18, best.y + 0.5); g.rotation.y = 0.5; g.scale.setScalar(1.5); this.extras.add(g);
+        // where it rides: the open-water tile nearest the landing, so "drifting on the raft" is seen as the raft and Kami out on the water
+        const wat = (xx: number, yy: number) => xx >= 0 && yy >= 0 && xx < this.W && yy < this.H && this.terrain[yy * this.W + xx] === T.Water;
+        let ride = { x: best.x, y: best.y, d: 1e9 };
+        for (let yy = best.y - 7; yy <= best.y + 7; yy++) for (let xx = best.x - 7; xx <= best.x + 7; xx++) { let ok = true; for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) if (!wat(xx + dx, yy + dy)) { ok = false; break; } const d = Math.hypot(xx - best.x, yy - best.y); if (ok && d < ride.d) ride = { x: xx, y: yy, d }; }
+        this.raft = { g, shore: new THREE.Vector3(best.x + 0.5, -0.18, best.y + 0.5), ride: new THREE.Vector3(ride.x + 0.5, -0.18, ride.y + 0.5) };
         for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), std('#7a5a3a'), -0.27 + i * 0.18, 0.03, 0, g).rotation.x = Math.PI / 2;
         add(new THREE.BoxGeometry(0.7, 0.03, 0.12), std('#a07a4a'), 0, 0.12, 0.18, g); add(new THREE.BoxGeometry(0.7, 0.03, 0.12), std('#a07a4a'), 0, 0.12, -0.18, g); }
     }
@@ -430,6 +437,9 @@ export class ResidentScene {
     this.lastState = s; this.setTone(((s as any).tone ?? 'calm')); this.setSky((s as any).sky?.kind ?? null);
     this.rebuildBody(s.form);
     this.target.set(s.x + 0.5, this.h(Math.round(s.x), Math.round(s.y)), s.y + 0.5);
+    // what it is doing is what you see: on a boat turn it is out on the raft, on the water
+    this.boating = !!this.raft && /^boat\b/i.test(String(s.intent ?? '')) && this.raft.ride.distanceTo(this.raft.shore) > 0.5;
+    if (this.boating && this.raft) this.target.set(this.raft.ride.x, -0.12, this.raft.ride.z);
     // the very first state: frame the body at once (the camera would otherwise glide in from the middle of the map and the first frame shows only ground)
     if (!this.framed) { this.framed = true; const d = this.target.clone().sub(this.controls.target); this.controls.target.add(d); this.camera.position.add(d); this.body.position.set(this.target.x, this.target.y, this.target.z); }
     if (s.time.season !== this.season && this.terrainMesh) { this.buildTerrain(); this.buildObjects(); }
@@ -439,10 +449,11 @@ export class ResidentScene {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     const s = this.lastState;
+    if (this.raft) { const to = this.boating ? this.raft.ride : this.raft.shore; this.raft.g.position.x += (to.x - this.raft.g.position.x) * Math.min(1, dt * 0.8); this.raft.g.position.z += (to.z - this.raft.g.position.z) * Math.min(1, dt * 0.8); this.raft.g.position.y = -0.18 + (this.reduceMotion ? 0 : Math.sin(t * 1.3) * 0.03); this.raft.g.rotation.z = this.reduceMotion ? 0 : Math.sin(t * 1.1) * 0.04; }
     // body
     const near = (v: THREE.Vector3) => ({ x: v.x, z: v.z });
     this.rig.tick(dt, t, {
-      tx: this.target.x, tz: this.target.z, groundY: (x, z) => this.h(Math.max(0, Math.min(this.W - 1, Math.round(x - 0.5))), Math.max(0, Math.min(this.H - 1, Math.round(z - 0.5)))),
+      tx: this.target.x, tz: this.target.z, groundY: (x, z) => this.boating ? 0 : this.h(Math.max(0, Math.min(this.W - 1, Math.round(x - 0.5))), Math.max(0, Math.min(this.H - 1, Math.round(z - 0.5)))),
       status: s?.status ?? 'idle', tone: this.tone, weather: s?.weather ?? 'clear', season: s?.time.season ?? 'spring', hour: s?.time.hour ?? 12, daylight: s?.time.daylight ?? 1,
       energy: s?.needs.energy ?? 70, warmth: s?.needs.warmth ?? 70, minNeed: s ? Math.min(...['hunger', 'thirst', 'energy', 'warmth', 'health'].map((k) => s.needs[k] ?? 100)) : 100,
       carrying: !!s && Object.values(s.inventory).some((n) => n > 0),
