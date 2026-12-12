@@ -145,8 +145,8 @@ var init_router = __esm({
     FREE_PLAN = {
       chains: {
         // "@0.5" = may use at most half of that model's daily quota, spread evenly over the day (so a flaky tier 1 cannot burn tier 2)
-        routine: ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite@0.95", "gemma-4-31b-it"],
-        // 31B answers in ~45 s, far past a turn's 18 s deadline, so it is the last resort; flash-lite (about 0.5 s) is the second
+        routine: ["gemini-3.5-flash-lite@0.95", "gemma-4-26b-a4b-it", "gemma-4-31b-it"],
+        // measured: a real turn prompt takes Gemma 26B ~16 s and trips its 15k tokens/minute limit; flash-lite answers in ~0.5 s, so it leads and Gemma takes the overflow
         // a deliberate multi-step planning turn every so often: tier 2, and if that is busy the world-loop models do it instead (never the scarce tier 3)
         plan: ["gemini-3.5-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"],
         reflect: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
