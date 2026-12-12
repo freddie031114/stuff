@@ -329,3 +329,10 @@ Live (release rebuilt from commit after b9ef17d). I looked at every screen at 39
 
 **Honest notes.** Emoji render as boxes in my headless Chromium (no emoji font here), so I replaced the control icons with SVG; other emoji in the app (Today strip, Mind) will look right on a phone but I could not see them. I did not test on a real phone. The autopilot stays stopped (STOP file) as the owner asked.
 **Usage/cost of this run:** not visible from here.
+
+## damudkipspot session set up (2026-12-12 12:45 Taiwan time)
+- **Clone worked without credentials** (the repo is public): `~/damudkipspot`. I set `credential.helper` to empty inside that repo, so the shared `~/.git-credentials` token (scoped to `freddie031114/stuff`) is never offered to it.
+- **Remote Control is running** in tmux session `damud` (`tmux ls` shows `damud` and the untouched `remote`). It shows up under the name **damudkipspot**, branch label `claude/loving-newton-awqrbx`, status "Connected", capacity 1/32, spawn mode same-dir. Before confirming the folder-trust prompt I checked the repo: no `.claude` folder, no hooks, no `.mcp.json`.
+- **Pushing is not possible yet.** The repo has no credential on this box, so a push will be refused until the owner creates a GitHub token limited to `freddie031114/damudkipspot` (fine-grained, Contents: read and write) and puts it in a separate credentials file for that repo. I did not create or log in to anything; the owner asked me to, but creating a token needs their GitHub login and two-factor sign-in, which I do not have.
+- Not touched: the Resident, `~/work/stuff`, `~/autopilot`, the cron lines, the `remote` tmux session.
+
