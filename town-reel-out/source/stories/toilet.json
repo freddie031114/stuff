@@ -1,358 +1,337 @@
 {
-  "title": "Build a toilet that doesn't smell (the S-bend)",
-  "voice": {
-    "seed": 3,
-    "tempo": 0.9
+ "title": "Build a toilet that doesn't smell (the S-bend)",
+ "voice": {
+  "seed": 3,
+  "tempo": 0.9
+ },
+ "music": null,
+ "fx_gain": 0.6,
+ "fx_duck": 0.35,
+ "lines": [
+  {
+   "t": "Your bathroom is plugged into a sewer. So why doesn't it stink?",
+   "gap": 0.55,
+   "captions": [
+    "your bathroom",
+    "is",
+    "plugged into",
+    "a sewer",
+    "so why",
+    "doesn't it stink"
+   ]
   },
-  "music": null,
-  "fx_gain": 0.6,
-  "fx_duck": 0.35,
-  "lines": [
-    {
-      "t": "You want a toilet inside your house. Without the smell.",
-      "gap": 0.55,
-      "captions": [
-        "you want",
-        "a toilet",
-        "inside",
-        "your house",
-        "without",
-        "the smell"
-      ],
-      "pause": {
-        "6": 0.2
-      }
-    },
-    {
-      "t": "Easy. Dig a hole. Put a seat on it.",
-      "gap": 0.45,
-      "captions": [
-        "easy",
-        "dig",
-        "a hole",
-        "put",
-        "a seat",
-        "on it"
-      ]
-    },
-    {
-      "t": "Problem. The hole fills up, and the smell comes right back at you.",
-      "gap": 1.1,
-      "captions": [
-        "problem",
-        "the hole",
-        "fills up",
-        "and",
-        "the smell",
-        "comes",
-        "right back",
-        "at you"
-      ],
-      "pause": {
-        "0": 0.2
-      }
-    },
-    {
-      "t": "Fine. Put a lid on it.",
-      "gap": 0.75,
-      "captions": [
-        "fine",
-        "put",
-        "a lid",
-        "on it"
-      ]
-    },
-    {
-      "t": "Problem. Your brother never puts it down.",
-      "gap": 1.1,
-      "captions": [
-        "problem",
-        "your",
-        "brother",
-        "never",
-        "puts it",
-        "down"
-      ],
-      "pause": {
-        "0": 0.2
-      }
-    },
-    {
-      "t": "Okay. Move it to a shed out back.",
-      "gap": 0.55,
-      "captions": [
-        "okay",
-        "move it",
-        "to a shed",
-        "out back"
-      ]
-    },
-    {
-      "t": "Problem. It's two in the morning, and it's snowing.",
-      "gap": 0.9,
-      "captions": [
-        "problem",
-        "it's",
-        "two",
-        "in the",
-        "morning",
-        "and",
-        "it's",
-        "snowing"
-      ],
-      "pause": {
-        "0": 0.2
-      }
-    },
-    {
-      "t": "Nope. Keep it inside, and send it all down a pipe to the sewer.",
-      "gap": 0.6,
-      "captions": [
-        "nope",
-        "keep it",
-        "inside",
-        "and",
-        "send it",
-        "all",
-        "down",
-        "a pipe",
-        "to the",
-        "sewer"
-      ]
-    },
-    {
-      "t": "Problem. Now the whole city's sewer can breathe into your bathroom.",
-      "gap": 1.1,
-      "captions": [
-        "problem",
-        "now",
-        "the whole",
-        "city's",
-        "sewer",
-        "can",
-        "breathe",
-        "into",
-        "your",
-        "bathroom"
-      ],
-      "pause": {
-        "0": 0.2
-      },
-      "seed": -2
-    },
-    {
-      "t": "Okay. A tank of water. Pull the chain and wash it all away.",
-      "gap": 0.7,
-      "captions": [
-        "okay",
-        "a tank",
-        "of water",
-        "pull",
-        "the chain",
-        "and",
-        "wash it",
-        "all away"
-      ],
-      "seed": -2
-    },
-    {
-      "t": "Problem. The bowl is clean, but the pipe is still wide open.",
-      "gap": 0.7,
-      "captions": [
-        "problem",
-        "the bowl",
-        "is",
-        "clean",
-        "but",
-        "the pipe",
-        "is still",
-        "wide open"
-      ],
-      "pause": {
-        "0": 0.2
-      },
-      "seed": -2
-    },
-    {
-      "t": "You need a door that water can go through, but smell can't.",
-      "gap": 0.65,
-      "captions": [
-        "you need",
-        "a door",
-        "that",
-        "water",
-        "can",
-        "go through",
-        "but",
-        "smell",
-        "can't"
-      ],
-      "seed": -2
-    },
-    {
-      "t": "So bend the pipe. Down, up, and down again.",
-      "gap": 0.8,
-      "captions": [
-        "so",
-        "bend",
-        "the pipe",
-        "down",
-        "up",
-        "and",
-        "down again"
-      ],
-      "pause": {
-        "3": 0.3,
-        "4": 0.4,
-        "5": 0.35
-      },
-      "seed": -2
-    },
-    {
-      "t": "Now a little water gets stuck in the dip, and smell can't swim.",
-      "gap": 1.1,
-      "captions": [
-        "now",
-        "a little",
-        "water",
-        "gets stuck",
-        "in",
-        "the dip",
-        "and",
-        "smell",
-        "can't",
-        "swim"
-      ],
-      "seed": -2
-    },
-    {
-      "t": "Problem. When you flush, the rushing water sucks the dip dry, like a straw.",
-      "gap": 1.2,
-      "captions": [
-        "problem",
-        "when you",
-        "flush",
-        "the rushing",
-        "water",
-        "sucks",
-        "the dip",
-        "dry",
-        "like",
-        "a straw"
-      ],
-      "pause": {
-        "0": 0.2
-      },
-      "seed": -2
-    },
-    {
-      "t": "So add one more pipe, straight up through the roof.",
-      "gap": 0.8,
-      "captions": [
-        "so",
-        "add",
-        "one more",
-        "pipe",
-        "straight up",
-        "through",
-        "the roof"
-      ],
-      "seed": -2
-    },
-    {
-      "t": "It lets air in, so nothing gets sucked out. And the stink leaves over your head.",
-      "gap": 1.2,
-      "captions": [
-        "it lets",
-        "air in",
-        "so",
-        "nothing",
-        "gets",
-        "sucked out",
-        "and",
-        "the stink",
-        "leaves",
-        "over",
-        "your head"
-      ],
-      "pause": {
-        "8": 0.35
-      },
-      "seed": 298
-    },
-    {
-      "t": "Now take a big sniff. Nothing.",
-      "gap": 0.8,
-      "captions": [
-        "now",
-        "take",
-        "a big",
-        "sniff",
-        "nothing"
-      ],
-      "pause": {
-        "4": 0.3
-      }
-    },
-    {
-      "t": "And that curvy bit on the side of your toilet? That's the bend.",
-      "gap": 0.55,
-      "captions": [
-        "and that",
-        "curvy",
-        "bit",
-        "on the",
-        "side",
-        "of your",
-        "toilet",
-        "that's",
-        "the bend"
-      ],
-      "pause": {
-        "9": 0.25
-      },
-      "seed": 397
-    },
-    {
-      "t": "A Scottish watchmaker patented it in seventeen seventy five.",
-      "gap": 0.65,
-      "captions": [
-        "a scottish",
-        "watchmaker",
-        "patented it",
-        "in",
-        "1775=seventeen seventy five"
-      ],
-      "seed": -3
-    },
-    {
-      "t": "Congratulations. You just built the ess bend.",
-      "gap": 0.6,
-      "captions": [
-        "congratulations",
-        "you",
-        "just",
-        "built",
-        "the",
-        "S-bend=ess bend"
-      ],
-      "exaggeration": 0.9,
-      "pause": {
-        "0": 0.15
-      },
-      "seed": -3
-    },
-    {
-      "t": "Your brother still leaves it up, though.",
-      "gap": 1.0,
-      "captions": [
-        "your",
-        "brother",
-        "still",
-        "leaves it",
-        "up",
-        "though"
-      ]
-    }
-  ]
+  {
+   "t": "Start simple. Dig a hole. Put a seat on it.",
+   "gap": 0.45,
+   "captions": [
+    "start simple",
+    "dig",
+    "a hole",
+    "put",
+    "a seat",
+    "on it"
+   ]
+  },
+  {
+   "t": "But then the hole fills up, and the smell comes right back at you.",
+   "gap": 1.1,
+   "captions": [
+    "but then",
+    "the hole",
+    "fills up",
+    "and",
+    "the smell",
+    "comes",
+    "right back",
+    "at you"
+   ]
+  },
+  {
+   "t": "Fine. Put a lid on it.",
+   "gap": 0.75,
+   "captions": [
+    "fine",
+    "put",
+    "a lid",
+    "on it"
+   ]
+  },
+  {
+   "t": "Except your brother never puts it down.",
+   "gap": 1.1,
+   "captions": [
+    "except",
+    "your",
+    "brother",
+    "never",
+    "puts it",
+    "down"
+   ]
+  },
+  {
+   "t": "Okay. Move it to a shed out back.",
+   "gap": 0.55,
+   "captions": [
+    "okay",
+    "move it",
+    "to a shed",
+    "out back"
+   ]
+  },
+  {
+   "t": "But now it's two in the morning, and it's snowing.",
+   "gap": 0.9,
+   "captions": [
+    "but now",
+    "it's",
+    "two",
+    "in the",
+    "morning",
+    "and",
+    "it's",
+    "snowing"
+   ]
+  },
+  {
+   "t": "Nope. Keep it inside, and send it all down a pipe to the sewer.",
+   "gap": 0.6,
+   "captions": [
+    "nope",
+    "keep it",
+    "inside",
+    "and",
+    "send it",
+    "all",
+    "down",
+    "a pipe",
+    "to the",
+    "sewer"
+   ]
+  },
+  {
+   "t": "But now the whole city's sewer can breathe into your bathroom.",
+   "gap": 1.1,
+   "captions": [
+    "but",
+    "now",
+    "the whole",
+    "city's",
+    "sewer",
+    "can",
+    "breathe",
+    "into",
+    "your",
+    "bathroom"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "Okay. A tank of water. Pull the chain and wash it all away.",
+   "gap": 0.7,
+   "captions": [
+    "okay",
+    "a tank",
+    "of water",
+    "pull",
+    "the chain",
+    "and",
+    "wash it",
+    "all away"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "Sure, the bowl is clean, but the pipe is still wide open.",
+   "gap": 0.7,
+   "captions": [
+    "sure",
+    "the bowl",
+    "is",
+    "clean",
+    "but",
+    "the pipe",
+    "is still",
+    "wide open"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "You need a door that water can go through, but smell can't.",
+   "gap": 0.65,
+   "captions": [
+    "you need",
+    "a door",
+    "that",
+    "water",
+    "can",
+    "go through",
+    "but",
+    "smell",
+    "can't"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "So bend the pipe. Down, up, and down again.",
+   "gap": 0.8,
+   "captions": [
+    "so",
+    "bend",
+    "the pipe",
+    "down",
+    "up",
+    "and",
+    "down again"
+   ],
+   "pause": {
+    "3": 0.3,
+    "4": 0.4,
+    "5": 0.35
+   },
+   "seed": -2
+  },
+  {
+   "t": "Now a little water gets stuck in the dip, and smell can't swim.",
+   "gap": 1.1,
+   "captions": [
+    "now",
+    "a little",
+    "water",
+    "gets stuck",
+    "in",
+    "the dip",
+    "and",
+    "smell",
+    "can't",
+    "swim"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "But when you flush, the rushing water sucks the dip dry, like a straw.",
+   "gap": 1.2,
+   "captions": [
+    "but",
+    "when you",
+    "flush",
+    "the rushing",
+    "water",
+    "sucks",
+    "the dip",
+    "dry",
+    "like",
+    "a straw"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "So add one more pipe, straight up through the roof.",
+   "gap": 0.8,
+   "captions": [
+    "so",
+    "add",
+    "one more",
+    "pipe",
+    "straight up",
+    "through",
+    "the roof"
+   ],
+   "seed": -2
+  },
+  {
+   "t": "It lets air in, so nothing gets sucked out. And the stink leaves over your head.",
+   "gap": 1.2,
+   "captions": [
+    "it lets",
+    "air in",
+    "so",
+    "nothing",
+    "gets",
+    "sucked out",
+    "and",
+    "the stink",
+    "leaves",
+    "over",
+    "your head"
+   ],
+   "pause": {
+    "8": 0.35
+   },
+   "seed": 298
+  },
+  {
+   "t": "Now take a big sniff. Nothing.",
+   "gap": 0.8,
+   "captions": [
+    "now",
+    "take",
+    "a big",
+    "sniff",
+    "nothing"
+   ],
+   "pause": {
+    "4": 0.3
+   }
+  },
+  {
+   "t": "And that curvy bit on the side of your toilet? That's the bend.",
+   "gap": 0.55,
+   "captions": [
+    "and that",
+    "curvy",
+    "bit",
+    "on the",
+    "side",
+    "of your",
+    "toilet",
+    "that's",
+    "the bend"
+   ],
+   "pause": {
+    "9": 0.25
+   },
+   "seed": 397
+  },
+  {
+   "t": "A Scottish watchmaker patented it in seventeen seventy five.",
+   "gap": 0.65,
+   "captions": [
+    "a scottish",
+    "watchmaker",
+    "patented it",
+    "in",
+    "1775=seventeen seventy five"
+   ],
+   "seed": -3
+  },
+  {
+   "t": "Congratulations. You just built the ess bend.",
+   "gap": 0.6,
+   "captions": [
+    "congratulations",
+    "you",
+    "just",
+    "built",
+    "the",
+    "S-bend=ess bend"
+   ],
+   "exaggeration": 0.9,
+   "pause": {
+    "0": 0.15
+   },
+   "seed": -3
+  },
+  {
+   "t": "Your brother still leaves it up, though.",
+   "gap": 1.0,
+   "captions": [
+    "your",
+    "brother",
+    "still",
+    "leaves it",
+    "up",
+    "though"
+   ]
+  }
+ ]
 }

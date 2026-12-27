@@ -901,14 +901,14 @@ function hud(t: number, w: Times): Hud {
   const end = w.s(0, 4) + 0.35;
   return {
     meter: { label: "SMELL", value, bump },
-    title: t < end + 0.25 ? { top: "A TOILET THAT", bottom: "DOESN'T SMELL", alpha: 1 - clamp((t - end) / 0.25), scale: 1 + 0.06 * Math.max(0, 1 - t / 0.25) } : undefined,
+    title: t < end + 0.25 ? { top: "WHY DOESN'T", bottom: "IT STINK?", alpha: 1 - clamp((t - end) / 0.25), scale: 1 + 0.06 * Math.max(0, 1 - t / 0.25) } : undefined,
   };
 }
 
 const video: VideoDef<S> = {
   id: "toilet",
   data,
-  hot: ["s-bend", "the bend", "1775", "congratulations", "the smell", "smell", "the dip", "the roof", "down", "up", "down again"],
+  hot: ["doesn't it stink", "a sewer", "s-bend", "the bend", "1775", "congratulations", "the smell", "smell", "the dip", "the roof", "down", "up", "down again"],
   alarm: ["problem"],
   captionY: 0.715,
   build: build as unknown as (root: THREE.Group) => S,
