@@ -16,6 +16,7 @@ from synth import SR, SFX, Track
 FFMPEG = os.environ.get("FFMPEG") or next((f for f in [os.path.join(ROOT, "..", "bin", "ffmpeg")] if os.path.exists(f)), "ffmpeg")
 TRACK = os.environ.get("MUSIC_TRACK", os.path.join(ROOT, "..", "song", "sethron.wav"))
 FX_GAIN = 0.42
+MUSIC_DB = -5.0  # the whole song, on top of the cue levels
 # how loud each effect sits relative to the others
 TRIM = {"growl": 0.85, "howl": 0.8, "rip": 0.8, "crash": 1.0, "laugh": 1.3, "whisper": 2.2, "hum": 0.8, "steps": 1.2, "wind": 0.8,
         "crowd": 0.6, "heartbeat": 1.25, "whoosh": 1.6, "swish": 0.8, "creak": 0.9, "click": 1.4}
@@ -104,7 +105,7 @@ def song_bed(n, data, voice):
         seg = song[int(start * SR):int(start * SR) + (j - i)].copy()
         if len(seg) < j - i:
             seg = np.pad(seg, ((0, j - i - len(seg)), (0, 0)))
-        seg *= 10 ** ((reference + level - loudness(seg)) / 20)
+        seg *= 10 ** ((reference + level + MUSIC_DB - loudness(seg)) / 20)
         k = min(len(seg), max(1, int(fin * SR)))
         seg[:k] *= np.linspace(0, 1, k)[:, None]
         k = min(len(seg), max(1, int(fout * SR)))
