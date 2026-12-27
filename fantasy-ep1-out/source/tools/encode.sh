@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Encode the JPEG frames once, lay both mixes under them, check the result and make the motion sheet:
 #   node tools/frames.mjs <id> && tools/encode.sh <id>   ->  out/final/<id>.mp4, <id>-no-music.mp4, <id>-motion.jpg
+# VIDEO=silent.mp4 tools/encode.sh <id> uses a picture that was rendered and encoded on another machine
 set -e
 cd "$(dirname "$0")/.."
 FFMPEG="${FFMPEG:-$PWD/../bin/ffmpeg}"
@@ -9,10 +10,15 @@ frames="${FRAMES:-$out/frames}"
 full="out/final/$id.mp4"; dry="out/final/$id-no-music.mp4"
 # Chrome's JPEGs are full-range BT.601; players expect limited-range BT.709
 to709="scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p"
-"$FFMPEG" -y -v error -framerate 30 -i "$frames/%04d.jpg" -i "$out/mix.wav" -map 0:v -map 1:a -vf "$to709" \
-  -c:v libx264 -preset slow -crf 18 -maxrate 5400k -bufsize 10800k -profile:v high \
-  -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \
-  -c:a aac -b:a 192k -af apad -shortest -movflags +faststart "$full"
+if [ -n "$VIDEO" ]; then
+  # a picture already encoded elsewhere (same settings as below): only add the sound
+  "$FFMPEG" -y -v error -i "$VIDEO" -i "$out/mix.wav" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -af apad -shortest -movflags +faststart "$full"
+else
+  "$FFMPEG" -y -v error -framerate 30 -i "$frames/%04d.jpg" -i "$out/mix.wav" -map 0:v -map 1:a -vf "$to709" \
+    -c:v libx264 -preset slow -crf 18 -maxrate 5400k -bufsize 10800k -profile:v high \
+    -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \
+    -c:a aac -b:a 192k -af apad -shortest -movflags +faststart "$full"
+fi
 "$FFMPEG" -y -v error -i "$full" -i "$out/mix_nomusic.wav" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -af apad -shortest -movflags +faststart "$dry"
 for f in "$full" "$dry"; do
   echo "== $f ($(du -h "$f" | cut -f1))"

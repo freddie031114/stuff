@@ -1,6 +1,6 @@
 # SHADOWLESS: episode 1, "The Empty Boy"
 
-A vertical 1080x1920 story video, made entirely in code (Remotion + three.js, rendered on a CPU).
+A vertical 1080x1920 story video at 30 fps, made entirely in code (Remotion + three.js).
 
 | file | what it is |
 |---|---|
@@ -18,11 +18,11 @@ cd source
 npm install
 python audio/tts.py ep1        # Chatterbox + torchaudio; needs assets/adam_ref.wav (from the kit)
 node tools/cues.mjs ep1
-node tools/frames.mjs ep1      # set FRAMES/OUT to render elsewhere
+node tools/frames.mjs ep1      # CPU renderer by default; GL=angle-egl uses a GPU, OUT= writes elsewhere
 python audio/laugh.py ep1
 MUSIC_STEM=/path/to/instrumental.wav python audio/mix.py ep1
 python audio/mix.py ep1 --no-music
-tools/encode.sh ep1
+tools/encode.sh ep1            # or VIDEO=silent.mp4 tools/encode.sh ep1 for a picture encoded elsewhere
 ```
 
 Not included: the song and the voice reference. The song is "MONTAGEM SETHRON (ALT VERSION ULTRA SLOWED)" by

@@ -37,7 +37,7 @@ A harvest town of timber houses around one square, a fountain and a tall church.
 ## Where the arc goes (season one, eight episodes)
 
 1. **The Empty Boy.** The fair, the trade, the face under the hat.
-2. **The Night He Was Born.** Why Wren cut him.
+2. **The Night He Was Born.** Why Wren cut his shadow off.
 3. **Borrowed.** The baker lends Milo her bear for ninety seconds. He finds out what an empty boy is good for.
 4. **The Hunter.** Soren comes back for shadows, and the first one on his list is Wren's.
 5. **The Sleeping Street.** Half of Candlemoor is down. Nia, awake because of the bargain, follows her brother.
