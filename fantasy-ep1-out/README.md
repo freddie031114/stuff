@@ -9,6 +9,7 @@ A vertical 1080x1920 story video at 30 fps, made entirely in code (Remotion + th
 | `shadowless-ep1-motion.jpg` | two frames a second, stamped with the time |
 | `script.md` | narration with timings, shot by shot |
 | `series-bible.md` | world, characters, season arc, how episode 2 opens |
+| `next-episode.md` | feedback on episode 1 and the volume settings to keep |
 | `source/` | everything needed to rebuild it |
 
 ## Rebuild
