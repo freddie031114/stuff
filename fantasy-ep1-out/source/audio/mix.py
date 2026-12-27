@@ -1,4 +1,4 @@
-"""Narration + the reference reel's song + synthesized effects, to -14 LUFS.
+"""Narration + the reference reel's song + synthesized effects, to -12 LUFS with the narrator well in front.
 
 python audio/mix.py <id> [--no-music]
 
@@ -16,7 +16,9 @@ from synth import SR, SFX, Track
 FFMPEG = os.environ.get("FFMPEG") or next((f for f in [os.path.join(ROOT, "..", "bin", "ffmpeg")] if os.path.exists(f)), "ffmpeg")
 TRACK = os.environ.get("MUSIC_TRACK", os.path.join(ROOT, "..", "song", "sethron.wav"))
 FX_GAIN = 0.42
-MUSIC_DB = -5.0  # the whole song, on top of the cue levels
+MUSIC_DB = -3.0  # the whole song, on top of the cue levels
+VOICE_DB = 4.0   # the narrator, against the music and effects
+LOUDNESS = -12.0  # of the finished mix, LUFS
 # how loud each effect sits relative to the others
 TRIM = {"growl": 0.85, "howl": 0.8, "rip": 0.8, "crash": 1.0, "laugh": 1.3, "whisper": 2.2, "hum": 0.8, "steps": 1.2, "wind": 0.8,
         "crowd": 0.6, "heartbeat": 1.25, "whoosh": 1.6, "swish": 0.8, "creak": 0.9, "click": 1.4}
@@ -122,6 +124,28 @@ def song_bed(n, data, voice):
     return low * (1 - 0.35 * talking) + mid * (1 - 0.72 * talking) + high * (1 - 0.45 * talking)
 
 
+def narration(voice, data):
+    """The narrator brought forward: quiet lines lifted towards the rest, presence for phone speakers and gentle
+    compression, then VOICE_DB louder than the fitted reading."""
+    lines = {}
+    for w in data["words"]:
+        lines.setdefault(w["id"], []).append(w)
+    lines = list(lines.values())
+    mono = voice.mean(1)
+    level = np.array([loudness(mono[int(max(0, ws[0]["s"] - 0.1) * SR): int((ws[-1]["e"] + 0.25) * SR)]) for ws in lines])
+    lift = np.clip(0.7 * (np.median(level) - level), -3.0, 5.0)
+    at = np.maximum.accumulate([t for ws in lines for t in (ws[0]["s"] - 0.02, ws[-1]["e"] + 0.02)])
+    curve = 10 ** (np.interp(np.arange(len(voice)) / SR, at, np.repeat(lift, 2)) / 20)
+    shape = ("highpass=f=80,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=0.09:ratio=3:attack=5:release=120:knee=4,"
+             "alimiter=limit=0.95:attack=3:release=60:level=false:latency=1")
+    raw = (voice * curve[:, None]).astype(np.float32).tobytes()
+    p = subprocess.run([FFMPEG, "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0", "-af", shape,
+                        "-f", "f32le", "-ar", str(SR), "-ac", "2", "pipe:1"], input=raw, capture_output=True, check=True)
+    out = np.frombuffer(p.stdout, dtype=np.float32).reshape(-1, 2).astype(np.float64)
+    out = np.pad(out, ((0, max(0, len(voice) - len(out))), (0, 0)))[:len(voice)]
+    return out * 10 ** ((loudness(mono) + VOICE_DB - loudness(out.mean(1))) / 20)
+
+
 def soft(x, knee=0.72):
     over = np.abs(x) > knee
     x[over] = np.sign(x[over]) * (knee + (1 - knee) * np.tanh((np.abs(x[over]) - knee) / (1 - knee)))
@@ -156,25 +180,25 @@ def main(vid, music_on=True):
         used += 1
 
     talking = np.clip(envelope(voice.mean(1), 0.02, 0.25) / 0.07, 0, 1)[:, None]
-    mix = voice + long.a[:n] * (1 - 0.58 * talking) + hits.a[:n] * (1 - 0.3 * talking)
+    rest = long.a[:n] * (1 - 0.58 * talking) + hits.a[:n] * (1 - 0.3 * talking)
     if music_on:
-        mix = mix + song_bed(n, data, voice.mean(1))
-    mix = soft(mix)
+        rest = rest + song_bed(n, data, voice.mean(1))
+    mix = soft(rest) + narration(voice, data)
     fade = int(0.35 * SR)
     mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
 
     name = "mix" if music_on else "mix_nomusic"
     pre = f"{out}/{name}_pre.wav"
     sf.write(pre, mix, SR, subtype="FLOAT")
-    # one fixed gain to -14 LUFS with a peak limiter (no riding of the level, so the balance stays as mixed)
-    gain = -14.0 - measure(pre)[0]
+    # one fixed gain to the target with a peak limiter (no riding of the level, so the balance stays as mixed)
+    gain = LOUDNESS - measure(pre)[0]
     for _ in range(3):
-        af = f"volume={gain:.2f}dB,aresample=192000,alimiter=limit=0.8:attack=4:release=80:level=false,aresample={SR}"
+        af = f"volume={gain:.2f}dB,aresample=192000,alimiter=limit=0.8:attack=4:release=80:level=false:latency=1,aresample={SR}"
         subprocess.run([FFMPEG, "-y", "-v", "error", "-i", pre, "-af", af, "-c:a", "pcm_s16le", f"{out}/{name}.wav"], check=True)
         lufs, peak = measure(f"{out}/{name}.wav")
-        if abs(lufs + 14.0) < 0.15:
+        if abs(lufs - LOUDNESS) < 0.15:
             break
-        gain += -14.0 - lufs
+        gain += LOUDNESS - lufs
     os.remove(pre)
     print(f"{out}/{name}.wav  {data['dur']:.1f}s  {used} effects  {lufs:.1f} LUFS  true peak {peak:.1f} dB")
 

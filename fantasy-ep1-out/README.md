@@ -4,7 +4,7 @@ A vertical 1080x1920 story video at 30 fps, made entirely in code (Remotion + th
 
 | file | what it is |
 |---|---|
-| `shadowless-ep1.mp4` | the episode, narration + music + effects, mastered to -14 LUFS |
+| `shadowless-ep1.mp4` | the episode, narration + music + effects, mastered to -12 LUFS, narrator well in front |
 | `shadowless-ep1-no-music.mp4` | the same without the song, to add the sound inside the app |
 | `shadowless-ep1-motion.jpg` | two frames a second, stamped with the time |
 | `script.md` | narration with timings, shot by shot |
