@@ -12,7 +12,7 @@ from fractions import Fraction
 from scipy.signal import resample_poly, fftconvolve, butter, sosfilt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FFMPEG = os.path.join(ROOT, "..", "bin", "ffmpeg")
+FFMPEG = os.environ.get("FFMPEG") or next((f for f in [os.path.join(ROOT, "..", "bin", "ffmpeg")] if os.path.exists(f)), "ffmpeg")
 SR = 48000
 REF = f"{ROOT}/assets/adam_ref.wav"
 LEVEL = 0.14  # RMS of the voiced samples (the reel's narrator sits about here)

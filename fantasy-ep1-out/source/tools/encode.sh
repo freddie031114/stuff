@@ -5,6 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 FFMPEG="${FFMPEG:-$PWD/../bin/ffmpeg}"
+[ -x "$FFMPEG" ] || FFMPEG=ffmpeg
 id="$1"; out="out/$id"; mkdir -p out/final
 frames="${FRAMES:-$out/frames}"
 full="out/final/$id.mp4"; dry="out/final/$id-no-music.mp4"

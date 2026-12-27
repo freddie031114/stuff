@@ -13,7 +13,7 @@ def clock(t):
 
 
 print(f"# {story['title']}\n")
-print(f"{len(data['words'])} words, {clock(data['dur'])}. Narrator is Milo; quoted lines are pitched for their speaker.\n")
+print(f"{len(data['words'])} words, {clock(data['dur'])}. Milo narrates; Soren and the Lantern Man speak their own quoted lines.\n")
 print("| time | who | line |\n|---|---|---|")
 for line in story["lines"]:
     words = [w for w in data["words"] if w["id"] == line["id"]]

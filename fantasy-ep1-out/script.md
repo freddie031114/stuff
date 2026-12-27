@@ -1,6 +1,6 @@
 # SHADOWLESS, episode 1: The Empty Boy
 
-331 words, 2:09.3. Narrator is Milo; quoted lines are pitched for their speaker.
+331 words, 2:09.3. Milo narrates; Soren and the Lantern Man speak their own quoted lines.
 
 | time | who | line |
 |---|---|---|

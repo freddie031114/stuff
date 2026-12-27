@@ -1,19 +1,20 @@
-"""Narration + the reference reel's song (in bursts, as the reel does it) + synthesized effects, to -14 LUFS.
+"""Narration + the reference reel's song + synthesized effects, to -14 LUFS.
 
 python audio/mix.py <id> [--no-music]
 
-The song is not part of this repository. MUSIC_STEM points at its instrumental stem (the reel's audio with the
-narrator removed by demucs). The no-music version leaves it out, so the sound can be added in the app.
+The song is not part of this repository; MUSIC_TRACK points at a copy of it. The no-music version leaves it out,
+so the sound can be added in the app.
 """
 import json, os, subprocess, sys
 import numpy as np, soundfile as sf
+from scipy.signal import butter, lfilter, sosfilt, sosfiltfilt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "audio"))
 from synth import SR, SFX, Track
 
-FFMPEG = os.path.join(ROOT, "..", "bin", "ffmpeg")
-STEM = os.environ.get("MUSIC_STEM", os.path.join(ROOT, "..", "ref-reel", "sep", "htdemucs", "audio", "no_vocals.wav"))
+FFMPEG = os.environ.get("FFMPEG") or next((f for f in [os.path.join(ROOT, "..", "bin", "ffmpeg")] if os.path.exists(f)), "ffmpeg")
+TRACK = os.environ.get("MUSIC_TRACK", os.path.join(ROOT, "..", "song", "sethron.wav"))
 FX_GAIN = 0.42
 # how loud each effect sits relative to the others
 TRIM = {"growl": 0.85, "howl": 0.8, "rip": 0.8, "crash": 1.0, "laugh": 1.3, "whisper": 2.2, "hum": 0.8, "steps": 1.2, "wind": 0.8,
@@ -26,29 +27,53 @@ LONG = {"growl", "howl", "howl_cut", "hum", "swell", "sub", "heartbeat", "whispe
 
 
 def music_cues(data):
-    """(from, to, seconds into the song, level in dB RMS, fade in, fade out). Gaps are deliberate."""
+    """(from, to, seconds into the song, level, fade in, fade out). Level is dB against the narrator, before ducking.
+
+    The song plays nearly all the way through, its drops placed on the story's hits. The silences are deliberate.
+    Drops of the song: 24.88, 52.80, 80.74 and 117.88 seconds; its first bass comes in at 12.46."""
     w = data["words"]
     line = lambda i: [x for x in w if x["id"] == i]
     s = lambda i, k=0: line(i)[k]["s"]
     e = lambda i, k=-1: line(i)[k]["e"]
+    hurt = s("except", 2) - 0.08                                # "except mine"
+    wolf = s("wolf", 4)
+    train = wolf + (24.88 - 12.46)                              # the first drop, on the training years
+    dark = e("lights", 3) + 0.55
+    charge = s("charged")
+    black = s("black")
     card = e("hello") + 0.55
     return [
-        (0.0, s("onekid") - 0.05, 12.22, -29, 0.01, 0.7),        # the hook: straight into the song
-        (s("onekid"), s("wolf", 5) - 0.02, 22.0, -39, 0.8, 0.1),  # low under the friendship
-        (s("wolf", 5) - 0.05, s("curl"), 138.75, -27, 0.01, 1.2),  # the wolf rises: the drop
-        (s("curl"), s("train") - 0.05, 25.24, -41, 1.2, 0.3),
-        (s("train") - 0.05, s("again") + 0.7, 48.34, -30, 0.05, 0.6),  # eight years
-        (s("fair") - 0.1, s("lights") + 0.55, 14.68, -32, 0.3, 0.04),  # the fair, cut dead with the lights
-        (s("ripped") - 0.05, s("looked") + 0.3, 136.85, -28, 0.4, 1.0),
-        (s("looked") + 0.3, s("what") - 0.1, 25.24, -40, 0.8, 0.5),
-        # nothing under "you don't even have a shadow"
-        (s("took", 4) - 0.05, s("grab") + 0.1, 136.85, -28, 0.02, 0.3),  # he takes the hand
-        (s("grab") - 0.02, s("why") - 0.15, 138.75, -25.5, 0.05, 0.4),  # the fight
-        (s("why") - 0.15, s("brown"), 25.24, -37, 0.6, 0.6),
-        (s("brown"), s("laugh") + 0.1, 29.68, -33, 0.5, 0.05),
-        (s("raised") - 0.1, s("hello", 4) - 0.02, 150.0, -28.5, 2.0, 0.01),  # swells up to the face, then nothing
-        (card + 0.05, data["dur"], 12.22, -31, 0.01, 1.2),
+        (0.0, hurt, 24.88 - 0.2, -1.0, 0.01, 0.12),                                    # the hook: straight into a drop
+        (hurt, wolf, 12.46 - (wolf - hurt), -1.0, 0.4, 0.02),                         # soft melody
+        (wolf, train, 12.46, -1.0, 0.01, 0.02),                                       # the wolf rises with the bass
+        (train, s("fair") - 0.1, 24.88, 0.0, 0.01, 0.5),                             # eight years
+        (s("fair") - 0.1, s("lights") + 0.45, 0.4, -1.0, 0.3, 0.05),                  # the fair, cut dead with the lights
+        (dark, charge, 117.88 - (charge - dark), -2.5, 1.2, 0.02),                    # the man walks in
+        (charge, s("knelt") - 0.2, 117.88, -1.0, 0.01, 0.6),                           # the wolf charges
+        (s("knelt") - 0.2, s("what") - 0.12, 0.2, -2.5, 0.7, 0.08),                   # his offer
+        (s("never") - 0.2, black - (80.74 - 78.0), 8.0, -7.0, 0.8, 0.3),              # nearly nothing after the cruel line
+        (black - (80.74 - 78.0), black, 78.0, -2.0, 0.2, 0.01),                       # the held breath
+        (black, s("why") - 0.15, 80.74, -1.5, 0.01, 0.7),                              # the fight
+        (s("why") - 0.15, s("laugh") + 0.05, 0.3, -1.0, 0.6, 0.05),                   # the promise, his eyes
+        (e("laugh") + 0.6, s("hello") - 0.35, 104.4, -2.0, 2.5, 0.25),                # suspense under the reveal
+        (card - 0.05, data["dur"], 117.83, 2.0, 0.01, 1.0),                           # the drop on the end card
     ]
+
+
+PHONE = butter(2, 150, "highpass", fs=SR, output="sos")
+
+
+def loudness(x):
+    """Level in dB as a phone speaker gives it: no deep bass, ears' weighting (BS.1770), silences not counted."""
+    y = x if x.ndim == 2 else x[:, None]
+    y = sosfilt(PHONE, y, axis=0)
+    y = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1.0, -1.69065929318241, 0.73248077421585], y, axis=0)
+    y = lfilter([1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621], y, axis=0)
+    p = (y ** 2).mean(1)
+    hop = SR // 10
+    blocks = np.array([p[i:i + hop].mean() for i in range(0, max(1, len(p) - hop), hop)])
+    blocks = blocks[blocks > blocks.max() * 0.01]
+    return 10 * np.log10(blocks.mean() + 1e-12)
 
 
 def decode(path):
@@ -69,28 +94,31 @@ def envelope(x, attack=0.03, release=0.3):
 
 
 def song_bed(n, data, voice):
-    song = decode(STEM)
+    song = decode(TRACK)
     bed = np.zeros((n, 2))
-    for a, b, start, db, fin, fout in music_cues(data):
+    reference = loudness(voice)
+    for a, b, start, level, fin, fout in music_cues(data):
         i, j = int(max(0, a) * SR), min(n, int(b * SR))
         if j <= i:
             continue
         seg = song[int(start * SR):int(start * SR) + (j - i)].copy()
         if len(seg) < j - i:
             seg = np.pad(seg, ((0, j - i - len(seg)), (0, 0)))
-        # hold the burst at its level, evening out the song's own build a little
-        ref = np.sqrt(np.mean(seg[: max(SR, len(seg) // 2)] ** 2)) + 1e-9
-        rms = envelope(seg.mean(1), 0.6, 1.2) + 1e-9
-        ride = np.clip((ref / rms) ** 0.5, 0.6, 1.6)
-        seg *= (10 ** (db / 20) / ref) * ride[:, None]
+        seg *= 10 ** ((reference + level - loudness(seg)) / 20)
         k = min(len(seg), max(1, int(fin * SR)))
         seg[:k] *= np.linspace(0, 1, k)[:, None]
         k = min(len(seg), max(1, int(fout * SR)))
         seg[-k:] *= np.linspace(1, 0, k)[:, None]
         bed[i:j] += seg
-    # step back a little while the narrator is talking
-    talking = np.clip(envelope(voice) / 0.07, 0, 1)
-    return bed * (1 - 0.42 * talking)[:, None]
+    # make room for the voice mostly in the middle of the spectrum, so the beat stays audible under it
+    # (it starts to duck just before each word, so first syllables are not buried)
+    ahead = int(0.08 * SR)
+    talking = np.clip(envelope(voice, 0.04, 0.35) / 0.06, 0, 1)
+    talking = np.concatenate([talking[ahead:], np.zeros(ahead)])[:, None]
+    low = sosfiltfilt(butter(2, 220, "lowpass", fs=SR, output="sos"), bed, axis=0)
+    high = sosfiltfilt(butter(2, 4200, "highpass", fs=SR, output="sos"), bed, axis=0)
+    mid = bed - low - high
+    return low * (1 - 0.35 * talking) + mid * (1 - 0.72 * talking) + high * (1 - 0.45 * talking)
 
 
 def soft(x, knee=0.72):
@@ -137,14 +165,24 @@ def main(vid, music_on=True):
     name = "mix" if music_on else "mix_nomusic"
     pre = f"{out}/{name}_pre.wav"
     sf.write(pre, mix, SR, subtype="FLOAT")
-    target = "I=-14:TP=-1.5:LRA=11"
-    probe = subprocess.run([FFMPEG, "-hide_banner", "-i", pre, "-af", f"loudnorm={target}:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
-    m = json.loads(probe[probe.rindex("{"):probe.rindex("}") + 1])
-    two = (f"loudnorm={target}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
-           f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
-    subprocess.run([FFMPEG, "-y", "-v", "error", "-i", pre, "-af", two, "-ar", str(SR), f"{out}/{name}.wav"], check=True)
+    # one fixed gain to -14 LUFS with a peak limiter (no riding of the level, so the balance stays as mixed)
+    gain = -14.0 - measure(pre)[0]
+    for _ in range(3):
+        af = f"volume={gain:.2f}dB,aresample=192000,alimiter=limit=0.8:attack=4:release=80:level=false,aresample={SR}"
+        subprocess.run([FFMPEG, "-y", "-v", "error", "-i", pre, "-af", af, "-c:a", "pcm_s16le", f"{out}/{name}.wav"], check=True)
+        lufs, peak = measure(f"{out}/{name}.wav")
+        if abs(lufs + 14.0) < 0.15:
+            break
+        gain += -14.0 - lufs
     os.remove(pre)
-    print(f"{out}/{name}.wav  {data['dur']:.1f}s  {used} effects  (input {m['input_i']} LUFS)")
+    print(f"{out}/{name}.wav  {data['dur']:.1f}s  {used} effects  {lufs:.1f} LUFS  true peak {peak:.1f} dB")
+
+
+def measure(path):
+    """(integrated loudness in LUFS, true peak in dB)."""
+    probe = subprocess.run([FFMPEG, "-hide_banner", "-i", path, "-af", "loudnorm=print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
+    m = json.loads(probe[probe.rindex("{"):probe.rindex("}") + 1])
+    return float(m["input_i"]), float(m["input_tp"])
 
 
 if __name__ == "__main__":
