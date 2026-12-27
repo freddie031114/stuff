@@ -122,7 +122,9 @@ def main(vid, music_on=True):
         fx.add(cache[name], at, gain * fx_gain)
         used += 1
 
-    mix = voice[:, None] + chant + fx.a[:n]
+    # "fx_duck": how far the effects step back while the narrator is talking, so no word gets lost under one
+    under = 1 - story.get("fx_duck", 0.0) * np.clip(envelope(voice) / 0.06, 0, 1)
+    mix = voice[:, None] + chant + fx.a[:n] * under[:, None]
     if music_on:
         # the story can pull the song down for a moment (a tiny voice, a record scratch)
         level = np.ones(n)

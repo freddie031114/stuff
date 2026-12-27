@@ -79,12 +79,13 @@ export class Stickers {
   /** The camera this frame, set by the director, for labels pinned to the screen. */
   view?: { p: THREE.Vector3; look: THREE.Vector3; fov: number };
   /** Like show(), but at a fixed place on screen whatever the camera does: y from the top (0 to 1), height as a share of the frame. */
-  pin(key: string, text: string, y: number, height: number, age: number, color = "#ffffff", stroke = "#111111", bg?: string) {
+  pin(key: string, text: string, y: number, height: number, age: number, color = "#ffffff", stroke = "#111111", bg?: string, x = 0.5) {
     if (age < 0 || !this.view) return;
     const { p, look, fov } = this.view, d = 6, half = Math.tan((fov * Math.PI) / 360) * d;
     const ahead = look.clone().sub(p).normalize();
     const up = ahead.clone().cross(new THREE.Vector3(0, 1, 0)).normalize().cross(ahead);
-    const pos = p.clone().addScaledVector(ahead, d).addScaledVector(up, half * (1 - 2 * y));
+    const right = ahead.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+    const pos = p.clone().addScaledVector(ahead, d).addScaledVector(up, half * (1 - 2 * y)).addScaledVector(right, half * (9 / 16) * (2 * x - 1));
     this.show(key, text, pos, height * 2 * half, age, color, stroke, bg);
   }
   hide() { this.pool.forEach((s) => (s.visible = false)); }

@@ -6,6 +6,7 @@
   },
   "music": null,
   "fx_gain": 0.6,
+  "fx_duck": 0.35,
   "lines": [
     {
       "t": "You want a toilet inside your house. Without the smell.",
@@ -277,7 +278,7 @@
       "pause": {
         "8": 0.35
       },
-      "seed": -2
+      "seed": 298
     },
     {
       "t": "Now take a big sniff. Nothing.",
@@ -310,7 +311,7 @@
       "pause": {
         "9": 0.25
       },
-      "seed": -3
+      "seed": 397
     },
     {
       "t": "A Scottish watchmaker patented it in seventeen seventy five.",

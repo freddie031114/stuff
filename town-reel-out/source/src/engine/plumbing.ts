@@ -49,7 +49,9 @@ export class CutPipe {
       this.shine.push(s);
     }
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.BufferGeometry(), WATER());
+      const wet = WATER();
+      wet.side = THREE.DoubleSide; // tight bends fold the inner edge over
+      const m = new THREE.Mesh(new THREE.BufferGeometry(), wet);
       m.visible = false;
       this.slugs.push(m);
     }
@@ -174,24 +176,24 @@ export class CutPipe {
   /** A moving body of water between s0 and s1 (k picks one of three). */
   slug(s0: number, s1: number, k = 0, fill = 0.96) {
     const m = this.slugs[k];
-    const a = this.index(s0), b = this.index(s1);
+    const last = this.p.length - 1, a = clamp(s0) * last, b = clamp(s1) * last;
     m.visible = s1 > s0 && b - a >= 1;
     if (!m.visible) return this;
+    const step = this.p[1].distanceTo(this.p[0]), R = this.r * fill, n = Math.max(12, Math.ceil((b - a) * 4));
     const pos: number[] = [], idx: number[] = [];
-    for (let i = a; i <= b; i++) {
-      const c = this.p[i], n = this.nr[i];
-      // rounded nose and tail
-      const e = Math.min(1, (i - a + 1.5) / 7, (b - i + 1.5) / 7);
-      const w = this.r * fill * Math.sqrt(clamp(e)) * (1 + 0.04 * Math.sin(i * 0.9));
-      pos.push(c.x + n.x * w, c.y + n.y * w, this.z - this.r * 0.3, c.x - n.x * w, c.y - n.y * w, this.z - this.r * 0.3);
+    for (let j = 0; j <= n; j++) {
+      // half-round ends: samples are bunched toward them
+      const u = a + ((b - a) * (1 - Math.cos((Math.PI * j) / n))) / 2, i = Math.min(last - 1, Math.floor(u)), f = u - i;
+      const c = this.p[i].clone().lerp(this.p[i + 1], f), nr = this.nr[i].clone().lerp(this.nr[i + 1], f).normalize();
+      const d = Math.min(R, Math.min(u - a, b - u) * step);
+      const w = Math.sqrt(Math.max(0, R * R - (R - d) * (R - d))) * (1 + 0.03 * Math.sin(u * 0.9));
+      pos.push(c.x + nr.x * w, c.y + nr.y * w, this.z - this.r * 0.3, c.x - nr.x * w, c.y - nr.y * w, this.z - this.r * 0.3);
     }
-    for (let i = 0; i < b - a; i++) { const v = i * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+    for (let j = 0; j < n; j++) { const v = j * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from({ length: pos.length }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
     g.setIndex(idx);
-    g.computeVertexNormals();
-    const nrm = g.getAttribute("normal");
-    for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 0, 1);
     m.geometry.dispose();
     m.geometry = g;
     return this;
@@ -480,9 +482,10 @@ export class Pit {
     this.root.visible = dig > 0.001;
     this.hole.scale.set(0.55 + 0.45 * smooth(dig * 2), Math.max(0.001, dig), 1);
     this.chute.visible = chute && dig > 0.95;
-    const depth = (Pit.H - 0.45) * clamp(level) * Math.min(1, dig);
-    this.muck.visible = level > 0.001;
-    const base = Pit.TOP - Pit.H + 0.3, x = Pit.W / 2 - 0.27;
+    // the muck sits in the hole as it is now, not in the full-depth pit it was
+    const h = Pit.H * clamp(dig), depth = Math.max(0, h - 0.45) * clamp(level);
+    this.muck.visible = level > 0.001 && dig > 0.12;
+    const base = Pit.TOP - h + 0.3, x = (Pit.W / 2 - 0.27) * this.hole.scale.x;
     if (this.muck.visible) {
       const top = base + Math.max(0.12, depth);
       const pts = [new THREE.Vector2(-x, base + 0.45), new THREE.Vector2(-x * 0.8, base), new THREE.Vector2(x * 0.8, base), new THREE.Vector2(x, base + 0.45)];

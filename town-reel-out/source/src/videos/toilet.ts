@@ -194,7 +194,7 @@ function build(root: THREE.Group) {
       tank.root.visible = false; tank.fill(1); tank.pull(0); tank.root.position.set(0, 6.35, -1.7);
       for (const o of [joint, cap, city, mound, ghost, nope, arrow, bird, door, glass.root, blob.root, flies.root, confetti.root, twinkle.root, dust.root, dirt.root, white.root, green.root, ...gas, ...air, ...drops]) o.visible = false;
       for (const s of [stinkA, stinkB, stinkC, boom, boom2]) s.hide();
-      for (const o of [door, mound, arrow, bird]) { o.scale.set(1, 1, 1); o.rotation.set(0, 0, 0); }
+      for (const o of [door, mound, arrow, bird, ...gas]) { o.scale.set(1, 1, 1); o.rotation.set(0, 0, 0); }
       glass.root.scale.set(1, 1, 1);
       show.glow(0);
       shop.unroll(0);
@@ -280,7 +280,7 @@ function shots(w: Times): Shot<S>[] {
     s.stinkA.rise(c.t + 3, [0.1, 1.9, 0.9], 1, { height: 6.5, size: 2.7, rate: 0.5, wide: 1.1 });
     s.stinkB.rise(c.t + 1.3, [0.5, 1.7, 1.2], 1, { height: 5, size: 2.0, rate: 0.72, wide: 1.6, drift: -2.4 });
     s.flies.show(c.t, [0.3, 3.4, 1.6], 2.0, 1.4);
-    s.you.show(-2.45, 0.8, 0.3).face(c.lt % 0.8 < 0.4 ? "dizzy" : "strain", { t: c.t });
+    s.you.show(-2.2, 0.8, 0.3).face(c.lt % 0.8 < 0.4 ? "dizzy" : "strain", { t: c.t });
     A.idle(s.you, c.t); pinch(s.you);
     s.you.torso.rotation.z = 0.12 + Math.sin(c.t * 5) * 0.03;
     s.you.armL.rotation.set(-0.3, 0, -0.5 + Math.sin(c.t * 22) * 0.25);
@@ -367,7 +367,7 @@ function shots(w: Times): Shot<S>[] {
     if (jump < 1) { A.cheer(s.you, c.t * 1.4); s.you.body.rotation.z = 0.35 * jump; } else { pinch(s.you); s.you.torso.rotation.z = 0.1 + Math.sin(c.t * 7) * 0.05; }
     const near = w.s(2, 6) - at(2, 4);
     s.boom2.burst(c.lt - near, [0.2, 2.8, 2], { spread: 2.4, size: 4.2, up: 0.4, toward: 8, life: 1.5 });
-  }, { to: on([-0.7, 2.4, 0.4], 16.5, 0.06), sfx: [["poof", 0, 1.4], ["gasp", 0.08], ["poof", w.s(2, 6) - at(2, 4), 1.2], ["whoosh", w.s(2, 6) - at(2, 4)]], fx: { shake: 0.09, tint: red } });
+  }, { to: on([-0.7, 2.4, 0.4], 16.5, 0.06), sfx: [["poof", 0, 1.4], ["gasp", 0.08], ["poof", w.s(2, 6) - at(2, 4), 1.2], ["whoosh", w.s(2, 6) - at(2, 4)], ["flies", 1.1, 1.2]], fx: { shake: 0.09, tint: red } });
 
   // ---- 3: a lid
   add(at(3, 0), DAY, on([-0.7, 2.5, 0.2], 16, 0.14), (c, s) => {
@@ -404,7 +404,7 @@ function shots(w: Times): Shot<S>[] {
     const k = k01(c.lt, 0.05, Math.max(0.6, w.s(4, 2) - at(4, 0) + 0.3));
     s.bro.show(lerp(5.6, 2.6, k), 1.1, k < 1 ? -Math.PI / 2 : -0.45).face("o", { t: c.t });
     if (k < 1) A.walk(s.bro, c.t, 1); else A.idle(s.bro, c.t);
-    s.stickers.show("bro", "BROTHER", [lerp(5.6, 2.6, k), 4.7, 1.2], 0.9, c.t - (w.s(4, 2) - 0.05), "#ffffff", "#7a1520", "#e5484d");
+    s.stickers.show("bro", "BROTHER", [1.9, 4.7, 1.2], 0.74, c.t - (w.s(4, 1) - 0.05), "#ffffff", "#7a1520", "#e5484d");
   }, { sfx: [["buzz", 0.02, 1.2], ["whistle", 0.2, 1.2], ["steps", 0.15, 0.8]], fx: { tint: red } });
 
   const lift = Math.max(0.1, w.s(4, 4) - at(4, 3));
@@ -421,6 +421,7 @@ function shots(w: Times): Shot<S>[] {
     s.bro.show(lerp(2.4, 7.6, leave), 1.0, leave > 0 ? Math.PI / 2 : -0.9).face("o", { t: c.t });
     if (leave > 0) A.walk(s.bro, c.t, 1);
     else { s.bro.armL.rotation.set(-1.5 - 0.5 * open, 0, 0.75); s.bro.armR.rotation.set(0, 0, 0.05); }
+    if (c.lt < lift + 0.35) s.stickers.show("bro", "BROTHER", [1.9, 4.7, 1.2], 0.74, c.t - (w.s(4, 1) - 0.05), "#ffffff", "#7a1520", "#e5484d");
     const palm = smooth(k01(c.lt, lift + 0.15, lift + 0.45));
     s.you.show(-3.0, 0.6, 0.35).face(palm > 0.5 ? "glare" : "shocked", { t: c.t });
     A.idle(s.you, c.t); pinch(s.you, palm);
@@ -429,8 +430,8 @@ function shots(w: Times): Shot<S>[] {
   // ---- move it outside
   const thump = Math.max(0.2, w.s(5, 2) - at(5, 0));
   list.push({
-    at: at(5, 0), set: "yard", env: "spring", cam: on([0.4, 3.0, 0], 20.5, 0.16, 0.09), to: on([0.6, 2.8, 0], 18.5, 0.08, 0.08), fx: { dof: 0 },
-    sfx: [["whoosh", thump - 0.35], ["thud", thump, 1.2], ["creak", thump + 0.25], ["ding", thump + 0.55]],
+    at: at(5, 0), set: "yard", env: "spring", cam: on([0.1, 3.0, 0], 20.5, 0.16, 0.09), to: on([0.3, 2.8, 0], 18.5, 0.08, 0.08), fx: { dof: 0 },
+    sfx: [["whoosh", thump - 0.35], ["thud", thump, 0.8], ["ding", w.e(5, 3) - at(5, 0) + 0.06, 0.5]],
     run: (c, s) => {
       const fall = k01(c.lt, thump - 0.3, thump);
       s.yard.shed.position.y = 12 * (1 - fall * fall) + (c.lt > thump ? 0.3 * pulse(c.lt - thump, 0.24) : 0);
@@ -472,7 +473,7 @@ function shots(w: Times): Shot<S>[] {
     s.sew.show(c.t, true);
     if (grow > 0.02) { s.drain.root.visible = true; s.drain.set(STRAIGHT, grow); gasFlow(s, s.drain, 0, 1, c.t, { n: 5, speed: 0.9, size: 0.9 }); }
     if (fill < 0.5) s.stinkA.rise(c.t, [0.1, 1.9, 0.9], 1 - fill * 2, { height: 5, size: 2.0 });
-    s.you.show(-3.1, 0.7, 0.45).face("determined", { t: c.t });
+    s.you.show(-2.7, 0.7, 0.45).face("determined", { t: c.t });
     A.idle(s.you, c.t);
     if (c.t < w.s(7, 2)) A.shakeHead(s.you, c.t); else A.point(s.you, "R", -0.55, -0.25);
   }, { to: on([0.6, -3.6, 0], 22, 0.06), ease: "smooth", sfx: [["whoosh", w.s(7, 4) - at(7, 0)], ["swish", w.s(7, 5) - at(7, 0), 1.2]] });
@@ -518,12 +519,13 @@ function shots(w: Times): Shot<S>[] {
       g.position.set(-15 + ((i * 7.3) % 30), -11.7 + ph * 1.6, SOIL_Z + 0.5);
       g.scale.setScalar(Math.max(0.05, Math.sin(ph * Math.PI) * 1.5));
     }
-    s.stickers.show("city", "EVERY HOUSE", [0.6, 13.4, 2], 2.3, c.t - (w.s(8, 3) - 0.05), "#ffe236", "#1a1a26");
+    s.stickers.show("city", "EVERY HOUSE", [0.6, 13.4, 2], 2.3, c.t - (w.s(8, 2) - 0.05), "#ffe236", "#1a1a26");
   }, { to: on([0.8, -0.2, -1], 72, 0.02, 0.11), ease: "out", sfx: [["buzz", 0.02, 1.2], ["whoosh", 0.3], ["riser", Math.max(0.2, out6 - 0.6), 0.8]], fx: { tint: red } });
 
   add(at(8, 5), DAY, on([0.8, -0.2, -1], 70, 0.02, 0.11), (c, s) => {
     const up = smooth(k01(c.t, w.s(8, 5), w.s(8, 7) + 0.2));
     neighbours(s, c.t, up, k01(c.t, w.s(8, 6) + 0.15, w.s(8, 7) + 0.3));
+    s.stickers.show("city", "EVERY HOUSE", [0.6, 13.4, 2], 2.3, c.t - (w.s(8, 2) - 0.05), "#ffe236", "#1a1a26");
   }, { to: on([0.8, -0.4, -1], 60, 0.04, 0.11), sfx: [["wind", 0, 1.2], ["poof", w.s(8, 7) - at(8, 5), 1]] });
 
   add(at(8, 8), DAY, on([-0.5, 2.3, 0.3], 18, 0.1), (c, s) => {
@@ -573,20 +575,20 @@ function shots(w: Times): Shot<S>[] {
     s.feed.slug(a * 1.35 - 0.35, a * 1.35).slug(clamp(a * 1.35 - 0.7), a * 1.35 - 0.5, 1);
     s.drain.slug(b * 1.5 - 0.5, b * 1.5).slug(b * 1.5 - 0.82, b * 1.5 - 0.62, 1);
     splash(s, c.t - (rush + 0.28), [0, 1.75, 0.9], 0.8);
-  }, { to: on([0.3, -2.6, 0], 22, 0.05), ease: "smooth", sfx: [["flush", 0.02, 1.3], ["splash", 0.28]] });
+  }, { to: on([0.3, -2.6, 0], 22, 0.05), ease: "smooth", sfx: [["flush", 0.02, 0.8], ["splash", 0.28, 0.6]] });
 
   // ---- 8: clean bowl, open pipe
   add(at(10, 0), DAY, on([0, 1.7, 0.3], 11.5, 0.2, 0.2), (c, s) => {
     plumbed(s, { shape: STRAIGHT, level: null });
     s.sew.show(c.t, true);
     for (let i = 0; i < 3; i++) {
-      const from = w.s(10, 2) - 0.1 + i * 0.22;
+      const from = w.s(10, 1) - 0.05 + i * 0.22;
       if (c.t >= from && c.t < from + 0.6) s.twinkle.show(c.t - from, [[-0.95, 1.75, 1.3], [0.9, 1.35, 1.4], [0.1, 2.3, 1.2]][i] as V3, 0.55);
     }
-    s.stickers.show("clean", "SPARKLING", [0, 3.55, 1.2], 0.62, c.t - (w.s(10, 3) - 0.05), "#ffffff", "#134a6e", "#2fa8e0");
-  }, { to: on([0, 1.6, 0.3], 10.4, 0.12, 0.18), sfx: [["buzz", 0.02, 0.9], ["sparkle", w.s(10, 2) - at(10, 0)]] });
+    s.stickers.show("clean", "SPARKLING", [0, 3.55, 1.2], 0.62, c.t - (w.s(10, 1) - 0.05), "#ffffff", "#134a6e", "#2fa8e0");
+  }, { to: on([0, 1.6, 0.3], 10.4, 0.12, 0.18), sfx: [["buzz", 0.02, 0.9], ["sparkle", w.s(10, 1) - at(10, 0)]] });
 
-  add(at(10, 4), DAY, on([0, 0.2, 0], 18, -0.08), (c, s) => {
+  add(at(10, 5), DAY, on([0, 0.2, 0], 18, -0.08), (c, s) => {
     plumbed(s, { shape: STRAIGHT, level: null });
     s.sew.show(c.t, true);
     const reach = smooth(k01(c.lt, 0.1, 1.3));
@@ -598,7 +600,7 @@ function shots(w: Times): Shot<S>[] {
     s.arrow.rotation.z = Math.PI / 2;
     s.arrow.scale.setScalar(Math.max(0.05, backOut(k)) * 1.15);
     s.stickers.show("open", "WIDE OPEN!", [-1.7, -1.9, 2.4], 0.66, c.t - (w.s(10, 7) - 0.05), "#ffffff", "#7a0f0a", "#ff4d43");
-  }, { to: on([0, -3.4, 0], 19, -0.04), ease: "smooth", sfx: [["whoosh", 0], ["wind", 0.2, 0.9], ["sting", w.s(10, 7) - at(10, 4), 0.8]] });
+  }, { to: on([0, -3.4, 0], 19, -0.04), ease: "smooth", sfx: [["whoosh", 0], ["wind", 0.2, 0.9], ["sting", w.s(10, 7) - at(10, 5), 0.8]] });
 
   // ---- 9: the impossible door
   const gate = (c: Ctx, s: S, bonk: boolean) => {
@@ -623,7 +625,7 @@ function shots(w: Times): Shot<S>[] {
   add(at(11, 0), DAY, on([0.3, -2.6, 0], 16, 0.12), (c, s) => {
     gate(c, s, false);
     s.white.show(c.t - (w.s(11, 1) - 0.05), [0, -3.3, PIPE_Z + 0.6], 2, 1);
-    s.stickers.show("need", "WATER: YES", [1.85, -1.6, 2.4], 0.52, c.t - (w.s(11, 3) - 0.05), "#ffffff", "#0c3f66", "#2fa8e0");
+    s.stickers.pin("need", "WATER: YES", 0.36, 0.042, c.t - (w.s(11, 3) - 0.05), "#ffffff", "#0c3f66", "#2fa8e0", 0.76);
   }, { sfx: [["pop", w.s(11, 1) - at(11, 0), 1.2], ["plop", w.s(11, 3) - at(11, 0)], ["plop", w.s(11, 5) - at(11, 0), 0.8]] });
 
   add(at(11, 6), DAY, on([0.35, -4.4, 0], 14, -0.1), (c, s) => {
@@ -631,8 +633,8 @@ function shots(w: Times): Shot<S>[] {
     const bounce = Math.abs(Math.sin((c.t - w.s(11, 7)) * 7));
     s.blob.show([0, -5.35 + bounce * 0.55, PIPE_Z + 0.6], bounce > 0.8 ? "strain" : "glare", { squash: bounce > 0.85 ? 0.22 : 0 });
     s.blob.root.scale.setScalar(0.95);
-    s.stickers.show("need", "WATER: YES", [1.85, -2.0, 2.4], 0.48, 1, "#ffffff", "#0c3f66", "#2fa8e0");
-    s.stickers.show("no", "SMELL: NO", [1.85, -5.2, 2.4], 0.48, c.t - (w.s(11, 7) - 0.05), "#ffffff", "#7a0f0a", "#ff4d43");
+    s.stickers.pin("need", "WATER: YES", 0.25, 0.042, 1, "#ffffff", "#0c3f66", "#2fa8e0", 0.76);
+    s.stickers.pin("no", "SMELL: NO", 0.55, 0.042, c.t - (w.s(11, 7) - 0.05), "#ffffff", "#7a0f0a", "#ff4d43", 0.77);
   }, { sfx: [["thud", w.s(11, 7) - at(11, 6) + 0.1, 0.8], ["bounce", w.s(11, 8) - at(11, 6)]] });
 
   // ---- 10: bend it
@@ -666,7 +668,7 @@ function shots(w: Times): Shot<S>[] {
     s.blob.root.scale.setScalar(0.82);
     splash(s, c.t - tryIt - 0.18, [spot.x, FULL, PIPE_Z + 0.6], 0.3);
     s.stickers.show("swim", "CAN'T SWIM", [spot.x - 0.15, -1.2, 2.4], 0.42, c.t - (w.s(13, 9) - 0.05), "#ffffff", "#2e4200", "#6f9418");
-  }, { to: on([2.4, -3.0, 0.6], 9, -0.05, 0.08), sfx: [["plop", w.s(13, 9) - at(13, 6), 1.2], ["bounce", w.s(13, 9) - at(13, 6) + 0.3, 0.8]] });
+  }, { to: on([2.4, -3.0, 0.6], 9, -0.05, 0.08), sfx: [["plop", w.s(13, 9) - at(13, 6), 1.2], ["bounce", w.s(13, 9) - at(13, 6) + 0.3, 0.8], ["gurgle", 1.12, 0.7]] });
 
   // ---- 12: it gets sucked dry
   add(at(14, 0), DAY, on([0.2, 1.6, 0], 25, -0.1), (c, s) => {
@@ -693,10 +695,10 @@ function shots(w: Times): Shot<S>[] {
     plumbed(s, { level: level > DRY + 0.15 ? level : null });
     s.sew.show(c.t, true);
     if (b > 0 && b < 1) s.drain.slug(b * 1.45 - 0.45, b * 1.45).slug(b * 1.45 - 0.72, b * 1.45 - 0.55, 1).slug(b * 1.45 - 0.9, b * 1.45 - 0.82, 2);
-    s.stickers.show("dry", "SUCKED DRY", [2.9, 1.25, 3], 0.82, c.t - (w.s(14, 7) - 0.05), "#ffffff", "#7a0f0a", "#ff4d43");
+    s.stickers.pin("dry", "SUCKED DRY", 0.175, 0.05, c.t - (w.s(14, 5) - 0.05), "#ffffff", "#7a0f0a", "#ff4d43");
   }, { to: on([2.5, -3.2, 0], 16, 0.04), sfx: [["flush", w.s(14, 3) - at(14, 3), 1], ["slurp", suck - at(14, 3) + 0.15, 1.3]], fx: { shake: 0.03 } });
 
-  add(at(14, 8), DAY, on([2.4, -2.5, 0], 20.5, -0.06), (c, s) => {
+  add(at(14, 8), DAY, on([2.4, -1.7, 0], 20.5, -0.06), (c, s) => {
     plumbed(s, { level: null });
     s.sew.show(c.t, true);
     const k = k01(c.lt, 0, 0.28);
@@ -708,7 +710,7 @@ function shots(w: Times): Shot<S>[] {
     gasFlow(s, s.drain, 1, 1 - smooth(up) * 0.98, c.t, { n: 9, speed: 0.8, size: 1 });
     if (up > 0) { const p = s.drain.at(1 - smooth(up) * 0.93); s.blob.show([p.x, p.y, PIPE_Z + 0.6], "laugh", { tilt: Math.sin(c.t * 9) * 0.2 }); s.blob.root.scale.setScalar(0.8); }
     s.stinkA.rise(c.t, [0, 1.8, 1.2], k01(c.lt, 1.1, 1.5), { height: 3.5, size: 1.8 });
-  }, { sfx: [["slurp", 0.05, 1.2], ["whoosh", 0.4]] });
+  }, { sfx: [["slurp", 0.05, 1.2], ["whoosh", 0.4], ["bounce", 0.95, 0.8], ["bounce", 1.25, 0.7], ["bounce", 1.55, 0.6]] });
 
   // ---- 13: one more pipe
   add(at(15, 0), DAY, on([2.0, -1.2, 0], 22, 0.13), (c, s) => {
@@ -746,7 +748,8 @@ function shots(w: Times): Shot<S>[] {
     airIn(s, c.t);
     if (b > 0 && b < 1) s.drain.slug(b * 1.45 - 0.45, b * 1.45).slug(b * 1.45 - 0.72, b * 1.45 - 0.55, 1);
     s.twinkle.show(c.t - (w.s(16, 5) + 0.05), [1.2, FULL + 0.2, PIPE_Z + 0.7], 1.1);
-    s.stickers.show("stays", "WATER STAYS", [2.6, 1.15, 3], 0.72, c.t - (w.s(16, 5) - 0.05), "#ffffff", "#14572a", "#2fbf5b");
+    if (c.t < w.s(16, 5) - 0.05) s.stickers.pin("air", "FRESH AIR IN", 0.2, 0.045, c.t - (w.s(16, 1) - 0.05), "#ffffff", "#0c3f66", "#2fa8e0");
+    s.stickers.pin("stays", "WATER STAYS", 0.2, 0.052, c.t - (w.s(16, 5) - 0.05), "#ffffff", "#14572a", "#2fbf5b");
   }, { to: on([2.3, -2.9, 0], 16.5, 0.05), sfx: [["flush", 0.02, 1], ["ding", w.s(16, 5) - at(16, 2), 1.2]] });
 
   add(at(16, 6), DAY, on([3.4, 13.6, 0], 21, -0.12, -0.02), (c, s) => {
@@ -765,7 +768,7 @@ function shots(w: Times): Shot<S>[] {
   }, { to: on([3.6, 13.9, 0], 19.5, -0.08, -0.02), sfx: [["wind", 0, 1], ["chirp", Math.max(0, w.s(16, 9) - at(16, 6) - 0.7), 1.2], ["poof", w.s(16, 9) - at(16, 6), 1], ["chirp", w.s(16, 9) - at(16, 6) + 0.18, 1]] });
 
   // ---- the sniff test
-  add(at(17, 0), DAY, on([-0.7, 2.5, 0.4], 14.5, 0.16), (c, s) => {
+  add(at(17, 0), DAY, on([-0.9, 2.5, 0.4], 14.5, 0.16), (c, s) => {
     plumbed(s, { vent: 1 });
     s.sew.show(c.t, true);
     const lean = smooth(k01(c.t, w.s(17, 1) - 0.05, w.s(17, 3) + 0.15));
@@ -780,16 +783,16 @@ function shots(w: Times): Shot<S>[] {
       const from = w.s(17, 4) + i * 0.18;
       if (c.t >= from && c.t < from + 0.6) s.twinkle.show(c.t - from, [[-0.6, 2.9, 1.5], [1.0, 2.1, 1.5], [-0.2, 4.3, 1.4]][i] as V3, 0.6);
     }
-    s.stickers.show("nothing", "NOTHING!", [0.9, 4.6, 1.2], 1.0, c.t - (w.s(17, 4) - 0.05), "#ffffff", "#14572a", "#2fbf5b");
-  }, { to: on([-0.7, 2.4, 0.4], 13, 0.1), sfx: [["wind", w.s(17, 3) - at(17, 0) - 0.2, 0.9], ["ding", w.s(17, 4) - at(17, 0), 1.3], ["sparkle", w.s(17, 4) - at(17, 0) + 0.1]] });
+    s.stickers.pin("nothing", "NOTHING!", 0.2, 0.058, c.t - (w.s(17, 4) - 0.05), "#ffffff", "#14572a", "#2fbf5b");
+  }, { to: on([-0.9, 2.4, 0.4], 13, 0.1), sfx: [["wind", w.s(17, 3) - at(17, 0) - 0.2, 0.9], ["ding", w.s(17, 4) - at(17, 0), 1.3], ["sparkle", w.s(17, 4) - at(17, 0) + 0.1]] });
 
   // ---- 15: look at your own toilet
   const pointer = (s: S, t: number, mood: Parameters<Person["face"]>[0]) => {
-    s.you.show(-3.0, 1.7, 0.75).face(mood, { t });
+    s.you.show(-2.75, 1.7, 0.75).face(mood, { t });
     A.idle(s.you, t); A.point(s.you, "R", -1.75, -0.15);
   };
   list.push({
-    at: at(18, 0), set: "show", env: "dentist", cam: on([-0.3, 2.5, 0], 20.5, 0.3, 0.09), to: on([-0.2, 2.3, 0], 18, 0.04, 0.08), fx: { dof: 0 },
+    at: at(18, 0), set: "show", env: "dentist", cam: on([-0.45, 2.5, 0], 21.5, 0.3, 0.09), to: on([-0.35, 2.3, 0], 19, 0.04, 0.08), fx: { dof: 0 },
     sfx: [["whoosh", 0], ["shimmer", w.s(18, 1) - at(18, 0), 0.9], ["ding", w.s(18, 4) - at(18, 0)]],
     run: (c, s) => {
       const grow = smooth(k01(c.t, w.s(18, 1) - 0.05, w.s(18, 4) + 0.2));
@@ -800,7 +803,7 @@ function shots(w: Times): Shot<S>[] {
   });
   list.push({
     at: at(18, 7), set: "show", env: "dentist", cam: on([-0.1, 1.7, 0.4], 13.5, -0.1, 0.1), to: on([-0.1, 1.6, 0.4], 12, -0.04, 0.09), fx: { dof: 0, flash: 0.35 },
-    sfx: [["sting", 0.02], ["sparkle", 0.1]],
+    sfx: [["sting", 0, 0.45], ["sparkle", w.e(18, 8) - at(18, 7) + 0.05]],
     run: (c, s) => {
       s.show.glow(1, 1);
       s.stickers.pin("bend", "THE BEND", 0.21, 0.055, c.lt, "#24161a", "#ffffff", "#ffd23f");
@@ -818,20 +821,21 @@ function shots(w: Times): Shot<S>[] {
       A.idle(s.sandy, c.t);
       s.sandy.armR.rotation.set(-1.3, 0, -0.1);
       s.sandy.foreR.rotation.set(-0.55, 0, 0);
-      s.stickers.pin("sandy", "ALEXANDER CUMMING", 0.195, 0.042, c.t - (w.s(19, 1) - 0.05), "#fff6e0", "#3c2814", "#7c5130");
+      s.stickers.pin("sandy", "ALEXANDER CUMMING", 0.195, 0.042, c.t - (w.s(19, 0) + 0.05), "#fff6e0", "#3c2814", "#7c5130");
     },
   });
   const press = Math.max(0.3, w.s(19, 4) - at(19, 2));
   list.push({
-    at: at(19, 2), set: "study", env: "sepia", cam: on([0.2, 3.8, 0], 19.5, -0.08, 0.06), to: on([0.5, 3.8, 0], 17.8, -0.03, 0.05), fx: { dof: 0 },
+    at: at(19, 2), set: "study", env: "sepia", cam: on([0.1, 3.8, 0], 19.5, -0.08, 0.06), to: on([0.38, 3.8, 0], 17.8, -0.03, 0.05), fx: { dof: 0 },
     sfx: [["swish", 0.05, 1.2], ["stamp", press, 1.4], ["ding", press + 0.12, 0.8]],
     run: (c, s) => {
       s.shop.show(c.t);
       s.shop.unroll(smooth(k01(c.lt, 0.02, 0.5)));
       s.shop.seal.scale.setScalar(c.lt < press ? 0.01 : 1 + 0.8 * Math.max(0, 1 - (c.lt - press) / 0.16));
-      s.sandy.show(-2.1, 0.6, 0.55).face(c.lt > press ? "grin" : "smile", { t: c.t });
+      s.sandy.show(-1.95, 0.6, 0.55).face(c.lt > press ? "grin" : "smile", { t: c.t });
       A.idle(s.sandy, c.t); A.point(s.sandy, "R", -1.7, -0.25);
       s.white.show(c.lt - press, [3.3, 2.7, 0.2], 1.6, 0.8);
+      s.stickers.pin("sandy", "ALEXANDER CUMMING", 0.195, 0.042, c.t - (w.s(19, 0) + 0.05), "#fff6e0", "#3c2814", "#7c5130");
     },
   });
 
@@ -844,40 +848,40 @@ function shots(w: Times): Shot<S>[] {
   };
   add(at(20, 0), DAY, on([0.6, -0.6, 0], 24.5, 0.14), (c, s) => {
     finished(c, s);
-    s.you.show(-3.0, 0.9, 0.3, Math.abs(Math.sin(c.t * 7)) * 0.55).face("laugh", { t: c.t });
+    s.you.show(-2.3, 0.9, 0.3, Math.abs(Math.sin(c.t * 7)) * 0.55).face("laugh", { t: c.t });
     A.cheer(s.you, c.t);
     s.confetti.root.visible = true; s.confetti.update(c.t, [0, -1, 1.5], 14, 13);
   }, { to: on([0.8, -1.8, 0], 28, 0.06), sfx: [["cheer", 0.02, 0.9], ["sparkle", 0.3]] });
 
   add(at(20, 5), DAY, on([0.8, -2.2, 0], 27.5, 0.04), (c, s) => {
     finished(c, s);
-    s.you.show(-3.0, 0.9, 0.3).face("grin", { t: c.t });
+    s.you.show(-2.55, 0.9, 0.3).face("grin", { t: c.t });
     A.idle(s.you, c.t); thumbsUp(s.you);
     s.confetti.root.visible = true; s.confetti.update(c.t, [0, -1, 1.5], 14, 13);
     s.stickers.show("sbend", "THE S-BEND", [0.9, -6.75, 3], 1.65, c.t - (w.s(20, 5) - 0.02), "#24161a", "#ffffff", "#ffd23f");
   }, { to: on([0.9, -2.2, 0], 25.5, 0.01), fx: { hideCaptions: true, flash: 0.3 }, sfx: [["boom", 0.02, 0.7], ["cheer", 0.05, 0.6]] });
 
   const up = w.s(21, 3) - 0.05;
-  add(at(21, 0), DAY, on([0.55, 1.2, 0.3], 20.5, -0.07), (c, s) => {
+  add(at(21, 1), DAY, on([0.55, 1.2, 0.3], 20.5, -0.07), (c, s) => {
     const open = smooth(k01(c.t, up, up + 0.22));
     finished(c, s, { lid: 0.02 + 0.98 * open });
     const spot = s.drain.at(s.drain.waterFace(FULL));
     s.blob.show([spot.x, FULL + 0.5 + Math.sin(c.t * 4) * 0.05, PIPE_Z + 0.55], "pout", { ring: true });
     s.blob.root.scale.setScalar(0.8);
     const walk = k01(c.t, at(21, 0), up - 0.15);
-    s.bro.show(lerp(6.8, 2.3, walk), 0.9, walk < 1 ? -Math.PI / 2 : -0.7).face("o", { t: c.t });
+    s.bro.show(lerp(6.8, 2.1, walk), 0.9, walk < 1 ? -Math.PI / 2 : -0.7).face("o", { t: c.t });
     if (walk < 1) A.walk(s.bro, c.t, 1.5); else s.bro.armL.rotation.set(-1.4 - 0.6 * open, 0, 0.7);
-    s.you.show(-3.0, 0.9, 0.35).face(open > 0.5 ? "smug" : "shocked", { t: c.t });
+    s.you.show(-2.5, 0.9, 0.35).face(open > 0.5 ? "smug" : "shocked", { t: c.t });
     A.idle(s.you, c.t);
-  }, { to: on([0.55, 0.9, 0.3], 19.5, -0.03), sfx: [["whistle", 0.1, 1.2], ["steps", 0.05, 0.8], ["creak", up - at(21, 0)], ["pop", up - at(21, 0) + 0.2, 0.7]] });
+  }, { to: on([0.55, 0.9, 0.3], 19.5, -0.03), sfx: [["whistle", 0.1, 1.2], ["steps", 0.05, 0.8], ["creak", up - at(21, 1)], ["pop", up - at(21, 1) + 0.2, 0.7]] });
 
-  add(at(21, 5), DAY, on([0.1, 2.3, 0.4], 17, 0.09), (c, s) => {
+  add(at(21, 5), DAY, on([0.05, 2.3, 0.4], 18, 0.09), (c, s) => {
     finished(c, s, { lid: 1 });
-    s.bro.show(2.3, 0.9, -0.5).face("happy", { t: c.t });
+    s.bro.show(2.1, 0.9, -0.5).face("happy", { t: c.t });
     A.idle(s.bro, c.t); thumbsUp(s.bro);
-    s.you.show(-2.6, 0.9, 0.4).face("laugh", { t: c.t });
+    s.you.show(-2.3, 0.9, 0.4).face("laugh", { t: c.t });
     A.laughAt(s.you, c.t, -0.3);
-  }, { to: on([0.1, 2.2, 0.4], 15.5, 0.05), sfx: [["ding", 0.05, 1.1]] });
+  }, { to: on([0.05, 2.2, 0.4], 16.8, 0.05), sfx: [["ding", 0.05, 1.1], ["sparkle", 1.0, 0.8]] });
 
   return list;
 }
