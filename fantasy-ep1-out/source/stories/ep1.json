@@ -1,0 +1,290 @@
+{
+ "title": "SHADOWLESS, episode 1: The Empty Boy",
+ "voice": {
+  "speed": 1.26,
+  "tempo": 0.77,
+  "exaggeration": 0.5,
+  "cfg": 0.2,
+  "temperature": 0.7,
+  "seed": 3
+ },
+ "lines": [
+  {
+   "id": "hook",
+   "t": "In this town, your shadow fights for you.",
+   "gap": 0.32
+  },
+  {
+   "id": "except",
+   "t": "Everyone's does. Except mine.",
+   "gap": 0.55
+  },
+  {
+   "id": "empty",
+   "t": "They called me the empty boy.",
+   "gap": 0.45
+  },
+  {
+   "id": "onekid",
+   "t": "Only one kid ever sat next to me. Soren.",
+   "gap": 0.5,
+   "pause": {
+    "7": 0.25
+   }
+  },
+  {
+   "id": "wolf",
+   "t": "His shadow was a wolf as tall as the church.",
+   "gap": 0.6
+  },
+  {
+   "id": "curl",
+   "t": "On cold nights, it curled around us both.",
+   "gap": 0.45
+  },
+  {
+   "id": "lost",
+   "t": "<S>\"If one of us ever gets lost,\"</S> he said,",
+   "gap": 0.1,
+   "join": false
+  },
+  {
+   "id": "comes",
+   "t": "<S>\"the other one comes to get him.\"</S>",
+   "gap": 0.35,
+   "join": false,
+   "tempo": 0.7
+  },
+  {
+   "id": "promised",
+   "t": "I promised.",
+   "gap": 0.55
+  },
+  {
+   "id": "train",
+   "t": "We trained every day for eight years.",
+   "gap": 0.28
+  },
+  {
+   "id": "won",
+   "t": "He won every single time.",
+   "gap": 0.3
+  },
+  {
+   "id": "hand",
+   "t": "And every time, he held out his hand and asked, <S>\"Again?\"</S>",
+   "gap": 0.28
+  },
+  {
+   "id": "again",
+   "t": "\"Again.\"",
+   "say": "I said, again.",
+   "gap": 0.75,
+   "join": false,
+   "exaggeration": 0.55
+  },
+  {
+   "id": "fair",
+   "t": "Then came the night of the harvest fair.",
+   "gap": 0.5,
+   "tempo": 0.73
+  },
+  {
+   "id": "lights",
+   "t": "Every light went out. Except one.",
+   "gap": 0.8,
+   "pause": {
+    "3": 0.45
+   }
+  },
+  {
+   "id": "walked",
+   "t": "A man walked in, carrying a lantern.",
+   "gap": 0.55
+  },
+  {
+   "id": "ripped",
+   "t": "Wherever its light touched, shadows ripped loose and flew inside.",
+   "gap": 0.3
+  },
+  {
+   "id": "wake",
+   "t": "And people without a shadow don't wake up.",
+   "gap": 0.6
+  },
+  {
+   "id": "nia",
+   "t": "Soren's little sister, Nia, fell first.",
+   "gap": 0.55
+  },
+  {
+   "id": "charged",
+   "t": "His wolf charged. The lantern swallowed half of it.",
+   "gap": 0.65,
+   "pause": {
+    "2": 0.5
+   }
+  },
+  {
+   "id": "knelt",
+   "t": "Then the man knelt down beside him.",
+   "gap": 0.4
+  },
+  {
+   "id": "come",
+   "t": "<L>\"Come with me,\"</L> he whispered, <L>\"and she wakes up.\"</L>",
+   "gap": 0.75,
+   "join": false
+  },
+  {
+   "id": "looked",
+   "t": "Soren looked at his sister. Then at me.",
+   "gap": 0.55,
+   "pause": {
+    "4": 0.45
+   }
+  },
+  {
+   "id": "dont",
+   "t": "\"Don't,\" I said. \"We'll get her back together.\"",
+   "gap": 0.45
+  },
+  {
+   "id": "what",
+   "t": "<S>\"With what, Milo? You don't even have a shadow.\"</S>",
+   "gap": 1.1,
+   "exaggeration": 0.8,
+   "pause": {
+    "2": 0.3
+   }
+  },
+  {
+   "id": "never",
+   "t": "In eight years, he had never once said that.",
+   "gap": 0.65,
+   "tempo": 0.71
+  },
+  {
+   "id": "took",
+   "t": "He took the man's hand.",
+   "gap": 0.7,
+   "tempo": 0.66
+  },
+  {
+   "id": "black",
+   "t": "His wolf came back black, with eyes like burning coals.",
+   "gap": 0.55
+  },
+  {
+   "id": "woke",
+   "t": "And Nia woke up.",
+   "gap": 0.6,
+   "join": false,
+   "tempo": 0.66
+  },
+  {
+   "id": "worst",
+   "t": "That was the worst part. It worked.",
+   "gap": 0.8,
+   "pause": {
+    "4": 0.4
+   }
+  },
+  {
+   "id": "grab",
+   "t": "He turned to leave. I grabbed his arm.",
+   "gap": 0.35
+  },
+  {
+   "id": "stay",
+   "t": "<S>\"Stay down,\"</S> he said. The wolf threw me through a market stall.",
+   "gap": 0.45,
+   "pause": {
+    "3": 0.3
+   }
+  },
+  {
+   "id": "up1",
+   "t": "I got up.",
+   "gap": 0.35,
+   "join": false,
+   "tempo": 0.62
+  },
+  {
+   "id": "threw2",
+   "t": "It threw me into the fountain.",
+   "gap": 0.45
+  },
+  {
+   "id": "up2",
+   "t": "I got up.",
+   "gap": 0.45,
+   "join": false,
+   "tempo": 0.62
+  },
+  {
+   "id": "ninth",
+   "t": "By the ninth time, I couldn't lift my arm. I got up anyway.",
+   "gap": 0.55,
+   "pause": {
+    "8": 0.4
+   }
+  },
+  {
+   "id": "why",
+   "t": "<S>\"Why won't you stay down?\"</S> His voice cracked.",
+   "gap": 0.4,
+   "exaggeration": 0.85
+  },
+  {
+   "id": "because",
+   "t": "\"Because you're lost,\" I said. \"And I promised.\"",
+   "gap": 0.55,
+   "pause": {
+    "4": 0.25
+   }
+  },
+  {
+   "id": "brown",
+   "t": "For one second, his eyes were brown again. He held out his hand.",
+   "gap": 0.8,
+   "pause": {
+    "7": 0.45
+   }
+  },
+  {
+   "id": "laugh",
+   "t": "Then the man with the lantern started laughing.",
+   "gap": 1.0
+  },
+  {
+   "id": "change",
+   "t": "<L>\"You never change,\"</L> he said. I had never seen him in my life.",
+   "gap": 0.55,
+   "pause": {
+    "2": 0.2,
+    "4": 0.3
+   }
+  },
+  {
+   "id": "raised",
+   "t": "He raised the lantern to his own face.",
+   "gap": 0.75
+  },
+  {
+   "id": "under",
+   "t": "Under the hat was my face.",
+   "gap": 1.1,
+   "exaggeration": 0.6
+  },
+  {
+   "id": "hello",
+   "t": "<L>\"Hello, Milo. I'm your shadow.\"</L>",
+   "gap": 2.8,
+   "join": false,
+   "pause": {
+    "1": 0.5
+   }
+  }
+ ]
+}
