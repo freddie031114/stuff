@@ -1,0 +1,6 @@
+node_modules/
+out/
+.venv/
+public/fonts/
+__pycache__/
+assets/
