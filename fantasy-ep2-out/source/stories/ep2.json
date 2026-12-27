@@ -1,0 +1,53 @@
+{
+ "title": "SHADOWLESS, episode 2: The One That Cried",
+ "who": {"M": "Milo", "W": "Wren", "N": "Nia", "S": "Soren (the note)", "L": "the Lantern Man"},
+ "lines": [
+  {"id": "r1", "who": "M", "part": "recap", "t": "In this town, your shadow fights for you."},
+  {"id": "r2", "who": "M", "part": "recap", "t": "I was born without one."},
+  {"id": "r3", "who": "M", "part": "recap", "t": "Last night, I found it. It had my face."},
+  {"id": "r4", "who": "M", "part": "recap", "t": "And when it left, my best friend went with it."},
+
+  {"id": "k1", "who": "M", "part": "kitchen", "t": "By morning, forty-one people still hadn't woken up."},
+  {"id": "k2", "who": "M", "part": "kitchen", "t": "My mum didn't help carry a single one. She sat at the kitchen table, staring at her silver scissors."},
+  {"id": "k3", "who": "W", "part": "kitchen", "t": "Sit down, love. If they're still asleep at first frost, they stay asleep."},
+  {"id": "k4", "who": "M", "part": "kitchen", "scene": true, "t": "You know what he is."},
+  {"id": "k5", "who": "W", "part": "kitchen", "t": "I should. I'm the one who cut him off you."},
+
+  {"id": "b1", "who": "W", "part": "birth", "t": "You were born in a storm, and you weren't breathing."},
+  {"id": "b2", "who": "W", "part": "birth", "t": "Then your shadow opened its eyes."},
+  {"id": "b3", "who": "M", "part": "birth", "t": "Shadows don't wake until their child is five. Mine was one minute old."},
+  {"id": "b4", "who": "W", "part": "birth", "t": "It started copying you. Your nose. Your mouth. Your tiny hands."},
+  {"id": "b5", "who": "W", "part": "birth", "t": "Soon there were two babies on my blanket, joined at the heel."},
+  {"id": "b6", "who": "W", "part": "birth", "t": "So I cut. I heard crying, I snatched you up, and I ran to the fire."},
+  {"id": "b7", "who": "W", "part": "birth", "t": "When I looked back, the other one was gone. Your father took our lamp and went after him."},
+  {"id": "b8", "who": "W", "part": "birth", "t": "He never came home."},
+
+  {"id": "c1", "who": "M", "part": "cakes", "scene": true, "t": "So you thought it died?"},
+  {"id": "c2", "who": "W", "part": "cakes", "t": "...No."},
+  {"id": "c3", "who": "M", "part": "cakes", "t": "Every birthday, my mum baked two cakes. She said the other one was for a neighbour."},
+  {"id": "c4", "who": "W", "part": "cakes", "t": "I left it on the back step. It was always gone by morning."},
+  {"id": "c5", "who": "W", "part": "cakes", "t": "One year there was a drawing under the plate. A house, a woman, a little boy. And someone very tall, outside the window."},
+  {"id": "c6", "who": "M", "part": "cakes", "scene": true, "t": "Did you ever open the door?"},
+  {"id": "c7", "who": "W", "part": "cakes", "t": "No."},
+  {"id": "c8", "who": "M", "part": "cakes", "scene": true, "t": "When did you stop?"},
+  {"id": "c9", "who": "W", "part": "cakes", "t": "When you brought Soren home. You were finally happy. I thought if I stopped feeding it, it would fade."},
+  {"id": "c10", "who": "M", "part": "cakes", "t": "It didn't fade. It spent eight years getting hungry."},
+
+  {"id": "n1", "who": "M", "part": "note", "t": "Someone knocked. It was Soren's sister, still wearing her ribbons from the fair."},
+  {"id": "n2", "who": "N", "part": "note", "t": "He left this under my pillow. It's got your name on it."},
+  {"id": "n3", "who": "S", "part": "note", "t": "I'm not lost, Milo. So don't come and get me."},
+  {"id": "n4", "who": "M", "part": "note", "scene": true, "t": "He didn't have time to write this."},
+  {"id": "n5", "who": "N", "part": "note", "t": "He wrote it last week. I watched him."},
+  {"id": "n6", "who": "N", "part": "note", "t": "He's been talking to the lantern man since summer."},
+  {"id": "n7", "who": "M", "part": "note", "t": "Soren told me to stay down once before. He should know how that goes."},
+  {"id": "n8", "who": "W", "part": "note", "t": "Your father promised he'd bring someone back, too."},
+  {"id": "n9", "who": "M", "part": "note", "scene": true, "t": "Then I'll be the first one who does."},
+
+  {"id": "q1", "who": "M", "part": "cried", "t": "Then a worse thought caught up with me."},
+  {"id": "q2", "who": "M", "part": "cried", "scene": true, "t": "Mum. If we looked the same, how did you know which one was me?"},
+  {"id": "q3", "who": "M", "part": "cried", "t": "She looked at me for a long time."},
+  {"id": "q4", "who": "W", "part": "cried", "t": "I picked up the one that was crying."},
+  {"id": "q5", "who": "M", "part": "cried", "t": "Behind her, the window turned green."},
+  {"id": "q6", "who": "L", "part": "cried", "t": "We both cried, Mother."}
+ ]
+}
